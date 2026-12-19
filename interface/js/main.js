@@ -352,7 +352,7 @@ async function main() {
   const voiceOutput = new VoiceOutput(client, () => appState.get("preferences").voice || appState.get("config")?.default_voice);
   voiceOutput.getConversationId = () => appState.get("currentConversationId");   // the chat's reading speed
   const voiceInput = new VoiceInput(client);
-  new CompanionController({ client, voiceOutput, voiceInput });    // personas and the animated companion window
+  const companion = new CompanionController({ client, voiceOutput, voiceInput });   // the companion window, the top bar's living form
   const modelSelector = new ModelSelector(client);
   new SteeringSlider(client, modelSelector);        // live steering scale, only for steered models (engine/llm/activation_steering)
   const toolbar = new Toolbar();
@@ -467,7 +467,7 @@ async function main() {
   composer.powerSlot.append(remoteSwitch.element);
   // Status line under the box (Settings > Interface: which items; none = hidden): it follows the chat events
   const statusBar = new StatusBar({ client, element: document.getElementById("status-bar") });
-  controller.eventObservers = [(event) => statusBar.observe(event)];
+  controller.eventObservers = [(event) => statusBar.observe(event), (event) => companion.observeChat(event)];
   mediaPlayer.restore();                          // the player of the last session comes back paused
   // Camera mode: with the camera on, every message carries the current frame
   const cameraMode = new CameraMode({ client, controller, composer, voiceOutput });

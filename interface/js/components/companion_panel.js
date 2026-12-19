@@ -10,6 +10,7 @@
  *    drawn character's place (companion_photo.js, avatar_faces.py), its name on the window
  *  - the window can leave the browser (companion_popout.js): the same node in a Picture-in-Picture or popup window
  *  - companionChip(): the companion switch for the top toolbar
+ *  - the Entity's living form in the top bar (F063, entityAvatarOn): entity_avatar.js, imported only while it is on
  */
 
 import { featureOn } from "../state/features.js";
@@ -53,6 +54,11 @@ export function companionChip() {
   }, [icon(ICONS.waves), el("span.chip-label", { text: t("Animated avatar") })]);
 }
 
+/** The living form in the top bar: this browser's switch, else interface.entity_avatar (off). */
+export function entityAvatarOn(preferences = appState.get("preferences"), config = appState.get("config")) {
+  return Boolean(preferences?.entityAvatar ?? config?.entity_avatar);
+}
+
 export class CompanionController {
   constructor({ client, voiceOutput, voiceInput }) {
     Object.assign(this, { client, voiceOutput, voiceInput });
@@ -65,6 +71,7 @@ export class CompanionController {
     this.expressionTimer = null;
     this.panel = null;
     this.avatar = null;
+    this.entity = null;                       // the living form's promise, while it is on
 
     voiceOutput.getPersona = () => currentPersona()?.id || null;
     voiceOutput.events.addEventListener("play", (event) => this.onPlay(event.detail));
@@ -74,8 +81,8 @@ export class CompanionController {
     voiceInput.events.addEventListener("listen-end", () => { this.listening = false; this.refreshState(); });
     voiceInput.events.addEventListener("level", (event) => this.avatar?.setLevel(Math.min(1, event.detail.level * 12)));
 
-    appState.on("config", () => this.reload());                  // also after signing in or out
-    appState.on("preferences", () => this.syncVisibility());
+    appState.on("config", () => { this.reload(); this.syncEntity(); });    // also after signing in or out
+    appState.on("preferences", () => { this.syncVisibility(); this.syncEntity(); });
     appState.on("personas", () => this.syncVisibility());
     appState.on("voiceMode", () => this.syncVisibility());
     appState.on("busy", (busy) => {
@@ -385,6 +392,24 @@ export class CompanionController {
     status.textContent = t(STATE_LABELS[state]);
   }
 
+  /** The living form shown or removed with its switch (it follows this controller's voice and the chat itself). */
+  syncEntity() {
+    const on = entityAvatarOn();
+    const anchor = document.querySelector(".topbar .topbar-title");
+    if (on && !this.entity && anchor) {
+      this.entity = import("./entity_avatar.js").then((module) => module.mountEntity(anchor, this));
+      this.entity.catch(() => { this.entity = null; });
+    } else if (!on && this.entity) {
+      this.entity.then((form) => form.destroy(), () => {});
+      this.entity = null;
+    }
+  }
+
+  /** A chat event (chat_controller.js eventObservers), for the living form. */
+  observeChat(event) {
+    this.entity?.then((form) => form.observeChat(event), () => {});
+  }
+
   setExpression(expression) {
     if (!this.avatar) return;
     this.avatar.setExpression(expression);
@@ -417,18 +442,23 @@ export class CompanionController {
       this.avatar.speakAudio(audio);
       return;
     }
+    const analyser = this.routeVoice(audio);
+    if (analyser) this.avatar.attachAnalyser(analyser);
+    else this.fallbackMouth(audio);
+  }
+
+  /** The analyser on the voice's audio element, routed once (an element has one source: the living form shares it). */
+  routeVoice(audio) {
     const analyser = this.ensureAnalyser();
-    if (!analyser) {
-      this.fallbackMouth(audio);
-      return;
-    }
+    if (!analyser || this.routed === audio) return analyser;
     try {
       this.source?.disconnect();
       this.source = this.audioContext.createMediaElementSource(audio);
       this.source.connect(analyser);
-      this.avatar.attachAnalyser(analyser);
+      this.routed = audio;
+      return analyser;
     } catch (_) {
-      this.fallbackMouth(audio);
+      return null;
     }
   }
 
@@ -500,7 +530,7 @@ export class CompanionController {
     this.stopMouthTimer();
     this.avatar?.attachAnalyser(null);
     try { this.source?.disconnect(); } catch (_) { /* already disconnected */ }
-    this.source = null;
+    this.source = this.routed = null;
     // Between two sentences of a streamed answer the next "play" arrives at once: no flicker to "thinking"
     this.speaking = false;
     clearTimeout(this.speechEndTimer);

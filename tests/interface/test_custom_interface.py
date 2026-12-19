@@ -267,7 +267,7 @@ def test_wiring():
     assert "effectiveBindings(appState.get(\"preferences\").keybindings)" in main and "eventMatches(event, combo)" in main
     assert "isPlainCombo(combo) && (inDialog || document.activeElement !== document.body)" in main
     assert 'event.key.toLowerCase() === "f"' not in main                       # Ctrl+F is one of the bindings now
-    assert "controller.eventObservers = [(event) => statusBar.observe(event)]" in main
+    assert "controller.eventObservers = [(event) => statusBar.observe(event), (event) => companion.observeChat(event)]" in main
     composer = read("components/composer.js")
     menus = composer.index("if (this.mentionMenu.handleKeydown(event)) return;")
     assert menus < composer.index("if (this.vim.handleKeydown(event)) return;") < composer.index('if (event.key === "Enter"')

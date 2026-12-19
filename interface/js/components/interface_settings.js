@@ -5,7 +5,8 @@
  *   - the search box of Settings (settingsFilterBox, in the dialog's header): its code (settings_search.js) loads at
  *     the first letter typed;
  *   - "Interface": keyboard shortcuts (rebind, conflicts refused, reset to the defaults), vim mode of the message box,
- *     the items of the status line under the box;
+ *     the items of the status line under the box, the Entity's living form in the top bar (F063: its default is
+ *     interface.entity_avatar, off);
  *   - "Output styles": how the answers are written, chosen next to the behaviour profiles (built-in styles and the
  *     user's own, engine/assistant/style/output_styles.py).
  * Everything is a preference of the interface (saved in the browser like the theme); the output styles chosen are sent
@@ -17,6 +18,7 @@ import { appState } from "../state/app_state.js";
 import { ACTIONS, comboFromEvent, effectiveBindings, findConflicts, normalizeCombo, rebind } from "../state/keybindings.js";
 import { clear, el, icon } from "../utils/dom.js";
 import { ICONS } from "../utils/icons.js";
+import { entityAvatarOn } from "./companion_panel.js";
 import { confirmDialog, openDialog } from "./dialog.js";
 import { statusItems } from "./status_bar.js";
 import { showToast } from "./toast.js";
@@ -123,6 +125,9 @@ function renderOptions(section) {
   const preferences = appState.get("preferences");
   const classic = el("input", { type: "checkbox", checked: Boolean(preferences.classicControls) });
   classic.addEventListener("change", () => appState.setPreference("classicControls", classic.checked));
+  // F063: the Entity's living form beside the chat's title (interface.entity_avatar is the default of this switch)
+  const entity = el("input", { type: "checkbox", checked: entityAvatarOn(preferences) });
+  entity.addEventListener("change", () => appState.setPreference("entityAvatar", entity.checked));
   const vim = el("input", { type: "checkbox", checked: Boolean(preferences.vimMode) });
   vim.addEventListener("change", () => appState.setPreference("vimMode", vim.checked));
   const chosen = Array.isArray(preferences.statusLine) ? preferences.statusLine : [];
@@ -140,6 +145,7 @@ function renderOptions(section) {
   section.append(
     el("h4", { text: t("Top bar") }),
     el("label.checkbox-row", {}, [classic, t("Classic controls: every switch on the top bar, as before (off: they are in the Modes menu)")]),
+    el("label.checkbox-row", {}, [entity, t("Living form of CarlEgid beside the chat's title: an abstract light that breathes, thinks, speaks and listens with it (a click makes it large; still with less motion)")]),
     el("h4", { text: t("Message box") }),
     el("label.checkbox-row", {}, [vim, t("Vim mode: Esc for NORMAL (h j k l, w b e, 0 $, dd, x, u...), i or a to write again")]),
     el("h4", { text: t("Status line") }),
