@@ -3,9 +3,12 @@ Faces in a photograph, found by code before any photo-to-3D route runs (TODO_LIS
 gate itself is likeness_guard.py). No model call: a small face detector runs on this computer, on the CPU.
 
 The detector is YuNet (OpenCV Zoo, MIT licence: face_detection_yunet_2023mar.onnx, 232 KB), run with onnxruntime,
-which the engine already has. It is never downloaded: it is read from the models folder (paths.models_dir, e.g.
-~/00_MODELLI_LLM/face_detection_yunet_2023mar/face_detection_yunet_2023mar.onnx, or the file directly in that folder),
-and used only when its SHA-256 is the one pinned below. Nothing is imported or loaded until a photo route runs.
+which the engine already has. It ships inside CarlEgid (owner, 2026-12-19): vendor/face_detection_yunet_2023mar.onnx
+next to this file, its licence vendor/LICENSE-yunet (docs/THIRD_PARTY_NOTICES.md). It is never downloaded. The
+bundled copy is used first when its SHA-256 is the one pinned below; else, as before, the copy in the models folder
+(paths.models_dir, e.g. ~/00_MODELLI_LLM/face_detection_yunet_2023mar/face_detection_yunet_2023mar.onnx, or the file
+directly in that folder), again only with the pinned SHA-256. A file with another hash is never used. Nothing is
+imported or loaded until a photo route runs.
 
   check(photo, model)   FaceCheck: status FACES (at least one face), NONE (the check ran and found none) or
                         UNCHECKED (the check could not run: no detector, a different file, no onnxruntime, an image
@@ -35,6 +38,7 @@ FACES, NONE, UNCHECKED = "faces", "none", "unchecked"
 MODEL_FOLDER = "face_detection_yunet_2023mar"
 MODEL_FILE = "face_detection_yunet_2023mar.onnx"
 MODEL_SHA256 = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+BUNDLED = Path(__file__).resolve().with_name("vendor") / MODEL_FILE    # shipped in the repository (MIT, LICENSE-yunet)
 DETECTOR = "YuNet 2023mar (OpenCV Zoo, MIT)"
 INPUT = 640                       # the model's fixed input side
 STRIDES = (8, 16, 32)
@@ -69,11 +73,24 @@ class FaceCheck:
         return self.status != NONE
 
 
+def _pinned(model: Path) -> bool:
+    """The file is the pinned YuNet (its SHA-256)."""
+    try:
+        return model.is_file() and hashlib.sha256(model.read_bytes()).hexdigest() == MODEL_SHA256
+    except OSError:
+        return False
+
+
 def model_path(settings: Any) -> Path:
-    """Where the detector is read: <paths.models_dir>/face_detection_yunet_2023mar/<file>, else the file directly."""
+    """Where the detector is read: the bundled copy when it is the pinned file, else the models folder's
+    (<paths.models_dir>/face_detection_yunet_2023mar/<file>, else the file directly there). A bundled copy that is not
+    the pinned file, with none in the models folder, is returned as it is: _session refuses it and says why."""
+    if _pinned(BUNDLED):
+        return BUNDLED
     root = Path(str(getattr(getattr(settings, "paths", None), "models_dir", "") or "~/models")).expanduser()
     nested = root / MODEL_FOLDER / MODEL_FILE
-    return nested if nested.is_file() or not (root / MODEL_FILE).is_file() else root / MODEL_FILE
+    found = nested if nested.is_file() or not (root / MODEL_FILE).is_file() else root / MODEL_FILE
+    return found if found.is_file() or not BUNDLED.is_file() else BUNDLED
 
 
 def _session(model: Path):
@@ -81,7 +98,8 @@ def _session(model: Path):
     try:
         stat = model.stat()
     except OSError:
-        return f"the face detector {MODEL_FILE} is not in the models folder ({model.parent})"
+        return f"the face detector {MODEL_FILE} is neither bundled with CarlEgid nor in the models folder " \
+               f"({model.parent})"
     key = (str(model), stat.st_mtime_ns, stat.st_size)
     if key in _SESSIONS:
         return _SESSIONS[key]

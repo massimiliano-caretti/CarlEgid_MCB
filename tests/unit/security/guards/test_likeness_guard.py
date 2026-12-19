@@ -133,7 +133,7 @@ def test_a_broken_check_or_dialog_is_a_refusal(monkeypatch):
     assert not admission.allowed and "not answered" in admission.text
 
 
-def test_the_real_detector_path_is_read_from_the_models_folder(monkeypatch, tmp_path):
+def test_the_real_detector_path_is_the_bundled_copy_else_the_models_folder(monkeypatch, tmp_path):
     seen = []
 
     def check(photo, model):
@@ -142,7 +142,10 @@ def test_the_real_detector_path_is_read_from_the_models_folder(monkeypatch, tmp_
     monkeypatch.setattr(fd, "check", check)
     manager = PermissionManager({})
     _admit(_context(manager, User(manager), models_dir=tmp_path))
-    assert seen == [tmp_path / fd.MODEL_FOLDER / fd.MODEL_FILE]
+    monkeypatch.setattr(fd, "BUNDLED", tmp_path / "no-vendor" / fd.MODEL_FILE)
+    _admit(_context(manager, User(manager), models_dir=tmp_path))
+    bundled = Path(__file__).resolve().parents[4] / "engine" / "security" / "guards" / "vendor" / fd.MODEL_FILE
+    assert seen == [bundled, tmp_path / fd.MODEL_FOLDER / fd.MODEL_FILE]
 
 
 @pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node not available")

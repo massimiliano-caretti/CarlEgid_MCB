@@ -27,8 +27,8 @@ from engine.tools.media import photo3d
 from tests.support import synthetic_faces as synthetic
 
 ROOT = Path(__file__).resolve().parents[4]
-MODEL = Path.home() / "00_MODELLI_LLM" / fd.MODEL_FOLDER / fd.MODEL_FILE
-needs_model = pytest.mark.skipif(not MODEL.is_file(), reason="YuNet is not in the shared models folder")
+MODEL = fd.BUNDLED                                       # shipped in the repository (engine/security/guards/vendor/)
+needs_model = pytest.mark.skipif(not MODEL.is_file(), reason="the bundled YuNet is missing from the checkout")
 CUBE = {"name": "cube", "parts": [{"name": "cube", "shape": "box", "size": [10, 10, 10], "color": "red"}]}
 
 

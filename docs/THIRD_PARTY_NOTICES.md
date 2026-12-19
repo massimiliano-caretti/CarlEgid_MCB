@@ -8,10 +8,10 @@ There are four kinds of third-party material, with different consequences:
 
 | Kind | In this repository? | Whose license applies | Where |
 |---|---|---|---|
-| Vendored files (JavaScript libraries, fonts, icons, images) | **yes**, copied into the tree | their own license; the notice travels with the file | [1](#1-files-copied-into-this-repository) |
+| Vendored files (JavaScript libraries, fonts, icons, images, one small face-detection model) | **yes**, copied into the tree | their own license; the notice travels with the file | [1](#1-files-copied-into-this-repository) |
 | Python packages | no: installed by the user from PyPI / conda-forge | their own license, between the user and their authors | [2](#2-python-packages) |
 | External programs and services | no: installed and run by the user | their own license or terms of service | [3](#3-external-programs-and-services) |
-| Model weights | no: downloaded by the user | their own license, which the user accepts | [4](#4-model-families) |
+| Model weights | no: downloaded by the user (one exception: the 232 KB YuNet face detector, section 1) | their own license, which the user accepts | [4](#4-model-families) |
 
 Audit of 2026-12-07 (commit `25cd56d90`): licenses read from the installed package metadata of the engine and agent
 environments, from the license files in the tree and, where no local metadata existed, from the projects' published
@@ -60,6 +60,7 @@ Every vendored file keeps its license; the license text is the file named in the
 | `engine/assistant/artifacts/kinds/vendor/vaul-1.1.2.min.js` | Vaul (bundles the same Radix and helper packages as cmdk: MIT; tslib: 0BSD) | 1.1.2 | MIT | `LICENSE-vaul`, `NOTICE-vaul-bundled.txt` |
 | `engine/assistant/artifacts/kinds/vendor/input-otp-1.5.0.min.js` | input-otp | 1.5.0 | MIT | `LICENSE-input-otp` |
 | `engine/assistant/artifacts/kinds/vendor/react-resizable-panels-4.27.0.min.js` | React Resizable Panels | 4.27.0 | MIT | `LICENSE-react-resizable-panels` |
+| `engine/security/guards/vendor/face_detection_yunet_2023mar.onnx` (the likeness guard's face detector, 232,589 bytes, SHA-256 `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`, unchanged from OpenCV Zoo `models/face_detection_yunet/`) | YuNet (OpenCV Zoo) | 2023mar | MIT, Copyright (c) 2020 Shiqi Yu | `engine/security/guards/vendor/LICENSE-yunet` |
 
 The artifacts folder documents its sources and checksums in `engine/assistant/artifacts/kinds/vendor/VENDOR.md`, the
 interface's in `interface/vendor/VENDOR.md`. Build tool only, not in the repository and not shipped: the files marked
@@ -181,7 +182,7 @@ Model Hub with a confirmation per file, ComfyUI), and by doing so accepts that m
 | htdemucs (Demucs v4, `955717e8-8726e21a.th`) | audio separation into 4 stems | **unclear**: the code is MIT, but the weights were trained with MUSDB18, which its maintainer describes as research-only data (the 6-stem model is likely CC BY-NC) |
 | BS-RoFormer vocals (UVR checkpoint `model_bs_roformer_ep_317_sdr_12.9755`) | vocals / instrumental separation | **unclear**: no license is published for the checkpoint |
 | U²-Net (rembg), RapidOCR models | background removal, OCR | Apache-2.0 |
-| YuNet face detector (OpenCV Zoo, `face_detection_yunet_2023mar.onnx`) | the likeness guard's face check before a photograph becomes a 3D model ([3D objects](manual/3d-objects.md)); read from the models folder, never downloaded | MIT |
+| YuNet face detector (OpenCV Zoo, `face_detection_yunet_2023mar.onnx`) | the likeness guard's face check before a photograph becomes a 3D model ([3D objects](manual/3d-objects.md)); **shipped in the repository** (section 1, owner 2026-12-19), the models folder's copy only a fallback, never downloaded | MIT |
 
 Attribution required by CC-BY-4.0: "Parakeet-TDT-0.6B-v3 by NVIDIA, licensed under CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/)". CarlEgid does not ship or change the weights; it reads the user's

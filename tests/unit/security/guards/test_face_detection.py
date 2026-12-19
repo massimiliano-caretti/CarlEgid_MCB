@@ -7,10 +7,9 @@ pictures only (tests/support/synthetic_faces.py: drawn faces, drawn objects):
   - drawn objects and textures (a cube, a mug, a chair, a gradient, a checkerboard, noise) pass;
   - what cannot be checked says why and is refused: no detector file, a file that is not the pinned YuNet, an image
     that cannot be read;
+  - the detector ships in the repository (engine/security/guards/vendor/, owner 2026-12-19): the bundled copy is found
+    with no models folder at all, a tampered bundled copy is never used, the models folder is still the fallback;
   - nothing is imported before a check runs (the start-up stays the same).
-
-The detector itself is read from the shared models folder, never downloaded: without it the detection tests skip
-(the "cannot check" tests still run).
 """
 
 from __future__ import annotations
@@ -24,8 +23,8 @@ import pytest
 from engine.security.guards import face_detection as fd
 from tests.support import synthetic_faces as synthetic
 
-MODEL = Path.home() / "00_MODELLI_LLM" / fd.MODEL_FOLDER / fd.MODEL_FILE
-needs_model = pytest.mark.skipif(not MODEL.is_file(), reason="YuNet is not in the shared models folder")
+MODEL = fd.BUNDLED
+needs_model = pytest.mark.skipif(not MODEL.is_file(), reason="the bundled YuNet is missing from the checkout")
 
 
 @needs_model
@@ -65,7 +64,7 @@ def test_no_detector_is_unchecked_and_refused(tmp_path):
     photo = synthetic.save(synthetic.objects()["cube"], tmp_path, "cube.png")
     found = fd.check(photo, tmp_path / "missing" / fd.MODEL_FILE)
     assert found.status == fd.UNCHECKED and found.refused and found.kind == fd.NO_DETECTOR
-    assert "not in the models folder" in found.reason
+    assert "neither bundled with CarlEgid nor in the models folder" in found.reason
 
 
 def test_a_different_detector_file_is_not_used(tmp_path):
@@ -85,9 +84,44 @@ def test_an_unreadable_image_is_unchecked_and_refused(tmp_path):
     assert fd.check(tmp_path / "missing.png", MODEL).kind == fd.UNREADABLE
 
 
-def test_the_model_is_found_in_the_models_folder(tmp_path):
+def test_the_bundled_detector_is_found_and_used_with_no_models_folder(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
+    assert fd.BUNDLED.is_file() and fd.BUNDLED.parent.name == "vendor"
+    assert (fd.BUNDLED.parent / "LICENSE-yunet").is_file()
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))                        # no ~/00_MODELLI_LLM, no ~/models
+    for settings in (SimpleNamespace(paths=SimpleNamespace(models_dir=tmp_path / "empty")), SimpleNamespace()):
+        assert fd.model_path(settings) == fd.BUNDLED
+    photo = synthetic.save(synthetic.objects()["cube"], tmp_path, "cube.png")
+    found = fd.check(photo, fd.model_path(SimpleNamespace()))
+    assert found.status == fd.NONE and found.views == 4, found
+
+
+def test_a_tampered_bundled_copy_is_never_used(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    tampered = tmp_path / "vendor" / fd.MODEL_FILE
+    tampered.parent.mkdir()
+    data = bytearray(fd.BUNDLED.read_bytes())
+    data[-1] ^= 0xFF                                                          # one byte changed: another SHA-256
+    tampered.write_bytes(bytes(data))
+    monkeypatch.setattr(fd, "BUNDLED", tampered)
+    settings = SimpleNamespace(paths=SimpleNamespace(models_dir=tmp_path / "models"))
+    assert fd.model_path(settings) == tampered                                # nothing else: named, then refused
+    found = fd.check(synthetic.save(synthetic.objects()["mug"], tmp_path, "mug.png"), fd.model_path(settings))
+    assert found.status == fd.UNCHECKED and found.refused and found.kind == fd.NO_DETECTOR
+    assert "SHA-256" in found.reason
+    pinned = tmp_path / "models" / fd.MODEL_FOLDER / fd.MODEL_FILE           # the models folder's pinned copy wins
+    pinned.parent.mkdir(parents=True)
+    pinned.write_bytes(MODEL.read_bytes())
+    assert fd.model_path(settings) == pinned
+    assert fd.check(tmp_path / "mug.png", pinned).status == fd.NONE
+
+
+def test_the_models_folder_is_the_fallback_without_a_bundled_copy(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(fd, "BUNDLED", tmp_path / "no-vendor" / fd.MODEL_FILE)
     settings = SimpleNamespace(paths=SimpleNamespace(models_dir=tmp_path))
     assert fd.model_path(settings) == tmp_path / fd.MODEL_FOLDER / fd.MODEL_FILE       # neither there: the usual place
     (tmp_path / fd.MODEL_FILE).write_bytes(b"x")

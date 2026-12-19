@@ -46,7 +46,7 @@ computer: no AI model call, nothing sent anywhere.
 |---|---|
 | no face | the reconstruction goes on; the result says the check ran |
 | one or more faces (drawn, painted or printed faces count too) | refused by default, and CarlEgid says why |
-| the photo could not be checked (no face detector on this computer, an image it cannot read) | treated as a photo with a face: refused by default, with the reason |
+| the photo could not be checked (the face detector missing or altered, an image it cannot read) | treated as a photo with a face: refused by default, with the reason |
 
 When it refuses, you may confirm **that one request** in the permission dialog. Confirm only if you have the right to
 use the likeness: your own, or with the consent of the person shown.
@@ -65,11 +65,14 @@ from behind, hidden, very small): you stay responsible for what you ask to recon
 
 ### The face detector
 
-The check uses YuNet (OpenCV Zoo, MIT licence, 232 KB) with onnxruntime, which the engine already has. CarlEgid never
-downloads it: it reads `face_detection_yunet_2023mar.onnx` from the models folder (`paths.models_dir`), either in a
-folder `face_detection_yunet_2023mar/` or directly there, and uses it only when its SHA-256 is the expected one
-(`8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`). Without it every photograph is treated as one
-showing a person: refused by default, and you can still confirm each request.
+The check uses YuNet (OpenCV Zoo, MIT licence, 232 KB) with onnxruntime, which the engine already has. YuNet ships
+inside CarlEgid: `engine/security/guards/vendor/face_detection_yunet_2023mar.onnx`, with its licence `LICENSE-yunet`
+beside it ([third-party notices](../THIRD_PARTY_NOTICES.md)); nothing has to be downloaded. CarlEgid uses that copy
+only when its SHA-256 is the expected one (`8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`);
+otherwise it looks, as before, for `face_detection_yunet_2023mar.onnx` in the models folder (`paths.models_dir`),
+either in a folder `face_detection_yunet_2023mar/` or directly there, with the same check. A file with another hash is
+never used. Without a valid copy every photograph is treated as one showing a person: refused by default, and you can
+still confirm each request.
 
 ## Reference
 
