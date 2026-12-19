@@ -7,6 +7,31 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0758 - 2026-12-19
+
+- A paused Python graph (SDK carlegid_sdk.graph) now shows in the web interface wherever you are: a card with the
+  question, the state, a form for the values you may change (checked like the SDK) and Approve / Reject, plus a notice
+  in the bell until the pause is answered, expires or is withdrawn. GET /api/graphs/pending lists the waiting pauses.
+  The card's code loads only when a pause is waiting.
+- Answers about documents: an optional sentence-by-sentence check with a small local NLI model (mDeBERTa
+  multilingual, CPU) behind knowledge.claim_nli, OFF. Measured: it finds more swapped names and entities (12 of 21
+  instead of 7) but raises one more false alarm (4 of 37 instead of 3), so it is not switched on yet.
+  - Action (optional, only to try it): the model goes in ~/00_MODELLI_LLM/mDeBERTa-v3-base-xnli-multilingual
+    (about 560 MB) and knowledge.claim_nli_python names a Python with torch and transformers.
+- Long chats on a slow or partly-offloaded model work again:
+  - the prompt now always fits the context the memory allows that model on this computer: older tool outputs and
+    turns are compacted, instead of starting the model with a bigger context that spills into RAM
+    (performance.prompt_within_memory, on);
+  - before sending, CarlEgid estimates how long the model will take to read the prompt (from its measured speed):
+    when it would take too long, the history is compacted further or the turn moves to the faster model, and the
+    status line says so (agent.first_token_budget_s, 600 s);
+  - a model that is slowly but steadily reading a long prompt is no longer stopped as "stuck";
+  - when a step is retried on another model, CarlEgid first stops its own copy of the model that failed, so the
+    second model gets the memory back.
+- A final answer that says a program "is not installed" or a tool "is not available" is now checked against this
+  computer and the tool list; when it is false, the model is asked to correct it (agent.capability_check).
+- Fixed: the cleanup page's list now names the technician's folder (never offered), a test only.
+
 ## G:001.0757 - 2026-12-19
 
 - A Linux technician in the chat (switch sysadmin.technician, OFF until its live check): "the webcam is connected
