@@ -121,6 +121,9 @@ STORES: tuple[Store, ...] = (
     Store("pyodide", EXCLUDE, "Pyodide for the Run button of code artifacts, downloaded by "
           "scripts/install/fetch_pyodide.py (a pinned public release, downloaded again by the same script)"),
     Store("connectors.json", INCLUDE, "the native connectors set in Settings > Connectors (their secrets are in secrets/)"),
+    Store("pgvector", EXCLUDE, "FEAT-22: the optional local PostgreSQL + pgvector server (its database files and the "
+          "password generated with them): a copy of the local collections, copied again by "
+          "scripts/dev/vector_store_copy.py; a new server and password are made at the next --start"),
     Store("auth", EXCLUDE, "the failed sign-ins of the last minutes (SEC-5): only a short-lived rate limit"),
     Store("sandbox", EXCLUDE, "the sandbox's seccomp filter and its bubblewrap launcher (SEC-3): written again at use"),
     Store("session_containers.json", EXCLUDE, "the coding sessions' containers running now (PC-3.1): read at the next "
