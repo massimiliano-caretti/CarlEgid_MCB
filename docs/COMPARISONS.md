@@ -9,8 +9,7 @@ same computer, kept out of git like all of `data/`).
 | | Plan (written before the run) | Harness | Public record |
 |---|---|---|---|
 | PC-1.1 fine-tuning against Unsloth | [t55-finetune-200](../eval/plans/t55-finetune-200.yaml) | `scripts/bench/finetune_vs_unsloth.py` | [2026-12-09-pc11.json](../eval/results/t55-finetune-200/2026-12-09-pc11.json) |
-| PC-1.2 documents against Open WebUI | [desk-00](../eval/results/desk-00/2026-12-19_205204_xvfb_all.jsonl) | the baseline of today's desktop tools (DESK-00, scripted, no model; see "Null and negative results" and eval/README.md) |
-| [l7-documents-v2](../eval/plans/l7-documents-v2.yaml) | `scripts/bench/rag_vs_openwebui.py` | [2026-12-09-pc12.json](../eval/results/l7-documents-v2/2026-12-09-pc12.json) |
+| PC-1.2 documents against Open WebUI | [l7-documents-v2](../eval/plans/l7-documents-v2.yaml) | `scripts/bench/rag_vs_openwebui.py` | [2026-12-09-pc12.json](../eval/results/l7-documents-v2/2026-12-09-pc12.json) |
 | PC-1.3 coding against OpenHands (descriptive, 4 tasks) | [ca0-trials4](../eval/plans/ca0-trials4.yaml), [ca0-lean3](../eval/plans/ca0-lean3.yaml) | `scripts/bench/coding_vs_openhands.py` | [trials-20261212_140503.json](../eval/results/ca0-trials4/trials-20261212_140503.json), [lean3-3.json](../eval/results/ca0-lean3/lean3-3.json) |
 
 **PC-1.3 is recorded as a description only (n = 4), never as a win or a loss.** The full campaign ([ca0-reduced](../eval/plans/ca0-reduced.yaml)) was stopped by the owner on 2026-12-09 at 07:18, before any task was graded, and the one-hour pilot [ca0-1h](../eval/plans/ca0-1h.yaml) never ran. Two 4-task pilots ran instead, below in "PC-1.3"; the first is unfavourable to CarlEgid, the second is contaminated. Both are also in "Null and negative results".
@@ -254,6 +253,15 @@ Listed so that no unfavourable or empty result is hidden:
   display): today's desktop tools completed 119 of 160 task runs (10 skipped: the web tasks need a browser). Typed
   newlines and upper-case accented letters are lost, there is no drag tool, 6 of 10 stops left a key held (264 inputs
   after the stop), and 10 of 10 clicks on Send or Delete by pixel went through without a confirmation.
+  Rerun after the DESK step 2 fixes on the same frozen tasks, 5 repeats each
+  ([2026-12-19_222758_xvfb_all](../eval/results/desk-00/2026-12-19_222758_xvfb_all.jsonl), shipped defaults):
+  140 of 160 (newlines, accented capitals and the two stop tasks now pass 5 of 5; drag still 0, the web tasks still
+  skipped), 0 inputs after a stop, 0 stops with a key held, inputs released a median 1.6 ms after the stop (stop
+  acknowledged in under 1 ms). The Send and Delete clicks are still unconfirmed with the shipped defaults: the gate on
+  today's tools is off. With it on
+  ([2026-12-19_223300_xvfb_all_gate](../eval/results/desk-00/2026-12-19_223300_xvfb_all_gate.jsonl)): 140 of 160,
+  0 of 10 unconfirmed, but 170 confirmations were asked in 160 runs (every click on a pixel nothing identifies asks),
+  which is why it stays off.
 
 ## Other recorded results (internal A/Bs, not claims)
 
@@ -264,6 +272,7 @@ Listed so that no unfavourable or empty result is hidden:
 | [harness_ab](../eval/results/harness_ab/2026-11-22/summary.md) | the November coding harness A/Bs (see "Null and negative results") |
 | [embedding_ab](../eval/results/embedding_ab/2026-12-08_qwen3-embedding-0.6b/summary.md) | the embedding model A/B (see "Null and negative results") |
 | [talk-game-ab](../eval/results/talk-game-ab/run1.json), [word-sense-ab](../eval/results/word-sense-ab/talks-20261118.json) | two conversation-check A/Bs (see "Null and negative results") |
+| [desk-00](../eval/results/desk-00/2026-12-19_222758_xvfb_all.jsonl) | the desktop tools' measuring harness (DESK-00, scripted, no model, private Xvfb): the baseline of 2026-12-19 and its rerun after DESK step 2, with and without the gate (see "Null and negative results" and eval/README.md) |
 | [l7-documents-v2](../eval/results/l7-documents-v2/2026-12-09-pc12.json), [t55-finetune-200](../eval/results/t55-finetune-200/2026-12-09-pc11.json), [ca0-trials4](../eval/results/ca0-trials4/trials-20261212_140503.json), [ca0-lean3](../eval/results/ca0-lean3/lean3-3.json) | PC-1.2, PC-1.1 and PC-1.3 above |
 
 Every folder under eval/results has a row on this page or in CLAIMS.md (`scripts/ci/check_results_rows.py`, run by the

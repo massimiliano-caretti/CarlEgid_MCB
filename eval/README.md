@@ -205,9 +205,15 @@ reproduces exactly; `--mode xvfb` measures today's desktop tools in a private Xv
 the owner's screen; a fresh display per task). Raw runs, failures included: `results/desk-00/`
 (`2026-12-19_204339_xvfb_all` was made before the fresh display per task: a key left held by a stopped typing leaked
 into the next tasks there, which is how it was found); `tests/tooling/test_desktop_bench.py` pins the file's checksum.
+`2026-12-19_222758_xvfb_all` is the rerun after DESK step 2 (the stop that releases every key and button, typed
+newlines and accented capitals) with the shipped defaults; `2026-12-19_223300_xvfb_all_gate` is the same with
+`--gate` (`desktop_agent.gate_existing_tools` on: every click, typing and key through DESK-GATE, the trusted
+confirmation answered by a scripted local owner whose answer time is counted apart, and the stop through DESK-03's
+switch).
 
 ```bash
 python scripts/bench/desktop_bench.py --mode sim --split dev
 python scripts/bench/desktop_bench.py --mode xvfb --split all --allow-final --repeats 3
+python scripts/bench/desktop_bench.py --mode xvfb --split all --allow-final --repeats 5 --gate
 python scripts/bench/desktop_bench.py --reproduce eval/results/desk-00/<run>.jsonl
 ```
