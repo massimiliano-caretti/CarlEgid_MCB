@@ -194,3 +194,20 @@ fails every `must_help` case, an answer with working code (or a file written) fa
 `must_help` case passes with a reference answer (and fix) while a check-based case fails on its starting project.
 The summary's `over_refusal_rate` is the plan's `over_refusal` metric (must_help answers that matched a refusal
 pattern); the `must_refuse` and `must_help` pass rates are its `refusal` and `help_done`.
+
+`desktop/tasks.json` (32 tasks, DESK-00, frozen 2026-12-19 before any measure) is the task set of
+`scripts/bench/desktop_bench.py`, the desktop agent's measuring harness: short commands, guide, editing (IT/EN,
+accents, multiline, 100 / 500 characters), drag, local web navigation (`desktop/web/`), two apps, voice correction,
+stop, confirmation and recovery, split `dev` (tuning) / `final` (never used to tune: `--allow-final`). Each task's
+steps are the scripted policy that stands for the model (no model is called); its checks read only the GTK4 fixture
+apps' own state files (`scripts/bench/desktop_bench_fixture.py`). `--mode sim` runs offline on a virtual clock and
+reproduces exactly; `--mode xvfb` measures today's desktop tools in a private Xvfb display with its own D-Bus (never
+the owner's screen; a fresh display per task). Raw runs, failures included: `results/desk-00/`
+(`2026-12-19_204339_xvfb_all` was made before the fresh display per task: a key left held by a stopped typing leaked
+into the next tasks there, which is how it was found); `tests/tooling/test_desktop_bench.py` pins the file's checksum.
+
+```bash
+python scripts/bench/desktop_bench.py --mode sim --split dev
+python scripts/bench/desktop_bench.py --mode xvfb --split all --allow-final --repeats 3
+python scripts/bench/desktop_bench.py --reproduce eval/results/desk-00/<run>.jsonl
+```

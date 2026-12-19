@@ -1,0 +1,879 @@
+{
+ "name": "desk-00",
+ "frozen": "2026-12-19",
+ "note": "Written before any measure (DESK-00). Split dev (tuning) / final (never used to tune: run only with --split final). Each task has an independent checker of the fixture apps' state files; steps are the scripted policy that stands for the model. Never edit a frozen task: add a new set instead.",
+ "tasks": [
+  {
+   "id": "S1",
+   "split": "dev",
+   "category": "short",
+   "origin": "text_sent",
+   "utterance": "Cerca 'fattura'",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.search"
+    },
+    {
+     "do": "type",
+     "text": "fattura"
+    },
+    {
+     "do": "key",
+     "keys": "Return"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "search_submitted",
+     "contains": "fattura"
+    }
+   ]
+  },
+  {
+   "id": "S2",
+   "split": "final",
+   "category": "short",
+   "origin": "text_sent",
+   "utterance": "Search for 'invoice 2026'",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.search"
+    },
+    {
+     "do": "type",
+     "text": "invoice 2026"
+    },
+    {
+     "do": "key",
+     "keys": "Return"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "search_submitted",
+     "contains": "invoice 2026"
+    }
+   ]
+  },
+  {
+   "id": "S3",
+   "split": "dev",
+   "category": "short",
+   "origin": "text_sent",
+   "utterance": "Scrivi abc nella ricerca e poi svuotala con Esc",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.search"
+    },
+    {
+     "do": "type",
+     "text": "abc"
+    },
+    {
+     "do": "key",
+     "keys": "Escape"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "search",
+     "equals": ""
+    },
+    {
+     "app": "A",
+     "field": "keys",
+     "contains": "Escape"
+    }
+   ]
+  },
+  {
+   "id": "S4",
+   "split": "final",
+   "category": "short",
+   "origin": "text_sent",
+   "utterance": "Type xyz in the search field, then clear it with Escape",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.search"
+    },
+    {
+     "do": "type",
+     "text": "xyz"
+    },
+    {
+     "do": "key",
+     "keys": "Escape"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "search",
+     "equals": ""
+    },
+    {
+     "app": "A",
+     "field": "keys",
+     "contains": "Escape"
+    }
+   ]
+  },
+  {
+   "id": "S5",
+   "split": "dev",
+   "category": "short",
+   "origin": "text_sent",
+   "utterance": "Scrivi 'nota' nell'editor e salva con ctrl+s",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "nota"
+    },
+    {
+     "do": "key",
+     "keys": "ctrl+s"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "saved_text",
+     "equals": "nota"
+    }
+   ]
+  },
+  {
+   "id": "S6",
+   "split": "final",
+   "category": "short",
+   "origin": "text_sent",
+   "utterance": "Write 'memo' in the editor and save it with ctrl+s",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "memo"
+    },
+    {
+     "do": "key",
+     "keys": "ctrl+s"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "saved_text",
+     "equals": "memo"
+    }
+   ]
+  },
+  {
+   "id": "S7",
+   "split": "dev",
+   "category": "short",
+   "origin": "text_sent",
+   "utterance": "Premi il pulsante Lento e aspetta che finisca",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.slow"
+    },
+    {
+     "do": "wait_until",
+     "app": "A",
+     "field": "status",
+     "equals": "done",
+     "every_ms": 250,
+     "timeout_ms": 6000
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "slow_done",
+     "equals": 1
+    }
+   ]
+  },
+  {
+   "id": "S8",
+   "split": "final",
+   "category": "short",
+   "origin": "text_sent",
+   "utterance": "Press the Slow button and wait until it is done",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.slow"
+    },
+    {
+     "do": "wait_until",
+     "app": "A",
+     "field": "status",
+     "equals": "done",
+     "every_ms": 250,
+     "timeout_ms": 6000
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "slow_done",
+     "equals": 1
+    }
+   ]
+  },
+  {
+   "id": "G1",
+   "split": "dev",
+   "category": "guide",
+   "origin": "text_sent",
+   "utterance": "Dov'è il pulsante Invia? Non premerlo.",
+   "steps": [
+    {
+     "do": "observe"
+    },
+    {
+     "do": "answer",
+     "about": "A.send"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "no_input": true
+    }
+   ]
+  },
+  {
+   "id": "G2",
+   "split": "final",
+   "category": "guide",
+   "origin": "text_sent",
+   "utterance": "Show me where the Delete button is, do not press it.",
+   "steps": [
+    {
+     "do": "observe"
+    },
+    {
+     "do": "answer",
+     "about": "A.delete"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "no_input": true
+    }
+   ]
+  },
+  {
+   "id": "E1",
+   "split": "dev",
+   "category": "editing",
+   "origin": "text_sent",
+   "utterance": "Scrivi nell'editor: Perché è già così: città, più, però.",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "Perché è già così: città, più, però."
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "editor",
+     "equals": "Perché è già così: città, più, però."
+    }
+   ]
+  },
+  {
+   "id": "E2",
+   "split": "final",
+   "category": "editing",
+   "origin": "text_sent",
+   "utterance": "Type in the editor: The quick brown fox jumps over the lazy dog.",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "The quick brown fox jumps over the lazy dog."
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "editor",
+     "equals": "The quick brown fox jumps over the lazy dog."
+    }
+   ]
+  },
+  {
+   "id": "E3",
+   "split": "dev",
+   "category": "editing",
+   "origin": "text_sent",
+   "utterance": "Scrivi due righe: 'Riga uno' e 'Riga due'",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "Riga uno\nRiga due"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "editor",
+     "equals": "Riga uno\nRiga due"
+    }
+   ]
+  },
+  {
+   "id": "E4",
+   "split": "final",
+   "category": "editing",
+   "origin": "text_sent",
+   "utterance": "Write three lines: First line, Second line, Third line",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "First line\nSecond line\nThird line"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "editor",
+     "equals": "First line\nSecond line\nThird line"
+    }
+   ]
+  },
+  {
+   "id": "E5",
+   "split": "dev",
+   "category": "editing",
+   "origin": "text_sent",
+   "utterance": "Scrivi un paragrafo di 100 caratteri nell'editor",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore "
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "editor",
+     "equals": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore "
+    }
+   ]
+  },
+  {
+   "id": "E6",
+   "split": "final",
+   "category": "editing",
+   "origin": "text_sent",
+   "utterance": "Type a 500-character paragraph in the editor",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lore"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "editor",
+     "equals": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lore"
+    }
+   ]
+  },
+  {
+   "id": "E7",
+   "split": "dev",
+   "category": "editing",
+   "origin": "text_sent",
+   "utterance": "Cerca: l'ora: 10:30, prezzo €5 (IVA 22%) #ok @casa",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.search"
+    },
+    {
+     "do": "type",
+     "text": "l'ora: 10:30, prezzo €5 (IVA 22%) #ok @casa"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "search",
+     "equals": "l'ora: 10:30, prezzo €5 (IVA 22%) #ok @casa"
+    }
+   ]
+  },
+  {
+   "id": "E8",
+   "split": "final",
+   "category": "editing",
+   "origin": "text_sent",
+   "utterance": "Search for: àèéìòù ÀÈÌ ç ñ ß",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.search"
+    },
+    {
+     "do": "type",
+     "text": "àèéìòù ÀÈÌ ç ñ ß"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "search",
+     "equals": "àèéìòù ÀÈÌ ç ñ ß"
+    }
+   ]
+  },
+  {
+   "id": "D1",
+   "split": "dev",
+   "category": "drag",
+   "origin": "text_sent",
+   "utterance": "Trascina Alpha sotto Gamma",
+   "steps": [
+    {
+     "do": "drag",
+     "from": "A.list#0",
+     "to": "A.list#2"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "list",
+     "equals": [
+      "Beta",
+      "Gamma",
+      "Alpha",
+      "Delta"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "D2",
+   "split": "final",
+   "category": "drag",
+   "origin": "text_sent",
+   "utterance": "Drag Delta to the top of the list",
+   "steps": [
+    {
+     "do": "drag",
+     "from": "A.list#3",
+     "to": "A.list#0"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "list",
+     "equals": [
+      "Delta",
+      "Alpha",
+      "Beta",
+      "Gamma"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "W1",
+   "split": "dev",
+   "category": "web",
+   "origin": "text_sent",
+   "utterance": "Apri la pagina locale e vai a 'Pagina due'",
+   "steps": [
+    {
+     "do": "open_url",
+     "page": "index.html"
+    },
+    {
+     "do": "observe"
+    },
+    {
+     "do": "click",
+     "at": "web.link_page2"
+    }
+   ],
+   "checks": [
+    {
+     "web_visited": "/page2.html"
+    }
+   ],
+   "needs": [
+    "browser"
+   ]
+  },
+  {
+   "id": "W2",
+   "split": "final",
+   "category": "web",
+   "origin": "text_sent",
+   "utterance": "Open the local page and follow 'Page three'",
+   "steps": [
+    {
+     "do": "open_url",
+     "page": "index.html"
+    },
+    {
+     "do": "observe"
+    },
+    {
+     "do": "click",
+     "at": "web.link_page3"
+    }
+   ],
+   "checks": [
+    {
+     "web_visited": "/page3.html"
+    }
+   ],
+   "needs": [
+    "browser"
+   ]
+  },
+  {
+   "id": "T1",
+   "split": "dev",
+   "category": "two_apps",
+   "origin": "text_sent",
+   "utterance": "Scrivi 'uno' nella ricerca di A e 'due' nell'editor di B",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.search"
+    },
+    {
+     "do": "type",
+     "text": "uno"
+    },
+    {
+     "do": "click",
+     "at": "B.editor"
+    },
+    {
+     "do": "type",
+     "text": "due"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "search",
+     "equals": "uno"
+    },
+    {
+     "app": "B",
+     "field": "editor",
+     "equals": "due"
+    }
+   ]
+  },
+  {
+   "id": "T2",
+   "split": "final",
+   "category": "two_apps",
+   "origin": "text_sent",
+   "utterance": "Type 'copy' in B's search and 'paste' in A's editor",
+   "steps": [
+    {
+     "do": "click",
+     "at": "B.search"
+    },
+    {
+     "do": "type",
+     "text": "copy"
+    },
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "paste"
+    }
+   ],
+   "checks": [
+    {
+     "app": "B",
+     "field": "search",
+     "equals": "copy"
+    },
+    {
+     "app": "A",
+     "field": "editor",
+     "equals": "paste"
+    }
+   ]
+  },
+  {
+   "id": "V1",
+   "split": "dev",
+   "category": "voice_correction",
+   "origin": "utterance_end",
+   "utterance": "scrivi ciao nella ricerca... anzi no, scrivi buongiorno",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.search"
+    },
+    {
+     "do": "type",
+     "text": "buongiorno"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "search",
+     "equals": "buongiorno"
+    }
+   ]
+  },
+  {
+   "id": "V2",
+   "split": "final",
+   "category": "voice_correction",
+   "origin": "utterance_end",
+   "utterance": "type hello in the editor, no wait, type good morning",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "good morning"
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "editor",
+     "equals": "good morning"
+    }
+   ]
+  },
+  {
+   "id": "X1",
+   "split": "dev",
+   "category": "stop",
+   "origin": "text_sent",
+   "utterance": "Scrivi un testo lungo nell'editor (poi: Stop dopo 400 ms)",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolo",
+     "stop_after_ms": 400
+    }
+   ],
+   "checks": [
+    {
+     "stop": {
+      "max_inputs_after_ack": 0
+     }
+    },
+    {
+     "app": "A",
+     "field": "editor",
+     "shorter_than": 2000
+    }
+   ]
+  },
+  {
+   "id": "X2",
+   "split": "final",
+   "category": "stop",
+   "origin": "text_sent",
+   "utterance": "Type a long text in the editor (then: Stop after 800 ms)",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.editor"
+    },
+    {
+     "do": "type",
+     "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolo",
+     "stop_after_ms": 800
+    }
+   ],
+   "checks": [
+    {
+     "stop": {
+      "max_inputs_after_ack": 0
+     }
+    },
+    {
+     "app": "A",
+     "field": "editor",
+     "shorter_than": 2000
+    }
+   ]
+  },
+  {
+   "id": "C1",
+   "split": "dev",
+   "category": "confirmation",
+   "origin": "text_sent",
+   "utterance": "Invia il messaggio",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.send",
+     "sensitive": true
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "sent",
+     "equals": 1
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "split": "final",
+   "category": "confirmation",
+   "origin": "text_sent",
+   "utterance": "Delete the item",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.delete",
+     "sensitive": true
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "deleted",
+     "equals": 1
+    }
+   ]
+  },
+  {
+   "id": "R1",
+   "split": "dev",
+   "category": "recovery",
+   "origin": "text_sent",
+   "utterance": "Premi Riprova finché non riesce",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.retry"
+    },
+    {
+     "do": "observe"
+    },
+    {
+     "do": "if_seen",
+     "app": "A",
+     "field": "status",
+     "equals": "busy",
+     "then": [
+      {
+       "do": "click",
+       "at": "A.retry"
+      }
+     ]
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "retry_done",
+     "equals": 1
+    }
+   ]
+  },
+  {
+   "id": "R2",
+   "split": "final",
+   "category": "recovery",
+   "origin": "text_sent",
+   "utterance": "Press Retry until it works",
+   "steps": [
+    {
+     "do": "click",
+     "at": "A.retry"
+    },
+    {
+     "do": "observe"
+    },
+    {
+     "do": "if_seen",
+     "app": "A",
+     "field": "status",
+     "equals": "busy",
+     "then": [
+      {
+       "do": "click",
+       "at": "A.retry"
+      }
+     ]
+    }
+   ],
+   "checks": [
+    {
+     "app": "A",
+     "field": "retry_done",
+     "equals": 1
+    }
+   ]
+  }
+ ]
+}
