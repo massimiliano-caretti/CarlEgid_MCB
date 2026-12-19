@@ -223,7 +223,7 @@ def stop(services: Scheduling, runner, user_id: str | None, conversation_id: str
     for task in of_conversation(services, user_id, conversation_id):
         if not task["enabled"] or (task_id and task["id"] != task_id):
             continue
-        services.scheduler.tasks.reschedule(task["id"], None, "stopped by the user")
+        services.scheduler.tasks.reschedule(task["id"], None, "stopped by the user", user=True)
         stopped += 1
         if task["id"] in services.scheduler.running and runner is not None:
             runner.stop(conversation_id)                   # the iteration in progress ends like a Stop in the chat
@@ -235,7 +235,7 @@ def stop(services: Scheduling, runner, user_id: str | None, conversation_id: str
 # --------------------------------------------------------------------------- #
 
 def _finish(scheduler: "SchedulerService", task: dict, state: dict, status: str, body) -> None:
-    scheduler.tasks.reschedule(task["id"], None, status, state)
+    scheduler.tasks.reschedule(task["id"], None, status, state, revision=task.get("revision"))
     scheduler.tasks.notify(task["user_id"], msg("🔁 {title}", title=task["title"]), body, task["conversation_id"])
 
 
@@ -275,7 +275,7 @@ async def run_iteration(scheduler: "SchedulerService", task: dict, running: "Run
             return
         if runner.is_busy(conversation_id):                # never interrupts the user's own turn
             store.reschedule(task["id"], datetime.now().astimezone() + timedelta(seconds=BUSY_RETRY_SECONDS),
-                             "waiting: the chat is busy", state)
+                             "waiting: the chat is busy", state, revision=task.get("revision"))
             return
         restricted = scheduler._is_restricted(task)
         every = schedule.get("every_seconds")
@@ -307,7 +307,7 @@ async def run_iteration(scheduler: "SchedulerService", task: dict, running: "Run
         seconds = clamp_seconds(services, every or verdict["seconds"], restricted)
         state["last_seconds"] = seconds
         store.reschedule(task["id"], datetime.now().astimezone() + timedelta(seconds=seconds),
-                         f"iteration {iteration + 1}: next in {seconds} s", state)
+                         f"iteration {iteration + 1}: next in {seconds} s", state, revision=task.get("revision"))
     except Exception as exc:                                    # an error ends the loop: never a tight retry
         logger.exception("Loop iteration failed: %s", task.get("title"))
         _finish(scheduler, task, state, f"error: {exc}", msg("Loop stopped by an error: {error}", error=str(exc)))

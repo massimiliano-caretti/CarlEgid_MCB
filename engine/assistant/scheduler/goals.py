@@ -332,7 +332,7 @@ def pause(services: Scheduling, runner, user_id, conversation_id, final: bool = 
         return None
     state = {**(task.get("state") or {}), "outcome": STOPPED if final else PAUSED}
     services.scheduler.tasks.reschedule(task["id"], None, _status_text(
-        {**task, "state": state}, "stopped by the user" if final else "paused by the user"), state)
+        {**task, "state": state}, "stopped by the user" if final else "paused by the user"), state, user=True)
     if task["id"] in services.scheduler.running and runner is not None:
         runner.stop(conversation_id)                   # the iteration in progress ends like a Stop in the chat
     return services.scheduler.tasks.get(task["id"])
@@ -359,7 +359,8 @@ def resume(services: Scheduling, user_id, conversation_id, seconds: int | None =
             int(task["schedule"].get("max_iterations") or 1)          # re-paused at once (review 2026-10-29)
     state["outcome"] = ""
     services.scheduler.tasks.reschedule(task["id"], datetime.now().astimezone() + timedelta(seconds=FIRST_RUN_SECONDS),
-                                        _status_text({**task, "state": state}, "resumed by the user"), state)
+                                        _status_text({**task, "state": state}, "resumed by the user"), state,
+                                        user=True)
     return services.scheduler.tasks.get(task["id"])
 
 
@@ -427,7 +428,7 @@ def _finish(scheduler: "SchedulerService", task: dict, state: dict, outcome: str
     """The goal ends or pauses by itself: stored outcome + a notification with the iterations and the budget used."""
     state["outcome"] = outcome
     final = {**task, "state": state}
-    scheduler.tasks.reschedule(task["id"], None, _status_text(final, head), state)
+    scheduler.tasks.reschedule(task["id"], None, _status_text(final, head), state, revision=task.get("revision"))
     body = msg(template, count=int(state.get("iteration") or 0), budget=budget_text(final), **params)
     scheduler.tasks.notify(task["user_id"], msg("🎯 {title}", title=task["title"]), body, task["conversation_id"])
 
@@ -465,7 +466,7 @@ async def run_iteration(scheduler: "SchedulerService", task: dict, running: "Run
             return
         if runner.is_busy(conversation_id):                # never interrupts the user's own turn
             store.reschedule(task["id"], datetime.now().astimezone() + timedelta(seconds=loops.BUSY_RETRY_SECONDS),
-                             "waiting: the chat is busy", state)
+                             "waiting: the chat is busy", state, revision=task.get("revision"))
             return
         restricted = scheduler._is_restricted(task)
         note = _note(services, {**task, "state": state}, iteration + 1, maximum)
@@ -518,7 +519,8 @@ async def run_iteration(scheduler: "SchedulerService", task: dict, running: "Run
                                       restricted)
         state["last_seconds"] = seconds
         store.reschedule(task["id"], datetime.now().astimezone() + timedelta(seconds=seconds),
-                         _status_text({**task, "state": state}, f"next in {seconds} s"), state)
+                         _status_text({**task, "state": state}, f"next in {seconds} s"), state,
+                         revision=task.get("revision"))
     except Exception as exc:                                    # an error pauses the goal: never a tight retry
         logger.exception("Goal iteration failed: %s", task.get("title"))
         _finish(scheduler, task, state, PAUSED, f"error: {exc}", mark("Goal paused by an error: {error}"), error=str(exc))

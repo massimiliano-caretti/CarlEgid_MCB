@@ -54,7 +54,7 @@ def test_a_version_40_database_reaches_41_with_every_memory_undated(tmp_path, mo
     database = Database(path)
     try:
         connection = database._connection
-        assert user_version(connection) == len(steps) == 41
+        assert user_version(connection) == len(steps) >= 41               # later steps may follow
         assert _rows(connection, "SELECT id, name, type, description, content, embedding, source_conversation_id, "
                                  "user_id, created_at, updated_at, last_used_at, use_count, why, scope, review_at, "
                                  "confirmed, origin FROM memories ORDER BY id") == before
@@ -79,7 +79,7 @@ def test_a_version_40_database_reaches_41_with_every_memory_undated(tmp_path, mo
     monkeypatch.setattr(database_module, "MAIN_STEPS", steps[:40])     # the previous release opens it as it is
     previous = Database(path)
     try:
-        assert user_version(previous._connection) == 41
+        assert user_version(previous._connection) == len(steps)
         assert len(previous.query("SELECT id, name, type, description, content, origin FROM memories")) == 3
     finally:
         previous.close()

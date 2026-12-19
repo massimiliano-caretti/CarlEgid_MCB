@@ -3,6 +3,11 @@ Store of the scheduled tasks and of the notifications.
 
   scheduled_tasks  reminders and tasks for the agent, with schedule and next run
   notifications    messages for the user (reminders fired, tasks completed...)
+
+The user's last decision wins (CRIT-7): every change of the user (update, set_enabled) raises the task's revision. A
+run carries the task as it read it; when it ends (mark_run, reschedule with revision=, schedule_next_check) it writes
+its own fields (last run, status, chat, state) always, and the schedule's (next run, enabled) only when the revision
+is still the one it read: a schedule paused or changed during the run stays as the user left it.
 """
 
 from __future__ import annotations
@@ -21,6 +26,10 @@ TASK_KINDS = ("reminder", "agent_task", "recipe", "loop",   # recipe: prompt = t
 # loop: a prompt repeated in its chat until a condition holds (engine/assistant/scheduler/loops.py)
 MAX_ALLOWED_TOOLS = 12
 COALESCE_HOURS = 12          # a notice like an unread one of the last hours updates it instead of adding another
+# A run's write of the schedule's fields: only when the user changed nothing since the run read the task (CRIT-7).
+# Parameters: revision, revision, next_run_at, revision, revision, enabled (revision None = unconditional)
+SCHEDULE_IF_SAME = ("next_run_at = CASE WHEN ? IS NULL OR revision = ? THEN ? ELSE next_run_at END, "
+                    "enabled = CASE WHEN ? IS NULL OR revision = ? THEN ? ELSE enabled END")
 
 
 def to_utc_iso(moment: datetime | None) -> str | None:
@@ -36,6 +45,7 @@ def _task_to_dict(row) -> dict[str, Any]:
         "description": describe_schedule(row["schedule_type"], schedule),
         "next_run_at": row["next_run_at"], "last_run_at": row["last_run_at"], "last_status": row["last_status"],
         "enabled": bool(row["enabled"]), "conversation_id": row["conversation_id"], "created_at": row["created_at"],
+        "revision": int(row["revision"]) if "revision" in row.keys() else 0,
         "state": json.loads(row["state"]) if row["state"] else {},
         "allowed_tools": schedule.get("allowed_tools") or [],
         # Automations ("turn this chat into an automation"): linked skill, parameters, delivery of the result
@@ -136,7 +146,7 @@ class TaskStore:
         with self._db.transaction() as conn:
             conn.execute(
                 """UPDATE scheduled_tasks SET title = ?, prompt = ?, schedule_type = ?, schedule = ?, next_run_at = ?,
-                       state = NULL, automation = COALESCE(?, automation) WHERE id = ?""",
+                       state = NULL, automation = COALESCE(?, automation), revision = revision + 1 WHERE id = ?""",
                 (title.strip()[:120], prompt.strip(), schedule_type, json.dumps(schedule), to_utc_iso(following),
                  json.dumps(automation) if automation else None, task_id),
             )
@@ -171,22 +181,27 @@ class TaskStore:
         now = datetime.now().astimezone()
         # A "once" task never repeats, even if it ran before the scheduled time
         following = None if task["schedule_type"] == "once" else next_run_after(task["schedule_type"], task["schedule"], now)
+        revision = task.get("revision")
         with self._db.transaction() as conn:
             conn.execute(
-                """UPDATE scheduled_tasks SET last_run_at = ?, last_status = ?, next_run_at = ?, enabled = ?,
-                       conversation_id = COALESCE(?, conversation_id) WHERE id = ?""",
-                (to_utc_iso(now), status[:300], to_utc_iso(following),
-                 1 if following or task["schedule_type"] == MANUAL_SCHEDULE else 0, conversation_id, task["id"]),
+                f"""UPDATE scheduled_tasks SET last_run_at = ?, last_status = ?,
+                        conversation_id = COALESCE(?, conversation_id), {SCHEDULE_IF_SAME} WHERE id = ?""",
+                (to_utc_iso(now), status[:300], conversation_id, revision, revision, to_utc_iso(following), revision,
+                 revision, 1 if following or task["schedule_type"] == MANUAL_SCHEDULE else 0, task["id"]),
             )
 
-    def reschedule(self, task_id: str, moment: datetime | None, status: str, state: dict | None = None) -> None:
-        """A run that decides its own next time (loops): None = no more runs (the task is disabled)."""
+    def reschedule(self, task_id: str, moment: datetime | None, status: str, state: dict | None = None,
+                   revision: int | None = None, user: bool = False) -> None:
+        """A run that decides its own next time (loops): None = no more runs (the task is disabled). revision: the
+        one the run read (its next time is not written over a newer change of the user); None = unconditional.
+        user: the user's own decision (stop, pause, resume): it raises the revision."""
+        bump = ", revision = revision + 1" if user else ""
         with self._db.transaction() as conn:
             conn.execute(
-                """UPDATE scheduled_tasks SET last_run_at = ?, last_status = ?, next_run_at = ?, enabled = ?,
-                       state = COALESCE(?, state) WHERE id = ?""",
-                (utc_now_iso(), status[:300], to_utc_iso(moment), 1 if moment else 0,
-                 json.dumps(state) if state is not None else None, task_id),
+                f"""UPDATE scheduled_tasks SET last_run_at = ?, last_status = ?, state = COALESCE(?, state),
+                        {SCHEDULE_IF_SAME}{bump} WHERE id = ?""",
+                (utc_now_iso(), status[:300], json.dumps(state) if state is not None else None, revision, revision,
+                 to_utc_iso(moment), revision, revision, 1 if moment else 0, task_id),
             )
 
     def set_state(self, task_id: str, state: dict) -> None:
@@ -197,8 +212,10 @@ class TaskStore:
     def schedule_next_check(self, task: dict) -> None:
         """An event task that found nothing: only the time of the next check moves forward."""
         following = next_run_after(task["schedule_type"], task["schedule"], datetime.now().astimezone())
+        revision = task.get("revision")
         with self._db.transaction() as conn:
-            conn.execute("UPDATE scheduled_tasks SET next_run_at = ? WHERE id = ?", (to_utc_iso(following), task["id"]))
+            conn.execute("UPDATE scheduled_tasks SET next_run_at = ? WHERE id = ? AND (? IS NULL OR revision = ?)",
+                         (to_utc_iso(following), task["id"], revision, revision))
 
     def set_enabled(self, task_id: str, enabled: bool) -> dict[str, Any] | None:
         task = self.get(task_id)
@@ -206,7 +223,7 @@ class TaskStore:
             return None
         following = next_run_after(task["schedule_type"], task["schedule"], datetime.now().astimezone()) if enabled else None
         with self._db.transaction() as conn:
-            conn.execute("UPDATE scheduled_tasks SET enabled = ?, next_run_at = ? WHERE id = ?",
+            conn.execute("UPDATE scheduled_tasks SET enabled = ?, next_run_at = ?, revision = revision + 1 WHERE id = ?",
                          (1 if enabled and (following or task["schedule_type"] == MANUAL_SCHEDULE) else 0,
                           to_utc_iso(following), task_id))
         return self.get(task_id)

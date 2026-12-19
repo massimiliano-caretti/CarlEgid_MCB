@@ -100,6 +100,14 @@ def memory_dates(connection: sqlite3.Connection) -> None:
                              "memory_versions": [("as_of", "TEXT"), ("valid_until", "TEXT")]})
 
 
+def schedule_revision(connection: sqlite3.Connection) -> None:
+    """Version 42 (CRIT-7): scheduled_tasks.revision, raised by every change of the user (edit, pause, resume): a run
+    that ends writes the schedule's next run and enabled flag only when the revision is still the one it started with
+    (engine/assistant/scheduler/task_store.py). 0 for the tasks of before. A previous version ignores the column (its
+    own runs and changes do not raise it, as before)."""
+    add_columns(connection, {"scheduled_tasks": [("revision", "INTEGER NOT NULL DEFAULT 0")]})
+
+
 MORE_STEPS = (
     Step(35, "projects.never_leaves: the \"never leaves this computer\" switch (PC-2.1)", project_never_leaves),
     Step(36, "account_quotas: the administrator's daily limits of an account or a group (PC-4.4)", account_quotas),
@@ -112,7 +120,9 @@ MORE_STEPS = (
     Step(40, "memories.origin + memory_versions.origin: where each memory came from (SR26-31)", memory_origin),
     Step(41, "memories / memory_versions .as_of + .valid_until: when a fact was stated and until when it holds (EV-4)",
          memory_dates),
+    Step(42, "scheduled_tasks.revision: the user's last change of a schedule wins over a run ending (CRIT-7)",
+         schedule_revision),
 )
 
 __all__ = ["MORE_STEPS", "account_quotas", "agent_projects", "artifact_bridges", "memory_dates", "memory_origin",
-           "project_never_leaves", "session_verified_at"]
+           "project_never_leaves", "schedule_revision", "session_verified_at"]

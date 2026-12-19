@@ -1,8 +1,8 @@
 {
  "note": "Schema of each store at its last numbered migration step (AR-16, engine/storage/migrations.py), as tests/unit/storage/test_store_migrations.py measures it on a fresh store. Re-record only together with a NEW step (--record).",
  "main": {
-  "version": 41,
-  "sha256": "7c28c735d08e8f1a08f3d0ff280a40070532fc77e8eb5be8171d030e30f64bea",
+  "version": 42,
+  "sha256": "9cbc6122b027e89cbdcecbb9b932f43bb190f3908a12a0fb82de22660591ac1e",
   "schema": [
    "index idx_agent_project_decisions: CREATE INDEX idx_agent_project_decisions ON agent_project_decisions (project_id, seq)",
    "index idx_agent_projects_user: CREATE INDEX idx_agent_projects_user ON agent_projects (user_id, updated_at)",
@@ -121,7 +121,7 @@
    "table project_memories: author_id:TEXT:0:None:0, content:TEXT:1:None:0, created_at:TEXT:1:None:0, description:TEXT:1:None:0, id:TEXT:0:None:1, kind:TEXT:1:'fact':0, name:TEXT:1:None:0, project_id:TEXT:1:None:0, updated_at:TEXT:1:None:0 | pk:1:id, u:1:project_id+name",
    "table projects: created_at:TEXT:1:None:0, folder:TEXT:0:None:0, hooks:TEXT:0:None:0, id:TEXT:0:None:1, instructions:TEXT:1:'':0, knowledge_source_id:TEXT:0:None:0, name:TEXT:1:None:0, never_leaves:INTEGER:1:0:0, shared_assistant:INTEGER:1:0:0, tool_preset:TEXT:0:None:0, toolbox:TEXT:0:None:0, updated_at:TEXT:1:None:0, user_id:TEXT:0:None:0, verification_level:TEXT:0:None:0 | pk:1:id",
    "table push_subscriptions: auth:TEXT:1:None:0, created_at:TEXT:1:None:0, endpoint:TEXT:0:None:1, p256dh:TEXT:1:None:0, restricted:INTEGER:1:0:0, user_id:TEXT:0:None:0 | pk:1:endpoint",
-   "table scheduled_tasks: automation:TEXT:0:None:0, conversation_id:TEXT:0:None:0, created_at:TEXT:1:None:0, enabled:INTEGER:1:1:0, id:TEXT:0:None:1, kind:TEXT:1:None:0, last_run_at:TEXT:0:None:0, last_status:TEXT:0:None:0, next_run_at:TEXT:0:None:0, prompt:TEXT:1:'':0, schedule:TEXT:1:None:0, schedule_type:TEXT:1:None:0, skill_id:TEXT:0:None:0, state:TEXT:0:None:0, title:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
+   "table scheduled_tasks: automation:TEXT:0:None:0, conversation_id:TEXT:0:None:0, created_at:TEXT:1:None:0, enabled:INTEGER:1:1:0, id:TEXT:0:None:1, kind:TEXT:1:None:0, last_run_at:TEXT:0:None:0, last_status:TEXT:0:None:0, next_run_at:TEXT:0:None:0, prompt:TEXT:1:'':0, revision:INTEGER:1:0:0, schedule:TEXT:1:None:0, schedule_type:TEXT:1:None:0, skill_id:TEXT:0:None:0, state:TEXT:0:None:0, title:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
    "table scim_links: email:TEXT:0:None:0, external_id:TEXT:0:None:0, id:TEXT:1:None:2, kind:TEXT:1:None:1, updated_at:TEXT:1:None:0 | pk:1:kind+id",
    "table sensitive_chats: categories:TEXT:1:None:0, conversation_id:TEXT:0:None:1, sources:TEXT:1:'[]':0, updated_at:TEXT:1:None:0 | pk:1:conversation_id",
    "table sessions: address:TEXT:0:None:0, created_at:TEXT:1:None:0, last_seen:TEXT:1:None:0, token_hash:TEXT:0:None:1, user_agent:TEXT:0:None:0, user_id:TEXT:1:None:0, verified_at:TEXT:0:None:0 | pk:1:token_hash",
