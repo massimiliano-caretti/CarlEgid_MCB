@@ -5,9 +5,13 @@ Live 2026-12-19: the dialog of create_3d_scene expired unanswered, and the model
 curl through run_shell instead (network on, no dialog). A program fetched by hand changes what runs on this computer
 exactly as a package install does, so the same rule applies (permission_manager.installs_of reads impact.packages):
 
-  program files     curl / wget / aria2c of a URL whose file is a program or a program archive (PROGRAM_SUFFIXES:
-                    .AppImage .deb .rpm .snap .flatpak .tar.xz .tar.gz .tgz .tar.bz2 .tar.zst .whl .exe .msi .dmg
-                    .pkg .run), or a release asset without a suffix (/releases/download/<tag>/<binary>)
+  program files     curl / wget / aria2c of a URL whose file is a program (PROGRAM_SUFFIXES: .AppImage .deb .rpm
+                    .snap .flatpak .whl .exe .msi .dmg .pkg .run), or a release asset without a suffix
+                    (/releases/download/<tag>/<binary>)
+  program archives  a .tar.xz / .tar.gz / .tgz / .tar.bz2 / .tar.zst only when its URL says it is a program (owner
+                    2026-12-19: "chiedi solo se è un programma"): a release download, or a word of the URL among
+                    PROGRAM_WORDS (linux, x86_64, amd64, arm64, x64, win64, macos, bin, setup, installer...); a
+                    dataset tarball (corpus.tar.gz, cifar-10-python.tar.gz) downloads as before
   run as it comes   a download piped or substituted into an interpreter (curl | sh, wget -O- | sudo bash,
                     bash <(curl ...), sh -c "$(curl ...)", eval "$(curl ...)", curl ... | python3 -): the parser's
                     "program known only when it runs" whose text downloads, or the substitution forms below
@@ -27,8 +31,14 @@ from urllib.parse import unquote, urlparse
 from engine.security.permissions.impact.model import URL_PATTERN, Impact
 
 DOWNLOADERS = {"curl", "wget", "aria2c"}
-PROGRAM_SUFFIXES = (".appimage", ".deb", ".rpm", ".snap", ".flatpak", ".flatpakref", ".tar.xz", ".txz", ".tar.gz",
-                    ".tgz", ".tar.bz2", ".tbz2", ".tar.zst", ".whl", ".exe", ".msi", ".dmg", ".pkg", ".run")
+PROGRAM_SUFFIXES = (".appimage", ".deb", ".rpm", ".snap", ".flatpak", ".flatpakref", ".whl", ".exe", ".msi", ".dmg",
+                    ".pkg", ".run")
+ARCHIVE_SUFFIXES = (".tar.xz", ".txz", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.zst")
+# Words of an archive's URL that say it is a program build (whole words: "binary" or "linux_data" do not count)
+PROGRAM_WORDS = frozenset({"linux", "x86", "x86_64", "x64", "amd64", "aarch64", "arm64", "armhf", "i386", "i686",
+                           "win32", "win64", "windows", "macos", "darwin", "osx", "musl", "gnu", "bin", "setup",
+                           "installer", "install", "portable", "release", "releases", "static"})
+WORD = re.compile(r"[a-z0-9_]+")
 RELEASE_ASSET = re.compile(r"/releases/download/[^/]+/[^/.]+$")      # a bare binary of a GitHub / GitLab release
 # A download whose text is the program a shell or an interpreter runs ($(...) / backquotes inside -c or eval)
 SUBSTITUTED = re.compile(r"(?:\b(?:ba|z|da|k|fi|a)?sh\s+(?:-\w+\s+)*-c|\beval)\s+[\"']?(?:\$\(|`)\s*"
@@ -46,6 +56,9 @@ def program_file(url: str) -> str:
         return ""
     lowered = name.lower()
     if lowered.endswith(PROGRAM_SUFFIXES) or RELEASE_ASSET.search(path):
+        return name
+    if lowered.endswith(ARCHIVE_SUFFIXES) and ("/releases/download/" in path
+                                                or PROGRAM_WORDS.intersection(WORD.findall(path.lower()))):
         return name
     return ""
 

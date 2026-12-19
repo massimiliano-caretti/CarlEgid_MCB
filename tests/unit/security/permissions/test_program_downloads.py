@@ -37,9 +37,11 @@ def packages(command: str) -> list[str]:
     ("wget -q https://example.org/app.snap", "wget:app.snap"),
     ("curl -O https://example.org/app.flatpak", "curl:app.flatpak"),
     ("wget https://go.dev/dl/go1.23.linux-amd64.tar.gz", "wget:go1.23.linux-amd64.tar.gz"),
-    ("curl -LO https://example.org/node.tgz", "curl:node.tgz"),
-    ("curl -LO https://example.org/tool.tar.bz2", "curl:tool.tar.bz2"),
-    ("curl -LO https://example.org/tool.tar.zst", "curl:tool.tar.zst"),
+    ("curl -LO https://example.org/node-v22-linux-x64.tgz", "curl:node-v22-linux-x64.tgz"),
+    ("curl -LO https://github.com/o/r/releases/download/v2/tool.tar.gz", "curl:tool.tar.gz"),
+    ("wget https://example.org/dist/app-setup.tar.zst", "wget:app-setup.tar.zst"),
+    ("curl -LO https://example.org/tool-linux-amd64.tar.bz2", "curl:tool-linux-amd64.tar.bz2"),
+    ("curl -LO https://example.org/bin/tool.tar.zst", "curl:tool.tar.zst"),
     ("curl -LO https://files.example.org/requests-2.0-py3-none-any.whl", "curl:requests-2.0-py3-none-any.whl"),
     ("wget https://example.org/setup.exe", "wget:setup.exe"),
     ("wget https://example.org/setup.msi", "wget:setup.msi"),
@@ -69,14 +71,18 @@ def test_program_downloads_are_installs(command, item):
     "git clone https://github.com/o/r.git",                        # git keeps its own category (git_remote)
     "cat install.sh | sh",                                         # nothing downloaded
     'eval "$(conda shell.bash hook)"',
-    "echo https://example.org/tool.tar.xz",                        # named, not downloaded
+    "echo https://example.org/tool-linux-x64.tar.xz",              # named, not downloaded
+    "curl -LO https://example.org/data/corpus.tar.gz",             # a dataset tarball (owner 2026-12-19)
+    "wget https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz",
+    "curl -O https://example.org/files/binary-data.tgz",           # "binary" is not the word "bin"
 ])
 def test_data_downloads_and_other_lines_are_not_installs(command):
     assert packages(command) == []
 
 
 def test_program_file_reads_the_url_path_only():
-    assert program_file("https://example.org/a.tar.xz?token=1#x") == "a.tar.xz"
+    assert program_file("https://example.org/a-linux.tar.xz?token=1#x") == "a-linux.tar.xz"
+    assert program_file("https://example.org/a.tar.xz?token=1#x") == ""          # an archive without a program word
     assert program_file("https://example.org/get?file=a.tar.xz") == ""
     assert program_file("https://example.org/") == ""
 
