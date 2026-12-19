@@ -24,7 +24,7 @@ imports.
 | maintenance | 0 | 55 | core 79, llm 20, storage 18, app 8, coding 6, domains 6, sandbox 6, memory 4, security 4, api 3, formats 3, tools 3, integrations 2, knowledge 2, agents 1, assistant 1 | 5 |
 | memory | 0 | 99 | core 89, llm 31, storage 16, agents 12, security 9, coding 8, assistant 5, tools 2, integrations 1 | 10 |
 | security | 0 | 87 | core 81, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, memory 2, assistant 1 | 13 |
-| tools | 0 | 282 | core 370, formats 276, coding 193, assistant 75, security 64, integrations 62, agents 56, sandbox 41, storage 37, domains 19, memory 15, knowledge 13, llm 13 | 12 |
+| tools | 0 | 284 | core 370, formats 276, coding 193, assistant 75, security 64, integrations 62, agents 56, sandbox 41, storage 37, domains 19, memory 15, knowledge 13, llm 13 | 12 |
 | llm | 1 | 224 | core 132 | 12 |
 | sandbox | 1 | 72 | core 29, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 52 | core 38 | 14 |

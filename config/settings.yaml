@@ -2589,6 +2589,11 @@ llm_wiki:                              # LLM Wiki (engine/assistant/llm_wiki, do
   history_keep: 20                     # earlier revisions kept per page
   search_results: 8                    # pages a search returns at most
 
+desktop_agent:                         # the real-time desktop agent (DESK; engine/tools/desktop/session.py, gate.py; in development)
+  enabled: false                       # the chat's Desktop chip and a desktop session per chat, the local owner only (off: nothing imported, started or captured)
+  session_minutes: 30                  # a desktop session ends by itself after this long
+  claim_wait_s: 0                      # a second request for the same desktop waits this long, then is refused (0 = at once)
+
 legaldocs:                             # legal document checks: word_revisions (.docx tracked changes, comments, redline), pdf_redaction_check
   describe_attachments: false          # an uploaded .docx / PDF gets a one-line review note (tracked changes, text under black boxes, metadata...)
   max_pdf_pages: 500                   # pages of a PDF checked / cleaned at most

@@ -46,3 +46,14 @@ class DesktopAppSettings:
     # AT-SPI action or text (background_input.py); a click or a typing that would need the pointer or the focus is
     # refused. The existing approvals apply. Needs desktop_app_capture. False = the refs are for reading only
     desktop_background_input: bool = False
+
+
+@dataclass
+class DesktopAgentSettings:
+    """The real-time desktop agent (DESK; engine/tools/desktop/session.py, gate.py), the section `desktop_agent`.
+    Kept in this module so its switch adds no module to the start-up: off, nothing of the agent is imported, started,
+    listening or captured, and the chat's top bar shows no Desktop chip."""
+
+    enabled: bool = False                    # the desktop agent: the chat's Desktop chip, a desktop session per chat (only the local owner); false = none of it exists
+    session_minutes: int = 30                # a desktop session ends by itself after this long (the owner may choose less)
+    claim_wait_s: float = 0.0                # a second request for the same desktop waits this long for the first to end, then is refused (0 = refused at once)

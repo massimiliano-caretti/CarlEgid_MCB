@@ -89,6 +89,7 @@ from engine.core.settings.assets3d import Assets3DSettings
 from engine.core.settings.lab import LabSettings, ReasoningSettings
 from engine.core.settings.games import GamesSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
+from engine.core.settings.agent_tool_runs import DesktopAgentSettings
 from engine.core.settings.science_engineering import (
     AeronauticsSettings,
     AgricultureSettings,
@@ -542,6 +543,7 @@ class Settings:
     sysadmin: SysadminSettings = field(default_factory=SysadminSettings)
     mlresearch: MlResearchSettings = field(default_factory=MlResearchSettings)
     llm_wiki: LlmWikiSettings = field(default_factory=LlmWikiSettings)
+    desktop_agent: DesktopAgentSettings = field(default_factory=DesktopAgentSettings)
     updates: UpdatesSettings = field(default_factory=UpdatesSettings)
     media: MediaSettings = field(default_factory=MediaSettings)
 

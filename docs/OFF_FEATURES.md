@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**303 settings are off by default**: 8 measured, adopted, 43 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 10 off by the owner's decision, 124 opt-in by design, 30 waiting for its A/B, 71 waiting for its GPU run, 14 waiting for its live check.
+**304 settings are off by default**: 8 measured, adopted, 43 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 10 off by the owner's decision, 124 opt-in by design, 30 waiting for its A/B, 71 waiting for its GPU run, 15 waiting for its live check.
 
 ## server
 
@@ -487,6 +487,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `llm_wiki.enabled` | `false` | the whole feature (off: no tool, no folder, the MCP server's list unchanged) | opt-in by design | cpu-opt-in-checks (2026-12-19): opt-in by design; live check passed (5 check(s): test_store::*, test_check::*, test_rebuild::*, test_mcp_round_trip::*, test_wiki_tools::*) |  |
 | `llm_wiki.user_wikis` | `false` | accounts other than the owner get a wiki of their own | opt-in by design | cpu-opt-in-checks (2026-12-19): opt-in by design; live check passed (1 check(s): test_wiki_tools::*) |  |
 | `llm_wiki.record_corrections` | `false` | wiki_check counts its contradictions in the one corrections registry (kinds only) | opt-in by design | cpu-opt-in-checks (2026-12-19): opt-in by design; live check passed (1 check(s): test_wiki_tools::*) |  |
+
+## desktop_agent
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `desktop_agent.enabled` | `false` | the chat's Desktop chip and a desktop session per chat, the local owner only (off: nothing imported, started or captured) | waiting for its live check | tests/unit/tools/desktop/test_desktop_session.py, test_desktop_gate.py, test_desktop_timing.py, tests/tooling/test_desktop_bench.py (offline); the Xvfb baseline in eval/results/desk-00 | DESK-BENCH shows zero sensitive action unconfirmed, zero input outside the bound window and the agreed gain, then the owner switches each path on (DESK-ON) |
 
 ## updates
 

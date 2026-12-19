@@ -43,6 +43,7 @@ from engine.core.settings.assets3d import Assets3DSettings
 from engine.core.settings.lab import LabSettings, ReasoningSettings
 from engine.core.settings.games import GamesSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
+from engine.core.settings.agent_tool_runs import DesktopAgentSettings
 from engine.core.settings.formats import (
     CadSettings,
     DiagramsSettings,
@@ -404,6 +405,7 @@ def _construct_settings(raw: dict) -> Settings:
         sysadmin=SysadminSettings(**_section(raw, "sysadmin")),
         mlresearch=MlResearchSettings(**_section(raw, "mlresearch")),
         llm_wiki=LlmWikiSettings(**_section(raw, "llm_wiki")),
+        desktop_agent=DesktopAgentSettings(**_section(raw, "desktop_agent")),
         updates=UpdatesSettings(**_section(raw, "updates")),
         media=MediaSettings(**_section(raw, "media")),
     )
