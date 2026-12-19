@@ -17,5 +17,6 @@ simple turn, the prompts are byte for byte as before. The system never edits its
   assistant.py       RSN-10: the client of a small CPU model's schema-checked hint or abstain (an experiment arm)
   experience/        RSN-8: subtask experiences (store, retrieval); RSN-9: their idle distillation and promotion
   learning_data.py   RSN-DATA: the versioned learning rows from lab and pilot runs, with the held-out guard
+  ranker/            RSN-M3: the learned chooser of the slot (offline training, its contract and saved weights)
   turn.py            the loop's one entry point after the Intent Contract is built
 """
