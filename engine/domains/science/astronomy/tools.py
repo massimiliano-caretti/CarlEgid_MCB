@@ -142,6 +142,8 @@ class AstroSatellitePassesTool(DomainTool):
     name = "astro_satellite_passes"
     group = "science"
     read_only = True                    # reads public orbital elements; files only with export_ics (outputs folder)
+    # tle may also name a .tle / .3le / .txt file of the user (no schema change): read, so the path rules judge it
+    path_scope = PATH_SCOPE_READ
     description = (
         "Passes of the ISS or another satellite over the place, computed by CarlEgid's code with SGP4 (sandboxed) "
         "from its orbital elements: the TLE is fetched from CelesTrak (a declared public online source, network) "
@@ -171,14 +173,26 @@ class AstroSatellitePassesTool(DomainTool):
     }
     annotations = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True)
 
+    def target_paths(self, arguments: dict, context: ToolContext) -> list[Path]:
+        from engine.domains.science.astronomy import tle_file_reference
+
+        tle = str(arguments.get("tle") or "")
+        return [resolve_target(tle.strip(), self.path_base(context))] if tle_file_reference(tle) else []
+
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
-        from engine.domains.science.astronomy import AstronomyError, fetch_tle, norad_number
+        from engine.domains.science.astronomy import (AstronomyError, fetch_tle, norad_number, tle_file_reference,
+                                                      tle_from_file)
 
         problem = _require(context, ["astropy", "numpy", "sgp4"])
         if problem:
             return ToolResult.failure(problem)
         tle = str(arguments.get("tle") or "").strip()
         source = "the elements given"
+        if tle_file_reference(tle):
+            try:
+                tle, source = tle_from_file(self.target_paths(arguments, context)[0], arguments.get("satellite"))
+            except (AstronomyError, OSError) as exc:
+                return ToolResult.failure(str(exc))
         if not tle:
             try:
                 norad = norad_number(arguments.get("satellite"))

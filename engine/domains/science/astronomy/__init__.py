@@ -207,6 +207,52 @@ def norad_number(satellite: str | int | None) -> int:
                          "or its TLE")
 
 
+TLE_FILE_SUFFIXES = (".tle", ".3le", ".txt")
+MAX_TLE_FILE_BYTES = 4 * 1024 * 1024
+
+
+def tle_file_reference(text: str) -> bool:
+    """True when the tle argument names a file (one line ending in .tle / .3le / .txt) instead of holding elements."""
+    text = str(text or "").strip()
+    return bool(text) and "\n" not in text and not text.startswith(("1 ", "2 ")) and \
+        text.lower().endswith(TLE_FILE_SUFFIXES)
+
+
+def tle_from_file(path: Path, satellite: str | int | None = None) -> tuple[str, str]:
+    """
+    (the element set, where it came from) of a TLE / 3LE file (a CelesTrak group file holds hundreds): the one of
+    the satellite asked (NORAD number, or a name contained in the set's name line), else the first one.
+    """
+    path = Path(path)
+    if not path.is_file():
+        raise AstronomyError(f"TLE file not found: {path}")
+    if path.stat().st_size > MAX_TLE_FILE_BYTES:
+        raise AstronomyError(f"{path.name} is larger than {MAX_TLE_FILE_BYTES // 1024 // 1024} MB: not a TLE file")
+    lines = [line.rstrip() for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
+    sets = []
+    for k in range(len(lines) - 1):
+        if lines[k].startswith("1 ") and lines[k + 1].startswith("2 "):
+            name = lines[k - 1].strip() if k > 0 and not lines[k - 1].startswith(("1 ", "2 ")) else ""
+            sets.append((name.lstrip("0 ").strip(), lines[k][2:7].strip(), [*([name] if name else []), lines[k],
+                                                                             lines[k + 1]]))
+    if not sets:
+        raise AstronomyError(f"{path.name}: no two-line element set (lines starting with '1 ' and '2 ')")
+    wanted = str(satellite or "").strip().lower()
+    chosen = sets[0]
+    if wanted:
+        if re.fullmatch(r"\d{1,9}", wanted):
+            match = [s for s in sets if s[1].lstrip("0") == wanted.lstrip("0")]
+        else:
+            match = [s for s in sets if wanted in s[0].lower()]
+            if not match and wanted in SATELLITES:
+                match = [s for s in sets if s[1].lstrip("0") == str(SATELLITES[wanted])]
+        if not match:
+            raise AstronomyError(f"{path.name}: no element set of {satellite!r} among its {len(sets)} sets")
+        chosen = match[0]
+    label = chosen[0] or f"NORAD {chosen[1]}"
+    return "\n".join(chosen[2]) + "\n", f"the file {path.name} ({label}; {len(sets)} sets in the file)"
+
+
 async def fetch_tle(settings: Any, norad: int) -> str:
     options = astronomy_settings(settings)
     text = await fetch_text(str(options.tle_url or TLE_URL).format(norad=int(norad)))
