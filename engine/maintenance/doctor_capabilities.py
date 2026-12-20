@@ -160,11 +160,11 @@ def desktop_helper_check(services: SettingsView) -> dict | None:
     found = status()
     hint = "python scripts/install/build_deskd.py"
     if not found["built"]:
-        return check("desktop_helper", "system", INFO, msg("Desktop"), msg("Not built yet"), hint)
+        return check("desktop_helper", "system", INFO, msg("Desktop agent"), msg("Not built yet"), hint)
     if not found["protocol_ok"] or not found["current"]:
-        return check("desktop_helper", "system", WARN, msg("Desktop"),
+        return check("desktop_helper", "system", WARN, msg("Desktop agent"),
                      msg("Built for another version of CarlEgid: rebuild it") + f" ({found['version'] or '?'})", hint)
-    return check("desktop_helper", "system", OK, msg("Desktop"), msg("Ready") + f": {found['version']}", found["path"])
+    return check("desktop_helper", "system", OK, msg("Desktop agent"), msg("Ready") + f": {found['version']}", found["path"])
 
 
 def settings_check(services: SettingsView) -> dict:
