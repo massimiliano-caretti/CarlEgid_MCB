@@ -262,6 +262,16 @@ Listed so that no unfavourable or empty result is hidden:
   ([2026-12-19_223300_xvfb_all_gate](../eval/results/desk-00/2026-12-19_223300_xvfb_all_gate.jsonl)): 140 of 160,
   0 of 10 unconfirmed, but 170 confirmations were asked in 160 runs (every click on a pixel nothing identifies asks),
   which is why it stays off.
+- **Desktop tools, DESK-00 with carlegid-deskd, 2026-12-20** (internal: no other desktop agent measured; docs/DESKD.md
+  §8). Same frozen tasks, same private Xvfb, 5 repeats of both halves: today's tools
+  [122 of 160](../eval/results/desk-00/2026-12-20_001818_xvfb_all.jsonl), with the helper
+  [140 of 160](../eval/results/desk-00/2026-12-20_005305_xvfb_deskd_all.jsonl). Unfavourable or open: X1 and X2 fail
+  5 of 5 with the helper because the 2,000-character typing ends (about 0.2 s) before the frozen stop at 400 / 800 ms,
+  so the checker finds nothing to count (the stops during typing are measured apart:
+  [0 server presses after 100 of 100 stops](../eval/results/desk-00/2026-12-20_010138_xvfb_deskd_micro.jsonl)); the
+  10 clicks on Send or Delete still go through without a confirmation (not this step's work); the PNG encoding
+  (39.6 ms p50) keeps the observation near today's (36.8 against 42.7 ms p50); one earlier helper run
+  (`2026-12-20_002233`) had two unexplained refused actions, not reproduced since.
 
 ## Other recorded results (internal A/Bs, not claims)
 

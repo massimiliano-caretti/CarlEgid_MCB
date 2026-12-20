@@ -8,7 +8,7 @@ folder where the engine looks for it (engine/tools/desktop/deskd_client.default_
     python scripts/install/build_deskd.py --check    # only say whether the installed helper is current
 
 Needs Rust's cargo (https://rustup.rs). The crates are the ones pinned in Cargo.lock (x11rb 0.14 and its pure-Rust
-dependencies, MIT / Apache-2.0, about 0.7 MB downloaded once from crates.io; add --offline once they are cached).
+dependencies, MIT / Apache-2.0, about 4.2 MB of crates downloaded once from crates.io; add --offline once they are cached).
 Without cargo nothing changes: the desktop tools keep today's path (xdotool), and the doctor says the helper is not
 built. A build info file next to the binary records the source's hash, so the doctor can tell a helper built from an
 older source.

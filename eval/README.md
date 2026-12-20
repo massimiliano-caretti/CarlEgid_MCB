@@ -243,3 +243,17 @@ python scripts/bench/desktop_bench.py --mode xvfb --split all --allow-final --re
 python scripts/bench/desktop_bench.py --mode xvfb --split all --allow-final --repeats 5 --gate --no-a11y
 python scripts/bench/desktop_bench.py --reproduce eval/results/desk-00/<run>.jsonl
 ```
+
+The deskd arm (`--arm deskd`, `scripts/bench/desktop_bench_deskd.py`) runs the same frozen tasks with the desktop
+agent on and carlegid-deskd (docs/DESKD.md) carrying the input through today's tools (backends.py's hook), a drag
+through the helper, and the helper's capture encoded with take_screenshot's PNG encoder. What the frozen tasks cannot
+take is measured by `scripts/bench/desktop_deskd_bench.py` (micro latencies, 100 stops each during a typing, a drag
+and a held chord with inputs after the ack counted by the app AND by the X server, takeovers by a second master
+device and by foreign XTest, the fault injections) and `scripts/bench/desktop_deskd_checks.py` (the study's checks
+done first). All in the private Xvfb; `*_xvfb_deskd_*.jsonl` in `results/desk-00/`.
+
+```bash
+python scripts/bench/desktop_bench.py --mode xvfb --arm deskd --split all --allow-final --repeats 5
+python scripts/bench/desktop_deskd_bench.py --stops 100
+python scripts/bench/desktop_deskd_checks.py
+```
