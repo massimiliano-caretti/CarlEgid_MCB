@@ -7,6 +7,23 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0764 - 2026-12-20
+
+- Desktop mode, first part (switch desktop_agent.enabled, OFF; in development): a "Desktop" chip in the chat's top
+  bar turns it on or off for that chat; one desktop session per desktop at a time, with a journal of its steps; a
+  single permission check for every desktop action; the trusted confirmation card (only the local owner can approve
+  it, once, within 60 s); a priority stop (chat Stop, Escape twice, a watchdog) that releases every key and button;
+  what may be seen (password fields masked, apps excluded) and screen text that can never steer the model.
+- Today's desktop tools (mouse_click, keyboard_type, keyboard_key), measured on 32 fixed tasks x 5 in a private
+  virtual screen before and after: 119 -> 140 of 160 runs succeed. A stop no longer leaves a key held (6 of 10 runs
+  before, 0 now; inputs after a stop 264 -> 0; inputs released in about 2 ms). Newlines are typed (as the Enter key:
+  in a field that sends on Enter they now send) and upper-case accented letters (À È Ì) come out upper-case.
+  Optional (desktop_agent.gate_existing_tools, OFF): these tools pass the desktop permission check and ask a
+  confirmation before Send / Delete and clicks on what cannot be identified (today too many prompts to be the default).
+  - Action: none. The desktop measures are in eval/results/desk-00/ and docs/COMPARISONS.md.
+- Backups and Settings > Space: the desktop sessions' claim and journals are classified (never backed up, never freed
+  by a cleanup).
+
 ## G:001.0763 - 2026-12-19
 
 - Games (switch games.godot_bridge, OFF): CarlEgid can play-test a real Godot 4 game through its own small add-on,
