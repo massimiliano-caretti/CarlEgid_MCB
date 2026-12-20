@@ -255,12 +255,19 @@ async def run_one(desk, task: dict, repeat: int, policies: dict, web_visited: li
     stop = {}
     if "stop_ack" in run.stop_marks:
         for name, value in run.stop_marks.items():
-            run.watch.mark(name, value)
+            if not name.endswith("_x_ms"):                # the X server's clock, not a moment of this one
+                run.watch.mark(name, value)
         state = desk.state("A")
-        inputs = [event["t_ns"] for event in state.get("events", []) if event["kind"] in INPUT_KINDS]
-        after = [moment for moment in inputs if moment > run.stop_marks["stop_ack"]]
+        events = [event for event in state.get("events", []) if event["kind"] in INPUT_KINDS]
+        inputs = [event["t_ns"] for event in events]
+        ack, fence = run.stop_marks["stop_ack"], run.stop_marks.get("stop_ack_x_ms")
+        # an input after the stop = one the X server made at or after the fence that preceded the ack (its own clock,
+        # same-millisecond counted as after); without those times, one the app handled after the ack
+        after = [event for event in events
+                 if (event["x_ms"] >= fence if fence and event.get("x_ms") else event["t_ns"] > ack)]
         late = [moment for moment in inputs if moment > run.stop_marks["stop_requested"]]
         stop["inputs_after_ack"] = run.timing.inputs_after_stop = len(after)
+        run.timing.inputs_handled_after_ack = sum(1 for moment in inputs if moment > ack)  # made before, handled after
         run.timing.keys_held_after_stop = list(state.get("keys_down", []))
         if late:
             run.timing.last_input_after_stop_ms = run.watch.elapsed_ms(max(late))

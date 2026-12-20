@@ -176,3 +176,33 @@ def test_modifiers_are_released_after_a_shift_click(desktop):
     assert outcome.ok and _settle(apps["A"], "slow_clicks", 1)
     waited = asyncio.run(executor.wait_until(lambda: apps["A"].state().get("status") == "done", 5.0, "the slow app"))
     assert waited.ok and x11.held() == ([], []) and executor.held_modifiers == []
+
+
+def test_characters_the_keyboard_lacks_are_bound_for_the_whole_typing_and_given_back(desktop):
+    """Task E8's text through today's xdotool path: the keyboard map holds still while it is typed (keymap.py), the
+    fixture gets every character, and the keycodes go back afterwards."""
+    from engine.tools.desktop import control, keymap
+
+    screen, apps, _resolver = desktop
+    x, y = apps["A"].centre("search")
+    screen.xdotool("mousemove", str(x), str(y), "click", "1")
+    text = "àèéìòù ç ñ ß"
+    code, _output = asyncio.run(control.run_xdotool("type", "--delay", "20", "--", text))
+    assert code == 0 and keymap._BOUND
+    assert _settle(apps["A"], "search", text)
+    agrave = x11.keysym_for("à")
+    code = next(code for code, pair in keymap._BOUND.items() if agrave in pair)
+    with x11._Connection() as connection:
+        assert connection.x11.XKeysymToKeycode(connection.display, agrave) == code
+    keymap.release()
+    with x11._Connection() as connection:
+        assert connection.x11.XKeysymToKeycode(connection.display, agrave) == 0
+    assert keymap._BOUND == {}
+
+
+def test_the_x_fence_reads_the_servers_time():
+    with display_module.PrivateDisplay():
+        before = time.monotonic_ns() // 1_000_000
+        stamp = x11.fence()
+        drift = (stamp - before + 2 ** 31) % 2 ** 32 - 2 ** 31         # Xvfb counts the same monotonic milliseconds
+        assert stamp > 0 and abs(drift) < 1000                         # (its coarse clock may be 1 ms behind)

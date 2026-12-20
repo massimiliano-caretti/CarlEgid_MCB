@@ -12,6 +12,8 @@ the call and the previous one is restored afterwards.
                         identity of a pixel target; None where it cannot be told)
   origin(window)        where the window's own (0, 0) is on the screen (DESK-07 places accessibility boxes with it)
   pointer(), xinput2()  where the pointer is (DESK-04: Background never moves it); is XInput2 there (Direct)
+  fence()               the server's time once it has handled every request already sent (DESK-03's acknowledgement)
+  bind_keysyms()        characters the keyboard lacks bound to free keycodes for a whole typing (keymap.py)
   EscapeWatcher         XInput2 raw key events of the root window, ONLY the Escape key compared, every other key
                         dropped unread: two Escape presses within a second call the stop (DESK-03). Never a
                         keylogger: nothing is kept, counted or written but the time of the last Escape
@@ -338,6 +340,114 @@ def pointer() -> tuple[int, int]:
                                      ctypes.byref(child), ctypes.byref(root_x), ctypes.byref(root_y),
                                      ctypes.byref(win_x), ctypes.byref(win_y), ctypes.byref(mask))
         return root_x.value, root_y.value
+
+
+PROPERTY_CHANGE_MASK = 1 << 22
+PROPERTY_NOTIFY = 28
+
+
+class _PropertyEvent(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("atom", ctypes.c_ulong),
+                ("time", ctypes.c_ulong), ("state", ctypes.c_int), ("pad", ctypes.c_long * 24)]
+
+
+def fence() -> int:
+    """The X server's own time (ms) once it has handled every request it had already received, a killed input
+    program's included: a round trip, then a property change on a private unmapped window whose notify carries the
+    server's time (DESK-03: the stop is acknowledged only after this, and an input stamped later than it would be an
+    input after the stop). 0 when the time could not be read."""
+    with _Connection() as connection:
+        lib = connection.x11
+        lib.XCreateSimpleWindow.restype = ctypes.c_ulong
+        lib.XCreateSimpleWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
+                                            ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.c_ulong,
+                                            ctypes.c_ulong]
+        lib.XSelectInput.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_long]
+        lib.XChangeProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong,
+                                        ctypes.c_int, ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+        lib.XWindowEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_long, ctypes.c_void_p]
+        lib.XDestroyWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+        lib.XSync(connection.display, 0)
+        window = lib.XCreateSimpleWindow(connection.display, connection.root, 0, 0, 1, 1, 0, 0, 0)
+        if not window:
+            return 0
+        try:
+            lib.XSelectInput(connection.display, window, PROPERTY_CHANGE_MASK)
+            atom = lib.XInternAtom(connection.display, b"_CARLEGID_FENCE", 0)
+            lib.XChangeProperty(connection.display, window, atom, 19, 32, 0, b"", 0)   # XA_INTEGER, replace, empty
+            lib.XSync(connection.display, 0)
+            event = _PropertyEvent()
+            lib.XWindowEvent(connection.display, window, PROPERTY_CHANGE_MASK, ctypes.byref(event))
+            return int(event.time) if event.type == PROPERTY_NOTIFY else 0
+        finally:
+            lib.XDestroyWindow(connection.display, window)
+            lib.XSync(connection.display, 0)
+
+
+def keysym_for(char: str) -> int:
+    """The X keysym of one character: Latin-1 keysyms are the code point, every other character U+XXXX."""
+    point = ord(char)
+    return point if 0x20 <= point <= 0x7E or 0xA0 <= point <= 0xFF else 0x01000000 + point
+
+
+def _keymap_calls(lib) -> None:
+    lib.XDisplayKeycodes.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+    lib.XGetKeyboardMapping.restype = ctypes.POINTER(ctypes.c_ulong)
+    lib.XGetKeyboardMapping.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+    lib.XChangeKeyboardMapping.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_ulong),
+                                           ctypes.c_int]
+
+
+def _symbols(connection: _Connection) -> dict[int, tuple[int, ...]]:
+    """Every keycode's keysyms on the server's map now."""
+    lib = connection.x11
+    low, high, per = ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
+    lib.XDisplayKeycodes(connection.display, ctypes.byref(low), ctypes.byref(high))
+    count = high.value - low.value + 1
+    table = lib.XGetKeyboardMapping(connection.display, low.value, count, ctypes.byref(per))
+    if not table:
+        return {}
+    try:
+        return {low.value + index: tuple(table[index * per.value + level] for level in range(per.value))
+                for index in range(count)}
+    finally:
+        lib.XFree(table)
+
+
+def bind_keysyms(pairs: list[tuple[int, int]]) -> dict[int, tuple[int, int]]:
+    """Binds each (lower, upper) keysym pair the keyboard map lacks to a keycode that has no symbol at all; returns
+    {keycode: pair} of what it bound (a pair already on the map is left alone). A keycode in use is never touched."""
+    with _Connection() as connection:
+        lib = connection.x11
+        _keymap_calls(lib)
+        wanted = [pair for pair in pairs if not any(lib.XKeysymToKeycode(connection.display, sym) for sym in pair)]
+        if not wanted:
+            return {}
+        free = sorted((code for code, symbols in _symbols(connection).items() if not any(symbols)), reverse=True)
+        bound = {}
+        for pair, keycode in zip(wanted, free):        # from the top: the keys a keyboard is least likely to have
+            lib.XChangeKeyboardMapping(connection.display, keycode, 2, (ctypes.c_ulong * 2)(*pair), 1)
+            bound[keycode] = pair
+        lib.XSync(connection.display, 0)
+        return bound
+
+
+def unbind_keycodes(bound: dict[int, tuple[int, int]]) -> list[int]:
+    """Gives back each keycode bind_keysyms() took, ONLY where it still carries exactly the pair bound there (another
+    X server on the same display name, or a change by someone else: left alone). Returns the keycodes given back."""
+    if not bound:
+        return []
+    with _Connection() as connection:
+        lib = connection.x11
+        _keymap_calls(lib)
+        now = _symbols(connection)
+        mine = [code for code, pair in bound.items()          # the server repeats the pair in a second group
+                if now.get(code, ())[:2] == tuple(pair) and set(now[code][2:]) <= {0, *pair}]
+        for keycode in mine:
+            lib.XChangeKeyboardMapping(connection.display, keycode, 2, (ctypes.c_ulong * 2)(0, 0), 1)
+        lib.XSync(connection.display, 0)
+        return mine
 
 
 def xinput2() -> bool:

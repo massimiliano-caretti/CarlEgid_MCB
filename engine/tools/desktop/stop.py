@@ -41,7 +41,8 @@ STOP_WORDS = re.compile(r"(?<![^\W_])(stop|stoppa|fermati|ferma|basta|alt|halt|a
 class StopRecord:
     source: str
     requested_ns: int
-    ack_ns: int | None = None             # the input path stopped (process killed, queue empty)
+    ack_ns: int | None = None             # the input path stopped (process killed, queue empty, X fenced)
+    x_fence_ms: int = 0                   # the X server's time at the fence before the ack (0: not X11 / unread)
     released_ns: int | None = None        # release events sent and synchronised: the real stop
     keys_released: int = 0                # how many keys were still down (never which)
     buttons_released: int = 0
@@ -103,6 +104,7 @@ def release_inputs_now(backend: str | None = None) -> tuple[int, int, str]:
             from engine.tools.desktop import x11
 
             keys, buttons = x11.release_held()
+            _FENCE_MS[:] = [x11.fence()]                  # the server's time once it has handled everything sent
             return len(keys), len(buttons), ""
         if backend == backends.YDOTOOL:
             import subprocess
@@ -128,10 +130,9 @@ def release_inputs_now(backend: str | None = None) -> tuple[int, int, str]:
 
 
 async def release_inputs(record: StopRecord | None = None, timeout_s: float = 3.0) -> StopRecord:
-    """The release, off the event loop and bounded; the record gets its released time (and is remembered)."""
+    """The release, off the event loop and bounded; the record gets its released time (and is remembered). A record
+    without an ack is acknowledged only once the release has synchronised with the X server (see _acknowledge)."""
     record = record or StopRecord(source="turn_stopped", requested_ns=time.monotonic_ns())
-    if record.ack_ns is None:
-        record.ack_ns = time.monotonic_ns()
     record.backend = _backend()
     try:
         keys, buttons, error = await asyncio.wait_for(asyncio.to_thread(release_inputs_now, record.backend),
@@ -139,14 +140,29 @@ async def release_inputs(record: StopRecord | None = None, timeout_s: float = 3.
     except asyncio.TimeoutError:
         keys, buttons, error = 0, 0, f"the release did not finish within {timeout_s:.0f}s"
     record.keys_released, record.buttons_released, record.error = keys, buttons, error
-    record.released_ns = time.monotonic_ns()
+    _acknowledge(record)
     _remember(record)
     return record
+
+
+def _acknowledge(record: StopRecord) -> None:
+    """The stop is acknowledged (and its release time taken) only AFTER the release: on X11 the release first makes
+    the server handle every request it had already received, a killed input program's last keys included, then reads
+    the server's time (x11.fence). Acknowledged before that, a key the server was still reading when the program died
+    reached the program after "stopped" (DESK-00 X1/X2 under load, 2 to 4 in 100 stops, before and after step 3)."""
+    record.x_fence_ms = _FENCE_MS.pop() if _FENCE_MS else 0
+    now = time.monotonic_ns()
+    if record.ack_ns is None:
+        record.ack_ns = now
+    record.released_ns = now
 
 
 # --------------------------------------------------------------------------- #
 # The stop switch of one desktop
 # --------------------------------------------------------------------------- #
+
+_FENCE_MS: list[int] = []                 # the last release's X fence time (one stop at a time)
+
 
 class Stopped(Exception):
     """The desktop's stop switch is tripped: no input is sent until the owner re-arms it."""
@@ -249,12 +265,11 @@ class StopSwitch:
                 return
             self._finished.set()
             record = self.tripped
-        record.ack_ns = time.monotonic_ns()
         results = [releaser() for releaser in ([self._release] if self._release else []) + list(self.releasers)]
         record.keys_released = sum(item[0] for item in results)
         record.buttons_released = sum(item[1] for item in results)
         record.error = "; ".join(item[2] for item in results if item[2])[:300]
-        record.released_ns = time.monotonic_ns()
+        _acknowledge(record)                              # after the release and its X fence, never before
         _remember(record)
         for callback in list(self.on_trip):
             try:

@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -258,3 +259,29 @@ def test_with_the_gate_off_the_tools_import_nothing_new(monkeypatch):
     assert calls == [("mousemove", "5", "6", "click", "--repeat", "1", "1"), ("key", "--", "Return")]
     assert "engine.tools.desktop.gated" not in sys.modules and "engine.tools.desktop.confirm" not in sys.modules
     assert not hasattr(package, "gated") and not hasattr(package, "confirm")
+
+
+def test_the_stop_is_acknowledged_only_after_the_release_and_its_x_fence(monkeypatch):
+    """A key the X server was still reading from the killed program used to land after "stopped": the ack now comes
+    after the release (which synchronises with the server) and carries the server's time at that fence."""
+    _fake_spawn(monkeypatch)
+    order = []
+
+    def release(backend=None):
+        order.append(("released", time.monotonic_ns()))
+        desktop_stop._FENCE_MS[:] = [123456]
+        return 0, 0, ""
+    monkeypatch.setattr(desktop_stop, "release_inputs_now", release)
+
+    async def scenario():
+        call = asyncio.ensure_future(control.run_xdotool("type", "--delay", "20", "--", "x" * 2000))
+        await asyncio.sleep(0.05)
+        call.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await call
+    asyncio.run(scenario())
+    record = desktop_stop.last_stop()
+    assert record.ack_ns >= order[0][1] and record.x_fence_ms == 123456 and desktop_stop._FENCE_MS == []
+    switch = desktop_stop.StopSwitch("x11:92", release=lambda: release())
+    tripped = switch.trip("button")
+    assert tripped.ack_ns >= order[1][1] and tripped.ack_ns == tripped.released_ns and tripped.x_fence_ms == 123456

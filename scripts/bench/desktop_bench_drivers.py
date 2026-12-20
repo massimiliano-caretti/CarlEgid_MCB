@@ -245,6 +245,9 @@ class LiveDesk:
         kill = min((item.ack_ns for item in inner if item.ack_ns), default=None)
         released = [item.released_ns for item in inner + ([record] if record else []) if item.released_ns]
         marks["stop_ack"] = kill or (record.ack_ns if record else time.monotonic_ns())
+        acked = [item for item in inner if item.ack_ns == kill] or ([record] if record else [])
+        if acked and acked[0].x_fence_ms:
+            marks["stop_ack_x_ms"] = acked[0].x_fence_ms  # the X server's time at the fence (same clock as its inputs)
         if released:
             marks["inputs_released"] = max(released)
         await asyncio.sleep(STOP_WATCH_MS / 1000)         # any input still arriving (X autorepeat of a held key) counts

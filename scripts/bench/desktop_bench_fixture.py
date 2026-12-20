@@ -45,10 +45,13 @@ class State:
                      "deleted": 0, "retry_clicks": 0, "retry_done": 0, "status": "", "keys": [], "keys_down": [], "events": [],
                      "last_event_ns": 0, "ready": False}
 
-    def change(self, kind: str, **fields) -> None:
+    def change(self, kind: str, x_ms: int = 0, **fields) -> None:
         now = time.monotonic_ns()
         self.data.update(fields)
-        self.data["events"] = (self.data["events"] + [{"t_ns": now, "kind": kind}])[-MAX_EVENTS:]
+        event = {"t_ns": now, "kind": kind}
+        if x_ms:                                          # the X server's own time of the input (ms, 32 bits)
+            event["x_ms"] = x_ms
+        self.data["events"] = (self.data["events"] + [event])[-MAX_EVENTS:]
         self.data["last_event_ns"] = now
         self.write()
 
@@ -73,7 +76,7 @@ class FixtureWindow:
         self.window.set_child(box)
 
         self.search = Gtk.Entry(placeholder_text="Search / Cerca")
-        self.search.connect("changed", lambda entry: self.state.change("search", search=entry.get_text()))
+        self.search.connect("changed", lambda entry: self.state.change("search", x_ms=self._key_x_ms, search=entry.get_text()))
         self.search.connect("activate", self._search_submitted)
         box.append(self.search)
 
@@ -121,6 +124,7 @@ class FixtureWindow:
         keys.connect("key-pressed", self._key)
         keys.connect("key-released", self._key_up)
         self.window.add_controller(keys)
+        self._key_x_ms = 0                                # the X time of the key being handled (its text change)
         self.down: dict[int, str] = {}                    # keys pressed and not released (a stop must release them)
         self.window.present()
         GLib.timeout_add(400, self._write_layout)
@@ -131,13 +135,14 @@ class FixtureWindow:
 
     def _editor_changed(self, buffer) -> None:
         start, end = buffer.get_bounds()
-        self.state.change("editor", editor=buffer.get_text(start, end, True))
+        self.state.change("editor", x_ms=self._key_x_ms, editor=buffer.get_text(start, end, True))
 
     def _key(self, controller, keyval, keycode, modifiers) -> bool:
         name = Gtk.accelerator_name(keyval, modifiers)
+        self._key_x_ms = controller.get_current_event_time()
         self.down[keycode] = Gtk.accelerator_name(keyval, 0)
         self.state.data["keys"] = (self.state.data["keys"] + [name])[-50:]
-        self.state.change("key", keys_down=sorted(self.down.values()))
+        self.state.change("key", x_ms=self._key_x_ms, keys_down=sorted(self.down.values()))
         if name in ("<Control>s", "<Primary>s"):
             self.state.change("save", saved_text=self.state.data["editor"])
             return True

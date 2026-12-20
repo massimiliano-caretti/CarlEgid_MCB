@@ -214,10 +214,28 @@ the display now also has a private accessibility bus (its own dbus-daemon and at
 `--no-a11y` turns it off), drag goes through DESK-08's `actions.drag` (D1, D2: 0/5 before, 5/5 after), and with
 `--gate` DESK-07 identifies the clicked and focused element (AT-SPI first, then OCR, then the bare pixel), so a plain
 click or typing into an identified field no longer asks: 20 confirmations in 160 runs instead of 170 (only Enter that
-submits and Send ask), still 0 of 10 sensitive actions unconfirmed. These two were measured with the machine busy
-(load average 4 to 22 during the runs, 7.5 before), so their times are not comparable to the earlier runs; a fresh
-display per task also restarts DESK-07's reading program every task, a cost a real desktop pays once.
+submits and Send ask), still 0 of 10 sensitive actions unconfirmed. Measured with the machine busy (load average 4
+to 22), the run without the gate showed one key after a stop (X1) and a lost "é" (E8); both were reproduced and found
+latent before step 3 too, then fixed: `2026-12-20_015855_xvfb_all` and `2026-12-20_020342_xvfb_all_gate` are the
+reruns after the fixes (150 of 160 each, every task that ran 5/5, 0 inputs after a stop):
 
+- the stop was acknowledged when the killed xdotool had exited, before the X server had handled the last keys it had
+  already sent: on a63200215 without the accessibility bus 2 of 100 stops (X1, X2 x50) had a key after "stopped",
+  on step 3 1 of 100 (gate off) and 2 of 100 (gate on). The stop is now acknowledged after the release, which first
+  synchronises with the server, and records the server's own time at that point (`x11.fence`); then 0 of 400 stops.
+  The bench counts an input as after the stop when the X server stamped it at or after that time (the fixture records
+  the server time of each key, the same clock; same millisecond counted as after); `inputs_handled_after_ack` counts
+  separately the keys made before the stop that a slow program only handled after it (0 in both runs; with the
+  fixture artificially paused 30 ms at a time, 18 of 50 stops had such a key, none made after the fence);
+- `xdotool type` binds a character the keyboard lacks to a spare keycode and takes it back key by key, and GTK reads
+  the keyboard map only when it translates its next key: a program a few milliseconds behind read the map of a later
+  moment and got no symbol (the key's name is empty in the fixture's log). With the fixture paused 30 ms at a time E8
+  failed 30 of 30; DESK-08's keymap.py now binds every such character before xdotool starts and gives the keycodes
+  back 2 s after the typing: 30 of 30 correct.
+
+The reruns' times are measured with the machine quiet (load average about 2). The release after a stop takes about
+2 ms, or about 12 ms when a key was down when xdotool died (the release looks again after 10 ms); that split was
+already there before.
 ```bash
 python scripts/bench/desktop_bench.py --mode sim --split dev
 python scripts/bench/desktop_bench.py --mode xvfb --split all --allow-final --repeats 3

@@ -99,6 +99,9 @@ def test_a_stop_during_a_long_typing_releases_and_nothing_comes_after(private):
     assert app.state()["keys_down"] == []
     assert _inputs_after(app, record.released_ns) == []
     assert record.ack_ms() is not None and record.real_stop_ms() >= record.ack_ms()
+    # acknowledged after the X fence: no key the X server stamped later than it (same clock as its key events)
+    assert record.x_fence_ms > 0
+    assert [event for event in app.state()["events"] if event.get("x_ms", 0) > record.x_fence_ms] == []
     from engine.tools.desktop import x11
 
     assert x11.held() == ([], [])

@@ -39,7 +39,40 @@ TYPE_DELAY_MS = 20
 
 
 async def run_xdotool(*args: str, timeout_s: float = XDOTOOL_TIMEOUT_S) -> tuple[int, str]:
-    """Runs xdotool with a timeout (a stuck X server or a hung xdotool never blocks the turn)."""
+    """Runs xdotool with a timeout (a stuck X server or a hung xdotool never blocks the turn). Typing a character the
+    keyboard lacks first binds it for the whole typing (keymap.py, DESK-08: never remapped key by key)."""
+    foreign = _foreign_characters(args)
+    if not foreign:
+        return await _run_xdotool(*args, timeout_s=timeout_s)
+    from engine.tools.desktop import keymap
+
+    holding = asyncio.ensure_future(asyncio.to_thread(keymap.hold, foreign))
+    try:
+        await asyncio.shield(holding)
+    except asyncio.CancelledError:
+        holding.add_done_callback(lambda _done: keymap.let_go())
+        raise
+    try:
+        return await _run_xdotool(*args, timeout_s=timeout_s)
+    finally:
+        keymap.let_go()
+
+
+def _foreign_characters(args: tuple[str, ...]) -> str:
+    """The characters outside ASCII an xdotool typing sends: its text, or the U+XXXX keys of a key command."""
+    if not args or args[0] not in ("type", "key"):
+        return ""
+    sent = args[args.index("--") + 1:] if "--" in args else args[1:]
+    if args[0] == "type":
+        return "".join(char for part in sent for char in part if not char.isascii())
+    found = []
+    for name in (name for part in sent for combo in part.split() for name in combo.split("+")):
+        if len(name) > 4 and name[0] == "U" and all(char in "0123456789ABCDEFabcdef" for char in name[1:]):
+            found.append(chr(int(name[1:], 16)))
+    return "".join(char for char in found if not char.isascii())
+
+
+async def _run_xdotool(*args: str, timeout_s: float = XDOTOOL_TIMEOUT_S) -> tuple[int, str]:
     try:
         process = await spawn.start(
             "xdotool", *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, start_new_session=True,
@@ -76,13 +109,14 @@ INPUT_COMMANDS = {"type", "key", "keydown", "keyup", "click", "mousedown", "mous
 
 async def _release_after_kill(args: tuple[str, ...], source: str, requested_ns: int) -> None:
     """DESK-03, today's tools: an input program killed mid-way (a stopped turn, its time limit) can leave a key or a
-    button down, repeated by the X server's autorepeat. Once it is dead (nothing more can come from it) every held key
-    and button is released (engine/tools/desktop/stop.py, imported here only)."""
+    button down, repeated by the X server's autorepeat. Once it is dead every held key and button is released, and only
+    then is the stop acknowledged: the release synchronises with the X server first, so a key the server was still
+    reading from the dead program lands before "stopped" (engine/tools/desktop/stop.py, imported here only)."""
     if not any(arg in INPUT_COMMANDS for arg in args):
         return
     from engine.tools.desktop import stop as desktop_stop
 
-    record = desktop_stop.StopRecord(source=source, requested_ns=requested_ns, ack_ns=time.monotonic_ns())
+    record = desktop_stop.StopRecord(source=source, requested_ns=requested_ns)   # acknowledged after the release
     await desktop_stop.release_inputs(record)
 
 

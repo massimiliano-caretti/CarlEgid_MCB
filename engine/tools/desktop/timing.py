@@ -78,7 +78,8 @@ class TaskTiming:
     checker: str = ""                             # what the independent checker saw
     failure: str = ""                             # why the task failed ("" = it did not)
     skipped: bool = False                         # not run here (a missing part): never counted as run or failed
-    inputs_after_stop: int | None = None          # input events the app received after the stop acknowledgement
+    inputs_after_stop: int | None = None          # input events made after the stop acknowledgement (X time when known)
+    inputs_handled_after_ack: int | None = None   # input events the app HANDLED after it (made before: its own lag)
     last_input_after_stop_ms: float | None = None
     keys_held_after_stop: list[str] | None = None # keys still down once the stop settled (never released)
 
@@ -181,6 +182,7 @@ def summarise(tasks: list[dict]) -> dict:
                                                   for t in tasks for a in t["actions"]),
                      "confirmations_asked": sum(a["confirm_required"] for t in tasks for a in t["actions"]),
                      "inputs_after_stop": sum(task.get("inputs_after_stop") or 0 for task in tasks),
+                     "inputs_handled_after_ack": sum(task.get("inputs_handled_after_ack") or 0 for task in tasks),
                      "stops_with_keys_held": sum(bool(task.get("keys_held_after_stop")) for task in tasks)}}
     actions = [action for task in tasks for action in task["actions"]]
     for name in STAGES + (PERSON,):

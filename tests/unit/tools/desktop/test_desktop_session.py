@@ -290,7 +290,8 @@ def test_nothing_of_the_agent_is_imported_at_start_up():
              "engine.tools.desktop.privacy", "engine.tools.desktop.untrusted", "engine.tools.desktop.x11",
              # DESK-01 / DESK-04 / DESK-07 / DESK-08: on use only too
              "engine.tools.desktop.capabilities", "engine.tools.desktop.demo", "engine.tools.desktop.modes",
-             "engine.tools.desktop.targets", "engine.tools.desktop.target_reading", "engine.tools.desktop.actions"}
+             "engine.tools.desktop.targets", "engine.tools.desktop.target_reading", "engine.tools.desktop.actions",
+             "engine.tools.desktop.keymap"}
     found = []
     for path in (ROOT / "engine").rglob("*.py"):
         name = ".".join(path.relative_to(ROOT).with_suffix("").parts)
