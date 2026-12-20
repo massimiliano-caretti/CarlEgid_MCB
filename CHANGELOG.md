@@ -7,6 +7,33 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0765 - 2026-12-20
+
+- Desktop mode (desktop_agent.*, still OFF by default):
+  - Stop: "stopped" is now reported only after the inputs are released and the X server has handled everything sent
+    before (a fence on the server). Measured: a key could arrive after the stop in about 1.7% of stops before (also
+    in 0764), 0 of 400 now.
+  - Typing characters the keyboard lacks (à è é ...) binds them once for the whole text instead of once per letter,
+    so a busy app no longer loses them (30 of 30 under load, 0 of 30 before).
+  - Four modes bound to the session, never escalated by themselves: Guide (explains and points, no input), Simulation
+    (decides, sends nothing), Background (acts on an app's own elements, never the pointer or the focus) and Direct
+    (desktop_agent.direct_control, OFF; X11 only, never native Wayland). Sessions start in Guide.
+  - What it acts on is named from the accessibility tree first, then text read on screen, then pixels; a target that
+    changed since it was seen is never clicked. With the permission check on, confirmations on the 32 fixed tasks fell
+    from 170 to 20 (Send, an Enter that submits) and no risky action passes unconfirmed (0 of 10).
+  - The full action set, each verified after it: click, hover, scroll, drag, keys, typing read back, windows, apps,
+    folders, web addresses, mail drafts without a recipient. A capability doctor
+    (`python -m engine.tools.desktop.capabilities`) and a demo that needs no screen.
+  - carlegid-deskd, a small Rust helper for the fast paths on X11 / XWayland (screen grab, mouse, keyboard, the owner
+    taking over, stop and release), started only while a desktop session uses it. Measured on a private virtual
+    screen: click 0.19 ms (8 ms with the button hold) instead of 103 ms, typing 0.1 ms per character instead of 10.9,
+    0 inputs after 100 of 100 stops, everything released within 0.3 ms when the owner takes over the mouse or
+    keyboard, and the engine releases everything within 70 ms even if the helper hangs. Without it the tools keep
+    today's path. Details: docs/DESKD.md.
+  - On the 32 fixed tasks: 150 of 160 runs succeed (the 10 others need a browser and are not run).
+  - Action: optional, only to use the fast desktop helper: install Rust's cargo (https://rustup.rs), then run
+    `python scripts/install/build_deskd.py` (it downloads about 4 MB of Rust libraries once, MIT / Apache-2.0).
+
 ## G:001.0764 - 2026-12-20
 
 - Desktop mode, first part (switch desktop_agent.enabled, OFF; in development): a "Desktop" chip in the chat's top
