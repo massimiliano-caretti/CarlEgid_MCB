@@ -120,6 +120,8 @@ NEVER_OFFERED: dict[str, str] = {
     "agent_bridge": "the log of the messages sent to other agents' chats (no texts): it keeps the hourly limit",
     "pgvector": "the optional local pgvector server's database (FEAT-22): stopped and removed with "
                 "scripts/launch/pgvector_local.py --stop --remove, never by a cleanup while it may be serving",
+    "desktop_agent": "the desktop session claim and its step journals (DESK-02): freeing them while a session runs "
+                     "would let a second writer take the desktop",
     "games": "the play-test reports and step logs of the games (F070): small, kept to compare runs",
     "auth": "the failed sign-ins of the last minutes (SEC-5): freeing them would lift the limit on password guessing",
     "network_attempts.jsonl": "the WEB button's record of blocked network attempts: emptied from its own window "
