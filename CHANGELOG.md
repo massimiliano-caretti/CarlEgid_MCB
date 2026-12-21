@@ -7,6 +7,35 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0768 - 2026-12-21
+
+- Desktop mode now really drives the chat. With desktop_agent.enabled on, the chat's top bar has a **Desktop** chip
+  and, next to it, a mode picker (the composer is not touched). With the chip on, the chat's screenshot, click and
+  typing tools go through the desktop session: **Guida** (default) and **Simulazione** never send any input, **In
+  background** acts only through an element's own accessibility action (no pointer, no keys), **Diretta** uses the real
+  pointer and keyboard (offered only with desktop_agent.direct_control on an X11 session). Risky steps ask on a card in
+  the CarlEgid window, private programs are never touched and password fields are blacked out of every frame. Only the
+  owner's own turns act. How to try it: docs/DESKTOP_MODE.md. With the chip off the tools work exactly as before.
+  - The desktop is released at the end of each turn and the chat's next turn resumes the same session (0.5 ms).
+  - Opening a file, folder or link (open_path) follows the chip and the mode too: nothing opens in Guida or
+    Simulazione, In background refuses it, Diretta opens it after its usual permission.
+  - The chip and the mode of each chat are kept after a restart (data/desktop_chats.json, in the backups).
+  - The first action on a program in a session asks once "Allow CarlEgid on <program>?", then holds for the whole
+    session (desktop_agent.ask_per_app, on); measured on the 32 test tasks: 3 questions in one session.
+- Desktop mode, continuous capture (DESK-06, both OFF until tried live): desktop_agent.capture_stream keeps a bounded
+  stream of the chosen window, region or screen while a session runs; desktop_agent.screenshot_helper takes screenshots
+  through the desktop helper as a JPEG. Measured on this PC: one grab 4.3 -> 1.6 ms, one observation 35.9 -> 12.6 ms.
+  The GNOME Wayland screen-sharing path is built but not yet checked live.
+- Faster document indexing (PERF-4): the document chunker no longer copies the rest of a section after every chunk.
+  Same chunks, byte for byte (checked against the old code on 90 cases); a 2-million-character section 528 -> 36 ms.
+- Faster coding turns (PERF-11): the code map no longer re-counts the whole repository index at every look; on
+  CarlEgid's own index (9,442 files, 815,000 references) one look goes from 41.7 ms to 0.004 ms, same map and ranks.
+- PERF-2: the tool definitions are measured once per turn instead of twice (about 0.7 ms a turn).
+- Research: the performance study of 2026-12-21 (Rust, Triton, CUDA, Python), with what was accepted, what was
+  measured as not needed and what was rejected (docs/research/2026-12-21-performance-study.md).
+- Action: to use the desktop helper written in Rust (optional), run `python scripts/install/build_deskd.py` once; it
+  needs Rust's `cargo` and downloads about 4 MB of Rust libraries. Without it Desktop mode uses the tools of before.
+
 ## G:001.0767 - 2026-12-21
 
 - Coding, after studying the night run against OpenHands step by step (docs/research/2026-12-21-ca0-new3arm-forensics.md).
