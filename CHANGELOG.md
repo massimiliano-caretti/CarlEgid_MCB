@@ -7,6 +7,30 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0770 - 2026-12-21
+
+- No more pauses inside a chat turn from Python's memory cleaning (PERF-14). Every chat turn leaves a ring of objects
+  that only a full cleaning frees; it used to start in the middle of a turn about every 50 turns and stop everything
+  for up to 90 ms. Now it runs one second after a turn ends, when CarlEgid is idle (performance.gc_idle_collect, on).
+  Measured on 1,011 turns: full cleanings inside turns 20 -> 0, memory at the end about 4% lower, no leak, start-up
+  unchanged. Turns sent back to back with no idle second behave as before.
+- Fewer model calls for the summaries of long chats (PERF-1): an identical summary request already answered, or
+  still running, reuses that answer instead of asking the model again; the check of the summary still runs on it, so
+  every turn gets exactly the same summary as before (golden long chats with facts, dates, open tasks and limits).
+  The overlapping updates of the same chat were sending the same chunks twice. On the offline test bench: 117-132
+  model calls -> 51, part of which came from identical test chats, so the everyday saving is smaller.
+- Optional native library written in Rust, `carlegid_native` (docs/NATIVE.md), for three calculations, always with
+  exactly the same results as the Python code, which stays and runs when the library is not built:
+  - the check that an answer is not a near copy of an earlier one: 6,000 characters 396 -> 13.6 ms (PERF-9);
+  - the near-duplicate signatures of a dataset import: 1,000 rows of 700 characters 22 -> 3.5 ms; the Python code
+    itself is faster too, 10,000 rows 432 -> 344 ms (PERF-12);
+  - the similarity between a request and the agents' descriptions: 100 descriptions 2.2 -> 0.6 ms (PERF-13).
+- The engine counts how often the near-copy check reaches its slow exact comparison (/api/system/performance), to know
+  on real chats how much the native library helps.
+- Action: to use the native library (optional, Linux), run `python scripts/install/build_native.py` once and restart
+  CarlEgid; it needs Rust's `cargo` and downloads about 3.2 MB of Rust libraries (MIT / Apache-2.0). Without it nothing
+  changes.
+
 ## G:001.0769 - 2026-12-21
 
 - Desktop mode, the helper written in Rust: it no longer stops a task by mistake believing the owner had touched the
