@@ -40,7 +40,7 @@ from engine.agents.loop.recitation import RecitationMixin
 from engine.agents.loop.robustness import RobustnessMixin
 from engine.agents.loop.thinking import ThinkingMixin
 from engine.agents.loop.tools import ToolExecutionMixin
-from engine.agents.loop import chat_budget, live_pages
+from engine.agents.loop import chat_budget, live_pages, step_output_cap
 from engine.agents.loop.turn_notices import TurnNoticesMixin
 from engine.agents.runs.transcripts import Transcript
 from engine.coding.remote import tools as remote_tools
@@ -328,9 +328,7 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
             for note in self._pending_notes:                 # transcripts that cannot keep notes: sent once
                 messages.append({"role": "user", "content": note})
             self._pending_notes = []
-            options = self._take_num_predict_boost(options)
-            from engine.agents.loop import step_output_cap
-            options = step_output_cap.apply(self, options)   # a real deadline: one step writes at most its share
+            options = step_output_cap.apply(self, self._take_num_predict_boost(options))  # deadline: a step's share
             if self._config.stream_to_user:
                 await self._ctx.emit(stream_events.StreamEvent("context_usage", {
                     "used": sum(map(estimate_tokens, messages)) + self._tools_tokens(),
