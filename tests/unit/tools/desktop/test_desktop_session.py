@@ -305,7 +305,10 @@ def test_nothing_of_the_agent_is_imported_at_start_up():
              "engine.tools.desktop.instant_steps", "engine.tools.desktop.instant_replies",
              # DESK-11's streaming planner: imported by the model call / the turn only with both switches on
              "engine.tools.desktop.plan_turn", "engine.tools.desktop.plan_run", "engine.tools.desktop.plan_steps",
-             "engine.tools.desktop.plan_desktop"}
+             "engine.tools.desktop.plan_desktop",
+             # DESK-10's voice: imported by its routes on use only (the session looks for voice_hold in sys.modules)
+             "engine.tools.desktop.voice_control", "engine.tools.desktop.voice_stream",
+             "engine.tools.desktop.voice_endpoint", "engine.tools.desktop.voice_hold", "engine.tools.desktop.voice_words"}
     found = []
     for path in (ROOT / "engine").rglob("*.py"):
         name = ".".join(path.relative_to(ROOT).with_suffix("").parts)

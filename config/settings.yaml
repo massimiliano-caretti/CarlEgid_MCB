@@ -2632,6 +2632,11 @@ desktop_agent:                         # the real-time desktop agent (DESK; engi
   streaming_planner: false             # the model writes its plan in a 'desk' block, one step per line, each run as it is written (DESK-11; same session, gate, cards)
   plan_attempts: 3                     # plans (the first and its re-plans) in one turn at most
   plan_seconds: 180                    # no re-plan after this long from the turn's first plan
+  voice: false                         # the Desktop voice: push-to-talk / audio file next to the chip, partial transcripts, barge-in pauses the actions, "fermati" stops (DESK-10)
+  voice_continuous: false              # the Desktop voice may listen continuously, each utterance found by its pauses (off: push-to-talk only)
+  voice_endpoint_ms: 600               # silence after speech that ends an utterance (continuous mode, files)
+  voice_partial_ms: 400                # a partial transcript every this much new speech
+  voice_reply: true                    # the answer to a spoken desktop request is read aloud while it is written (unless muted)
 
 legaldocs:                             # legal document checks: word_revisions (.docx tracked changes, comments, redline), pdf_redaction_check
   describe_attachments: false          # an uploaded .docx / PDF gets a one-line review note (tracked changes, text under black boxes, metadata...)

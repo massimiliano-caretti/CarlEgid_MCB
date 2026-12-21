@@ -82,6 +82,20 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   background: color-mix(in srgb, var(--warning) 12%, var(--bg-app)); }
 .desktop-mode[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .desktop-mode option { color: var(--text); background: var(--bg-app); }
+/* The Desktop voice next to the mode picker (desktop_voice.js, DESK-10): talk, file, mute, the words heard live */
+.desktop-voice { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.desktop-voice[hidden] { display: none; }
+.desktop-voice-mic { touch-action: none; user-select: none; }
+.desktop-voice-mic.on { border-color: var(--carlegid-ring); color: var(--carlegid-ring);
+  background: color-mix(in srgb, var(--carlegid-ring) 16%, var(--bg-app));
+  animation: desktop-voice-pulse 1.2s ease-in-out infinite; }
+.desktop-voice-mic:disabled { opacity: 0.5; cursor: not-allowed; }
+.desktop-voice-mute[aria-pressed="true"] { color: var(--warning); }
+.desktop-voice-resume { border-color: var(--warning); color: var(--warning); }
+.desktop-voice-caption { max-width: 28ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: 12px; color: var(--text-muted); font-style: italic; }
+@keyframes desktop-voice-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--carlegid-ring) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .desktop-voice-mic.on { animation: none; } }
 .web-activity {
   padding: 3px 8px;
   white-space: nowrap;

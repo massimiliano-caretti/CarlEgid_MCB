@@ -6,7 +6,8 @@
  *   off  its running session stops at once (inputs released) and no new one starts
  * The state lives in the engine (GET / PUT /api/system/desktop-agent/chat), read again when the chat changes. Next to
  * it, while it is on, the mode picker (#desktop-mode, desktop_chip_mode.js): Guida / Simulazione / In background /
- * Diretta, the owner's choice only.
+ * Diretta, the owner's choice only. Next to them, with desktop_voice in the config (desktop_agent.voice, DESK-10), the
+ * Desktop voice (#desktop-voice, desktop_voice.js, imported only then).
  */
 
 import { t } from "../i18n/index.js";
@@ -25,8 +26,9 @@ let started = null;
 /**
  * @param {any} client the EngineClient
  * @param {() => Promise<string>} ensureConversation creates the chat if it does not exist yet (returns the id)
+ * @param {any} [controller] the ChatController (the Desktop voice sends the owner's spoken requests through it)
  */
-export function startDesktopChip(client, ensureConversation) {
+export function startDesktopChip(client, ensureConversation, controller = null) {
   if (started) return started;
   const button = document.getElementById("desktop-agent");
   if (!button) return null;
@@ -36,6 +38,18 @@ export function startDesktopChip(client, ensureConversation) {
   const enabled = () => Boolean(appState.get("config")?.desktop_agent);
   const select = document.getElementById("desktop-mode");
   const picker = select ? createModePicker(select, client, ensureConversation) : null;
+  /** @type {any} */
+  let voice = null;
+  let voiceLoading = false;
+  const followVoice = () => {
+    const chat = appState.get("currentConversationId") || "";
+    if (voice) voice.update({ on: on && enabled(), chat });
+    else if (on && controller && appState.get("config")?.desktop_voice && !voiceLoading) {
+      voiceLoading = true;                                       // DESK-10: the module only with desktop_voice on
+      import("./desktop_voice.js").then((module) => { voice = module.startDesktopVoice(client, controller); followVoice(); })
+        .catch(() => {}).finally(() => { voiceLoading = false; });
+    }
+  };
 
   const render = () => {
     button.hidden = !enabled();
@@ -58,6 +72,7 @@ export function startDesktopChip(client, ensureConversation) {
     on = Boolean(state?.on);
     picker?.update(enabled() ? state : null);
     render();
+    followVoice();
   };
 
   const toggle = async () => {
@@ -70,6 +85,7 @@ export function startDesktopChip(client, ensureConversation) {
       const state = await client.request(PATH, { method: "PUT", body: { conversation_id: chat, on: wanted } });
       on = Boolean(state?.on);
       picker?.update(state);
+      followVoice();
       showToast(on ? t("Desktop mode on for this chat") : t("Desktop mode off: CarlEgid stopped acting on your PC"));
     } catch (error) {
       showToast(/** @type {Error} */ (error).message, { error: true });
@@ -82,7 +98,7 @@ export function startDesktopChip(client, ensureConversation) {
   button.addEventListener("click", toggle);
   appState.on("currentConversationId", refresh);
   appState.on("config", refresh);
-  const rerender = () => { render(); picker?.render(); };
+  const rerender = () => { render(); picker?.render(); voice?.render(); };
   loadPageCatalog("desktop_agent").then(rerender, rerender);   // its few strings: never in the start-up catalog
   render();
   refresh();

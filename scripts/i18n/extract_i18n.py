@@ -74,7 +74,8 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                  "research_plan": ("interface/js/components/research_plan_",),
                  "graph_pause": ("interface/js/components/graph_pause_",),    # a script graph's pause (PC-6.2)
                  "desktop_agent": ("interface/js/components/desktop_chip", "engine/api/routes/system/desktop_capture.py",
-                                   "engine/tools/desktop/app_grants.py"),   # the chat's Desktop chip, its per-app card
+                                   "engine/tools/desktop/app_grants.py",    # the chat's Desktop chip, its per-app card
+                                   "interface/js/components/desktop_voice"),   # and the Desktop voice (DESK-10)
                  "replay": ("interface/js/components/replay_card", "engine/agents/replay/",     # redo and compare,
                             "engine/api/routes/chat/replay.py"),                               # the suite (SG-4)
                  "skill_evals": ("interface/js/components/skill_evals", "engine/memory/skill_evals/",

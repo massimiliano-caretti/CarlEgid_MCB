@@ -100,3 +100,13 @@ class DesktopAgentSettings:
     streaming_planner: bool = False
     plan_attempts: int = 3                   # plans (the first and its re-plans) in one turn at most
     plan_seconds: float = 180.0              # no re-plan after this long from the turn's first plan
+    # DESK-10's voice for the Desktop mode (engine/tools/desktop/voice_control.py): a microphone control next to the
+    # Desktop chip (push-to-talk, an audio file), partial transcripts from the local speech-to-text, endpointing,
+    # barge-in (talking silences CarlEgid's voice and pauses the chat's desktop actions), "fermati" as the local stop,
+    # a new goal or a correction mid-work drops the old plan; nothing acts before the utterance ends. Off: no
+    # control, nothing of it imported
+    voice: bool = False
+    voice_continuous: bool = False           # the microphone may stay open, each utterance found by its pauses (off: push-to-talk only)
+    voice_endpoint_ms: int = 600             # silence after speech that ends an utterance (continuous mode, files)
+    voice_partial_ms: int = 400              # a partial transcript every this much new speech (one at a time)
+    voice_reply: bool = True                 # the answer to a spoken request is read aloud while it is written (unless muted)

@@ -1,0 +1,29 @@
+{"kind": "end_to_input", "stt": "scripted", "to_final_ms": 0.004, "to_input_ms": 40.93352199924993}
+{"kind": "barge_in", "act_ms": 150.0, "hold_ms": 0.119, "quiet_ms": 149.032, "in_flight": 1}
+{"kind": "end_to_input", "stt": "faster-whisper small cpu int8", "to_final_ms": 2338.477, "to_input_ms": 2369.0768599990406, "word_to_input_ms": 2944.1700910028885, "stt_ms": [2738.7], "heard": "scorri in basso."}
+{"kind": "end_to_input", "stt": "scripted", "to_final_ms": 0.004, "to_input_ms": 43.73207000026014}
+{"kind": "barge_in", "act_ms": 150.0, "hold_ms": 0.126, "quiet_ms": 150.375, "in_flight": 1}
+{"kind": "end_to_input", "stt": "faster-whisper small cpu int8", "to_final_ms": 2263.523, "to_input_ms": 2284.815424001863, "word_to_input_ms": 2854.529189000459, "stt_ms": [2662.8], "heard": "Scorri in basso."}
+{"kind": "end_to_input", "stt": "scripted", "to_final_ms": 0.003, "to_input_ms": 39.87299599975813}
+{"kind": "barge_in", "act_ms": 150.0, "hold_ms": 0.079, "quiet_ms": 149.049, "in_flight": 1}
+{"kind": "end_to_input", "stt": "faster-whisper small cpu int8", "to_final_ms": 2117.226, "to_input_ms": 2144.099285000266, "word_to_input_ms": 2709.157557997969, "stt_ms": [2517.2], "heard": "scorri in basso"}
+{"kind": "end_to_input", "stt": "scripted", "to_final_ms": 0.003, "to_input_ms": 39.16274599760072}
+{"kind": "barge_in", "act_ms": 150.0, "hold_ms": 0.066, "quiet_ms": 149.639, "in_flight": 1}
+{"kind": "end_to_input", "stt": "faster-whisper small cpu int8", "to_final_ms": 2415.321, "to_input_ms": 2440.305508000165, "word_to_input_ms": 2979.5740529989416, "stt_ms": [2815.8], "heard": "Scorri in basso."}
+{"kind": "end_to_input", "stt": "scripted", "to_final_ms": 0.005, "to_input_ms": 53.26627499744063}
+{"kind": "barge_in", "act_ms": 150.0, "hold_ms": 0.123, "quiet_ms": 148.991, "in_flight": 1}
+{"kind": "end_to_input", "stt": "faster-whisper small cpu int8", "to_final_ms": 2353.742, "to_input_ms": 2376.778068999556, "word_to_input_ms": 2954.4414180018066, "stt_ms": [2753.6], "heard": "Scorri in basso."}
+{"kind": "end_to_input", "stt": "scripted", "to_final_ms": 0.004, "to_input_ms": 44.00008100128616}
+{"kind": "barge_in", "act_ms": 150.0, "hold_ms": 0.126, "quiet_ms": 150.093, "in_flight": 1}
+{"kind": "end_to_input", "stt": "faster-whisper small cpu int8", "to_final_ms": 2701.485, "to_input_ms": 2734.0775259981456, "word_to_input_ms": 3310.3636790001474, "stt_ms": [3101.5], "heard": "scorri in basso"}
+{"kind": "end_to_input", "stt": "scripted", "to_final_ms": 0.004, "to_input_ms": 42.09488299966324}
+{"kind": "barge_in", "act_ms": 150.0, "hold_ms": 0.171, "quiet_ms": 149.6, "in_flight": 1}
+{"kind": "end_to_input", "stt": "faster-whisper small cpu int8", "to_final_ms": 2732.977, "to_input_ms": 2757.735358998616, "word_to_input_ms": 3336.0270239973033, "stt_ms": [3133.3], "heard": "Scorri in basso."}
+{"kind": "end_to_input", "stt": "scripted", "to_final_ms": 0.003, "to_input_ms": 43.00699300074484}
+{"kind": "barge_in", "act_ms": 150.0, "hold_ms": 0.122, "quiet_ms": 149.097, "in_flight": 1}
+{"kind": "end_to_input", "stt": "faster-whisper small cpu int8", "to_final_ms": 2342.471, "to_input_ms": 2370.710183000483, "word_to_input_ms": 2935.732662001101, "stt_ms": [2742.5], "heard": "scorri in basso"}
+{"kind": "end_to_input", "stt": "scripted", "to_final_ms": 0.004, "to_input_ms": 45.34435900131939}
+{"kind": "barge_in", "act_ms": 150.0, "hold_ms": 0.14, "quiet_ms": 151.894, "in_flight": 1}
+{"kind": "end_to_input", "stt": "faster-whisper small cpu int8", "to_final_ms": 3243.221, "to_input_ms": 3273.8583700011077, "word_to_input_ms": 3819.2417489990476, "stt_ms": [3640.8], "heard": "scorri in basso"}
+{"kind": "end_to_input", "stt": "scripted", "to_final_ms": 0.003, "to_input_ms": 45.66138200243586}
+{"kind": "barge_in", "act_ms": 150.0, "hold_ms": 0.125, "quiet_ms": 150.039, "in_flight": 1}

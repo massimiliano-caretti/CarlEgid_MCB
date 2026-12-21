@@ -226,6 +226,7 @@
     "js/components/settings_view.js",
     "js/components/more_entries.js",
     "js/components/desktop_chip.js",
+    "js/components/desktop_voice.js",
     "js/components/desktop_chip_mode.js"
   ]
 }

@@ -170,11 +170,20 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
         "continue_on_phone": access.owner and bool((settings.integrations.get("telegram") or {}).get("continue_on_phone")),
         # DESK-02: the chat's Desktop chip in the top bar (desktop_agent.enabled), the local owner only
         "desktop_agent": access.owner and access.local and getattr(getattr(settings, "desktop_agent", None), "enabled", False) is True,
+        # DESK-10: the Desktop voice next to the chip (desktop_agent.voice), its continuous mode and spoken reply
+        "desktop_voice": _desktop_voice(settings) if access.owner and access.local else None,
         # RG-9: the owner's interface mods (interface.mods): Settings > Mods and the enabled mods read at start
         "mods": access.owner and getattr(settings.interface, "mods", False) is True,
         # UX-1 (engine/api/settings_view.py): the first Settings view of a new browser, the More entries switched off
         "settings_view": settings_view.settings_view(getattr(services, "database", None)), "switched_off": settings_view.switched_off(settings),
     }
+
+
+def _desktop_voice(settings) -> dict | None:
+    section = getattr(settings, "desktop_agent", None)
+    if getattr(section, "enabled", False) is not True or getattr(section, "voice", False) is not True:
+        return None
+    return {"continuous": section.voice_continuous is True, "reply": section.voice_reply is not False}
 
 
 def _artifact_run(settings) -> dict:

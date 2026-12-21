@@ -5788,6 +5788,36 @@
     "title": "Body_clone_api_artifacts__artifact_id__runtime_speech_voices_post",
     "type": "object"
    },
+   "Body_desktop_voice_file_api_system_desktop_agent_voice_file_post": {
+    "properties": {
+     "audio": {
+      "contentMediaType": "application/octet-stream",
+      "title": "Audio",
+      "type": "string"
+     },
+     "conversation_id": {
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     }
+    },
+    "required": [
+     "conversation_id",
+     "audio"
+    ],
+    "title": "Body_desktop_voice_file_api_system_desktop_agent_voice_file_post",
+    "type": "object"
+   },
    "Body_edit_painted_area_api_images_edit_post": {
     "properties": {
      "file_id": {
@@ -11576,6 +11606,30 @@
     "title": "DesktopModeBody",
     "type": "object"
    },
+   "DesktopVoiceFile": {
+    "additionalProperties": true,
+    "description": "POST /api/system/desktop-agent/voice/file (engine/tools/desktop/voice_control.py, DESK-10): an audio file heard\nas one or more utterances of the Desktop voice; the interface sends each \"final\" goal as the owner's message.",
+    "properties": {
+     "events": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Events",
+      "type": "array"
+     },
+     "heard": {
+      "title": "Heard",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "events",
+     "heard"
+    ],
+    "title": "DesktopVoiceFile",
+    "type": "object"
+   },
    "Diagnostics": {
     "additionalProperties": true,
     "properties": {
@@ -15202,6 +15256,18 @@
       "default": false,
       "title": "Desktop Agent",
       "type": "boolean"
+     },
+     "desktop_voice": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Desktop Voice"
      },
      "engine_selector": {
       "default": false,
@@ -78213,6 +78279,51 @@
      }
     },
     "summary": "Set Desktop Agent Mode",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/desktop-agent/voice/file": {
+   "post": {
+    "description": "An audio file as the Desktop voice hears it (partials at the same offsets as live, the endpoints, the final\ndecisions); nothing is sent to the desktop here: a goal is the interface's next message, a stop is the stop.",
+    "operationId": "desktop_voice_file_api_system_desktop_agent_voice_file_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_desktop_voice_file_api_system_desktop_agent_voice_file_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopVoiceFile"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Desktop Voice File",
     "tags": [
      "system"
     ]

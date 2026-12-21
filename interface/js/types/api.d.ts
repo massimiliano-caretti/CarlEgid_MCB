@@ -1393,6 +1393,13 @@ export type BodyCloneApiArtifactsArtifactIdRuntimeSpeechVoicesPost = {
   [key: string]: any;
 };
 
+export type BodyDesktopVoiceFileApiSystemDesktopAgentVoiceFilePost = {
+  audio: string;
+  conversation_id: string;
+  language?: string | null;
+  [key: string]: any;
+};
+
 export type BodyEditPaintedAreaApiImagesEditPost = {
   file_id: string;
   instruction: string;
@@ -2662,6 +2669,13 @@ export type DesktopModeBody = {
   [key: string]: any;
 };
 
+/** POST /api/system/desktop-agent/voice/file (engine/tools/desktop/voice_control.py, DESK-10): an audio file heard as one or more utterances of the Desktop voice; the interface sends each "final" goal as the owner's message. */
+export type DesktopVoiceFile = {
+  events: Array<Record<string, any>>;
+  heard: boolean;
+  [key: string]: any;
+};
+
 export type Diagnostics = {
   card_id: any;
   diagnostics: Array<Record<string, any>>;
@@ -3541,6 +3555,7 @@ export type InterfaceConfig = {
   default_model: string;
   default_voice: string;
   desktop_agent?: boolean;
+  desktop_voice?: Record<string, any> | null;
   engine_selector?: boolean;
   entity_avatar?: boolean;
   features: Array<string>;

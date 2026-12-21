@@ -273,3 +273,13 @@ whole reply, alternated, 10 repeats each. Raw runs in `results/desk-11/` (`*_pla
 ```bash
 python scripts/bench/desktop_plan_bench.py --repeats 10 --app-ms 40 --out eval/results/desk-11/<date>_plan_overlap_app40.jsonl
 ```
+
+DESK-10's Desktop voice (`scripts/bench/desktop_voice_bench.py`): the voice's acceptance tests run in fresh processes,
+each writing its measurements: the end of the utterance -> the first input of a spoken "scorri in basso" (the scripted
+speech-to-text and, when the Piper voice and faster-whisper "small" are on this computer, the real one on the CPU with
+real speech at real time), and a barge-in during a 150 ms input (the hold, the input in flight finished). CUDA hidden.
+Raw runs in `results/desk-10/` (`*_voice.jsonl`).
+
+```bash
+python scripts/bench/desktop_voice_bench.py --repeats 10 [--no-live]
+```

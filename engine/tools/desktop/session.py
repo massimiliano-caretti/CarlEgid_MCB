@@ -36,6 +36,7 @@ default): nothing here is imported at start-up; the routes of the chat's Desktop
 from __future__ import annotations
 
 import asyncio
+import sys
 import threading
 import time
 import uuid
@@ -253,6 +254,7 @@ class DesktopSession:
         record = StepRecord(index=self.steps)
         self.steps += 1
         self.check_alive()
+        await _voice_hold(self)                           # DESK-10: the owner talking holds it, a new goal drops it
         record.stages.append(Stage.OBSERVE.value)
         observation = await phases.observe()
         self.check_alive()
@@ -310,6 +312,7 @@ class DesktopSession:
                 record.status, record.refusal = "not_confirmed", refusal
                 return record
         self.check_alive()
+        await _voice_hold(self)                           # again right before the input: its target checked after
         stale = await self._stale(planned, phases)
         if stale:
             record.status, record.refusal = "stale", stale
@@ -404,6 +407,12 @@ class DesktopSession:
             return "" if ok else why
         finally:
             desktop_confirm.BROKER.close(card.id, desktop_confirm.DENIED)
+
+
+async def _voice_hold(session: DesktopSession) -> None:
+    hold = sys.modules.get("engine.tools.desktop.voice_hold")    # loaded by the desktop voice only (DESK-10)
+    if hold is not None:
+        await hold.wait(session)
 
 
 # --------------------------------------------------------------------------- #

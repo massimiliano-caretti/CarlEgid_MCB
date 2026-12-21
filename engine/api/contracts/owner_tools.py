@@ -373,6 +373,14 @@ class DesktopAgentChat(Contract):
     direct_why: str = ""                     # the same in words (English)
 
 
+class DesktopVoiceFile(Contract):
+    """POST /api/system/desktop-agent/voice/file (engine/tools/desktop/voice_control.py, DESK-10): an audio file heard
+    as one or more utterances of the Desktop voice; the interface sends each "final" goal as the owner's message."""
+
+    events: list[dict[str, Any]]             # speech_start, partial, paused, final (decision, text, timing), stopped...
+    heard: bool                              # any speech was found in the file
+
+
 class SecurityLine(Contract):
     """One line of the Security status (engine/maintenance/security_status.py, SR26-38): never a secret value."""
 

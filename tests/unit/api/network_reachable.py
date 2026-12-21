@@ -635,6 +635,9 @@ NETWORK_REACHABLE = {
         "POST /api/speech/tempo",
         "WS /api/speech/wake",
     },
+    "routes.system.desktop_capture": {     # DESK-10: closed 4403 before accept unless the local owner (its own test)
+        "WS /api/system/desktop-agent/voice",
+    },
     "routes.devices.pronunciation": {      # UNS-24: each user's own words; the shared ones read-only (PUT: 403)
         "GET /api/speech/pronunciation",
         "PUT /api/speech/pronunciation",

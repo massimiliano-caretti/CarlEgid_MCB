@@ -19,6 +19,10 @@ modes (`modes.py`), target selection (`targets.py`) and the action set (`actions
 | `desktop_agent.instant_commands` | `true` | in a chat with the chip on, a message naming ONE desktop command ("scorri in basso", "nuova scheda") runs without a model (see below); false: every message goes to the model |
 | `desktop_agent.streaming_planner` | `false` | the model writes its plan as a `desk` block in its reply, and each step runs while it writes the next (DESK-11, see below); off: nothing of it is imported, turns as before |
 | `desktop_agent.plan_attempts`, `plan_seconds` | `3`, `180` | the planner's bounds: plans (the first and its re-plans) in one turn, and no re-plan after this long from the first |
+| `desktop_agent.voice` | `false` | the Desktop voice next to the chip: push-to-talk, an audio file, partial transcripts, barge-in, "fermati" (DESK-10, see below); off (or `enabled` off): nothing of it is imported, no route answers, turns as before |
+| `desktop_agent.voice_continuous` | `false` | the voice may also listen continuously, each sentence found by its pauses (off: push-to-talk only) |
+| `desktop_agent.voice_endpoint_ms`, `voice_partial_ms` | `600`, `400` | silence that ends a sentence (continuous mode, files); a partial transcript every this much new speech |
+| `desktop_agent.voice_reply` | `true` | the answer to a spoken request is read aloud while it is written (unless muted) |
 
 ## What each state does
 
@@ -198,6 +202,72 @@ private Xvfb with the GTK fixture (`test_plan_turn_live.py`, In background), the
 the reply's last line; Send showed no change on screen, was checked against the fixture's sent counter and counted
 once.
 
+## The Desktop voice (DESK-10)
+
+With `desktop_agent.voice` on (off by default), in the CarlEgid window on this computer, a chat with the chip on shows
+the voice controls next to the mode picker (top bar, `#desktop-voice`, `interface/js/components/desktop_voice.js`,
+imported only then; the composer is never touched): the microphone (hold to talk, or click to start and click to
+finish), "Always listening" (only with `voice_continuous`), an audio file, mute, and Resume while the actions are paused.
+Voice and typing are interchangeable: a spoken request is sent as the owner's message, the same turn as a typed one.
+
+Code: `engine/tools/desktop/voice_endpoint.py` (the energy endpointer: onset, pause, end), `voice_stream.py` (the
+streaming recogniser on CarlEgid's local speech-to-text, `speech_to_text.py` on its own device setting: partials, the
+"tail" transcription started at the first pause, the final), `voice_words.py` (the local words: stop, resume, hold,
+noise, CarlEgid's own echo, the correction), `voice_control.py` (one controller per chat: barge-in, the decision at the
+end of the utterance, the change of goal), `voice_hold.py` (the hold the desktop session reads before each step); the
+routes `WS /api/system/desktop-agent/voice` and `POST /api/system/desktop-agent/voice/file` (`desktop_capture.py`).
+`session.py` looks for `voice_hold` in `sys.modules` only: with the voice off nothing of it is ever imported.
+
+- **Partials are never an effect.** The words heard so far are shown live and parsed (the instant command they name is
+  a hint in the caption); no input, no session, no card starts before the utterance's end. "premi invio, no anzi premi
+  esc" never presses Enter, though "premi invio" was a complete command in its partials.
+- **The end of the utterance**: the release of push-to-talk, the end of the file, or `voice_endpoint_ms` of silence.
+  The transcription of the whole sentence starts at the first pause (200 ms), so at the endpoint its text is usually
+  ready. A slow speech-to-text (faster-whisper on a busy CPU costs about the same for 0.4 s as for 2 s of audio) gets no
+  partials: each one would only delay the final.
+- **Decided locally, no model**: "fermati", "stop", "basta" is the desktop's priority stop (`stop.py`, source `voice`:
+  inputs released, the turn stopped; the owner resumes by switching the chip on again); "continua" resumes; "aspetta",
+  "un attimo", a lone "no" keep the pause; a cough, a known speech-to-text invention ("grazie per la visione") or
+  CarlEgid's own voice heard back (the browser tells the engine what it is saying) end the pause and do nothing.
+- **Barge-in.** Talking while CarlEgid speaks stops its voice (in the browser, at once); talking while the chat's turn
+  acts PAUSES its desktop actions: the session waits before each step and again right before each input, until the
+  sentence is understood. The input already in flight finishes (an input is never cut in half).
+- **A change of goal.** Anything else said while the turn runs replaces it: the old plan is superseded (every step of it
+  still waiting or written later is refused, never sent), its turn is stopped, and only once it has ended is the new
+  request sent. "apri il documento... anzi quello di ieri" goes whole to the model, which reads the correction; an
+  instant command it names ("scorri in basso, anzi in alto") runs without a model, the corrected part only. The journal
+  records `voice_paused`, `voice_superseded` (with the steps dropped) and `voice_utterance`.
+- **Instant commands by voice** (DESK-09): "scorri in basso" said runs with no model call once the utterance ends. The
+  local speech-to-text's measured mishearings of a command's first word ("scorrì", "scorre", "scori", "scuori", "scuari") are respelled
+  only when the respelled sentence IS an instant command.
+- **Every mode**: Guida and Simulazione never act, by voice as by text; the cards, the gate and the per-program grants
+  are the same. **Who**: the local owner only (a network user is refused 4401/4403 before anything is heard).
+- **Mute**: nothing is listened to (the audio is not even transcribed) and CarlEgid's voice is silent. **Spoken
+  reply**: with `voice_reply` the answer is read aloud while it is written, through the chat's existing streaming
+  voice (Piper), one answer at a time; an instant command's one line is read when it arrives.
+
+Measured (2026-12-21, a busy machine: load average 6-19 from other work, `scripts/bench/desktop_voice_bench.py`, 10
+fresh-process repeats of the acceptance tests themselves, raw rows in
+`eval/results/desk-10/2026-12-21_225426_voice.jsonl`; no GPU, CUDA hidden):
+
+| What | p50 | p90 | max |
+|---|---|---|---|
+| "scorri in basso", scripted speech-to-text: end of the utterance -> the final text | 0.0 ms | 0.01 ms | 0.01 ms |
+| the same: end of the utterance -> the first input (no model call) | 43.4 ms | 53.3 ms | 53.3 ms |
+| real speech (Piper), the REAL faster-whisper "small" on the CPU (int8): endpoint -> final text | 2354 ms | 3243 ms | 3243 ms |
+| the same: endpoint -> the first input | 2377 ms | 3274 ms | 3274 ms |
+| the same: the owner's last word -> the first input | 2954 ms | 3819 ms | 3819 ms |
+| barge-in during a 150 ms input: the press -> no new step (the hold) | 0.12 ms | 0.17 ms | 0.17 ms |
+| the same: the press -> the input in flight finished (the real pause) | 149.6 ms | 151.9 ms | 151.9 ms |
+
+The text of the utterance is ready at the endpoint (the transcription started at the pause): what is left after it
+is the speech-to-text's own time. faster-whisper costs about as much for 1 s of audio as for 10 (it pads to 30 s):
+2.5-3.6 s per run on this busy CPU (1.2-1.5 s when it was quieter), so on the CPU the voice is usable but slow; a
+faster local recogniser (Parakeet on the CPU, `speech.stt_parakeet`) or the GPU, when allowed, would shorten it. 9 of
+10 live runs passed; the bench keeps no output of the failed one (the failures seen while tuning were a misheard first
+word, "scuori", now respelled; a mishearing that is not a command goes to the model as heard, nothing runs at once). A barge-in holds
+every later step at once and the input already in flight finishes: the actions are paused within one input's time.
+
 ## Between turns: the desktop is free again
 
 The desktop's claim (one writer per desktop) is held only while a turn uses it: at the end of the chat's turn
@@ -277,4 +347,9 @@ display), `test_plan_steps.py`, `test_plan_run.py`, `test_plan_turn.py` (the str
 done with evidence only, the overlap, every mode, Stop while streaming, owner only, off = the golden turn),
 `test_plan_turn_live.py` (the planner in the private Xvfb), `test_instant_grammar.py` (the 141-utterance table), `test_instant_commands.py` (instant commands through the
 real chat turn: zero model calls, every mode, the cards, Stop, owner only, chip off and switch off as before), `tests/unit/api/routes/system/test_desktop_agent_routes.py` (the chip and the mode routes),
-`tests/interface/test_desktop_chip_interface.py` (the chip and the picker).
+`tests/interface/test_desktop_chip_interface.py` (the chip and the picker), `test_desktop_voice.py` (the voice's
+acceptance on the recorded audio fixtures `tests/fixtures/desktop_voice/`: the correction mid-work with zero actions of
+the old plan, nothing sent before the utterance ends, barge-in, the stop word, every mode, switch off),
+`test_voice_words.py`, `test_voice_endpoint.py`, `test_desktop_voice_live.py` (the real local speech-to-text on the
+CPU on real speech said by a Piper voice; skipped without them), `tests/unit/api/routes/system/
+test_desktop_voice_routes.py`, `tests/interface/test_desktop_voice_interface.py`.
