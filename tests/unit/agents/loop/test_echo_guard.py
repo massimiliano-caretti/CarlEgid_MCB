@@ -169,3 +169,22 @@ def test_a_long_comparison_does_not_block_the_event_loop():
     verdict, worst_gap = asyncio.run(main())
     assert verdict is echo_guard.is_echo(first, second, "") is True
     assert worst_gap < 0.15                       # the ratio ran in a worker thread, the loop kept ticking
+
+
+def test_the_exact_matcher_is_counted_and_timed_never_changing_the_value():
+    """PERF-9: how often a comparison reaches the exact matcher (phase echo_guard.exact) among those that reach the
+    quick ratios (echo_guard.compare); identical or empty texts are decided before either."""
+    from engine.core.perf import PHASES
+
+    def counts():
+        summary = PHASES.summary()
+        return [summary.get(name, {}).get("count", 0) for name in (echo_guard.COMPARE_PHASE, echo_guard.EXACT_PHASE)]
+
+    before = counts()
+    near = FIRST + " Ancora una riga."
+    assert echo_guard.similarity(FIRST, near) == difflib.SequenceMatcher(
+        None, echo_guard.normalised(FIRST), echo_guard.normalised(near), autojunk=False).ratio()
+    assert counts() == [before[0] + 1, before[1] + 1]
+    echo_guard.similarity(FIRST, NEW)                                  # decided by the quick ratios
+    echo_guard.similarity(FIRST, FIRST)                                # identical: 1.0 at once
+    assert counts() == [before[0] + 2, before[1] + 1]

@@ -18,6 +18,8 @@ check() runs it in a worker thread above OFFLOAD_CHARS — the same verdict, the
 identical texts are 1.0 at once (difflib's own value for them). I218 P1-3: two DIFFERENT long answers in the same
 language pass quick_ratio and cost difflib up to seconds: the exact upper bound 2 * LCS / (|a| + |b|) (bit-parallel,
 milliseconds) decides them first; verdicts are unchanged, below the threshold the value may be that bound.
+PERF-9 (2026-12-21): the comparisons and the exact matcher are counted and timed (phases echo_guard.compare and
+echo_guard.exact, GET /api/system/performance): how often the exact matcher runs on real chats, measuring only.
 Live 2026-10-24 (seq 9936-9940, the same line three times): the answer still held its "<think>" block, 1 700 characters
 of reasoning next to a line of 80, so the copy never reached the threshold. think_tags now moves the block on Ollama;
 normalised() drops one here too, for any backend. Over the 200 answers since 10-17 no copy passes the threshold after
@@ -35,7 +37,9 @@ import asyncio
 import difflib
 import logging
 import re
+import time
 
+from engine.core.perf import PHASES
 from engine.core.ports import resolve
 from engine.core.service_views import ConversationStorage
 from engine.storage.conversation_store.turn_snapshot import chat_messages
@@ -45,6 +49,9 @@ logger = logging.getLogger(__name__)
 ECHO_MIN_CHARS = 40                     # short answers ("Ok.", "Fatto!") may rightly be the same
 ECHO_SIMILARITY = 0.9                   # difflib ratio of the normalised texts
 OFFLOAD_CHARS = 2000                    # both texts together above this: the ratio runs in a worker thread
+# PERF-9: how often a comparison needs the exact matcher (difflib's ratio), counted and timed in the phase
+# statistics (GET /api/system/performance): measuring only, the verdicts are the same
+COMPARE_PHASE, EXACT_PHASE = "echo_guard.compare", "echo_guard.exact"
 ECHO_NOTE = ("[System note] Your answer repeated your previous answer almost word for word, so it was not shown. "
              "Read the person's NEW message and answer that, in new words.")
 PARROT_NOTE = ("[System note] Your answer only repeated the person's message, so it was not shown. Do not copy it: "
@@ -105,13 +112,21 @@ def similarity(first: str, second: str) -> float:
         return 0.0
     if a == b:
         return 1.0                              # what SequenceMatcher.ratio() returns for identical texts
+    started = time.perf_counter()
     matcher = difflib.SequenceMatcher(None, a, b, autojunk=False)
     if matcher.real_quick_ratio() < ECHO_SIMILARITY or matcher.quick_ratio() < ECHO_SIMILARITY:
+        PHASES.add(COMPARE_PHASE, time.perf_counter() - started)
         return matcher.quick_ratio()
     bound = 2.0 * resolve("lcs_length")(a, b) / (len(a) + len(b))     # a port (engine/core/ports.py)
     if bound < ECHO_SIMILARITY:
+        PHASES.add(COMPARE_PHASE, time.perf_counter() - started)
         return bound                            # an upper bound of the ratio, already below the threshold
-    return matcher.ratio()
+    exact = time.perf_counter()
+    ratio = matcher.ratio()
+    ended = time.perf_counter()
+    PHASES.add(EXACT_PHASE, ended - exact)
+    PHASES.add(COMPARE_PHASE, ended - started)
+    return ratio
 
 
 def lcs_length(a: str, b: str) -> int:
