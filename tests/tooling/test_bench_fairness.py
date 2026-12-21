@@ -242,3 +242,16 @@ def test_the_dry_run_starts_nothing(capsys, monkeypatch):
     assert os.path.basename(campaign.bench_command(["t"], "carlegid", "l", "e", Path("r"), Path("p"))[1]) == \
         "run_coding_bench.py" and "--grade-at-cap" in campaign.bench_command(["t"], "carlegid", "l", "e", Path("r"),
                                                                             Path("p"))
+
+
+def test_tasks_starved_of_the_gpu_are_named_per_arm():
+    # night trial 2026-12-20 (docs/research/2026-12-21-ca0-new3arm-forensics.md): OpenHands' v2/16 at 3.2 tokens/s
+    def row(generated, eval_s):
+        return {"call_times": {"generated": generated, "eval_s": eval_s}}
+    rows = {"carlegid": {"16": row(6392, 180.3), "17": row(3586, 98.9), "18": row(743, 24.1)},
+            "openhands": {"16": row(874, 272.9), "17": row(1483, 453.5), "18": row(5908, 170.0)},
+            "minimal_loop": {"16": {}, "17": {"call_times": None}}}
+    found = campaign.slow_decode(rows, ["16", "17", "18"])
+    assert found["tasks"] == {"carlegid": [], "openhands": ["16", "17"]}
+    assert 30 < found["median_tokens_per_s"] < 35
+    assert campaign.slow_decode({"carlegid": {"16": {}}}, ["16"]) == {"median_tokens_per_s": None, "tasks": {}}

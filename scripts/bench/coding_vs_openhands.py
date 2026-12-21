@@ -66,7 +66,7 @@ from coding_bench_tasks import load_tasks  # noqa: E402
 from engine.llm.residency.ollama_clients import foreign_requests  # noqa: E402
 from engine.maintenance.evaluation import ledger, plans  # noqa: E402
 from coding_vs_openhands_rows import (  # noqa: E402,F401 - split by size; the names stay importable from here
-    ARMS, ROW_KEYS, compare, descriptive, merged_rows, openhands_meta, other_pairs, proxy_calls, rows_of,
+    ARMS, ROW_KEYS, compare, descriptive, merged_rows, openhands_meta, other_pairs, proxy_calls, rows_of, slow_decode,
     thresholds_met)
 
 PLAN_ID = "ca0-reduced"
@@ -452,13 +452,17 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     claims = bench_claims.claims_report({arm: {task: row for task, row in rows[arm].items() if task in done}
                                          for arm in arms})
     log(bench_claims.format_claims(claims))
+    starved = slow_decode(rows, done)
+    if any(starved["tasks"].values()):
+        log(f"FAIRNESS: tasks written below half the median speed ({starved['median_tokens_per_s']} tokens/s), their "
+            f"outcome is not a measure of the harness: {json.dumps(starved['tasks'])}")
     summary = {"comparisons": analysis, "descriptive": described, "claims": claims,
                "thresholds_met": thresholds_met(plan, analysis, described),
                "per_task": {task: {arm: bool((rows[arm].get(task) or {}).get("passed")) for arm in arms}
                             for task in done},
                "staging_config_digest": services.config_digest,
                "fairness": {"num_ctx_start": num_ctx or None, "proxy_num_ctx": num_ctx or DEFAULT_NUM_CTX,
-                            "grade_at_cap": True, "budget_s": budget},
+                            "grade_at_cap": True, "budget_s": budget, "slow_decode": slow_decode(rows, done)},
                "_run": {"runs_planned": plan["sample"]["n"], "runs_done": len(done), "stopped_by": stopped_by,
                         # complete only when every task run so far has a graded row on both arms
                         "complete": analysis["resolved"].get("n") == len(done)}}

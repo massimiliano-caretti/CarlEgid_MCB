@@ -124,6 +124,33 @@ def model_calls(chosen: list[dict]) -> dict:
             "num_ctx": sorted({n for t in timed for n in t.get("num_ctx") or []})}
 
 
+SLOW_DECODE_SHARE = 0.5           # a task written below this share of the run's median speed was starved of the GPU
+
+
+def slow_decode(rows: dict[str, dict[str, dict]], done: list[str], share: float = SLOW_DECODE_SHARE) -> dict:
+    """
+    Fairness of the GPU (forensics 2026-12-21, ca0-new3arm): the tasks of each arm whose model wrote at less than
+    `share` of the median writing speed of every measured task of the run (generated / eval_s of Ollama's own
+    timings). Night trial 2026-12-20: OpenHands' v2/15, 16, 17, 20 and 22 ran at 2.9-7.1 tokens/s against 28-36 for
+    every other task of both arms (Ollama journal: "eval time ... 2.58 tokens per second", same slot, no reload), so
+    their outcome says nothing about the harness. {"median_tokens_per_s", "tasks": {arm: [task, ...]}}; tasks without
+    measured calls are left out.
+    """
+    speeds: dict[str, dict[str, float]] = {}
+    for arm, by_task in rows.items():
+        for task in done:
+            times = (by_task.get(task) or {}).get("call_times")
+            if isinstance(times, dict) and float(times.get("eval_s") or 0) > 0 and int(times.get("generated") or 0) > 0:
+                speeds.setdefault(arm, {})[task] = float(times["generated"]) / float(times["eval_s"])
+    every = [value for by_task in speeds.values() for value in by_task.values()]
+    if not every:
+        return {"median_tokens_per_s": None, "tasks": {}}
+    median = float(np.median(every))
+    return {"median_tokens_per_s": round(median, 1),
+            "tasks": {arm: sorted(task for task, value in by_task.items() if value < share * median)
+                      for arm, by_task in speeds.items()}}
+
+
 def text_claims(chosen: list[dict]) -> dict:
     """claimed_done_text / false_done_text: engine/agents/review/claims.py's extractor on the final message of every
     task (any arm); claims_unknown: tasks whose final message was not recorded (kept apart, never 0)."""
