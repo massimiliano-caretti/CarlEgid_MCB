@@ -250,14 +250,17 @@ through the helper, and the helper's capture encoded as take_screenshot's helper
 `--frame-format png_mss` = the PNG of the runs before 2026-12-21). What the frozen tasks cannot
 take is measured by `scripts/bench/desktop_deskd_bench.py` (micro latencies, 100 stops each during a typing, a drag
 and a held chord with inputs after the ack counted by the app AND by the X server, takeovers by a second master
-device and by foreign XTest, the fault injections) and `scripts/bench/desktop_deskd_checks.py` (the study's checks
-done first). All in the private Xvfb; `*_xvfb_deskd_*.jsonl` in `results/desk-00/`.
+device and by foreign XTest, the fault injections, fresh helpers whose first action goes out at once: `--fresh`,
+`--fresh-load` busy processes; `--sections` picks parts, `--helper` measures another commit's binary for an A/B) and
+`scripts/bench/desktop_deskd_checks.py` (the study's checks done first). All in the private Xvfb;
+`*_xvfb_deskd_*.jsonl` in `results/desk-00/`.
 `scripts/bench/desktop_encode_bench.py` measures the frame encodings (time, size, PSNR, and the words tesseract reads
 back from a page of small UI text): `*_xvfb_encode.jsonl`.
 
 ```bash
 python scripts/bench/desktop_bench.py --mode xvfb --arm deskd --split all --allow-final --repeats 5
 python scripts/bench/desktop_deskd_bench.py --stops 100
+python scripts/bench/desktop_deskd_bench.py --sections fresh --fresh 300 --fresh-load 20 [--helper <old binary>]
 python scripts/bench/desktop_deskd_checks.py
 python scripts/bench/desktop_encode_bench.py
 ```

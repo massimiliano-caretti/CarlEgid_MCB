@@ -1,0 +1,3 @@
+{"type": "run", "bench": "desk-00 deskd micro", "date": "2026-12-21T18:00:17", "commit": "273bfb317", "helper": "the crate's build", "sections": ["fresh"], "display": "Xvfb 1920x1080 (private, own D-Bus)", "cpus": 20, "load": [18.58, 13.76, 11.73], "elapsed_s": 26.7}
+{"type": "fresh", "runs": 300, "burners": 0, "load_after": [13.5, 12.54, 11.3], "false_takeovers": 0, "refused": 0, "start_ms": {"n": 300, "p50": 9.096, "p95": 12.291, "p99": 23.558, "max": 60.342}, "runs_with_takeover": []}
+{"type": "fresh_loaded", "runs": 300, "burners": 20, "load_after": [18.58, 13.76, 11.73], "false_takeovers": 0, "refused": 0, "start_ms": {"n": 300, "p50": 25.71, "p95": 52.296, "p99": 68.741, "max": 115.786}, "runs_with_takeover": []}

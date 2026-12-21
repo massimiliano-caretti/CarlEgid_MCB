@@ -283,7 +283,8 @@ Listed so that no unfavourable or empty result is hidden:
   [0 server presses after 100 of 100 stops](../eval/results/desk-00/2026-12-20_010138_xvfb_deskd_micro.jsonl)); the
   10 clicks on Send or Delete still go through without a confirmation (not this step's work); the PNG encoding
   (39.6 ms p50) keeps the observation near today's (36.8 against 42.7 ms p50); one earlier helper run
-  (`2026-12-20_002233`) had two unexplained refused actions, not reproduced since.
+  (`2026-12-20_002233`) had two refused actions, almost certainly the start-up race found and fixed on 2026-12-21
+  (next item).
 - **Desktop tools, DESK-06 grab and screenshot, 2026-12-21** (internal; docs/DESKD.md §8). Same frozen tasks and
   private Xvfb, 5 repeats, helper arm before and after: the grab inside the bench's loop went from 4.26 / 6.69 to
   1.59 / 4.85 ms p50 / p95 (target ≤ 3 / ≤ 6 now met: a fresh frame ring paid a page fault per page on its first
@@ -293,7 +294,12 @@ Listed so that no unfavourable or empty result is hidden:
   [after](../eval/results/desk-00/2026-12-21_172210_xvfb_deskd_all.jsonl) both 138 of 160. Unfavourable or open: the
   JPEG is about 4x larger than the PNG on a plain screen (73 against 19 KB) and lossy (56 dB; OCR recall 0.771
   against 0.785 on a dense text page, [encode bench](../eval/results/desk-00/2026-12-21_170435_xvfb_encode.jsonl));
-  two task runs per arm are refused after a false takeover by the helper's own XTEST keyboard (not fixed); the micro
+  two task runs per arm were refused after a false takeover by the helper's own XTEST keyboard: a start-up race
+  (the helper's first action could reach the X server before its monitor listened), fixed the same day: frozen tasks
+  [140 of 160](../eval/results/desk-00/2026-12-21_180458_xvfb_deskd_all.jsonl) with no helper event, fresh helpers
+  under load from 22 false takeovers in 300 to 0 in 300
+  ([before](../eval/results/desk-00/2026-12-21_175924_xvfb_deskd_fresh_6fec3af32.jsonl),
+  [after](../eval/results/desk-00/2026-12-21_175950_xvfb_deskd_fresh.jsonl)), real takeovers still caught; the micro
   grab is slightly slower (1.42 against 1.19 ms p50, at a higher load); the GNOME portal capture is built but not
   verified live.
 

@@ -49,7 +49,8 @@ binary (the benches use the crate's own build).
 - The engine writes a 32-byte random token into the held page; the helper echoes it in `HELLO` with its pid, which
   the engine compares with the child it spawned. The helper checks that the peer of `ctl` is its parent process and
   of its own user (`SO_PEERCRED`), sets `no_new_privs`, closes every other descriptor and gets a minimal environment
-  (`DISPLAY`, `XAUTHORITY`, `LANG`, `LC_ALL`, `XDG_RUNTIME_DIR`).
+  (`DISPLAY`, `XAUTHORITY`, `LANG`, `LC_ALL`, `XDG_RUNTIME_DIR`; `CARLEGID_DESKD_TRACE=1` only when the engine runs
+  with `CARLEGID_DESKD_TRACE` naming an absolute file, see "Takeover" in §5).
 - No network code: its only connections are to the X server named by `DISPLAY` (an action connection, a monitor
   connection, an emergency connection), opened at start so a stop never waits for a connection.
 
@@ -94,6 +95,12 @@ motion has a dead band (6 px within 250 ms); absolute devices (tablets, touch) c
 press from a foreign device is ignored (its first press counted); from our own devices only while the helper holds a
 chord on purpose, because otherwise it is a foreign press of a key the helper holds at that instant (the server
 interleaves other clients' requests between ours, and the press of a key already down comes repeat-flagged).
+The raw events are selected, and the server has processed the selection, BEFORE the helper sends `HELLO`: the server
+delivers a raw event only to the clients that had selected it when it processed the input, so an action of ours
+processed earlier would never come back and would leave the ledger waiting for it (the cause of the 2026-12-21
+"foreign XTest" refusals, §8). With `CARLEGID_DESKD_TRACE=/absolute/file` in the engine's environment (off by
+default), every foreign-XTest takeover also appends one JSON line to that file, written after the release: the
+event, the ledger's pending entries, the last 32 raw events (key codes only of the helper's own devices).
 
 **Capture.** MIT-SHM `AttachFd` on the engine's frame memfd: the X server writes the screen straight into a 3-slot
 ring the engine reads without a copy (BGRX). DAMAGE on the root (bounding box) tells whether anything changed since
@@ -189,9 +196,9 @@ the typing made long enough). The PNG encoder (take_screenshot's, mss) now domin
 no longer the cost.
 
 One earlier deskd arm (`002233`) had two task runs refused as if stopped (S5 typing STOPPED then a key STALE_EPOCH;
-S4 a key STALE_EPOCH): not reproduced in the two later deskd arms (320 task runs) nor in the micro benches, cause not found (a takeover or
-the dead-man rule are the suspects; the arm now records the helper's own events per task, and the later runs have
-none). Open.
+S4 a key STALE_EPOCH): not reproduced in the two later deskd arms (320 task runs) nor in the micro benches. Found on
+2026-12-21 (below, "The foreign-XTest refusals"): almost certainly the same false takeover, which bumps the epoch
+exactly so; that run did not record the helper's events yet, so it cannot be shown for it.
 
 **Study targets (micro bench, 200 samples unless said).**
 
@@ -209,7 +216,7 @@ none). Open.
 | helper killed mid-typing -> released, keymap restored | ≤ 40 ms, 10 of 10 | 0.95 p50, 1.20 max, 10 of 10, scratch keycodes restored | met |
 | engine killed -> helper releases and exits | (not in the table) | 2.64 p50 (1 ms polling resolution), 10 of 10 | |
 | X server killed | engine survives | survived | met |
-| helper cold start / RSS | ≤ 20 ms / ≤ 8 MB | 1.72 ms p50, 2.08 max (n = 20; 6.11 p50 since DESK-06's warm-up grab) / 2.9 MB after the workload; binary 0.6 MB | met |
+| helper cold start / RSS | ≤ 20 ms / ≤ 8 MB | 1.72 ms p50, 2.08 max (n = 20; 6.11 p50 since DESK-06's warm-up grab; 6.43-8.39 after the 12-21 start-up fix, §8) / 2.9 MB after the workload; binary 0.6 MB | met |
 | cost while desktop_agent is off | 0 processes, 0 imports | start-up module sets identical | met |
 | GNOME portal fresh frame | ≤ 40 ms p50 | not measured (Wayland capture is not built; DESK-L1) | not run |
 
@@ -246,9 +253,63 @@ tasks, 5 repeats, both halves, before (commit 1ab60eec1, load 6.4)
 
 Both new arms fail X1 and X2 5 of 5 (as above) and two more task runs each (before T2 twice, after V2 and S3 once):
 in all four the helper reported a takeover by a "foreign XTest" device that is its own XTEST keyboard (source 5),
-so it released and refused the rest of the task. This is the "unexplained refused actions" above, now seen with its
-cause recorded in the helper's events, and it is not fixed here (DESK-06 did not touch the takeover ledger): open.
-The 140 of 160 of 2026-12-20 had none of them.
+so it released and refused the rest of the task. The 140 of 160 of 2026-12-20 had none of them. Found and fixed the
+same day: next paragraph.
+
+**The foreign-XTest refusals, 2026-12-21: found and fixed.** *Cause:* a start-up race. The monitor thread selected
+the XI2 raw events itself, after the helper had sent `HELLO`; the engine sends a session's first action (a click)
+as soon as `HELLO` arrives. When the machine is busy the monitor thread runs late, the X server processes the click
+before the selection, and it never delivers that click's raw events to the monitor (the server delivers a raw event
+only to the clients that had selected it when it processed the input; the crate's live test
+`an_input_processed_before_the_selection_never_comes_back` shows it). The click's motion and button press stayed at
+the front of the echo ledger, so the next press of ours, the typing's first key, was "not the next entry": a foreign
+XTest press. That is
+why it always struck the first typing after the first click (T2, V2, S3), and only when a fresh helper started under
+load. *Evidence:* a temporary trace in a pre-fix build, the three tasks looped 100 times each: 1 false takeover in
+300 runs, and the helper's view at that instant
+([`174221`](../eval/results/desk-00/2026-12-21_174221_xvfb_deskd_trace_prefix.jsonl)): pending in the ledger the
+click's motion and button press, sent 10.5 and 9.5 ms earlier, then `a b c`; received by the monitor since its start,
+only the three key presses. *Fix:* `monitor::listen()` selects the events and waits for the server's reply in
+`main()` BEFORE `HELLO` (CAP_XI2 is claimed only when it succeeded); the monitor thread starts on that prepared
+connection, with the action connection's devices until it has read its own. Nothing in the takeover rule changed
+(no time window, no lookahead, the strict-order ledger as in §9). `CARLEGID_DESKD_TRACE` keeps the diagnostic
+(§5, off by default). *Tests:* the crate's live tests in a private Xvfb (`cargo test`: 40 fresh helpers whose first
+click, typing, chord and scroll go out at once with every CPU busy, no takeover and an empty ledger after each; with
+the old order the same test fails 3 runs of 3; and another program's XTest, the owner's key and motion on a second
+master pair, a foreign press during our own typing still take over), `tests/tooling/test_desktop_deskd.py` (30
+fresh helpers, the trace, another program's XTest), `tests/unit/tools/desktop/test_deskd_client.py` (the trace
+file; a re-sweep after `close()` no longer raises in its thread, seen once in the A/B below with the old binary).
+*Measured* (the micro bench's new `fresh` section: a fresh helper per run, its first click and typing sent at once,
+nothing else on the display, so any takeover is false):
+
+| | before (commit 6fec3af32) | after | |
+|---|---|---|---|
+| fresh helpers, machine load 9-14 | 3 false takeovers of 300 | 0 of 300; 0 of 100 in the full micro run | [`175924`](../eval/results/desk-00/2026-12-21_175924_xvfb_deskd_fresh_6fec3af32.jsonl), [`175950`](../eval/results/desk-00/2026-12-21_175950_xvfb_deskd_fresh.jsonl), [`181426`](../eval/results/desk-00/2026-12-21_181426_xvfb_deskd_micro.jsonl) |
+| fresh helpers, + 20 busy processes (load 14-18) | 22 of 300 (1 action refused) | 0 of 300 | same files |
+| frozen tasks, both halves, 5 repeats | 138 of 160, 2 refused by a false takeover (`172210`) | 140 of 160, no helper event; X1, X2 as above (load 12.7) | [`180458`](../eval/results/desk-00/2026-12-21_180458_xvfb_deskd_all.jsonl) |
+| frozen: click / chord / typing per char / observation / wait, p50 | 8.62 / 0.365 / 0.029 / 12.4 / 31.1 ms | 8.66 / 0.432 / 0.040 / 12.9 / 32.5 ms | within the bench's noise |
+| takeover -> all released, the owner's second master pair, p50 / p95 (12 alternated runs, 300 presses each side) | 0.233 / 0.501 ms | 0.241 / 0.661 ms | [`191219`](../eval/results/desk-00/2026-12-21_191219_xvfb_deskd_takeover_ab.jsonl); target ≤ 5 / ≤ 15 |
+| another program's XTest on our own master: seen / released p50 | 59 of 60 / 0.236 ms | 57 of 60 / 0.233 ms | same file; the misses: below |
+| stop ack p50 during typing / drag / chord, two alternated pairs | 0.346, 0.306 / 0.393, 0.392 / 0.422, 0.374 ms | 0.308, 0.263 / 0.410, 0.394 / 0.438, 0.353 ms | `181559`, `182502`, `185454`, `190324` (`_ab_<commit>`); inputs after the ack 0, keys held 0 in all |
+| helper cold start p50 (n = 20), same pairs | 9.64, 8.33 ms | 8.39, 6.43 ms | `listen()` now runs before HELLO: no slower |
+| binary / RSS after the workload | 621,728 B / 2,932-2,936 KB | 626,960 B / 2,880-2,972 KB | +5 KB: `listen()` and the trace |
+
+The frozen run's binary was built from commit 273bfb317 (its header says 6a969d49e, the commit read when the run
+ended; the only difference is the trace line written after the release instead of before, and the trace was off).
+The A/B pairs alternate the old and the new binary on the same rig (`desktop_deskd_bench.py --helper`), raw records
+`2026-12-21_*_xvfb_deskd_ab_<commit>.jsonl`; a second old run crashed in its stops when the engine's watchdog killed
+the helper under load 22 (the bench does not survive a killed helper; not related to this change) and was run
+again.
+
+*Still open, not caused by this change:* in the takeover A/B, 4 presses of another program on our own master were not
+seen (1 with the old binary, 3 with the new; none in the 70 other such presses of the day's runs). The rig presses
+Shift_L while our 2,000-character typing runs, and the typing presses Shift for each of its 17 capitals: a modifier
+pressed while it is already down on the device makes no event at all (the X server drops it; live test
+`a_modifier_pressed_while_it_is_down_makes_no_raw_event`, while a plain key comes back repeat-flagged), and when the
+other program's press comes just before ours it takes our ledger entry and our own press then makes none. The owner's
+own devices are never affected (600 of 600 seen in the A/B). Closing it needs the releases in the ledger too (the
+other program's release of a modifier we hold does come back), which touches every release path, the emergency
+connection's included: §11.
 
 **How this differs from the other agent's figures.** Their numbers (study §6) are their own claims on their own
 hardware, mostly a live X11 or a nested GNOME session; ours are a private Xvfb on this laptop, under load, with the
@@ -295,6 +356,8 @@ Xlib arm and a final-split-only run under the DESK-BENCH rules: neither is done;
   runs in the private display yet, so the doubled-letter gap and the settle time are measured for GTK 4 only);
   typing under other layouts (`setxkbmap it`, a second group active).
 - A same-machine comparison with the other agent (DESK-BENCH): until then no claim against it.
+- Another program's XTest press of a modifier the helper holds (or is about to press) on its own master is not seen
+  (§8, the foreign-XTest paragraph: 4 of 120 in the A/B); releases in the echo ledger would close it.
 
 ## 12. Continuous capture (DESK-06)
 
