@@ -24,7 +24,8 @@ from engine.agents.runs.turn_journal import turn_options
 from engine.agents.runs.turn_trace import TurnTrace
 from engine.agents.virtual_context import decisions, decisions_why
 from engine.core import stream_events
-from engine.core.ids import new_id
+from engine.core.ids import new_id, utc_now_iso
+from engine.llm.context.context_builder.window import session_index_reserve
 from engine.memory.correction_learner import clean_user_text
 from engine.storage.conversation_store import is_default_title
 from engine.storage.temporary_chat import keeps_nothing
@@ -35,6 +36,18 @@ logger = logging.getLogger(__name__)
 
 # Room a side call continuing the chat's prompt needs at the end (its request + its short answer), D86 (a)
 SIDE_CALL_EXTENSION_TOKENS = 2500
+
+
+def next_request(history: list[dict]) -> dict:
+    """
+    A stand-in for the request that will start the next turn (memory.next_cut_with_request): the next cut is simulated
+    as the turn start makes it, with a new request after the answer (its note not yet saved), so the past turn's note
+    goes as it will then (ollama.latest_note_only). Without it the simulation kept that note (~600 tokens) and cut 1-3
+    messages past the real cut: the prepared summary was thrown away (measured 2026-12-21). Empty: the shortest
+    request, the earliest cut it can make. Never stored, never in the messages left out (it is past the cut).
+    """
+    last = max((stored["seq"] for stored in history), default=0)
+    return {"id": "#next-request", "seq": last + 1, "role": "user", "content": "", "created_at": utc_now_iso()}
 
 
 def _log_background_failure(task: asyncio.Task) -> None:
@@ -283,11 +296,23 @@ class PostTurnMixin:
           2. the cut the NEXT turn start will make (simulated on a copy of the window decisions): its summary is
              prepared now and adopted only when that cut really happens, so the summary changes together with
              the trimming of the history (the prompt prefix changes once, not twice).
+        One update per chat at a time: the next turn's waits for this one, and a newer one supersedes one still
+        waiting (ShortTermMemory.serial_update; measured 2026-12-21, two updates of a long chat folded it side by side).
         """
         services = self._services
-        builder, short_term = services.context_builder, services.short_term_memory
-        if not hasattr(builder, "window_state"):
+        if not hasattr(services.context_builder, "window_state"):
             return
+        serial = getattr(services.short_term_memory, "serial_update", None)
+        update = lambda: self._fold_and_prepare(conversation_id, transcript, model, build_prompt, tools)  # noqa: E731
+        try:
+            await (serial(conversation_id, model.name, update) if serial is not None else update())
+        except Exception as exc:
+            logger.warning("Summary update after the turn failed: %s", exc)
+
+    async def _fold_and_prepare(self, conversation_id: str, transcript, model, build_prompt, tools: list) -> None:
+        """The update of _update_summary (its inputs read when it runs: history, window, stored summary)."""
+        services = self._services
+        builder, short_term = services.context_builder, services.short_term_memory
         try:
             # read in a thread: the chat's messages and notes are a database read (200-280 ms on the loop for a
             # long chat, measured in the loop-stall log 2026-10-26)
@@ -307,7 +332,12 @@ class PostTurnMixin:
             preview = builder.window_state(preview_key, model.name)
             preview.__dict__.update(copy.deepcopy(state.__dict__))
             reasoning = transcript.reasoning_argument() if hasattr(transcript, "reasoning_argument") else {}
-            split = await builder.convert_and_split(history, model, budget, state_key=preview_key, turn_start=True,
+            ahead = history
+            if getattr(services.settings.memory, "next_cut_with_request", False) is True:
+                ahead = [*history, next_request(history)]
+                if preview.session_index:            # the room the turn start keeps for the chat's session index
+                    budget -= session_index_reserve(budget)
+            split = await builder.convert_and_split(ahead, model, budget, state_key=preview_key, turn_start=True,
                                                     **reasoning)
             if short_term.needs_update(conversation_id, split.dropped_stored):
                 await short_term.prepare_next(conversation_id, split.dropped_stored, main_model=model.name)

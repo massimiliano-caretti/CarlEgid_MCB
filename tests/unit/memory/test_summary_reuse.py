@@ -11,6 +11,7 @@ fact is lost, and the only requests left out are repeats of a request sent befor
 from __future__ import annotations
 
 import asyncio
+import functools
 import re
 from types import SimpleNamespace
 
@@ -313,3 +314,121 @@ def test_the_reused_replies_are_bounded(monkeypatch):
 
     asyncio.run(go())
     assert len(memory._replies) == 3 and len(model.requests) == 5   # "- a" was forgotten: asked again
+
+
+# --------------------------------------------------------------------------- #
+# PERF-1b: the updates after a turn, one at a time per chat
+# --------------------------------------------------------------------------- #
+
+# (live cut, messages the turn's history holds) of each turn: the updates read the cut when they run (the runner's
+# window state) and predict the next cut from their own turn's history
+RUNNER_TURNS = ((20, 22), (34, 36), (34, 38), (50, 52), (58, 60), (66, 68), (66, 70))
+APART = 400                                       # loop rounds between two turn starts: every update is done by then
+
+
+class SpanModel(FoldingModel):
+    """FoldingModel whose summary also names the messages of each request: two foldings of the same messages in other
+    chunks (or from another previous summary) give another text, as with a real model."""
+
+    async def chat(self, model, messages, think=None, options=None, **_):
+        reply = await super().chat(model, messages, think, options)
+        seen = re.findall(r"Message (\d+):", messages[0]["content"].split("NEW MESSAGES TO INTEGRATE:", 1)[1])
+        return {"content": f"{reply['content']}\n- Folded messages {seen[0]} to {seen[-1]}."}
+
+
+async def runner_turns(memory: ShortTermMemory, services, chat: str, serial: bool, spacing: int,
+                       burst: int = 1, twins: bool = False) -> dict:
+    """
+    The summary each turn start uses while the updates after the turns run in the background as the chat runner spawns
+    them (post_turn._update_summary): `spacing` loop rounds between two turn starts (few: the update of a turn is still
+    folding when the next turn's comes); `burst` requests per turn, the older ones from earlier histories as when turns
+    came faster than the updates (twins: all from the same history). serial: through serial_update (else side by side,
+    the code before). Returns the summaries, the covered message of each and the most updates that ran at once.
+    """
+    history = services.conversations.list_messages(chat)
+    live = {"cut": 0, "running": 0, "most": 0}
+
+    async def update(seen: int) -> None:                  # _fold_and_prepare
+        live["running"] += 1
+        live["most"] = max(live["most"], live["running"])
+        try:
+            snapshot = history[:seen]
+            dropped = [m for m in snapshot if m["seq"] < history[live["cut"]]["seq"]]
+            if memory.needs_update(chat, dropped):
+                await memory.summary_for(chat, dropped, "main", wait=True)
+            ahead = history[min(live["cut"] + 8, seen - 1)]["seq"]
+            will_drop = [m for m in snapshot if m["seq"] < ahead]
+            if memory.needs_update(chat, will_drop):
+                await memory.prepare_next(chat, will_drop, "main")
+        finally:
+            live["running"] -= 1
+
+    used, covered, tasks = [], [], []
+    for cut, seen in RUNNER_TURNS:
+        live["cut"] = cut
+        dropped = [m for m in history if m["seq"] < history[cut]["seq"]]
+        used.append(memory.dated(chat, memory.current_summary(chat, dropped)))
+        covered.append(next((index for index, m in enumerate(history) if m["seq"] == memory.get_summary(chat)[1]), -1))
+        for back in reversed(range(burst)):
+            job = functools.partial(update, seen if twins else max(seen - 2 * back, cut + 1))
+            tasks.append(asyncio.ensure_future(memory.serial_update(chat, "main", job) if serial else job()))
+        for _ in range(spacing):
+            await asyncio.sleep(0)
+    await asyncio.gather(*tasks)
+    used.append(memory.get_summary(chat)[0])
+    return {"used": used, "covered": covered, "most": live["most"]}
+
+
+def run_runner(services, serial: bool, spacing: int, burst: int = 1, twins: bool = False):
+    model = SpanModel()
+    memory = ShortTermMemory(services.database, model, "summariser")
+    chat = make_chat(services, chat_texts())
+    run = asyncio.run(runner_turns(memory, services, chat, serial, spacing, burst, twins))
+    return run, model.requests, memory
+
+
+def facts_up_to(index: int) -> list[str]:
+    """The facts, dates, open tasks and limits told in the messages up to `index` (chat_texts)."""
+    return [FACTS[(position // 6) % len(FACTS)] for position in range(index + 1) if position % 6 == 0]
+
+
+def test_updates_that_do_not_overlap_run_exactly_as_before(services):
+    """Each update done before the next turn (the common case): the serial updates change nothing, request for
+    request, with a model whose summary changes with the chunks."""
+    before, sent_before, _ = run_runner(services, False, APART)
+    after, sent_after, memory = run_runner(services, True, APART)
+    assert after == before and sent_after == sent_before
+    assert before["most"] == 1 and not memory._updates.waited and not memory._updates.superseded
+    for fact in FACTS:
+        assert fact in after["used"][-1]
+
+
+def test_twin_updates_side_by_side_give_the_same_summaries_with_fewer_attempts(services):
+    """The same update asked twice while the first is folding (PERF-1's case): one after the other, every turn's
+    summary, stored and dated, is byte-identical and nothing new is asked."""
+    before, sent_before, _ = run_runner(services, False, APART, burst=2, twins=True)
+    after, sent_after, memory = run_runner(services, True, APART, burst=2, twins=True)
+    assert after["used"] == before["used"] and before["most"] == 2 and after["most"] == 1
+    assert sent_after == sent_before and memory._updates.waited
+
+
+@pytest.mark.parametrize("burst", [1, 3])
+@pytest.mark.parametrize("spacing", [0, 3, 6])
+def test_overlapping_updates_run_one_at_a_time_and_lose_nothing(services, spacing, burst):
+    """
+    A turn's update still folding when the next turns come (the offline harness, 2026-12-21: the first update of a long
+    chat): side by side they folded the same messages in other chunks and wrote the stored summary in turn, the last
+    writer winning. One at a time (a waiting one gives way to a newer one, which folds what it would have folded), every
+    turn's summary holds every fact, date, open task and limit of the messages it covers and never goes back. (Its text
+    is not the side-by-side one, which depended on which update wrote last; the requests: 10 against 16 at spacing 0,
+    19 against 18 at 6.)
+    """
+    before, _, _ = run_runner(services, False, spacing, burst)
+    after, _, memory = run_runner(services, True, spacing, burst)
+    assert after["most"] == 1 and before["most"] > 1
+    for summary, index in zip(after["used"], after["covered"]):
+        assert all(fact in summary for fact in facts_up_to(index))
+    assert all(fact in after["used"][-1] for fact in FACTS)
+    assert after["covered"] == sorted(after["covered"])          # never back
+    if burst > 1:
+        assert memory._updates.superseded

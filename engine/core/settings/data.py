@@ -41,6 +41,10 @@ class MemorySettings:
     # A short status in the chat when older messages leave the window into the summary at the start of a turn (shown
     # once per fold, never sent to the model)
     fold_notice: bool = True
+    # PERF-1b: the summary prepared after a turn for the next cut is predicted as the next turn start will cut (a new
+    # request after the answer, the past turn's note dropped, the session index's room): fewer prepared summaries thrown
+    # away, but a turn may then see a different summary than with false (off: the prediction as before)
+    next_cut_with_request: bool = False
     # RG-5 (engine/memory/long_term_memory/files.py): every memory also a Markdown file in the account's folder, edited
     # by hand in any editor (a lazy check when the memories are used, never a thread at start-up); false = no files
     memory_files: bool = False

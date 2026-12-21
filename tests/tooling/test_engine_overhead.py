@@ -141,3 +141,19 @@ def test_the_summary_counter_tells_a_same_chat_repeat_from_another_chat_s_same_t
     assert summary_calls.tally(records, 2) == {
         "attempts": 4, "model_calls": 2, "accepted": 3, "repeats": {"same_chat": 1, "other_chat": 1}, "distinct": 2,
         "by_caller": {"summary_for": 2, "prepare_next": 2}}
+
+
+def test_the_summary_ledger_counts_the_prepared_summaries_and_the_turns():
+    ledger = summary_calls.Ledger()
+    ledger.prepared = [{"fate": "adopted", "calls": ["k1"]}, {"fate": "past_cut", "calls": ["k2", "k3"]},
+                       {"fate": None, "calls": ["k4"]}, {"fate": "replaced", "calls": []}]
+    ledger.reused_keys = {"k3"}                  # reused by a later update: not wasted (k4: pending, not yet)
+    ledger.updates, ledger.overlapping = 5, 1
+    ledger.turns = [{"chat": 0, "digest": "a", "cut": 0, "covered": 0}, {"chat": 0, "digest": "b", "cut": 9, "covered": 4},
+                    {"chat": 0, "digest": "c", "cut": 9, "covered": 9}, {"chat": 1, "digest": "a", "cut": 5, "covered": 5}]
+    counts = ledger.counts()
+    assert counts["prepared"] == {"count": 4, "adopted": 1, "past_cut": 1, "base_changed": 0, "replaced": 1,
+                                  "discarded": 0, "pending": 1, "model_calls": 4, "wasted_model_calls": 1}
+    assert counts["updates"] == {"count": 5, "overlapping": 1}
+    assert counts["turns"] == {"with_cut": 3, "uncovered": 1, "changes_without_cut_move": 1,
+                               "digests": {"0": ["a", "b", "c"], "1": ["a"]}}

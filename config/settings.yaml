@@ -1980,6 +1980,11 @@ memory:
   summary_model: qwen3.5:4b            # model that summarises the old part of the chat (short term)
   fold_notice: true                    # short status in the chat when older messages are folded into the summary
                                        # at the start of a turn (once per fold; never sent to the model)
+  next_cut_with_request: false         # PERF-1b: the summary prepared after a turn for the next cut is predicted as the
+                                       # next turn start cuts (a new request, the past turn's note dropped, the session
+                                       # index's room): offline 51 -> 40 summary model calls, none spent on a prepared
+                                       # summary thrown away (12 before), but more turns whose cut passed their summary
+                                       # (18 -> 24 of 75: the next turn's budget is unknown); false = as before
   memory_files: false                  # opt-in (RG-5): every memory also as a Markdown file you can edit in any editor,
                                        # in your account's folder (data/accounts/<you>/memory_files/, MEMORY.md the index):
                                        # a hand edit counts from the next turn, a new file is a new memory, a deleted file

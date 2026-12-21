@@ -35,6 +35,9 @@ same folded messages) is not sent again: the model's reply is reused and checked
 Measured offline (2026-12-21): two updates of the same long chat ran side by side, the one after a turn starting while
 the one before it was still folding, and asked the model every chunk twice; an identical request still in flight is
 waited for. The on-demand compaction and the API compactor always ask the model (a retry of theirs is meant).
+
+The updates after a turn run one at a time per chat (serial_update, engine/memory/summary_updates.py; PERF-1b): the next
+turn's waits for the one still folding, and a newer one supersedes one still waiting.
 """
 
 from __future__ import annotations
@@ -119,6 +122,7 @@ class ShortTermMemory:
         self._replies: "OrderedDict[str, asyncio.Future]" = OrderedDict()
         self.reuse_replies = True      # False: every request asks the model (the code before PERF-1, the golden tests)
         self.reused = 0                # requests not sent again (diagnostics, tests)
+        self._updates = None           # SummaryUpdates: one update after a turn at a time per chat (see serial_update)
 
     # ------------------------------------------------------------------ #
     # Reading / writing the summary
@@ -345,6 +349,17 @@ class ShortTermMemory:
         new_summary, new_covered = steps[-1]
         self._prepared[conversation_id] = (new_summary, new_covered, covered_seq)
         return True
+
+    async def serial_update(self, conversation_id: str, model: str, job) -> bool:
+        """
+        Runs job() (the update after a turn: fold, prepare the next cut) when no other update of the chat runs; a newer
+        request of the same chat and model supersedes one still waiting (engine/memory/summary_updates.py). False when
+        superseded.
+        """
+        if self._updates is None:
+            from engine.memory.summary_updates import SummaryUpdates
+            self._updates = SummaryUpdates()
+        return await self._updates.run(conversation_id, model, job)
 
     async def _extend(self, summary: str, pending: list[dict], main_model: str | None,
                       on_chunk=None) -> list[tuple[str, int]]:
