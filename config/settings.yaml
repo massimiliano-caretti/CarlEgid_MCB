@@ -172,6 +172,9 @@ performance:                           # speed of the local models (every value 
   grow_before_compaction: true         # the history grows the context up to the model's recommended maximum
                                        # (ollama.context_caps) before it is compacted. false = compacted inside the loaded one
                                        # (a new num_ctx reloads the model and re-reads the prompt). false = as before
+  grow_when_needed: true               # the context grows only when prompt + tools + the whole reply would not fit, then
+                                       # with the working room (each growth = a reload and a full re-read, ~20 s on a 9B).
+                                       # false = as before (grows as soon as the 5,000-token working room does not fit)
   prompt_within_memory: true           # the prompt fits the context the memory allows its model (history compacted to
                                        # it, no start that spills to RAM: context_hold.py). false = as before
   sticky_extra_tools: 14               # tools a chat keeps offering beyond its base set before the list starts again

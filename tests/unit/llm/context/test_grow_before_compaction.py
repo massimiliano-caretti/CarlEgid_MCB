@@ -89,3 +89,31 @@ def test_nothing_changes_when_it_fits_is_off_or_fixed_by_the_caller():
     assert context_growth.ring_window(off, NINE_B, small) == 32768
     fixed, _ = loop_with(65536, options={"num_ctx": 8192})
     assert asyncio.run(context_growth.fit(fixed, NINE_B, small, history(30000), 8000, 4096)) is small
+
+
+# --------------------------------------------------------------------------- #
+# performance.grow_when_needed (forensics 2026-12-21, night trial ca0-new3arm): a growth is a reload + a full re-read
+# --------------------------------------------------------------------------- #
+
+def test_the_trial_prompts_no_longer_grow_but_a_real_overflow_still_does():
+    from engine.agents.loop.common import required_context
+    reply = 4096 + 800                     # coding step with write_file and the 800-token thinking budget
+    extra = 4896 - 2560                    # the turn's reply reserve beyond a chat answer (already in `reserved`)
+    # v2/06 step 10: ~20,846 estimated tokens at 32k grew to 36k (18,945 real); prompt + whole reply fit
+    assert required_context(20846 + extra, reply_tokens=reply) == 36864                 # the old trigger
+    assert context_growth.needed(20846 + extra, 32768, reply, extra) == 32768           # no reload now
+    assert context_growth.needed(20846 + extra, 32768, reply, extra, only_when_needed=False) == 36864
+    # a prompt that does not fit with its reply: grows, and with the working room (no reload at the next step)
+    grown = context_growth.needed(29000 + extra, 32768, reply, extra)
+    assert grown > 32768 and grown >= 29000 + reply + 5000
+
+
+def test_the_setting_off_keeps_the_old_trigger():
+    loop, events = loop_with(65536)
+    loop._services.settings = SimpleNamespace(performance=SimpleNamespace(grow_when_needed=False))
+    options = {"num_ctx": 32768}
+    grown = asyncio.run(context_growth.fit(loop, NINE_B, options, history(11000), 2000, 4896, reply_reserved=2336))
+    assert grown["num_ctx"] > 32768 and events
+    loop2, events2 = loop_with(65536)
+    kept = asyncio.run(context_growth.fit(loop2, NINE_B, options, history(11000), 2000, 4896, reply_reserved=2336))
+    assert kept is options and not events2

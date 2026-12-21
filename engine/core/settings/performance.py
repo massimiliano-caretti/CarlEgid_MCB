@@ -15,6 +15,10 @@ class PerformanceSettings:
     # model's recommended maximum (ollama.context_caps by size, never above the model's own), and a step whose prompt
     # does not fit the loaded context grows it up to there. false = the history is compacted inside the loaded context
     grow_before_compaction: bool = True
+    # The loaded context grows only when prompt + tools + the whole expected reply would not fit it, and then to the size
+    # with the working room (engine/agents/loop/context_growth.py; night trial 2026-12-20: 4 reloads of 17.6-23.1 s
+    # each, at 18,945 real prompt tokens of 32,768). false = as before: grows as soon as the working room does not fit
+    grow_when_needed: bool = True
     # The prompt a turn sends fits the context the memory allows its model on this machine (the owner, 2026-12-19,
     # MemoryAllowanceMixin of engine/llm/context/context_hold.py): the history is compacted to it, the hold and the
     # plan's headroom stop at it, so a model never starts with a bigger context that spills to RAM. false = as before

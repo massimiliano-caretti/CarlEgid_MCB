@@ -78,7 +78,8 @@ class PromptMixin:
                                                          turn_start=not self._window_started)
         messages = await build()
         self._window_started = True
-        options = await context_growth.fit(self, model, options, messages, tools_tokens + extra_tokens, reply_tokens)
+        options = await context_growth.fit(self, model, options, messages, tools_tokens + extra_tokens, reply_tokens,
+                                           reply_reserved=reserve)
         self.ring_window = context_growth.ring_window(self, model, options)     # the maximum the context ring shows
         if state is not None and state.trims != trims_before:
             messages = await self._compact_task_state(state, messages, options, build)
