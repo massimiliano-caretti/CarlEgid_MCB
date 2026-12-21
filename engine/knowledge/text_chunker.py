@@ -59,23 +59,38 @@ def table_header(text: str) -> str:
 def chunk_sections(sections: list[Section]) -> list[Chunk]:
     chunks = []
     for section in sections:
-        text = section.text.strip()
-        while text:
-            if len(text) <= CHUNK_CHARS:
-                piece, text = text, ""
-            else:
-                cut = _split_point(text, CHUNK_CHARS)
-                header = table_header(text[:cut])
-                if header:
-                    # Inside a table: continue at the row boundary (no overlap of half rows), header repeated
-                    piece, text = text[:cut], text[cut:].lstrip()
-                    if text and not text.startswith(header):
-                        text = header + text
-                else:
-                    piece, text = text[:cut], text[max(cut - OVERLAP_CHARS, 1):].lstrip()
-            if len(piece.strip()) >= MIN_CHUNK_CHARS:
-                chunks.append(Chunk(piece.strip(), section.location))
+        _chunk_text(section.text.strip(), section.location, chunks)
     return chunks
+
+
+def _chunk_text(text: str, location: str, chunks: list[Chunk]) -> None:
+    """
+    One section's chunks. A cursor walks the text instead of copying what is left after every chunk (a 2-million
+    character section: 126.6 -> about 6 ms, performance study 2026-12-21); the chunks are the same as the copying
+    version's (tests/unit/knowledge/test_text_chunker_cursor.py). Only a chunk that continues a Markdown table
+    starts again on a new string, since it gets the table's header in front.
+    """
+    pos, end = 0, len(text)
+    while pos < end:
+        if end - pos <= CHUNK_CHARS:
+            piece, pos = text[pos:], end
+        else:
+            window = text[pos:pos + CHUNK_CHARS]                # _split_point looks only before the limit
+            cut = _split_point(window, CHUNK_CHARS)
+            piece = window[:cut]
+            header = table_header(piece)
+            if header:
+                # Inside a table: continue at the row boundary (no overlap of half rows), header repeated
+                rest = text[pos + cut:].lstrip()
+                if rest and not rest.startswith(header):
+                    rest = header + rest
+                text, pos, end = rest, 0, len(rest)
+            else:
+                pos += max(cut - OVERLAP_CHARS, 1)
+                while pos < end and text[pos].isspace():        # str.lstrip() of the rest, without copying it
+                    pos += 1
+        if len(piece.strip()) >= MIN_CHUNK_CHARS:
+            chunks.append(Chunk(piece.strip(), location))
 
 
 # --------------------------------------------------------------------------- #
