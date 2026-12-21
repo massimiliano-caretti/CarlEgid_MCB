@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0769 - 2026-12-21
+
+- Desktop mode, the helper written in Rust: it no longer stops a task by mistake believing the owner had touched the
+  keyboard. At its start it began listening to the input events a few milliseconds after it could already act, so
+  under load the echo of its own first click could be lost and the typing that followed looked like someone else's.
+  It now listens before it accepts any action. Measured with fresh helpers on a busy PC: false stops 22 of 300 -> 0 of
+  300; stopping and releasing every key stay as fast as before (about 0.3 ms). Still open, as before: another program
+  pressing a modifier key (Ctrl, Shift) that the helper is already holding is not noticed (docs/DESKD.md §11); the
+  owner's own keyboard and mouse were noticed 600 times of 600.
+- Desktop mode: a delayed check after the helper was closed no longer raises an error in the background.
+- Action: if you built the desktop helper (`python scripts/install/build_deskd.py`), run it again to get the fix.
+
 ## G:001.0768 - 2026-12-21
 
 - Desktop mode now really drives the chat. With desktop_agent.enabled on, the chat's top bar has a **Desktop** chip
