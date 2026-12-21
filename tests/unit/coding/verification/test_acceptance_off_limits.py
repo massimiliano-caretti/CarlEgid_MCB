@@ -127,3 +127,46 @@ def test_the_analysis_request_names_what_the_request_protects():
     assert analysis_request(SimpleNamespace(_ctx=SimpleNamespace(request_protected=()))) == ANALYSIS_REQUEST
     text = analysis_request(SimpleNamespace(_ctx=SimpleNamespace(request_protected=("<tests>", "b.py"))))
     assert text.startswith(ANALYSIS_REQUEST) and "the tests" in text and "b.py" in text
+
+
+# Night trial 2026-12-20 (docs/research/2026-12-21-ca0-new3arm-forensics.md): no test of the turn can fail on the old code
+TASK_06 = ("The three shape classes in shapes/ duplicate the same validation and comparison code. Refactor:\n"
+           "- add a base class `Shape` in shapes/base.py with the shared logic;\n"
+           "The public API must not change: same error messages.")
+TASK_13 = ("wallet/ledger.py has almost no tests. Write a thorough pytest suite in tests/test_ledger.py that pins down "
+           "its behaviour: ... every error case. The tests must pass on the current code. Do not change wallet/ledger.py.")
+TASK_14 = ("Le funzioni di src/validate.js non hanno test. Scrivi una suite completa con node:test in "
+           "test/validate.test.mjs che ne fissi il comportamento: casi validi, casi limite e tutti i messaggi di errore. "
+           "I test devono passare con il codice attuale (npm test / node --test). Non modificare src/.")
+
+
+def test_no_acceptance_note_when_the_new_tests_must_pass_on_the_current_code(tmp_path):
+    root = project(tmp_path)
+    for request in (TASK_13, TASK_14):
+        loop = Loop(root)
+        assert not acceptance_first(loop, request)
+        assert not acceptance_given(loop)
+        assert loop.events[-1] == ("acceptance_skipped", "the new tests must pass on the current code")
+
+
+def test_no_acceptance_note_on_a_refactor_that_keeps_the_behaviour(tmp_path):
+    root = project(tmp_path)
+    loop = Loop(root)
+    assert not acceptance_first(loop, TASK_06)
+    assert not acceptance_given(loop) and loop.events[-1][0] == "acceptance_skipped"
+    loop = Loop(root)                   # a speed-up with the same results, in Italian
+    assert not acceptance_first(loop, "Correggi: sensors.stats ci mette troppo, rendila veloce mantenendo "
+                                      "esattamente gli stessi risultati")
+
+
+def test_bug_fixes_and_features_keep_the_note(tmp_path):
+    root = project(tmp_path)
+    for request in (
+            # v2/03: a bug fix that keeps the public API is not a refactor: its reproduction test is wanted
+            "La disponibilità è sbagliata con più ordini. Trova la causa e correggila senza cambiare l'API pubblica.",
+            # v2/20: a feature that also asks for tests
+            "Add to the Emitter in src/emitter.js once(event, fn) and off(event, fn), and add tests.",
+            "Refactor the parser and add support for comments"):        # a refactor that changes behaviour
+        loop = Loop(root)
+        assert acceptance_first(loop, request), request
+        assert acceptance_given(loop)

@@ -15,6 +15,15 @@ without blocking (redgreen.negative_case, session.negative_examples).
 tests_off_limits(loop, text): no note when the request forbids changing the tests (or its protected globs cover them,
 engine/coding/workspace/request_protections.py) or names an existing failing test, which is the reproduction already
 (bench 2026-12-12: a test written in protected tests/ on v2/12, two minutes chasing its own wrong tests on v2/19).
+
+behaviour_kept(text): no note either when no test of the turn can fail on the old code by design (night trial
+2026-12-20, docs/research/2026-12-21-ca0-new3arm-forensics.md):
+  - the tests ARE the deliverable and must pass on the current code ("write a pytest suite ... the tests must pass on
+    the current code", "i test devono passare con il codice attuale"): v2/13 and v2/14 got "see them fail, then
+    implement until they pass" next to "do not change wallet/ledger.py";
+  - a refactor or a speed-up that must keep the behaviour ("the public API must not change", "same results"): v2/06
+    got the note through "add a base class" and spent 5,326 of its 7,660 generated tokens (~160 s) on its own tests.
+The existing tests stay the criterion, as for a request that names a failing test.
 """
 
 from __future__ import annotations
@@ -53,6 +62,27 @@ NEGATIVE_OUTPUT = re.compile(
     r"niente|nessun\w*|vuot\w*|invariat\w*|identic\w*|uguale a (prima|oggi)|errore\b.*|solleva\b.*|"
     r"rien|aucun\w*|vide|inchangé\w*|erreur\b.*|nada|ningun\w*|vac[ií]\w*|sin cambios|error\b.*|"
     r"nichts|kein\w*|leer|unverändert|fehler\b.*)[`\"']?\s*\.?\s*$", re.IGNORECASE)
+
+# Multilingual user-input data: the new tests must pass on the code as it is today (a test-writing request; keep the
+# languages when editing)
+TESTS_PASS_ON_CURRENT = re.compile(
+    r"\b(tests?|suite|specs?)\b[^.\n]{0,60}\b(must|should|have to|need to|devono|dovranno|deve|doivent|deben|müssen|"
+    r"devem)\s+(pass|passare|réussir|passer|pasar|bestehen|passar)\b[^.\n]{0,40}\b(current|existing|present|today'?s|"
+    r"attual\w*|esistent\w*|actuel\w*|actual\w*|aktuell\w*|bestehend\w*|atual\w*)\b|"
+    r"\b(pins? down|pin down|fissi\w*|fissare|fixe[rz]?|fije|festhalten)\b[^.\n]{0,30}\b(its|their|the|il|lo|le|"
+    r"leur|son|su|sein|ihr|o)\s+(current\s+)?(behaviou?r|comportament\w*|comportement|comportamiento|verhalten)\b",
+    re.IGNORECASE)
+# Multilingual user-input data: the change must keep the behaviour (a refactor or a speed-up with the same results;
+# keep the languages when editing)
+BEHAVIOUR_KEPT = re.compile(
+    r"\b(must not|should not|mustn'?t|shouldn'?t|may not|cannot) change\b|\bwithout changing\b|"
+    r"\b(same|identical) (results?|behaviou?r|outputs?|public api|api|signatures?)\b|\bbehaviou?r unchanged\b|"
+    r"\b(non deve|non devono|non può|non possono) cambiare\b|\bsenza cambiar\w*\b|\bstess[io] (risultat\w*|"
+    r"comportament\w*|firm\w*|api)\b|\bmantenendo (esattamente )?(gli |lo |la |le |i |il )?stess\w*\b|"
+    r"\bsans changer\b|\bm[êe]mes? (r[ée]sultats?|comportement)\b|\bsin cambiar\b|\bmismos? (resultados?|"
+    r"comportamiento)\b|\bohne\b[^.\n]{0,30}\bzu (ändern|verändern)\b|\bgleichen? (ergebnisse|verhalten)\b|"
+    r"\bsem (mudar|alterar)\b|\bmesmos? (resultados?|comportamento)\b",
+    re.IGNORECASE)
 
 ACCEPTANCE_NOTE = (
     "[Acceptance tests first] Before implementing, write or extend the tests for each requirement above that describes "
@@ -187,6 +217,17 @@ def tests_off_limits(loop, request_text: str) -> str:
     return ""
 
 
+def behaviour_kept(request_text: str) -> str:
+    """Why no new test can fail on the old code by design ("" = it can): the tests are the deliverable and must pass
+    on the current code, or a refactor / speed-up must keep the behaviour."""
+    text = str(request_text or "")
+    if TESTS_PASS_ON_CURRENT.search(text):
+        return "the new tests must pass on the current code"
+    if REFACTOR_REQUEST.search(text) and BEHAVIOUR_KEPT.search(text):
+        return "a refactor that keeps the behaviour: the existing tests are the criterion"
+    return ""
+
+
 # --------------------------------------------------------------------------- #
 # Glue
 # --------------------------------------------------------------------------- #
@@ -214,7 +255,7 @@ def acceptance_first(loop, request_text: str) -> bool:
     text = str(request_text or "")
     if not (BUG_REQUEST.search(text) or FEATURE_REQUEST.search(text)):
         return False
-    off_limits = tests_off_limits(loop, text)
+    off_limits = tests_off_limits(loop, text) or behaviour_kept(text)
     if off_limits:                                            # no test to write: the existing ones are the criterion
         trace = getattr(loop, "_trace", None)
         if trace is not None:
@@ -226,6 +267,6 @@ def acceptance_first(loop, request_text: str) -> bool:
     return True
 
 
-__all__ = ["ACCEPTANCE_NOTE", "BUG_REQUEST", "EXAMPLES_TITLE", "FEATURE_REQUEST", "REFACTOR_REQUEST", "acceptance_first",
-           "named_failing_tests", "tests_off_limits",
+__all__ = ["ACCEPTANCE_NOTE", "BEHAVIOUR_KEPT", "BUG_REQUEST", "EXAMPLES_TITLE", "FEATURE_REQUEST", "REFACTOR_REQUEST",
+           "TESTS_PASS_ON_CURRENT", "acceptance_first", "behaviour_kept", "named_failing_tests", "tests_off_limits",
            "acceptance_note", "example_lines", "negative_example_inputs", "tests_folder", "tests_location"]
