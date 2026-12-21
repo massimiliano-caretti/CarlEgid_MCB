@@ -2,7 +2,9 @@
 The chat's Desktop chip through the real engine (engine/api/routes/system/desktop_capture.py, DESK-02): off by default
 (404 and no config flag, the session module never imported); on, the local owner turns a chat's chip on and off,
 switching it off stops the chat's running session at once with its inputs released; an unknown chat answers 404 and a
-connection from the network is never the owner of it.
+connection from the network is never the owner of it. The mode picker next to the chip: the owner picks guide /
+simulation / background / direct (direct only where it is offered: 409 with why otherwise), a running session of another
+mode ends, the state says why Diretta is greyed out; a network connection never sets it.
 """
 
 from __future__ import annotations
@@ -35,7 +37,9 @@ def test_the_owner_turns_the_chip_on_and_off_and_off_stops_the_session(isolated_
         settings.desktop_agent.enabled = True
         assert _ok(owner.get("/api/config"))["desktop_agent"] is True
         chat = _ok(owner.post("/api/conversations", json={}))["id"]
-        assert _ok(owner.get(PATH, params={"conversation_id": chat})) == {"chat_id": chat, "on": False, "session": None}
+        assert _ok(owner.get(PATH, params={"conversation_id": chat})) == {
+            "chat_id": chat, "on": False, "session": None, "mode": "guide", "direct": "off",
+            "direct_why": "direct control is off (desktop_agent.direct_control): guide, simulation and background only"}
         assert _ok(owner.put(PATH, json={"conversation_id": chat, "on": True}))["on"] is True
         running = asyncio.run(desk.open_session(settings, desk.Requester(desk.LOCAL_OWNER, chat), desk.SessionScope(
             frozenset({"editor"}), frozenset({"click"}), 5), env={"DISPLAY": ":96"}))
@@ -44,7 +48,8 @@ def test_the_owner_turns_the_chip_on_and_off_and_off_stops_the_session(isolated_
         state = _ok(owner.get(PATH, params={"conversation_id": chat}))
         assert state["on"] is True and state["session"]["id"] == running.id
         off = _ok(owner.put(PATH, json={"conversation_id": chat, "on": False}))
-        assert off == {"chat_id": chat, "on": False, "session": None}
+        assert {key: off[key] for key in ("chat_id", "on", "session", "mode")} == {
+            "chat_id": chat, "on": False, "session": None, "mode": "guide"}
         assert running.state == desk.CANCELLED and released == ["inputs released"]
         assert owner.get(PATH, params={"conversation_id": "not-a-chat"}).status_code == 404
     desk.stop_all("test end")
@@ -107,3 +112,49 @@ def test_a_desktop_card_is_approved_only_by_the_local_owner_never_by_a_script(is
         assert owner.post("/api/permissions/desk-req-2", json={"decision": "deny", "by": "script"}).status_code == 200
         assert refused.approver is None
     confirm.BROKER.cards.clear()
+
+
+MODE = "/api/system/desktop-agent/mode"
+
+
+def test_the_owner_picks_the_mode_and_a_running_session_of_another_mode_ends(isolated_settings, monkeypatch):
+    from engine.tools.desktop import chat_mode, modes
+    from engine.tools.desktop import session as desk
+
+    with _client() as owner:
+        settings = owner.app.state.services.settings
+        settings.desktop_agent.enabled = True
+        settings.desktop_agent.watchdog_s = 0
+        chat = _ok(owner.post("/api/conversations", json={}))["id"]
+        _ok(owner.put(PATH, json={"conversation_id": chat, "on": True}))
+        assert _ok(owner.put(MODE, json={"conversation_id": chat, "mode": "background"}))["mode"] == "background"
+        running = asyncio.run(desk.open_session(settings, desk.Requester(desk.LOCAL_OWNER, chat), desk.SessionScope(
+            frozenset({modes.ANY_APP}), frozenset({"click"}), 5, mode="background"), env={"DISPLAY": ":87"}))
+        state = _ok(owner.put(MODE, json={"conversation_id": chat, "mode": "simulation"}))
+        assert state["mode"] == "simulation" and state["session"] is None and running.state == desk.CANCELLED
+        assert _ok(owner.get(PATH, params={"conversation_id": chat}))["mode"] == "simulation"
+        refused = owner.put(MODE, json={"conversation_id": chat, "mode": "direct"})       # direct_control off
+        assert refused.status_code == 409 and chat_mode.chat_mode(chat) == "simulation"
+        assert owner.put(MODE, json={"conversation_id": chat, "mode": "turbo"}).status_code == 422
+        settings.desktop_agent.direct_control = True
+        monkeypatch.setattr(modes, "takeover_detectable", lambda env=None, xinput2=None: (False, "a Wayland desktop"))
+        state = _ok(owner.get(PATH, params={"conversation_id": chat}))
+        assert state["direct"] == "takeover" and "Wayland" in state["direct_why"]
+        assert owner.put(MODE, json={"conversation_id": chat, "mode": "direct"}).status_code == 409
+        monkeypatch.setattr(modes, "takeover_detectable", lambda env=None, xinput2=None: (True, ""))
+        assert _ok(owner.put(MODE, json={"conversation_id": chat, "mode": "direct"}))["direct"] == ""
+        assert owner.put(MODE, json={"conversation_id": "not-a-chat", "mode": "guide"}).status_code == 404
+    desk.stop_all("test end")
+    desk._LEASES.clear()
+    chat_mode.forget_all()
+
+
+def test_the_mode_is_off_with_the_agent_and_never_set_from_the_network(isolated_settings):
+    from engine.main import create_app
+
+    with _client() as owner:
+        chat = _ok(owner.post("/api/conversations", json={}))["id"]
+        assert owner.put(MODE, json={"conversation_id": chat, "mode": "guide"}).status_code == 404
+    with TestClient(create_app(), client=("192.168.1.50", 50000)) as remote:
+        remote.app.state.services.settings.desktop_agent.enabled = True
+        assert remote.put(MODE, json={"conversation_id": "x", "mode": "direct"}).status_code in (401, 403)

@@ -27,6 +27,7 @@ from typing import Mapping
 GUIDE, SIMULATION, BACKGROUND, DIRECT = "guide", "simulation", "background", "direct"
 MODES = (GUIDE, SIMULATION, BACKGROUND, DIRECT)
 VIA_ELEMENT, VIA_INPUT, VIA_NONE = "element", "input", "none"   # an accessibility action / pointer and keys / no input
+ANY_APP = "*"         # a scope's programs: any (the chat's sessions; CarlEgid's own and the private ones still refused)
 NO_INPUT_KINDS = {"point", "wait", "read"}                      # kinds that send nothing to any program
 BACKGROUND_KINDS = {"click", "type"}                            # what an element's own action or text can do
 LABELS = {GUIDE: "Guide: explains and points, sends nothing",
@@ -63,7 +64,8 @@ def refusal(mode: str, kind: str, via: str = VIA_INPUT, app: str = "", scope_app
             return NOT_IN_BACKGROUND.format(why="it needs the pointer or the keyboard")
         if kind not in BACKGROUND_KINDS:
             return NOT_IN_BACKGROUND.format(why=f"a {kind.replace('_', ' ')} has no accessibility action")
-        if not app or app.lower() not in {name.lower() for name in scope_apps}:
+        names = {name.lower() for name in scope_apps}
+        if not app or (ANY_APP not in names and app.lower() not in names):
             return NOT_IN_BACKGROUND.format(why=f"the program {app or '(unknown)'} is not one the owner authorised")
     return ""
 

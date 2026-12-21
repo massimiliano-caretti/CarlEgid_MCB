@@ -132,6 +132,18 @@ def _agents_blocked_note(request) -> str:
     return agents_block.turn_note(request.user_id)
 
 
+def _desktop_note(services: SettingsView, conversation_id: str) -> str:
+    """The chat's Desktop mode (desktop_agent.enabled, the chip on): its mode and what the desktop tools may do. Only
+    when the chip's route has already loaded the session module: off, or never switched on, nothing is imported."""
+    if getattr(getattr(services.settings, "desktop_agent", None), "enabled", False) is not True:
+        return ""
+    loaded = sys.modules.get("engine.tools.desktop.session")
+    if loaded is None or not loaded.chat_on(conversation_id):
+        return ""
+    from engine.tools.desktop.chat_desktop import turn_note
+    return turn_note(conversation_id)
+
+
 def _stray_note(runner: "ChatRunner", turn: TurnState) -> str:
     """The stray-message note of the turn (agent.stray_message_check; off or nothing to say: "")."""
     from engine.agents.intent import stray_turn
@@ -256,6 +268,7 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
                                                     READ_ONLY_TURN_NOTE if turn.read_only_request else "",
                                                     _net_blocked_note(request),
                                                     _agents_blocked_note(request),
+                                                    _desktop_note(services, conversation_id),   # DESK (off: "")
                                                     project_toolbox.READ_ONLY_PROJECT_NOTE
                                                     if turn.project_read_only and not turn.read_only_request else "",
                                                     conversation_detection.CONVERSATION_NOTE

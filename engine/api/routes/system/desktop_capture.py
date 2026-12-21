@@ -10,7 +10,11 @@ next to the camera and screen settings. And the chat's Desktop chip (desktop_age
                                          still through engine/tools/desktop/gate.py); off = its session stops at once
                                          (inputs released) and no new one starts. The local owner only (this computer);
                                          404 while desktop_agent.enabled is off. engine/tools/desktop/session.py is
-                                         imported here, on use: never at start-up
+                                         imported here, on use: never at start-up (chat_mode.py with it)
+  PUT /api/system/desktop-agent/mode     {conversation_id, mode}: the mode picker next to the chip (guide | simulation |
+                                         background | direct), the local owner only; the model never sets it. Direct
+                                         where it is not offered: 409 with why. A running session of another mode
+                                         ends at once; the chat's next desktop step opens one in the new mode
 """
 
 from __future__ import annotations
@@ -31,6 +35,11 @@ router = APIRouter(prefix="/api/system", tags=["system"], dependencies=[Depends(
 class DesktopChatBody(BaseModel):
     conversation_id: str
     on: bool
+
+
+class DesktopModeBody(BaseModel):
+    conversation_id: str
+    mode: str
 
 
 @router.get("/desktop-capture", **typed(DesktopCaptureState))
@@ -56,15 +65,30 @@ def _desktop_chat(services: ConversationStorage, access: Access, conversation_id
 async def desktop_agent_chat(conversation_id: str, access: Access = Depends(require_owner),
                              services: ConversationStorage = Depends(get_services)):
     chat = _desktop_chat(services, access, conversation_id)
-    from engine.tools.desktop import session
+    from engine.tools.desktop import chat_mode
 
-    return session.chat_state(chat)
+    return chat_mode.chat_state(chat, services.settings.desktop_agent)
 
 
 @router.put("/desktop-agent/chat", **typed(DesktopAgentChat))
 async def set_desktop_agent_chat(body: DesktopChatBody, access: Access = Depends(require_owner),
                                  services: ConversationStorage = Depends(get_services)):
     chat = _desktop_chat(services, access, body.conversation_id)
-    from engine.tools.desktop import session
+    from engine.tools.desktop import chat_mode, session
 
-    return session.set_chat(chat, body.on)
+    session.set_chat(chat, body.on)
+    return chat_mode.chat_state(chat, services.settings.desktop_agent)
+
+
+@router.put("/desktop-agent/mode", **typed(DesktopAgentChat))
+async def set_desktop_agent_mode(body: DesktopModeBody, access: Access = Depends(require_owner),
+                                 services: ConversationStorage = Depends(get_services)):
+    chat = _desktop_chat(services, access, body.conversation_id)
+    from engine.tools.desktop import chat_mode, modes, session
+
+    if body.mode not in modes.MODES:
+        raise HTTPException(status_code=422, detail=msg("Unknown desktop mode."))
+    try:
+        return chat_mode.set_mode(chat, body.mode, services.settings.desktop_agent)
+    except session.SessionRefused:
+        raise HTTPException(status_code=409, detail=msg("Direct control is not available on this desktop.")) from None

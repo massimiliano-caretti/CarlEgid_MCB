@@ -69,6 +69,19 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   border-bottom: 1px solid transparent;
 }
 .topbar-spacer { flex: 1; }
+/* The mode picker next to the Desktop chip (desktop_chip_mode.js): always in view while Desktop is on */
+.desktop-mode {
+  padding: 5px 8px; border: 1px solid var(--carlegid-ring); border-radius: 20px; font: inherit; font-size: 13px;
+  color: var(--carlegid-ring); cursor: pointer;
+  background: color-mix(in srgb, var(--carlegid-ring) 10%, var(--bg-app));
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.desktop-mode:hover { background: color-mix(in srgb, var(--carlegid-ring) 18%, var(--bg-app)); }
+.desktop-mode:focus-visible { outline: 2px solid var(--carlegid-ring); outline-offset: 2px; }
+.desktop-mode[data-mode="direct"] { border-color: var(--warning); color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, var(--bg-app)); }
+.desktop-mode[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+.desktop-mode option { color: var(--text); background: var(--bg-app); }
 .web-activity {
   padding: 3px 8px;
   white-space: nowrap;

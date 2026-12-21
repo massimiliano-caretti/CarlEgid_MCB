@@ -11429,6 +11429,21 @@
       "title": "Chat Id",
       "type": "string"
      },
+     "direct": {
+      "default": "",
+      "title": "Direct",
+      "type": "string"
+     },
+     "direct_why": {
+      "default": "",
+      "title": "Direct Why",
+      "type": "string"
+     },
+     "mode": {
+      "default": "guide",
+      "title": "Mode",
+      "type": "string"
+     },
      "on": {
       "title": "On",
       "type": "boolean"
@@ -11541,6 +11556,24 @@
      "on"
     ],
     "title": "DesktopChatBody",
+    "type": "object"
+   },
+   "DesktopModeBody": {
+    "properties": {
+     "conversation_id": {
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "mode": {
+      "title": "Mode",
+      "type": "string"
+     }
+    },
+    "required": [
+     "conversation_id",
+     "mode"
+    ],
+    "title": "DesktopModeBody",
     "type": "object"
    },
    "Diagnostics": {
@@ -78136,6 +78169,50 @@
      }
     },
     "summary": "Set Desktop Agent Chat",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/desktop-agent/mode": {
+   "put": {
+    "operationId": "set_desktop_agent_mode_api_system_desktop_agent_mode_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DesktopModeBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopAgentChat"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Desktop Agent Mode",
     "tags": [
      "system"
     ]

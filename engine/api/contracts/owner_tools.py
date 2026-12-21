@@ -368,6 +368,9 @@ class DesktopAgentChat(Contract):
     chat_id: str
     on: bool                                 # this chat may open a desktop session (each action still through the gate)
     session: dict[str, Any] | None = None    # its running session: id, state, apps, kinds, seconds_left, steps
+    mode: str = "guide"                      # the mode the owner picked: guide | simulation | background | direct
+    direct: str = ""                         # why Diretta is greyed out: "" offered | off | takeover
+    direct_why: str = ""                     # the same in words (English)
 
 
 class SecurityLine(Contract):

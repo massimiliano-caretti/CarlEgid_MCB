@@ -2621,6 +2621,9 @@ export type DeletedConversation = {
 /** GET / PUT /api/system/desktop-agent/chat (engine/tools/desktop/session.py, DESK-02): the chat's Desktop chip. */
 export type DesktopAgentChat = {
   chat_id: string;
+  direct?: string;
+  direct_why?: string;
+  mode?: string;
   on: boolean;
   session?: Record<string, any> | null;
   [key: string]: any;
@@ -2650,6 +2653,12 @@ export type DesktopCaptureState = {
 export type DesktopChatBody = {
   conversation_id: string;
   on: boolean;
+  [key: string]: any;
+};
+
+export type DesktopModeBody = {
+  conversation_id: string;
+  mode: string;
   [key: string]: any;
 };
 

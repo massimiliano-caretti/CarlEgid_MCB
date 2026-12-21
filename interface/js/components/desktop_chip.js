@@ -4,7 +4,9 @@
  * only when the engine's config says the switch is on for the local owner: off, nothing of it loads.
  *   on   this chat may open a desktop session (every action still passes the permission gate)
  *   off  its running session stops at once (inputs released) and no new one starts
- * The state lives in the engine (GET / PUT /api/system/desktop-agent/chat), read again when the chat changes.
+ * The state lives in the engine (GET / PUT /api/system/desktop-agent/chat), read again when the chat changes. Next to
+ * it, while it is on, the mode picker (#desktop-mode, desktop_chip_mode.js): Guida / Simulazione / In background /
+ * Diretta, the owner's choice only.
  */
 
 import { t } from "../i18n/index.js";
@@ -12,6 +14,7 @@ import { loadPageCatalog } from "../i18n/page_catalog.js";
 import { appState } from "../state/app_state.js";
 import { el, icon } from "../utils/dom.js";
 import { ICONS } from "../utils/icons.js";
+import { createModePicker } from "./desktop_chip_mode.js";
 import { showToast } from "./toast.js";
 
 const PATH = "/api/system/desktop-agent/chat";
@@ -31,6 +34,8 @@ export function startDesktopChip(client, ensureConversation) {
   let busy = false;
   let seq = 0;
   const enabled = () => Boolean(appState.get("config")?.desktop_agent);
+  const select = document.getElementById("desktop-mode");
+  const picker = select ? createModePicker(select, client, ensureConversation) : null;
 
   const render = () => {
     button.hidden = !enabled();
@@ -51,6 +56,7 @@ export function startDesktopChip(client, ensureConversation) {
     }
     if (mine !== seq) return;
     on = Boolean(state?.on);
+    picker?.update(enabled() ? state : null);
     render();
   };
 
@@ -63,6 +69,7 @@ export function startDesktopChip(client, ensureConversation) {
       const chat = await ensureConversation();
       const state = await client.request(PATH, { method: "PUT", body: { conversation_id: chat, on: wanted } });
       on = Boolean(state?.on);
+      picker?.update(state);
       showToast(on ? t("Desktop mode on for this chat") : t("Desktop mode off: CarlEgid stopped acting on your PC"));
     } catch (error) {
       showToast(/** @type {Error} */ (error).message, { error: true });
@@ -75,7 +82,8 @@ export function startDesktopChip(client, ensureConversation) {
   button.addEventListener("click", toggle);
   appState.on("currentConversationId", refresh);
   appState.on("config", refresh);
-  loadPageCatalog("desktop_agent").then(render, render);   // its few strings: never in the start-up catalog
+  const rerender = () => { render(); picker?.render(); };
+  loadPageCatalog("desktop_agent").then(rerender, rerender);   // its few strings: never in the start-up catalog
   render();
   refresh();
   started = { refresh };

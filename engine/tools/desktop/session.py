@@ -310,7 +310,7 @@ class DesktopSession:
         if action.kind not in self.scope.kinds and desktop_modes.sends_input(action.kind):
             return f"the action {action.kind} is outside the session's scope"
         app = (action.target.app if action.target else "").lower()
-        if app and app not in self.scope.apps:
+        if app and desktop_modes.ANY_APP not in self.scope.apps and app not in self.scope.apps:
             return f"the program {app} is outside the session's scope"
         return ""
 

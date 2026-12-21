@@ -8,7 +8,11 @@ test_review_interface.py):
     (PUT with the chat's id, creating the chat first), the "on" colour class and aria-pressed follow the engine's
     answer, a second click turns it off; changing chat reads that chat's state; an error is shown, the state kept;
   - the composer (chat bar) is never touched; every new or changed script parses; the module's strings live in its
-    own page catalog, never in the start-up one.
+    own page catalog, never in the start-up one;
+  - the mode picker (components/desktop_chip_mode.js, #desktop-mode right after the chip, a native select): hidden
+    while the chat's chip is off, shown with Guida / Simulazione / In background / Diretta while it is on; Diretta
+    greyed out with the engine's reason; a pick sends PUT /api/system/desktop-agent/mode for that chat and shows the
+    engine's answer; an error keeps the mode; the picker follows the chat.
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tests.interface.test_review_interface import JS, needs_node, run_node  # noqa: E402
 
 INTERFACE = JS.parent
-CHANGED_JS = ["components/desktop_chip.js", "main.js"]
+CHANGED_JS = ["components/desktop_chip.js", "components/desktop_chip_mode.js", "main.js"]
 
 SCRIPT = """
 const chip = mount("desktop-agent", "button"); chip.hidden = true;
@@ -104,3 +108,84 @@ def test_the_chip_follows_the_switch_and_the_chat():
     assert out["otherChat"] == {"on": True, "last": ["GET", "/api/system/desktop-agent/chat?conversation_id=c-2", None]}
     assert out["failed"]["on"] is True and "The desktop agent is off" in out["failed"]["toast"]
     assert out["created"] == 3 and out["again"] is True
+
+
+PICKER = """
+const chip = mount("desktop-agent", "button"); chip.hidden = true;
+const select = mount("desktop-mode", "select"); select.hidden = true;
+const { appState } = await import("__JS__/state/app_state.js");
+const { startDesktopChip } = await import("__JS__/components/desktop_chip.js");
+const calls = [];
+const stored = { "c-1": { on: false, mode: "guide" }, "c-2": { on: true, mode: "background" } };
+let direct = "takeover";
+let failNext = false;
+const client = { request: async (path, options = {}) => {
+  calls.push([options.method || "GET", path, options.body || null]);
+  if (failNext) { failNext = false; throw new Error("Direct control is not available on this desktop."); }
+  const chat = options.body ? options.body.conversation_id : decodeURIComponent(path.split("=")[1]);
+  if (options.body && "on" in options.body) stored[chat].on = options.body.on;
+  if (options.body && "mode" in options.body) stored[chat].mode = options.body.mode;
+  return { chat_id: chat, on: stored[chat].on, session: null, mode: stored[chat].mode, direct, direct_why: "" };
+} };
+const ensure = async () => appState.get("currentConversationId");
+const view = () => ({ hidden: select.hidden, value: select.value, mode: select.dataset.mode,
+  options: select.children.map((o) => [o.value, o.textContent, o.disabled]), title: select.title,
+  label: select.getAttribute("aria-label") });
+appState.set({ config: { desktop_agent: true }, currentConversationId: "c-1" });
+startDesktopChip(client, ensure);
+await tick(); await tick();
+const chipOff = view();
+chip.click(); await tick(); await tick(); await tick();
+const chipOn = view();
+select.value = "simulation"; select.dispatchEvent({ type: "change" }); await tick(); await tick(); await tick();
+const picked = { ...view(), last: calls[calls.length - 1], toast: document.getElementById("toast-layer").children.map((n) => n.textContent) };
+failNext = true; select.value = "direct"; select.dispatchEvent({ type: "change" }); await tick(); await tick(); await tick();
+const failed = view();
+appState.set({ currentConversationId: "c-2" }); await tick(); await tick();
+direct = "";
+const otherChat = view();
+appState.set({ currentConversationId: "c-1" }); await tick(); await tick();
+const directOffered = view();
+chip.click(); await tick(); await tick(); await tick();
+const switchedOff = view();
+console.log(JSON.stringify({ chipOff, chipOn, picked, failed, otherChat, directOffered, switchedOff }));
+"""
+
+
+def test_the_mode_picker_sits_next_to_the_chip_never_in_the_composer():
+    index = (INTERFACE / "index.html").read_text(encoding="utf-8")
+    topbar = index[index.index('<header class="topbar">'):index.index("</header>", index.index('<header class="topbar">'))]
+    assert '<select class="desktop-mode" id="desktop-mode" hidden></select>' in topbar
+    assert index.count('id="desktop-mode"') == 1
+    assert topbar.index('id="desktop-agent"') < topbar.index('id="desktop-mode"') < topbar.index('id="chat-artifacts"')
+    for name in ("composer.js", "composer_menus.js", "composer_plus.js"):
+        path = JS / "components" / name
+        if path.exists():
+            assert "desktop-mode" not in path.read_text(encoding="utf-8"), name
+    composer_css = (INTERFACE / "css" / "composer.css").read_text(encoding="utf-8")
+    assert "desktop-mode" not in composer_css
+    page = json.loads((INTERFACE / "i18n" / "pages" / "desktop_agent" / "it.json").read_text(encoding="utf-8"))
+    assert [page[key] for key in ("Guide", "Simulation", "In background", "Direct")] == \
+        ["Guida", "Simulazione", "In background", "Diretta"]
+    assert page["Direct (not available)"] == "Diretta (non disponibile)"
+    startup = json.loads((INTERFACE / "i18n" / "it.json").read_text(encoding="utf-8"))
+    assert "Direct (not available)" not in startup
+
+
+@needs_node
+def test_the_mode_picker_follows_the_chip_and_sends_the_owners_pick():
+    out = run_node(PICKER)
+    assert out["chipOff"]["hidden"] is True
+    on = out["chipOn"]
+    assert on["hidden"] is False and on["value"] == "guide" and on["mode"] == "guide" and on["label"] == "Desktop mode"
+    assert on["options"] == [["guide", "Guide", False], ["simulation", "Simulation", False],
+                             ["background", "In background", False], ["direct", "Direct (not available)", True]]
+    assert on["title"].startswith("Guide: CarlEgid shows you where to click") and "Wayland" in on["title"]
+    picked = out["picked"]
+    assert picked["value"] == "simulation" and picked["mode"] == "simulation"
+    assert picked["last"] == ["PUT", "/api/system/desktop-agent/mode", {"conversation_id": "c-1", "mode": "simulation"}]
+    assert "Desktop mode: Simulation" in picked["toast"]
+    assert out["failed"]["value"] == "simulation"                         # the engine refused: the mode is kept
+    assert out["otherChat"]["value"] == "background" and out["otherChat"]["hidden"] is False
+    assert out["directOffered"]["options"][3] == ["direct", "Direct", False] and out["directOffered"]["value"] == "simulation"
+    assert out["switchedOff"]["hidden"] is True

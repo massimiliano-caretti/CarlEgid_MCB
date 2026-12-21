@@ -11,7 +11,9 @@ Tools to see and control the desktop (X11 session on Linux; Wayland, Windows and
   - keyboard_key     presses key combinations, e.g. "ctrl+s" (xdotool)
 
 All of them require the user's permission (configurable in settings.yaml); a click on an element that sends, submits,
-buys or logs in always asks the explicit confirmation first. With desktop_agent.gate_existing_tools on (off by
+buys or logs in always asks the explicit confirmation first. With desktop_agent.enabled on, the chat's Desktop chip and
+mode picker decide what they do in that chat (chat_desktop.py: chip off refuses the input tools; chip on runs every call
+as a step of the chat's desktop session in guide / simulation / background / direct); off, nothing of it is imported. With desktop_agent.gate_existing_tools on (off by
 default) every path (ref, pixel, typing, keys) also goes through the desktop gate and its trusted confirmation
 (gated.py, DESK-GATE / DESK-CONFIRM). A stopped call releases every key and button its input program held (DESK-03).
 """
@@ -120,6 +122,17 @@ async def _release_after_kill(args: tuple[str, ...], source: str, requested_ns: 
     await desktop_stop.release_inputs(record)
 
 
+def _chat_desktop(context):
+    """engine/tools/desktop/chat_desktop.py when desktop_agent.enabled is on (off: None, nothing imported, the tools
+    exactly as before)."""
+    settings = getattr(getattr(context, "services", None), "settings", None)
+    if getattr(getattr(settings, "desktop_agent", None), "enabled", False) is not True:
+        return None
+    from engine.tools.desktop import chat_desktop
+
+    return chat_desktop
+
+
 def _gated(context):
     """engine/tools/desktop/gated.py when desktop_agent.gate_existing_tools is on (off: None, nothing imported, the tools
     exactly as before)."""
@@ -155,6 +168,9 @@ class TakeScreenshotTool(Tool):
         return msg("Capture and analyse a screenshot of the desktop.")
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
+        desk = _chat_desktop(context)
+        if desk is not None and not desk.inside():         # the chat's Desktop mode: masked, fenced, journalled
+            return await desk.screenshot(self, arguments, context)
         if arguments.get("action") == "tree":
             return await accessible_actions.run_tree(context)
         if arguments.get("action") == "capture":
@@ -233,6 +249,9 @@ class MouseClickTool(Tool):
 
     def permission_plan(self, arguments: dict, context: ToolContext) -> PermissionPlan | None:
         plan = accessible_actions.click_plan(arguments, context) if arguments.get("ref") else None
+        desk = _chat_desktop(context)
+        if desk is not None:
+            return desk.permission_plan(self.name, arguments, context, plan)
         gated = _gated(context)
         return gated.permission_plan(self.name, arguments, context, plan) if gated else plan
 
@@ -243,6 +262,10 @@ class MouseClickTool(Tool):
         return msg("Click ({button} button) at the coordinates ({x}, {y})", button=button, x=x, y=y)
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
+        desk = _chat_desktop(context)
+        if desk is not None:
+            return await desk.run(self.name, arguments, context,
+                                  lambda confirmed: self._click(arguments, context, confirmed))
         gated = _gated(context)
         if gated:
             return await gated.run(self.name, arguments, context,
@@ -278,6 +301,9 @@ class KeyboardTypeTool(Tool):
 
     def permission_plan(self, arguments: dict, context: ToolContext) -> PermissionPlan | None:
         plan = accessible_actions.type_plan(arguments, context) if arguments.get("ref") else None
+        desk = _chat_desktop(context)
+        if desk is not None:
+            return desk.permission_plan(self.name, arguments, context, plan)
         gated = _gated(context)
         return gated.permission_plan(self.name, arguments, context, plan) if gated else plan
 
@@ -288,6 +314,9 @@ class KeyboardTypeTool(Tool):
         return msg("Type into the active window:\n\n{text}", text=arguments.get("text", ""))
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
+        desk = _chat_desktop(context)
+        if desk is not None:
+            return await desk.run(self.name, arguments, context, lambda _confirmed: self._type(arguments, context))
         gated = _gated(context)
         if gated:
             return await gated.run(self.name, arguments, context, lambda _confirmed: self._type(arguments, context))
@@ -317,10 +346,16 @@ class KeyboardKeyTool(Tool):
         return msg("Press the keys: {keys}", keys=arguments.get("keys"))
 
     def permission_plan(self, arguments: dict, context: ToolContext) -> PermissionPlan | None:
+        desk = _chat_desktop(context)
+        if desk is not None:
+            return desk.permission_plan(self.name, arguments, context, None)
         gated = _gated(context)
         return gated.permission_plan(self.name, arguments, context, None) if gated else None
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
+        desk = _chat_desktop(context)
+        if desk is not None:
+            return await desk.run(self.name, arguments, context, lambda _confirmed: self._press(arguments))
         gated = _gated(context)
         if gated:
             return await gated.run(self.name, arguments, context, lambda _confirmed: self._press(arguments))
