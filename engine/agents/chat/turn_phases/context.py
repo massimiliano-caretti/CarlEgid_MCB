@@ -290,8 +290,12 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     if turn.tool_context is not None and turn.tool_context.remote is not None:
         from engine.coding.remote.binding import turn_note as remote_note
         turn.environment_note = "\n\n".join(n for n in (remote_note(turn.tool_context.remote), turn.environment_note) if n)
-    # "To do for you": open items of the user on the first turn of a chat or when asked "what's left?"
-    turn.user_actions_note = runner._user_actions_note(request, turn.conversation, turn.user_text, turn.previous_user_at)
+    # "To do for you": open items of the user on the first turn of a chat or when asked "what's left?"; a coding turn
+    # (agent.coding_no_personal_context) only when asked (night trial 2026-12-20: ~3,000 characters of unrelated to-do
+    # items, with sudo commands, in the first prompt of a refactor task)
+    turn.user_actions_note = runner._user_actions_note(
+        request, turn.conversation, turn.user_text, turn.previous_user_at,
+        unsolicited=not _coding_switch(services, turn, "coding_no_personal_context"))
     turn.instructions_section = "\n\n".join([pack_section(pack) for pack in turn.matched_packs]
                                             + ([domain_section] if domain_section else []))
     # Context budget of the turn (engine/agents/loop/context_budget.py): memories, skills, documents and repo map share

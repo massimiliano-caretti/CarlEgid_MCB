@@ -63,3 +63,21 @@ def test_memory_floor_keeps_only_similar_memories():
 def test_one_plan_rewrites_both_plan_lines():
     from engine.agents.prompts.prompts import without_plan_step
     assert "update_working_memory" not in without_plan_step(build_orchestrator_prompt(_context()).stable).split("## Memory")[0]
+
+
+def test_a_coding_turn_gets_the_to_do_list_only_when_asked(monkeypatch):
+    """Night trial 2026-12-20: the first prompt of a refactor task carried ~3,000 characters of the owner's to-do items
+    (engine/agents/chat/turn_phases/context.py passes unsolicited=False under agent.coding_no_personal_context)."""
+    from types import SimpleNamespace
+
+    import engine.memory.user_actions as user_actions
+    from engine.agents.chat.request import ChatTurnRequest
+    from engine.agents.chat.turn_context import TurnContextMixin
+
+    seen = []
+    monkeypatch.setattr(user_actions, "turn_note",
+                        lambda services, user_id, text, first_turn, restricted=False: seen.append(first_turn) or "")
+    runner, request = SimpleNamespace(_services=None), ChatTurnRequest(conversation_id="c")
+    TurnContextMixin._user_actions_note(runner, request, {}, "fix the parser", None)
+    TurnContextMixin._user_actions_note(runner, request, {}, "fix the parser", None, unsolicited=False)
+    assert seen == [True, False]           # a chat's first turn: the reminder; a coding turn: only "what's left?"

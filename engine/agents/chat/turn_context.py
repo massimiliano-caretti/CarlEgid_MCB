@@ -250,13 +250,15 @@ class TurnContextMixin:
                                documents_section(kept_hits, conflicts), plan.text("repo_map"), plan.text("workflow"))
 
     def _user_actions_note(self, request: ChatTurnRequest, conversation: dict, user_text: str,
-                           previous_user_at: str | None) -> str:
-        """Turn-note section with the user's open to-do items ("" on most turns; never breaks the turn)."""
+                           previous_user_at: str | None, unsolicited: bool = True) -> str:
+        """Turn-note section with the user's open to-do items ("" on most turns; never breaks the turn).
+        unsolicited=False: only when the user asks what is left (no first-turn reminder, nothing marked mentioned)."""
         if conversation.get("temporary") or request.temporary:
             return ""
         try:
             from engine.memory.user_actions import turn_note
-            first_turn = previous_user_at is None and not request.regenerate and not request.edit_message_id
+            first_turn = (unsolicited and previous_user_at is None and not request.regenerate
+                          and not request.edit_message_id)
             return turn_note(self._services, request.user_id, user_text, first_turn, restricted=request.restricted)
         except Exception as exc:
             logger.warning("To-do note not built: %s", exc)

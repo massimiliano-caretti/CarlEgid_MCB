@@ -303,7 +303,8 @@ class CodingReviewSettings:
     coding_keyword_guard: bool = True
     # coding_no_personal_context: a coding turn carries no memory index, no space section, a one-line date, only the
     # memories at least context_budget.HIGH_SIMILARITY similar to the request (feedback memories always: they say how
-    # to work) and no agents note for a mere text similarity. False = the personal context as before (41% of the system prompt in the audit's trace)
+    # to work), no agents note for a mere text similarity and no unsolicited to-do reminder (only when asked). False =
+    # the personal context as before (41% of the system prompt in the audit's trace)
     coding_no_personal_context: bool = True
     # coding_short_method: LEAN_CODING_MODE and the answer rules replace the general method, CODING_MODE and the memory
     # guide in the full profile too, under a coding identity. False = as before. Off: the short method has not won its
