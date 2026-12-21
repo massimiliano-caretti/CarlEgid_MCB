@@ -7,6 +7,37 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0771 - 2026-12-21
+
+- Desktop mode, instant commands without a model (DESK-09): in a chat with the Desktop chip on, short commands in
+  Italian or English run at once, with no model call: "scorri in basso", "ancora un po'" (half the last scroll),
+  "nuova scheda", "zoom avanti", "premi ctrl+s", "clic", "apri Firefox", "scrivi: ciao a tutti" (types only that
+  text) and many more; browser keys only when a browser has the focus. A negation ("non scorrere"), a quoted text or
+  anything ambiguous goes to the model as before. They follow the same mode, checks, cards and Stop as the model's
+  actions (Guida and Simulazione never act). Measured: about 3 ms from the request to the action on a test desktop,
+  without saving the message to disk. Switch: desktop_agent.instant_commands (on, inside the Desktop mode, which stays
+  off by default).
+- Desktop mode: the Delete key outside a text field, and Shift+Delete anywhere, now always ask on the trusted card,
+  for the model's actions too.
+- Long chats: the summary of a chat is updated by one update at a time (a newer request waits for the running one and
+  replaces one still waiting), so two updates no longer fold the same chat side by side and overwrite each other.
+  Every turn's summary is the same as before when updates do not overlap (checked turn by turn on the test bench).
+  A better forecast of where the next summary cuts (memory.next_cut_with_request) is built but OFF: it saves summary
+  calls (51 -> 40 on the test bench) but changes what some turns see, so it waits for a test with a real model.
+- Desktop mode, the streaming planner (DESK-11, built, OFF: desktop_agent.streaming_planner): the model can write a
+  short list of desktop steps in its reply, and each step runs as soon as its line is complete, while the model is
+  still writing the next one (on a test desktop the actions are over 0.3 s before the reply ends instead of after
+  it). A step that sends something (send, submit, pay, delete...) whose result is uncertain is never sent again: the
+  plan stops and asks the owner. A plan counts as done only when an independent check sees the final state. It needs
+  a live check with the owner's local model before it is switched on.
+- Faster first scan of a code project (PERF-5): the Python code reader walks each file once and the references are
+  resolved with tables built once; on CarlEgid's own engine (4,727 files) a first scan goes from 15.1 s to 10.3 s,
+  with every symbol, import and reference identical, row by row. The rest of the time is Python's own parser.
+- CarlEgid starts with 14 fewer modules: the code for working on a remote computer over SSH now loads only when a chat
+  is connected to one (986 start-up modules instead of 1000, the limit is 1000).
+- Measured the database waits seen in the performance study: all of them happen in the first seconds after CarlEgid
+  starts, while it prepares itself; the database query behind the slowest one takes 0.3 ms. Nothing to change.
+
 ## G:001.0770 - 2026-12-21
 
 - No more pauses inside a chat turn from Python's memory cleaning (PERF-14). Every chat turn leaves a ring of objects
