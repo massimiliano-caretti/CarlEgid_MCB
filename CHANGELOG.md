@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0766 - 2026-12-21
+
+- Comparisons page and claims: the result of the night run against OpenHands on 12 coding tasks never used for
+  tuning (same local model, 300 s per task). CarlEgid solved 4, OpenHands 5, the same model with a minimal loop 3. The
+  difference is not significant with 12 tasks, but it is unfavourable to CarlEgid and is written down as such:
+  CarlEgid ran out of time on 7 tasks and read the most text. The raw record is in eval/results/ca0-new3arm/.
+
 ## G:001.0765 - 2026-12-20
 
 - Desktop mode (desktop_agent.*, still OFF by default):
