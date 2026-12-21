@@ -11606,6 +11606,73 @@
     "title": "DesktopModeBody",
     "type": "object"
    },
+   "DesktopNoteBody": {
+    "properties": {
+     "app": {
+      "default": "",
+      "title": "App",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "DesktopNoteBody",
+    "type": "object"
+   },
+   "DesktopNotes": {
+    "additionalProperties": true,
+    "description": "GET / POST / PUT / DELETE /api/system/desktop-agent/notes (engine/tools/desktop/app_notes.py, DESK-13): the\nowner's personal desktop instructions, the notes per program (sent to the model only when that program is the\ntarget) and the habits (desktop_agent.habit_memory).",
+    "properties": {
+     "apps": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Apps",
+      "type": "array"
+     },
+     "habit_memory": {
+      "title": "Habit Memory",
+      "type": "boolean"
+     },
+     "instructions": {
+      "title": "Instructions",
+      "type": "string"
+     },
+     "limits": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Limits"
+     },
+     "recent_apps": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Recent Apps",
+      "type": "array"
+     }
+    },
+    "required": [
+     "instructions",
+     "apps",
+     "recent_apps",
+     "habit_memory"
+    ],
+    "title": "DesktopNotes",
+    "type": "object"
+   },
    "DesktopVoiceFile": {
     "additionalProperties": true,
     "description": "POST /api/system/desktop-agent/voice/file (engine/tools/desktop/voice_control.py, DESK-10): an audio file heard\nas one or more utterances of the Desktop voice; the interface sends each \"final\" goal as the owner's message.",
@@ -78243,6 +78310,50 @@
     "web"
    ]
   },
+  "/api/system/desktop-agent/instructions": {
+   "put": {
+    "operationId": "set_desktop_instructions_api_system_desktop_agent_instructions_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DesktopNoteBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopNotes"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Desktop Instructions",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/system/desktop-agent/mode": {
    "put": {
     "operationId": "set_desktop_agent_mode_api_system_desktop_agent_mode_put",
@@ -78286,6 +78397,212 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/system/desktop-agent/notes": {
+   "delete": {
+    "operationId": "forget_desktop_notes_api_system_desktop_agent_notes_delete",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopNotes"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Forget Desktop Notes",
+    "tags": [
+     "system"
+    ]
+   },
+   "get": {
+    "operationId": "desktop_notes_api_system_desktop_agent_notes_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "conversation_id",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopNotes"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Desktop Notes",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "operationId": "add_desktop_note_api_system_desktop_agent_notes_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DesktopNoteBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopNotes"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Add Desktop Note",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/desktop-agent/notes/{note_id}": {
+   "delete": {
+    "operationId": "delete_desktop_note_api_system_desktop_agent_notes__note_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "note_id",
+      "required": true,
+      "schema": {
+       "title": "Note Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopNotes"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Delete Desktop Note",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "operationId": "edit_desktop_note_api_system_desktop_agent_notes__note_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "note_id",
+      "required": true,
+      "schema": {
+       "title": "Note Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DesktopNoteBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopNotes"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Edit Desktop Note",
+    "tags": [
+     "system"
+    ]
+   }
   },
   "/api/system/desktop-agent/voice/file": {
    "post": {

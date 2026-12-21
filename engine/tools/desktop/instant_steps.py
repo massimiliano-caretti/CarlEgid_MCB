@@ -27,6 +27,7 @@ from dataclasses import dataclass, replace
 
 from engine.tools.desktop import chat_desktop
 from engine.tools.desktop import gate as desktop_gate
+from engine.tools.desktop import limits
 from engine.tools.desktop import modes as desktop_modes
 from engine.tools.desktop import session as desk
 from engine.tools.framework.base import ToolResult
@@ -159,7 +160,8 @@ async def _session(context, result: Result) -> desk.DesktopSession | None:
     except desk.DesktopBusy:
         result.status = "busy"
     except desk.SessionRefused as exc:
-        result.status = "desktop_stopped" if "was stopped" in str(exc) else "no_session"
+        result.status = "desktop_stopped" if "was stopped" in str(exc) else \
+            "limit" if limits.MARK in str(exc) else "no_session"
     return None
 
 
@@ -202,8 +204,8 @@ async def run(command, opened: tuple[str, str] | None, context, goal: str) -> Re
         return result
     try:
         record = await session.run_step(session.owner, _timed(phases, result))
-    except desk.SessionEnded:
-        result.status = "stopped"
+    except desk.SessionEnded as exc:
+        result.status = "limit" if limits.MARK in str(exc) else "stopped"     # DESK-13: the chat's limit
         return result
     except desk.SessionRefused:
         result.status = "no_session"

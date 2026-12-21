@@ -89,7 +89,7 @@ def make_settings(tmp_path: Path, enabled: bool = True, direct: bool = True, ask
     return SimpleNamespace(
         desktop_agent=SimpleNamespace(enabled=enabled, session_minutes=5, claim_wait_s=0, confirm_seconds=5,
                                       watchdog_s=0, double_escape=False, direct_control=direct,
-                                      gate_existing_tools=False, ask_per_app=ask_per_app),
+                                      gate_existing_tools=False, ask_per_app=ask_per_app, note_proposals=False),
         paths=SimpleNamespace(data_dir=tmp_path / "data", workspace_dir=tmp_path / "workspace"),
         agent=SimpleNamespace(max_tool_output_chars=12000, desktop_app_capture=False, desktop_background_input=False))
 

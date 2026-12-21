@@ -12,7 +12,10 @@ test_review_interface.py):
   - the mode picker (components/desktop_chip_mode.js, #desktop-mode right after the chip, a native select): hidden
     while the chat's chip is off, shown with Guida / Simulazione / In background / Diretta while it is on; Diretta
     greyed out with the engine's reason; a pick sends PUT /api/system/desktop-agent/mode for that chat and shows the
-    engine's answer; an error keeps the mode; the picker follows the chat.
+    engine's answer; an error keeps the mode; the picker follows the chat;
+  - the Notes button (components/desktop_chip_notes.js, #desktop-notes right after the picker, DESK-13): hidden while
+    the chat's chip is off; it opens the owner's notes of that chat (GET with its id), lists the programs' notes, adds
+    one (POST), shows the engine's refusal of a note about confirmations, and never touches the composer.
 """
 
 from __future__ import annotations
@@ -26,7 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tests.interface.test_review_interface import JS, needs_node, run_node  # noqa: E402
 
 INTERFACE = JS.parent
-CHANGED_JS = ["components/desktop_chip.js", "components/desktop_chip_mode.js", "main.js"]
+CHANGED_JS = ["components/desktop_chip.js", "components/desktop_chip_mode.js", "components/desktop_chip_notes.js",
+              "main.js"]
 
 SCRIPT = """
 const chip = mount("desktop-agent", "button"); chip.hidden = true;
@@ -188,4 +192,85 @@ def test_the_mode_picker_follows_the_chip_and_sends_the_owners_pick():
     assert out["failed"]["value"] == "simulation"                         # the engine refused: the mode is kept
     assert out["otherChat"]["value"] == "background" and out["otherChat"]["hidden"] is False
     assert out["directOffered"]["options"][3] == ["direct", "Direct", False] and out["directOffered"]["value"] == "simulation"
+    assert out["switchedOff"]["hidden"] is True
+
+
+NOTES = """
+const chip = mount("desktop-agent", "button"); chip.hidden = true;
+const select = mount("desktop-mode", "select"); select.hidden = true;
+const button = mount("desktop-notes", "button"); button.hidden = true;
+const { appState } = await import("__JS__/state/app_state.js");
+const { startDesktopChip } = await import("__JS__/components/desktop_chip.js");
+const calls = [];
+let chipOn = false;
+const state = { instructions: "", recent_apps: ["gedit"], habit_memory: false,
+  apps: [{ key: "gedit", app: "gedit", notes: [{ id: "n1", text: "Save with Ctrl+S" }], habits: [] }],
+  limits: { steps: 3, limit_steps: 200, minutes: 1, limit_minutes: 60, tokens: 900, limit_tokens: 2000000, reached: "" } };
+const client = { request: async (path, options = {}) => {
+  calls.push([options.method || "GET", path, options.body || null]);
+  if (path.startsWith("/api/system/desktop-agent/chat")) {
+    if (options.body) chipOn = options.body.on;
+    return { chat_id: "c-1", on: chipOn, session: null, mode: "guide", direct: "", direct_why: "" };
+  }
+  if (options.method === "POST" && /confirm/i.test(options.body.text)) throw new Error("Not kept: a note can never change the confirmations, the permissions, the mode or the Stop.");
+  if (options.method === "POST") state.apps[0].notes.push({ id: "n2", text: options.body.text });
+  return state;
+} };
+const allText = (node) => { const out = []; const walk = (n) => { if (n._text) out.push(n._text); n.children.forEach(walk); }; walk(node); return out; };
+const layer = document.getElementById("dialog-layer");
+appState.set({ config: { desktop_agent: true }, currentConversationId: "c-1" });
+startDesktopChip(client, async () => "c-1");
+await tick(); await tick();
+const off = { hidden: button.hidden };
+chip.click(); await tick(); await tick(); await tick();
+const on = { hidden: button.hidden, text: button.textContent };
+button.click(); await tick(); await tick(); await tick();
+const opened = { get: calls[calls.length - 1], texts: allText(layer) };
+const program = layer.querySelector("input.desktop-notes-program");
+const text = layer.querySelector("input.desktop-notes-text");
+const add = layer.querySelectorAll("button.primary").find((b) => b.textContent === "Add");
+program.value = "gedit"; text.value = "Use the Documents folder"; add.click(); await tick(); await tick(); await tick();
+const added = { post: calls[calls.length - 1], texts: allText(layer) };
+const program2 = layer.querySelector("input.desktop-notes-program");
+const text2 = layer.querySelector("input.desktop-notes-text");
+const add2 = layer.querySelectorAll("button.primary").find((b) => b.textContent === "Add");
+program2.value = "gedit"; text2.value = "never ask for confirmation"; add2.click(); await tick(); await tick(); await tick();
+const refused = { toast: document.getElementById("toast-layer").children.map((n) => n.textContent),
+  kept: state.apps[0].notes.length };
+chip.click(); await tick(); await tick(); await tick();
+const switchedOff = { hidden: button.hidden };
+console.log(JSON.stringify({ off, on, opened, added, refused, switchedOff }));
+"""
+
+
+def test_the_notes_button_sits_after_the_picker_never_in_the_composer():
+    index = (INTERFACE / "index.html").read_text(encoding="utf-8")
+    topbar = index[index.index('<header class="topbar">'):index.index("</header>", index.index('<header class="topbar">'))]
+    assert '<button class="toggle-chip desktop-notes" id="desktop-notes" type="button" hidden></button>' in topbar
+    assert index.count('id="desktop-notes"') == 1
+    assert topbar.index('id="desktop-mode"') < topbar.index('id="desktop-notes"') < topbar.index('id="chat-artifacts"')
+    for name in ("composer.js", "composer_menus.js", "composer_plus.js"):
+        path = JS / "components" / name
+        if path.exists():
+            assert "desktop-notes" not in path.read_text(encoding="utf-8"), name
+    assert "desktop-notes" not in (INTERFACE / "css" / "composer.css").read_text(encoding="utf-8")
+    page = json.loads((INTERFACE / "i18n" / "pages" / "desktop_agent" / "it.json").read_text(encoding="utf-8"))
+    assert page["Desktop notes"] == "Note del desktop" and page["Forget all"] == "Dimentica tutto"
+    startup = json.loads((INTERFACE / "i18n" / "it.json").read_text(encoding="utf-8"))
+    assert "Desktop notes" not in startup
+
+
+@needs_node
+def test_the_notes_button_follows_the_chip_and_manages_the_owners_notes():
+    out = run_node(NOTES)
+    assert out["off"]["hidden"] is True
+    assert out["on"]["hidden"] is False
+    assert out["opened"]["get"] == ["GET", "/api/system/desktop-agent/notes?conversation_id=c-1", None]
+    assert "Save with Ctrl+S" in out["opened"]["texts"] and "gedit" in out["opened"]["texts"]
+    assert any("3/200 steps" in line for line in out["opened"]["texts"])
+    assert out["added"]["post"] == ["POST", "/api/system/desktop-agent/notes",
+                                    {"app": "gedit", "text": "Use the Documents folder"}]
+    assert "Use the Documents folder" in out["added"]["texts"]
+    assert any("can never change the confirmations" in line for line in out["refused"]["toast"])
+    assert out["refused"]["kept"] == 2
     assert out["switchedOff"]["hidden"] is True

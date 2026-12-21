@@ -10,6 +10,10 @@ take_screenshot in a chat whose Desktop chip is on (DESK chat; chat_desktop.py h
                    and encoding run unchanged through its public run()
   _fenced()        the analysis, the tree or the capture as untrusted data (injection_guard.fence_external), scanned
                    (untrusted.scan: a notice in the session's journal) and kept as the session's screen data
+  no frame kept    DESK-13's minimised history: once the vision model has read it, the frame file is deleted (never
+                   attached to the chat, never in a temporary chat's folder either); the result says so
+  notes            the owner's notes for the front program (or the captured one) follow the result, once per turn
+                   (app_context.py)
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ class _Masker:
         self.done: set[str] = set()
         self.masked = 0
         self.note = ""
+        self.front_app = ""                           # the program of the active window (its notes: app_context)
 
     def _rects(self):
         """(rects on the screen, the frame's origin on the screen); CaptureRefused where one cannot be placed."""
@@ -54,7 +59,7 @@ class _Masker:
         for window in windows[:8]:
             info = resolver._x11_for(window)
             if window.get("active"):
-                front = info
+                front, self.front_app = info, str(window.get("app") or "")
             if privacy.excluded(window.get("app", ""), window.get("title", "")):
                 if info is None:
                     raise privacy.CaptureRefused(f"the private program {window.get('app') or window.get('title')} "
@@ -170,6 +175,11 @@ async def screenshot(tool, arguments: dict, context) -> ToolResult:
     why = chat_desktop.refusal(chat_desktop.SCREEN_TOOL, context)
     if why:
         return ToolResult.failure(why)
+    from engine.tools.desktop import limits
+
+    reached = limits.refusal(chat, chat_desktop._section(context))      # DESK-13: the chat's time / cost limit
+    if reached:
+        return ToolResult.failure(chat_desktop.NO_SESSION.format(why=reached))
     try:
         session = await chat_desktop.session_for(context)
         session.check_alive()
@@ -192,9 +202,28 @@ async def screenshot(tool, arguments: dict, context) -> ToolResult:
         session.journal.write("capture_refused", reason=str(exc)[:160])
         return ToolResult.failure(f"NO FRAME: {exc}. Tell the owner.")
     session.journal.write("observe", what=str(arguments.get("action") or "screenshot"), masked=masker.masked)
+    _drop_frames(result)
     if result.ok:
         notes = [f"{masker.masked} secret field(s) or private window(s) blacked out"] if masker.masked else []
         if masker.note:
             notes.append(masker.note)
         result.output = _fenced(chat, session, result.output, arguments) + (f"\n({'; '.join(notes)})" if notes else "")
+        from engine.tools.desktop import app_context
+
+        app = str(arguments.get("app") or "") or masker.front_app
+        result = app_context.attach(chat, result, app, context.services.settings)
     return result
+
+
+def _drop_frames(result: ToolResult) -> None:
+    """DESK-13: the frames read are deleted, never attached nor kept (the analysis stays)."""
+    from engine.tools.framework.base import shell_path
+
+    for path in list(result.files or ()):
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        for shown in (shell_path(str(path)), str(path)):
+            result.output = (result.output or "").replace(shown, "(frame not kept)")
+    result.files = []

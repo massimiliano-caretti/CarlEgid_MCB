@@ -99,6 +99,7 @@ class PlanRun:
     stream_end_at: float | None = None
     began: float = field(default_factory=time.monotonic)
     reported: bool = False
+    apps: list[str] = field(default_factory=list)   # the programs its steps targeted (their notes: app_context.py)
 
 
 @dataclass
@@ -256,6 +257,8 @@ class Runner:
         run, turn = self.run, self.turn
         began = time.monotonic()
         prepared = await self.driver.prepare(step)
+        if getattr(prepared, "app", "") and prepared.app not in run.apps:
+            run.apps.append(prepared.app)
         send_like = prepared.risk in SEND_RISKS
         if send_like and prepared.key in turn.sends:
             earlier = turn.sends[prepared.key]

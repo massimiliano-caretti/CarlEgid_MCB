@@ -15,7 +15,9 @@ Proposal routes (curated learning): the "Make this a rule?" and project-knowledg
                                               work got a new rule (engine/agents/delegation/inbox.py); "hook_offer":
                                               the card offering a rule code can check as an automatic check, and a
                                               "rule_hook" card confirmed installs it ({"text": the command of a run
-                                              hook, typed by the user}; engine/memory/rule_hooks, SG-5)
+                                              hook, typed by the user}; engine/memory/rule_hooks, SG-5); a
+                                              "desktop_note" the model proposed becomes a note of its program
+                                              (DESK-13, engine/tools/desktop/note_commands.py: the local owner only)
   POST /api/proposals/{id}/dismiss            Dismiss
   GET  /api/projects/knowledge                knowledge base of the chat's open project (?conversation_id=)
   POST /api/projects/knowledge/propose        generate / refresh it: a proposal with the diff, written only on confirm
@@ -111,6 +113,8 @@ async def confirm_proposal(proposal_id: str, body: ConfirmBody, user_id: str | N
     from engine.memory.rule_hooks.offers import RuleHookError, install, is_rule_hook, offer
 
     proposal = _owned(services, proposal_id, user_id)
+    if proposal.get("kind") == "desktop_note":                 # DESK-13: a desktop note, kept for its program
+        return public(await _desktop_note(services, access, proposal_id, user_id, body.text))
     try:
         if is_rule_hook(proposal):                             # a rule made an automatic check (SG-5): its hook
             updated, hook = install(services, proposal_id, user_id, body.text, access.restricted)
@@ -143,6 +147,18 @@ async def confirm_proposal(proposal_id: str, body: ConfirmBody, user_id: str | N
         services, learned.memory, user_id, proposal.get("conversation_id"), str(proposal.get("own_words") or ""))
     return {**public(_store(services).get(proposal_id) or proposal), "memory": learned.memory, "forwarded": forwarded,
             "hook_offer": public(hook_offer) if hook_offer else None}
+
+
+async def _desktop_note(services: ChatMemory, access: Access, proposal_id: str, user_id: str | None,
+                        text: str | None) -> dict:
+    if access.restricted or not access.local:
+        raise HTTPException(status_code=403, detail=msg("This feature is reserved for the owner of CarlEgid"))
+    from engine.tools.desktop import app_notes, note_commands
+
+    try:
+        return note_commands.confirm(services, proposal_id, user_id, text)
+    except app_notes.NotKept as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.post("/proposals/{proposal_id}/dismiss", **typed(Proposal))

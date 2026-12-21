@@ -74,6 +74,12 @@ async def cleanup(runner: "ChatRunner", turn: TurnState) -> None:
             desktop.turn_ended(conversation_id)        # the claim released: another chat may take the desktop
         except Exception:                              # never keeps the rest of the cleanup from running
             logger.exception("The desktop claim of %s was not released", conversation_id)
+    if sys.modules.get("engine.tools.desktop.app_context") is not None:   # DESK-13: a chip-on chat's turn ran
+        try:
+            from engine.tools.desktop import note_commands
+            await note_commands.after_turn(turn)       # its tokens for the chat's limit, a note the model proposed
+        except Exception:
+            logger.exception("The desktop notes of %s were not updated", conversation_id)
     runner._record_delegation(request, turn.recorder, turn.delegation_turn, conversation_id)
     await turn_cost.close(turn)                      # the checks' cost, in the run record before it ends
     runner._finish_run(turn.recorder, turn.loop, turn.run_status, turn.run_detail, turn.run_error)

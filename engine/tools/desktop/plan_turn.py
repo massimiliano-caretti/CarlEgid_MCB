@@ -163,10 +163,23 @@ async def turn_end(loop) -> bool:
         return False
     turn.notes += 1
     loop.add_note(report(turn, run))
+    for block in _app_notes(loop, run):                # DESK-13: dropped at the turn's end (app_context.end_turn)
+        loop.add_note(block)
     trace = getattr(loop, "_trace", None)
     if trace is not None:
         trace.event("desktop_plan", f"plan {run.attempt}: {run.end} ({len(run.results)} steps)", problem=False)
     return True
+
+
+def _app_notes(loop, run: PlanRun) -> list[str]:
+    """DESK-13: the instructions and the notes of the programs the plan's steps targeted, once per turn."""
+    context = getattr(loop, "_ctx", None)
+    settings = getattr(getattr(loop, "_services", None), "settings", None)
+    if context is None or not run.apps:
+        return []
+    from engine.tools.desktop import app_context
+
+    return app_context.blocks_for(context.conversation_id, run.apps, settings)
 
 
 __all__ = ["Relay", "TURN_NOTE", "owner_request", "relay_for", "switched_on", "turn_end"]

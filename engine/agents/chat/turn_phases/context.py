@@ -147,7 +147,8 @@ def _desktop_note(services: SettingsView, conversation_id: str) -> str:
     if getattr(services.settings.desktop_agent, "streaming_planner", False) is True:   # DESK-11: the step format
         from engine.tools.desktop.plan_turn import TURN_NOTE
         note = f"{note}\n{TURN_NOTE}" if note else TURN_NOTE
-    return note
+    from engine.tools.desktop import app_context       # DESK-13: the owner's desktop instructions ("" without)
+    return "\n".join(part for part in (note, app_context.turn_note(conversation_id, services.settings)) if part)
 
 
 def _stray_note(runner: "ChatRunner", turn: TurnState) -> str:

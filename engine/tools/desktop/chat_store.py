@@ -1,6 +1,7 @@
 """
 The chat's Desktop chip and the mode picked next to it, kept across restarts (DESK chat). Imported on use only (the
-chip's routes, the desktop tools and the turn note with desktop_agent.enabled on), never at start-up; stdlib only.
+chip's routes, the desktop tools and the turn note with desktop_agent.enabled on), never at start-up; stdlib only
+(and the temporary chats' registry, read when saving).
 
   <data_dir>/desktop_chats.json   {"version": 1, "chats": {<chat id>: {"on": true, "mode": "background"}}}: the
                                   owner's choices, a few lines (backup: include). Only a chat that differs from the
@@ -12,6 +13,7 @@ chip's routes, the desktop tools and the turn note with desktop_agent.enabled on
   bind(settings)                  where the file is (the engine's data folder); loaded once. Without a data folder (a
                                   script, a test) the state stays in memory only
   forget_all()                    the memory only (tests): the file stays, read again at the next bind
+  a temporary chat                its chip and mode live in memory only: never written (DESK-13)
 
 A new file: an older CarlEgid ignores it (its chip starts off, its mode guide, as before); nothing to migrate.
 """
@@ -67,7 +69,10 @@ def _save() -> None:
     path = _PATH[0]
     if path is None:
         return
-    kept = {chat: entry for chat, entry in _STATE.items() if entry["on"] or entry["mode"] != DEFAULT_MODE}
+    from engine.storage.temporary_chat.registry import is_temporary
+
+    kept = {chat: entry for chat, entry in _STATE.items()
+            if (entry["on"] or entry["mode"] != DEFAULT_MODE) and not is_temporary(chat)}
     for chat in list(kept)[:max(0, len(kept) - MAX_CHATS)]:
         kept.pop(chat)
         _STATE.pop(chat, None)

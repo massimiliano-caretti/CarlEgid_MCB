@@ -2640,6 +2640,11 @@ desktop_agent:                         # the real-time desktop agent (DESK; engi
   voice_endpoint_ms: 600               # silence after speech that ends an utterance (continuous mode, files)
   voice_partial_ms: 400                # a partial transcript every this much new speech
   voice_reply: true                    # the answer to a spoken desktop request is read aloud while it is written (unless muted)
+  note_proposals: true                 # the model may propose a note per program as a 'desk-note' line, kept only when the owner saves its card (DESK-13)
+  habit_memory: false                  # count the kinds of step done per program ("key ctrl+s", "type") and show them with its notes (DESK-13; never text, frames or card answers)
+  limit_minutes: 60                    # a chat's desktop work stops after this long from its first step since the chip was switched on (0 = no limit)
+  limit_steps: 200                     # ... or after this many steps (0 = no limit)
+  limit_tokens: 2000000                # ... or after this many model tokens of its turns that used the desktop (0 = no limit)
 
 legaldocs:                             # legal document checks: word_revisions (.docx tracked changes, comments, redline), pdf_redaction_check
   describe_attachments: false          # an uploaded .docx / PDF gets a one-line review note (tracked changes, text under black boxes, metadata...)

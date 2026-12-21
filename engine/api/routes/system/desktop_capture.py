@@ -27,6 +27,14 @@ next to the camera and screen settings. And the chat's Desktop chip (desktop_age
                                          {"type": "mode", "mode"}
   POST /api/system/desktop-agent/voice/file   an audio file through the same path (form: conversation_id, audio,
                                          language): the events, each final's decision and goal
+  GET    /api/system/desktop-agent/notes  DESK-13 (engine/tools/desktop/app_notes.py): the personal desktop
+                                          instructions, the notes per program, the habits, the programs seen lately
+                                          and (?conversation_id=) the chat's time / cost limits and what it spent
+  POST   /api/system/desktop-agent/notes  {app, text}: a note for that program; PUT .../notes/{id} {text} edits it,
+                                          DELETE .../notes/{id} deletes it, DELETE .../notes forgets everything
+                                          (notes, instructions, habits); PUT /api/system/desktop-agent/instructions
+                                          {text}. The local owner only; 404 while desktop_agent.enabled is off; a note
+                                          about confirmations, permissions, the mode or the Stop: 409, never kept
 """
 
 from __future__ import annotations
@@ -39,7 +47,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, W
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.owner_tools import DesktopAgentChat, DesktopCaptureState, DesktopVoiceFile
+from engine.api.contracts.owner_tools import DesktopAgentChat, DesktopCaptureState, DesktopNotes, DesktopVoiceFile
 from engine.api.dependencies import get_chat_runner, get_services, owned_conversation, read_upload, require_owner
 from engine.core.i18n import msg
 from engine.core.service_views import ConversationStorage, MediaBackends, SettingsView
@@ -61,6 +69,11 @@ class DesktopChatBody(BaseModel):
 class DesktopModeBody(BaseModel):
     conversation_id: str
     mode: str
+
+
+class DesktopNoteBody(BaseModel):
+    app: str = ""
+    text: str
 
 
 @router.get("/desktop-capture", **typed(DesktopCaptureState), dependencies=OWNER)
@@ -277,3 +290,92 @@ async def _voice_session(websocket: WebSocket, services: MediaBackends, chat: st
         worker.cancel()
         recogniser.close()
         voice.close()
+
+
+# --------------------------------------------------------------------------- #
+# DESK-13: the owner's desktop notes
+# --------------------------------------------------------------------------- #
+
+def _notes(services: ConversationStorage, access: Access):
+    if not getattr(getattr(services.settings, "desktop_agent", None), "enabled", False):
+        raise HTTPException(status_code=404, detail=msg("The desktop agent is off (desktop_agent.enabled)."))
+    if not access.local:
+        raise HTTPException(status_code=403, detail=msg("The desktop agent is controlled from this computer only."))
+    from engine.tools.desktop import app_notes
+
+    app_notes.bind(services.settings)
+    return app_notes
+
+
+def _notes_state(services: ConversationStorage, access: Access, conversation_id: str = "") -> dict:
+    from engine.tools.desktop import app_context, app_notes
+
+    section = services.settings.desktop_agent
+    limits = None
+    if conversation_id:
+        from engine.tools.desktop import limits as desktop_limits
+
+        limits = desktop_limits.state(owned_conversation(services, conversation_id, access.user_id)["id"], section)
+    return {**app_notes.snapshot(), "recent_apps": app_context.recent(),
+            "habit_memory": getattr(section, "habit_memory", False) is True, "limits": limits}
+
+
+def _kept(call):
+    from engine.tools.desktop import app_notes, note_commands
+
+    try:
+        return call()
+    except app_notes.NotKept as exc:
+        why = str(exc)
+        detail = msg(note_commands.NOT_KEPT_POLICY) if why == app_notes.POLICY_REFUSAL else \
+            msg(note_commands.NOT_KEPT, why=why)
+        raise HTTPException(status_code=409, detail=detail) from None
+    except KeyError:
+        raise HTTPException(status_code=404, detail=msg("Note not found.")) from None
+
+
+@router.get("/desktop-agent/notes", **typed(DesktopNotes), dependencies=OWNER)
+async def desktop_notes(conversation_id: str = "", access: Access = Depends(require_owner),
+                        services: ConversationStorage = Depends(get_services)):
+    _notes(services, access)
+    return _notes_state(services, access, conversation_id)
+
+
+@router.post("/desktop-agent/notes", **typed(DesktopNotes), dependencies=OWNER)
+async def add_desktop_note(body: DesktopNoteBody, access: Access = Depends(require_owner),
+                           services: ConversationStorage = Depends(get_services)):
+    notes = _notes(services, access)
+    _kept(lambda: notes.add(body.app, body.text, "owner"))
+    return _notes_state(services, access)
+
+
+@router.put("/desktop-agent/notes/{note_id}", **typed(DesktopNotes), dependencies=OWNER)
+async def edit_desktop_note(note_id: str, body: DesktopNoteBody, access: Access = Depends(require_owner),
+                            services: ConversationStorage = Depends(get_services)):
+    notes = _notes(services, access)
+    _kept(lambda: notes.edit(note_id, body.text))
+    return _notes_state(services, access)
+
+
+@router.delete("/desktop-agent/notes/{note_id}", **typed(DesktopNotes), dependencies=OWNER)
+async def delete_desktop_note(note_id: str, access: Access = Depends(require_owner),
+                              services: ConversationStorage = Depends(get_services)):
+    notes = _notes(services, access)
+    if not notes.delete(note_id):
+        raise HTTPException(status_code=404, detail=msg("Note not found."))
+    return _notes_state(services, access)
+
+
+@router.delete("/desktop-agent/notes", **typed(DesktopNotes), dependencies=OWNER)
+async def forget_desktop_notes(access: Access = Depends(require_owner),
+                               services: ConversationStorage = Depends(get_services)):
+    _notes(services, access).forget_all()
+    return _notes_state(services, access)
+
+
+@router.put("/desktop-agent/instructions", **typed(DesktopNotes), dependencies=OWNER)
+async def set_desktop_instructions(body: DesktopNoteBody, access: Access = Depends(require_owner),
+                                   services: ConversationStorage = Depends(get_services)):
+    notes = _notes(services, access)
+    _kept(lambda: notes.set_instructions(body.text))
+    return _notes_state(services, access)

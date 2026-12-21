@@ -355,7 +355,9 @@ async def run(tool_name: str, arguments: dict, context,
         return ToolResult.failure(f"DESKTOP SESSION ENDED, nothing more is sent: {exc}. Tell the owner.")
     except desk.SessionRefused as exc:
         return ToolResult.failure(NO_SESSION.format(why=str(exc)))
-    return _answer(record, plan, mode, arguments)
+    from engine.tools.desktop import app_context        # DESK-13: the target program's notes, once per turn
+
+    return app_context.attach(chat, _answer(record, plan, mode, arguments), record.app, context.services.settings)
 
 
 def _phases(tool_name: str, arguments: dict, context, session: desk.DesktopSession, plan: _Plan,

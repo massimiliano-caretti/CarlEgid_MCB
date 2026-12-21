@@ -20,6 +20,9 @@
  *   rule_hook  a saved rule code can check, offered as an automatic check (SG-5, rule_hooks.js): what it will do,
  *              the command field of a "run" hook (typed or confirmed by the user as it is), Make it a check / Keep it
  *              as a sentence; a rule confirmed here shows the next card when the engine offers one (hook_offer)
+ *   desktop_note  a note about a program the model proposed with a desk-note line (DESK-13,
+ *              engine/tools/desktop/note_commands.py): Keep the note (sent to the model only when CarlEgid works on that
+ *              program), Edit, Dismiss; saved by the local owner only
  *   promise_check  a part of a plan together that ended (PI22b; no longer proposed: CarlEgid has no persons):
  *              Kept, Not kept, Dismiss; only this answer counts for trust (PD26), a dismissed card counts nothing
  *
@@ -49,6 +52,7 @@ const KINDS = {
   shared_label: { title: mark("Keep this as something you two share?"), confirm: mark("Keep it as shared"), done: mark("Kept as something you share"), edit: mark("Edit the label") },
   memory_file_deleted: { title: mark("Its file was deleted: delete this memory too?"), confirm: mark("Delete the memory"), done: mark("Memory deleted"), edit: "" },
   rule_hook: { title: mark("Make this rule an automatic check?"), confirm: mark("Make it a check"), done: mark("Automatic check installed"), edit: "", dismiss: mark("Keep it as a sentence") },
+  desktop_note: { title: mark("Keep this note for the program?"), confirm: mark("Keep the note"), done: mark("Note kept"), edit: mark("Edit the note") },
   promise_check: { title: mark("Was this promise kept?"), confirm: mark("Kept"), broken: mark("Not kept"), done: mark("Thank you: noted"), edit: mark("Edit") },
 };
 
@@ -118,6 +122,9 @@ export function renderProposalCard(attachment, client, onChange) {
     }
     if (kind === "recorded_skill" && (proposal?.target_label || attachment.target_label)) {
       body.push(el("p.muted", { text: t("Written to {file} when you save it", { file: proposal?.target_label || attachment.target_label }) }));
+    }
+    if (kind === "desktop_note" && (proposal?.app || attachment.target_label)) {
+      body.push(el("p.muted", { text: t("For the program: {app}", { app: proposal?.app || attachment.target_label }) }));
     }
     if (kind === "memory_file_deleted") body.push(el("p.muted", { text: t("Dismiss keeps the memory and writes its file again.") }));
     const folded = preview(kind, proposal, attachment);

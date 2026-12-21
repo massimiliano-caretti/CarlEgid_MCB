@@ -2669,6 +2669,22 @@ export type DesktopModeBody = {
   [key: string]: any;
 };
 
+export type DesktopNoteBody = {
+  app?: string;
+  text: string;
+  [key: string]: any;
+};
+
+/** GET / POST / PUT / DELETE /api/system/desktop-agent/notes (engine/tools/desktop/app_notes.py, DESK-13): the owner's personal desktop instructions, the notes per program (sent to the model only when that program is the target) and the habits (desktop_agent.habit_memory). */
+export type DesktopNotes = {
+  apps: Array<Record<string, any>>;
+  habit_memory: boolean;
+  instructions: string;
+  limits?: Record<string, any> | null;
+  recent_apps: Array<string>;
+  [key: string]: any;
+};
+
 /** POST /api/system/desktop-agent/voice/file (engine/tools/desktop/voice_control.py, DESK-10): an audio file heard as one or more utterances of the Desktop voice; the interface sends each "final" goal as the owner's message. */
 export type DesktopVoiceFile = {
   events: Array<Record<string, any>>;

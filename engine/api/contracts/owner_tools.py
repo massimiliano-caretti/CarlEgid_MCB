@@ -381,6 +381,18 @@ class DesktopVoiceFile(Contract):
     heard: bool                              # any speech was found in the file
 
 
+class DesktopNotes(Contract):
+    """GET / POST / PUT / DELETE /api/system/desktop-agent/notes (engine/tools/desktop/app_notes.py, DESK-13): the
+    owner's personal desktop instructions, the notes per program (sent to the model only when that program is the
+    target) and the habits (desktop_agent.habit_memory)."""
+
+    instructions: str
+    apps: list[dict[str, Any]]               # {app, key, notes: [{id, text, source, at}], habits: [{what, count}]}
+    recent_apps: list[str]                   # programs the desktop sessions targeted lately (newest first)
+    habit_memory: bool                       # desktop_agent.habit_memory
+    limits: dict[str, Any] | None = None     # the chat's limits and what it spent (with ?conversation_id=)
+
+
 class SecurityLine(Contract):
     """One line of the Security status (engine/maintenance/security_status.py, SR26-38): never a secret value."""
 

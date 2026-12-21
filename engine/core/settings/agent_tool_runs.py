@@ -110,3 +110,16 @@ class DesktopAgentSettings:
     voice_endpoint_ms: int = 600             # silence after speech that ends an utterance (continuous mode, files)
     voice_partial_ms: int = 400              # a partial transcript every this much new speech (one at a time)
     voice_reply: bool = True                 # the answer to a spoken request is read aloud while it is written (unless muted)
+    # DESK-13 (engine/tools/desktop/app_notes.py, app_context.py, note_commands.py, limits.py): the owner's notes per
+    # program reach the model only when that program is the target (a note for the editor never reaches the mail
+    # app); no note ever changes a confirmation, a permission, the mode or the Stop. The model may propose a note as a
+    # "desk-note" line, kept only when the owner saves its card (False: it is never told how, ~50 tokens less)
+    note_proposals: bool = True
+    # How often each kind of step was done in a program ("key ctrl+s", "type"), shown with its notes; never a typed
+    # text, a frame or a card's answer, never in a temporary chat. Off: nothing is counted
+    habit_memory: bool = False
+    # The chat's desktop work from the chip switched on: past any of them the session ends and none opens until the
+    # owner switches Desktop off and on (0 = no limit of that kind)
+    limit_minutes: float = 60.0
+    limit_steps: int = 200
+    limit_tokens: int = 2_000_000            # model tokens (prompt + answer) of the turns that used the desktop

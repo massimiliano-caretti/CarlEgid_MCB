@@ -148,6 +148,8 @@ def test_the_screenshot_is_a_fenced_frame_of_the_private_display(live):
     result = asyncio.run(tools().shot.run({}, context))
     took = time.perf_counter() - started
     assert result.ok and OPEN_MARK in result.output and "desktop screen" in result.output, result.output
-    assert result.files and result.files[0].exists() and context.services.vision.seen
+    assert context.services.vision.seen and result.files == []      # DESK-13: the frame is read, then deleted
+    root = settings.paths.data_dir.parent                          # the data folder and the workspace
+    assert not [path for path in root.rglob("*") if path.suffix in (".png", ".jpg")]
     assert "not checked" not in result.output                  # the private reader read every window
     assert took < 20

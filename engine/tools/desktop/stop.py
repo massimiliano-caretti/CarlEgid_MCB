@@ -378,3 +378,27 @@ def is_stop_word(transcript: str) -> bool:
 def escape_watcher_supported() -> bool:
     """X11 / XWayland only; native Wayland needs the GNOME shortcut or the portal (DESK-D2)."""
     return bool(os.environ.get("DISPLAY")) and not os.environ.get("WAYLAND_DISPLAY")
+
+
+async def _beat(session, every_s: float) -> None:
+    """The engine's heartbeat: a loop blocked or gone stops beating, and the watchdog stops the desktop."""
+    while session.state == "active" and session.watchdog is not None:
+        session.watchdog.beat()
+        await asyncio.sleep(every_s)
+
+
+def start_paths(session, section, env: dict | None) -> None:
+    """The paths of a new session (session.open_session) that do not wait for the model: the engine watchdog
+    (desktop_agent.watchdog_s, 0 = off) and, on X11 / XWayland, the double Escape (desktop_agent.double_escape). Only
+    on the real desktop (env None)."""
+    watchdog_s = float(getattr(section, "watchdog_s", 0) or 0)
+    if watchdog_s > 0:
+        session.watchdog = Watchdog(session.switch, watchdog_s)
+        session.watchdog.start()
+        session.beat_task = asyncio.ensure_future(_beat(session, min(1.0, watchdog_s / 4)))
+    if env is None and getattr(section, "double_escape", False) and escape_watcher_supported():
+        from engine.tools.desktop.x11 import EscapeWatcher
+
+        watcher = EscapeWatcher(lambda: session.stop("double_escape"))
+        if watcher.start():
+            session.escape_watcher = watcher

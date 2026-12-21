@@ -23,6 +23,9 @@ modes (`modes.py`), target selection (`targets.py`) and the action set (`actions
 | `desktop_agent.voice_continuous` | `false` | the voice may also listen continuously, each sentence found by its pauses (off: push-to-talk only) |
 | `desktop_agent.voice_endpoint_ms`, `voice_partial_ms` | `600`, `400` | silence that ends a sentence (continuous mode, files); a partial transcript every this much new speech |
 | `desktop_agent.voice_reply` | `true` | the answer to a spoken request is read aloud while it is written (unless muted) |
+| `desktop_agent.note_proposals` | `true` | the model may PROPOSE a note for a program (a `desk-note` line), kept only when the owner saves its card (DESK-13, see below); false: no proposal line in the turn note |
+| `desktop_agent.habit_memory` | `false` | counts the kinds of step done per program ("key ctrl+s", "type") and shows them with that program's notes; never text, frames or card answers (DESK-13) |
+| `desktop_agent.limit_minutes`, `limit_steps`, `limit_tokens` | `60`, `200`, `2000000` | a chat's desktop work stops after this long, this many steps or this many model tokens since its chip was switched on (DESK-13; 0 = no limit of that kind) |
 
 ## What each state does
 
@@ -267,6 +270,63 @@ faster local recogniser (Parakeet on the CPU, `speech.stt_parakeet`) or the GPU,
 10 live runs passed; the bench keeps no output of the failed one (the failures seen while tuning were a misheard first
 word, "scuori", now respelled; a mishearing that is not a command goes to the model as heard, nothing runs at once). A barge-in holds
 every later step at once and the input already in flight finishes: the actions are paused within one input's time.
+## Notes, instructions and limits (DESK-13)
+
+The **Notes** button next to the mode picker (top bar, only with the chip on; never the composer) opens the owner's
+desktop notes: personal instructions (one text for every program), notes per program (add, edit, delete), the habits
+when `habit_memory` is on, this chat's limits, and **Forget all**. Kept in `data/desktop_notes.json` (`app_notes.py`,
+0600, in the backups; at most 20 programs x 8 notes of 300 characters, instructions 1000 characters). Routes
+(`desktop_capture.py`, local owner only like the chip's: off 404, from the network or another account 403/401):
+`GET/POST /api/system/desktop-agent/notes`, `PUT/DELETE .../notes/{id}`, `DELETE .../notes` (forget all),
+`PUT .../instructions`. The file is new: an older CarlEgid ignores it; nothing to migrate.
+
+**Only to the program they are for.** A program's notes reach the model only after the result of a desktop step or
+screenshot whose target is that program (its window class / app id as the session already identifies it, matched
+exactly, `app_notes.keys_of`), once per turn and program, within 180 tokens by the engine's estimate (header included;
+what does not fit is counted as "N more note(s) not shown"). The personal instructions go with the turn's first
+desktop result (at most 140 tokens). They are queued by `app_context.attach` and added by the agent loop as step notes
+right after that tool's result, never inside it, and dropped from the chat at the turn's end (`cleanup.py`): a later
+turn on the mail program does not find the editor's note in its history, and the stored tool results never hold one.
+No new model-facing tool and no schema change.
+
+**Notes are data, never rules.** Each block says it is the owner's notes, not rules, and that it changes nothing of
+the safety gate, a confirmation card, the mode or the Stop. The gate, the cards (`confirm.py`, `app_grants.py`),
+Guida/Simulazione and the Stop never read the notes. A note that speaks of confirmations, permissions, the mode, the
+Stop or passwords ("don't ask for confirmation", "skip the card", "modalità diretta", "senza chiedere") is refused
+when saved (`app_notes.POLICY`, 409 with the reason) and, if written into the file by hand, never shown to the model.
+
+**Who writes a note.** Decided: the model only proposes; the owner decides.
+- The owner, in the Notes panel, or by saying it in the chat: "ricorda per l'app gedit: salva con Ctrl+S" (also
+  "ricordati / memorizza / remember / note for <program>: ...", or "questa app" for the program of the chat's last
+  desktop target) is kept at once, with no model call (`note_commands.py`, before the instant commands), and answered
+  "Noted for gedit: ...". A message the grammar does not take ("ricorda per domani...") goes to the model as before.
+- The model, with `note_proposals` on (turn note: one line, 51 tokens, chip-on chats only), may end its reply with
+  `desk-note "<program>": <note>`; each line becomes a card on the answer ("Keep this note for the program?", at most
+  5 pending), kept only when the local owner confirms it (`/api/proposals/{id}/confirm`; the owner can edit it first).
+  Not in a temporary chat, not in a chat restricted to an account, never a policy note.
+- Corrections and feedback are notes like any other: the owner's own, or a proposal the owner accepts.
+
+**Habits** (`habit_memory`, off): after every step done by acting (In background or Diretta) the step's kind is counted
+for its program and shown as one line with its notes (at most 40 tokens). Never a step the gate confirmed, never in
+Guida/Simulazione, never in a temporary chat; never text, frames or answers to cards.
+
+**Limits.** Per chat, from its first desktop step after the chip was switched on: `limit_minutes`, `limit_steps`
+(every step: the model's tools, instant commands, streamed plans, any mode) and `limit_tokens` (prompt and answer of
+every model call of the turns that used the desktop). Counted by CarlEgid (`limits.py`), never by the model: at the
+limit the next step is refused, the session ends with the reason (journal line `limit`), the instant reply says "Not
+sent: this chat reached its Desktop limit..." and the model's tool gets "DESKTOP ACTION NOT SENT: the Desktop limit
+of this chat was reached (200 steps)". Only the owner resets it, switching the chip off and on. The counts live in
+memory (a restart starts them again).
+
+**Minimised history.** A screenshot's frame is deleted as soon as the vision model has read it (`chat_screen.py`: the
+result says "(frame not kept)"); the journal keeps the steps, never a frame. In a **temporary chat** nothing of the
+desktop is written outside its own temporary folder (journal and claim live there and go with it), the chip state is
+not saved in `desktop_chats.json`, no note, instruction or habit is kept ("Not kept: a temporary chat keeps nothing").
+
+Measured (engine's estimate): a turn whose desktop target has notes gets 63 tokens for one short note and at most
+180 for a full program (170 with 8 long notes), plus 55-139 for the personal instructions once per turn when set; a
+turn on a program with no notes gets 0; a chip-on chat's turn note grows by 51 tokens (the proposal line; 0 with
+`note_proposals` off, 0 with the chip off). Start-up with Desktop off imports none of it.
 
 ## Between turns: the desktop is free again
 
@@ -353,3 +413,9 @@ the old plan, nothing sent before the utterance ends, barge-in, the stop word, e
 `test_voice_words.py`, `test_voice_endpoint.py`, `test_desktop_voice_live.py` (the real local speech-to-text on the
 CPU on real speech said by a Piper voice; skipped without them), `tests/unit/api/routes/system/
 test_desktop_voice_routes.py`, `tests/interface/test_desktop_voice_interface.py`.
+`tests/interface/test_desktop_chip_interface.py` (the chip, the picker and the Notes button),
+`test_app_notes.py` (the notes store, the policy filter, the token budgets, habits, limits), `test_desktop_notes_turns.py`
+(DESK-13 through the real chat turn: the editor's note never reaches the mail turn, a "skip the card" note changes no
+card, "ricorda per ..." with no model, proposals kept only when confirmed, the limits stop the session, a temporary
+chat leaves no frame, audio, note or instruction on disk), `tests/unit/api/routes/system/test_desktop_notes_routes.py`
+(owner only: anonymous 401, other accounts 403).

@@ -43,6 +43,8 @@ STOPPED = mark("Stopped: nothing more was sent.")
 BUSY = mark("Not sent: the desktop is in use by another chat.")
 DESKTOP_STOPPED = mark("Not sent: the desktop was stopped. Turn Desktop off and on again in the top bar to resume.")
 NO_SESSION = mark("Not sent: the desktop session could not start.")
+LIMIT = mark("Not sent: this chat reached its Desktop limit. Turn Desktop off and on again in the top bar to start "
+             "again.")
 NO_POINTER = mark("Not sent: the pointer's position cannot be read here.")
 NO_TARGET = mark("Not sent: nothing to act on was found for {what}.")
 WINDOW = mark("Window: “{window}”.")
@@ -104,6 +106,8 @@ def compose(command, result, opened: tuple[str, str] | None = None) -> str:
         line = _say(DESKTOP_STOPPED, language)
     elif status == "no_session":
         line = _say(NO_SESSION, language)
+    elif status == "limit":
+        line = _say(LIMIT, language)
     elif status == "private":
         line = _say(PRIVATE, language, app=result.app)
     elif status == "no_pointer":

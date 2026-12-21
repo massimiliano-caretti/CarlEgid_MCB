@@ -373,6 +373,9 @@ async def _desktop_instant(runner: "ChatRunner", turn: TurnState) -> bool:
     nothing is imported nor read, the turn is exactly as before."""
     if getattr(getattr(turn.services.settings, "desktop_agent", None), "enabled", False) is not True:
         return False
+    from engine.tools.desktop import note_commands
+    if await note_commands.answer(runner, turn):          # DESK-13: "ricorda per <program>: ..." kept, no model
+        return True
     from engine.tools.desktop import instant
     return await instant.answer(runner, turn)
 

@@ -31,6 +31,8 @@ default): nothing here is imported at start-up; the routes of the chat's Desktop
                     per-app grants, expiry) unless the chip, the mode or a stop changed meanwhile, or its time is over
   per-app grants    app_grants.py (desktop_agent.ask_per_app): the first acting step on a program asks the owner
   stop_chat()       the interface's Stop button for a chat: the priority stop of its session, before the turn stops
+  DESK-13           limits.py before every step (the chat's time / cost limits), app_context.step_hook after it; a
+                    temporary chat's journal and claim live in its own TEMPORARY_CHAT folder (removed with it)
 """
 
 from __future__ import annotations
@@ -45,7 +47,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from engine.tools.desktop import app_grants, chat_store
+from engine.tools.desktop import app_grants, chat_store, limits
 from engine.tools.desktop import confirm as desktop_confirm
 from engine.tools.desktop import gate as desktop_gate
 from engine.tools.desktop import modes as desktop_modes
@@ -148,6 +150,9 @@ class StepRecord:
     refusal: str = ""
     card_id: str = ""
     notices: tuple = ()
+    app: str = ""                         # the program of its target ("" unknown), its kind and keys (DESK-13)
+    kind: str = ""
+    keys: str = ""
 
 
 # --------------------------------------------------------------------------- #
@@ -175,6 +180,8 @@ class DesktopSession:
         self.watchdog: desktop_stop.Watchdog | None = None
         self.escape_watcher = None
         self.app_grants: app_grants.AppGrants | None = None   # per-app grants of the chat's session (None: not asked)
+        self.before_step: Callable[[], str] | None = None     # DESK-13: why no step may run now ("" = it may)
+        self.after_step: Callable[["DesktopSession", StepRecord], None] | None = None   # never raises
 
     # ---- life
     def alive(self) -> bool:
@@ -251,6 +258,17 @@ class DesktopSession:
 
     async def run_step(self, requester: Requester, phases: StepPhases) -> StepRecord:
         self._check_requester(requester)
+        why = self.before_step() if self.before_step is not None else ""
+        if why:                                           # DESK-13: the chat's limit (limits.py): ends, never resumed
+            self.journal.write("limit", reason=why[:200])
+            self.end(CANCELLED, why)
+            raise SessionEnded(f"the desktop session stopped: {why}")
+        record = await self._run_step(phases)
+        if self.after_step is not None:
+            self.after_step(self, record)
+        return record
+
+    async def _run_step(self, phases: StepPhases) -> StepRecord:
         record = StepRecord(index=self.steps)
         self.steps += 1
         self.check_alive()
@@ -269,6 +287,8 @@ class DesktopSession:
             record.status = "nothing"
             return record
         record.notices = planner.notices
+        target = planned.action.target
+        record.app, record.kind, record.keys = (target.app if target else ""), planned.action.kind, planned.action.keys
         outside = self._in_scope(planned.action)
         if outside:
             record.status = "out_of_scope"
@@ -431,7 +451,11 @@ def _forget(session: DesktopSession) -> None:
 
 
 def agent_folder(settings) -> Path:
-    return Path(settings.paths.data_dir) / "desktop_agent"
+    """data/desktop_agent; for a temporary chat's turn its own TEMPORARY_CHAT folder (removed with the chat)."""
+    from engine.core import temporary_scope
+
+    layout = temporary_scope.current()
+    return Path(layout.root) / "desktop_agent" if layout is not None else Path(settings.paths.data_dir) / "desktop_agent"
 
 
 async def open_session(settings, requester: Requester, scope: SessionScope, *, env: dict | None = None,
@@ -453,6 +477,8 @@ async def open_session(settings, requester: Requester, scope: SessionScope, *, e
         raise SessionRefused(f"unknown desktop mode {scope.mode!r}")
     if scope.mode == desktop_modes.DIRECT and (refusal := desktop_modes.direct_refusal(section, env, xinput2)):
         raise SessionRefused(refusal)
+    if (reached := limits.refusal(requester.chat_id, section)):
+        raise SessionRefused(reached)
     folder = agent_folder(settings)
     desktop = desktop_identity(env)
     previous = _RESUME.get(requester.chat_id)              # released at the end of a turn: resumed when unchanged
@@ -485,31 +511,14 @@ async def open_session(settings, requester: Requester, scope: SessionScope, *, e
                       kinds=sorted(scope.kinds), apps=sorted(session.scope.apps), mode=scope.mode)
     with _STATE_LOCK:
         _SESSIONS[requester.chat_id] = session
-    _start_stop_paths(session, section, env)
+    chat = requester.chat_id
+    limits.started(chat)
+    session.before_step = lambda: limits.charge(chat, section)
+    from engine.tools.desktop import app_context
+
+    session.after_step = app_context.step_hook(settings)
+    desktop_stop.start_paths(session, section, env)
     return session
-
-
-async def _beat(session: DesktopSession, every_s: float) -> None:
-    """The engine's heartbeat: a loop blocked or gone stops beating, and the watchdog stops the desktop."""
-    while session.state == ACTIVE and session.watchdog is not None:
-        session.watchdog.beat()
-        await asyncio.sleep(every_s)
-
-
-def _start_stop_paths(session: DesktopSession, section, env: dict | None) -> None:
-    """DESK-03's paths that do not wait for the model: the engine watchdog (desktop_agent.watchdog_s, 0 = off) and,
-    on X11 / XWayland, the double Escape (desktop_agent.double_escape). Only on the real desktop (env None)."""
-    watchdog_s = float(getattr(section, "watchdog_s", 0) or 0)
-    if watchdog_s > 0:
-        session.watchdog = desktop_stop.Watchdog(session.switch, watchdog_s)
-        session.watchdog.start()
-        session.beat_task = asyncio.ensure_future(_beat(session, min(1.0, watchdog_s / 4)))
-    if env is None and getattr(section, "double_escape", False) and desktop_stop.escape_watcher_supported():
-        from engine.tools.desktop.x11 import EscapeWatcher
-
-        watcher = EscapeWatcher(lambda: session.stop("double_escape"))
-        if watcher.start():
-            session.escape_watcher = watcher
 
 
 def chat_on(chat_id: str) -> bool:
@@ -523,6 +532,7 @@ def set_chat(chat_id: str, on: bool) -> dict:
     with _STATE_LOCK:
         chat_store.set_on(chat_id, on)
         _RESUME.pop(chat_id, None)
+        limits.reset(chat_id)                             # DESK-13: off and on again is the owner's new budget
         running = _SESSIONS.get(chat_id)
     if on:
         desktop_stop.rearm_all()                          # the local owner's explicit resume
@@ -576,6 +586,7 @@ def stop_all(reason: str = "the desktop agent was switched off") -> int:
         running = list(_SESSIONS.values())
         _RESUME.clear()
         chat_store.forget_all()
+        limits.forget_all()
     for session in running:
         session.cancel(reason)
     return len(running)

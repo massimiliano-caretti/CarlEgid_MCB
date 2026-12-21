@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 import time
 
 from engine.agents.loop import (call_ceiling, chat_budget, mandate_check, mode_check, net_guard, online_use, parallel_calls,
@@ -316,6 +317,9 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         await visual_check.after_call(self, call, result)   # a picture the turn made, looked at (agent.visual_check)
         made_files.after_call(self, call, result)           # other files: told only once read (agent.made_files_note)
         self_correction.after_call(self, call, result)      # an earlier answer this result contradicts (SG-6)
+        desk_notes = sys.modules.get("engine.tools.desktop.app_context")   # DESK-13: a desktop target's notes
+        for note in desk_notes.take(self._ctx.conversation_id) if desk_notes is not None else ():
+            self.add_note(note)                            # this turn only: dropped at its end (cleanup.py)
         attachments = []
         for path in result.files:
             if path.exists() and path.is_file():
