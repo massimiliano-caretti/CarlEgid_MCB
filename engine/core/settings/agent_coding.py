@@ -280,6 +280,10 @@ class CodingReviewSettings:
     # models) | on
     step_output_cap: str = "auto"
     step_output_time_share: float = 0.6
+    # acceptance_minimal (engine/coding/verification/acceptance.py): the acceptance-tests-first note asks for ONE short
+    # test of the main behaviour instead of every case of every requirement (night trial 2026-12-20: ~480 s of a 9B's
+    # generation went to its own test files). off (default until a GPU trial measures it) | auto (small models) | on
+    acceptance_minimal: str = "off"
     # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
     # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
     # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,

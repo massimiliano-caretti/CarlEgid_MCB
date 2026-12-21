@@ -24,6 +24,11 @@ behaviour_kept(text): no note either when no test of the turn can fail on the ol
   - a refactor or a speed-up that must keep the behaviour ("the public API must not change", "same results"): v2/06
     got the note through "add a base class" and spent 5,326 of its 7,660 generated tokens (~160 s) on its own tests.
 The existing tests stay the criterion, as for a request that names a failing test.
+
+agent.acceptance_minimal (off by default: its gain needs a GPU trial): on a feature / bug turn of a small model (auto)
+the note asks for ONE short test of the main behaviour instead of the normal, edge, regression and negative cases of
+every requirement. In the night trial qwen3.5:9b spent 15,653 generated tokens (~480 s at ~33 tokens/s) on its own test
+files in the 10 tasks that were not test-writing tasks, against 11,095 on the source edits of all 12.
 """
 
 from __future__ import annotations
@@ -91,6 +96,12 @@ ACCEPTANCE_NOTE = (
     "working folder, which the automatic test runs cannot see. Run them and see them fail, then implement until they "
     "pass: until your first source edit their failures are expected (acceptance pending), not regressions. The "
     "automatic verification checks that the new tests fail on the old code.")
+ACCEPTANCE_NOTE_MINIMAL = (
+    "[Acceptance tests first] Before implementing, add ONE short test (a few asserts, about 30 lines at most) of the "
+    "main behaviour the request asks for (for a fix: the reproduction of the bug), in {where}: NOT in outputs/ and NOT "
+    "in the chat working folder. Run it and see it fail, then implement until it passes; change that test only if it "
+    "contradicts the request. Until your first source edit its failure is expected (acceptance pending), not a "
+    "regression.")
 EXAMPLES_TITLE = "Write these test cases first (from the examples of the request, one test each):"
 MAX_EXAMPLE_TESTS = 3
 
@@ -150,8 +161,19 @@ def tests_location(root: Path | None) -> str:
     return "a tests/ folder at the project root (create it)"
 
 
-def acceptance_note(root: Path | None) -> str:
-    return ACCEPTANCE_NOTE.format(where=tests_location(root))
+def acceptance_note(root: Path | None, minimal: bool = False) -> str:
+    return (ACCEPTANCE_NOTE_MINIMAL if minimal else ACCEPTANCE_NOTE).format(where=tests_location(root))
+
+
+def minimal_wanted(loop) -> bool:
+    """agent.acceptance_minimal for the turn's model (off | auto = small models | on); never raises."""
+    try:
+        from engine.llm.catalogue.model_profile import on_for_size
+        agent = getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
+        return on_for_size(agent, "acceptance_minimal", getattr(getattr(loop, "_config", None), "model", None),
+                           default="off")
+    except Exception:
+        return False
 
 
 # --------------------------------------------------------------------------- #
@@ -261,12 +283,13 @@ def acceptance_first(loop, request_text: str) -> bool:
         if trace is not None:
             trace.event("acceptance_skipped", off_limits, problem=False)
         return False
-    examples = example_lines(loop)
-    note = acceptance_note(getattr(session, "root", None))
+    minimal = minimal_wanted(loop)
+    examples = example_lines(loop)[:1] if minimal else example_lines(loop)
+    note = acceptance_note(getattr(session, "root", None), minimal)
     loop.add_note(note + ("\n" + EXAMPLES_TITLE + "\n" + "\n".join(examples) if examples else ""))
     return True
 
 
-__all__ = ["ACCEPTANCE_NOTE", "BEHAVIOUR_KEPT", "BUG_REQUEST", "EXAMPLES_TITLE", "FEATURE_REQUEST", "REFACTOR_REQUEST",
-           "TESTS_PASS_ON_CURRENT", "acceptance_first", "behaviour_kept", "named_failing_tests", "tests_off_limits",
+__all__ = ["ACCEPTANCE_NOTE", "ACCEPTANCE_NOTE_MINIMAL", "BEHAVIOUR_KEPT", "BUG_REQUEST", "EXAMPLES_TITLE", "FEATURE_REQUEST", "REFACTOR_REQUEST",
+           "TESTS_PASS_ON_CURRENT", "acceptance_first", "behaviour_kept", "minimal_wanted", "named_failing_tests", "tests_off_limits",
            "acceptance_note", "example_lines", "negative_example_inputs", "tests_folder", "tests_location"]
