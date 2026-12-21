@@ -5,9 +5,8 @@ default): nothing here is imported at start-up; the routes of the chat's Desktop
   DesktopSession    owned by the LOCAL OWNER of one chat (the apps, the action kinds and the duration he chose; an
                     expiry; cancel; never resumed by itself). No automation, delegated agent, MCP client or remote user
                     opens one or acts through one: every step names its requester, checked against the owner's
-  DesktopClaim      the exclusive claim of a desktop: an in-process lease AND a lock file (flock: released by the
-                    kernel when the process dies), so a second request waits claim_wait_s or is refused, and two
-                    writers never interleave their input
+  DesktopClaim      the exclusive claim of a desktop (session_claim.py): an in-process lease AND a lock file, so a
+                    second request waits claim_wait_s or is refused, and two writers never interleave their input
   run_step()        observe -> plan -> permit (gate.py, never the model) -> execute -> verify, each a separate typed
                     stage; the session must still be alive before each one (expiry and cancel end the input within
                     one step); an acting step is journalled with its idempotency key BEFORE its input is sent
@@ -24,17 +23,19 @@ default): nothing here is imported at start-up; the routes of the chat's Desktop
                     a refused step never falls back to another mode
   stale targets     DESK-07: a step bound to its target's identity is identified again right before its input; any
                     change (another control there, a relabel, a replaced window) ends it "stale": re-plan, never act
-  chat switches     the chat's Desktop chip: ON lets that chat open a session (still through the gate) and re-arms a
-                    stopped desktop (the owner's explicit resume: never automatic), OFF stops its running session at
-                    once (the priority stop: inputs released) and no new one starts
+  chat switches     the chat's Desktop chip (kept across restarts: chat_store.py): ON lets that chat open a session
+                    (still through the gate) and re-arms a stopped desktop (the owner's explicit resume: never
+                    automatic), OFF stops its running session at once (the priority stop: inputs released), no new one
+  turn_ended()      the end of the chat's turn releases the claim (another chat may take the desktop): the session
+                    ends "released"; the chat's next desktop call resumes it (same id, journal, step numbering, mode,
+                    per-app grants, expiry) unless the chip, the mode or a stop changed meanwhile, or its time is over
+  per-app grants    app_grants.py (desktop_agent.ask_per_app): the first acting step on a program asks the owner
   stop_chat()       the interface's Stop button for a chat: the priority stop of its session, before the turn stops
 """
 
 from __future__ import annotations
 
 import asyncio
-import os
-import re
 import threading
 import time
 import uuid
@@ -43,24 +44,19 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from engine.tools.desktop import app_grants, chat_store
 from engine.tools.desktop import confirm as desktop_confirm
 from engine.tools.desktop import gate as desktop_gate
 from engine.tools.desktop import modes as desktop_modes
 from engine.tools.desktop import stop as desktop_stop
 from engine.tools.desktop import untrusted
 from engine.tools.desktop.session_journal import Journal, idempotency_key, recover
+from engine.tools.desktop.session_claim import DesktopBusy, DesktopClaim, SessionRefused, desktop_identity
+from engine.tools.desktop.session_claim import _LEASES  # noqa: F401  (the claims of this process: tests reset it)
 
 LOCAL_OWNER = "local_owner"
 ORIGINS = (LOCAL_OWNER, "automation", "delegated", "mcp", "remote", "channel", "scheduled")
 ACTIVE, ENDED, CANCELLED, EXPIRED = "active", "ended", "cancelled", "expired"
-
-
-class SessionRefused(Exception):
-    """A session cannot be opened or used by this requester now (the reason is in the message)."""
-
-
-class DesktopBusy(SessionRefused):
-    """Another session holds this desktop."""
 
 
 class SessionEnded(Exception):
@@ -153,75 +149,6 @@ class StepRecord:
     notices: tuple = ()
 
 
-def desktop_identity(env: dict | None = None) -> str:
-    """The desktop a session claims: one per X display or Wayland socket (one per user session elsewhere)."""
-    env = os.environ if env is None else env
-    if env.get("WAYLAND_DISPLAY"):
-        return f"wayland{env['WAYLAND_DISPLAY']}"
-    if env.get("DISPLAY"):
-        return f"x11{env['DISPLAY']}"
-    return f"desktop-{os.getuid() if hasattr(os, 'getuid') else 'user'}"
-
-
-# --------------------------------------------------------------------------- #
-# The exclusive claim of a desktop
-# --------------------------------------------------------------------------- #
-
-_LEASES: dict[str, str] = {}              # desktop -> session id holding it in this process
-_LEASES_LOCK = threading.Lock()
-
-
-class DesktopClaim:
-    def __init__(self, desktop: str, folder: Path, session_id: str):
-        self.desktop, self.session_id = desktop, session_id
-        safe = re.sub(r"[^\w.-]", "_", desktop)
-        folder.mkdir(parents=True, exist_ok=True)
-        self.path = folder / f"{safe}.lock"
-        self._handle = None
-
-    def try_acquire(self) -> bool:
-        with _LEASES_LOCK:
-            if self.desktop in _LEASES:
-                return False
-            if not self._lock_file():
-                return False
-            _LEASES[self.desktop] = self.session_id
-            return True
-
-    def _lock_file(self) -> bool:
-        try:
-            import fcntl
-        except ImportError:                               # Windows: the in-process lease only
-            return True
-        handle = open(self.path, "a+", encoding="utf-8")
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            handle.close()
-            return False
-        handle.seek(0)
-        handle.truncate()
-        handle.write(f"{os.getpid()} {self.session_id}\n")
-        handle.flush()
-        self._handle = handle
-        return True
-
-    async def acquire(self, wait_s: float) -> None:
-        deadline = time.monotonic() + max(0.0, wait_s)
-        while not self.try_acquire():
-            if time.monotonic() >= deadline:
-                raise DesktopBusy(f"the desktop {self.desktop} is in use by another session: refused")
-            await asyncio.sleep(0.05)
-
-    def release(self) -> None:
-        with _LEASES_LOCK:
-            if _LEASES.get(self.desktop) == self.session_id:
-                del _LEASES[self.desktop]
-            if self._handle is not None:
-                self._handle.close()                      # closing drops the flock
-                self._handle = None
-
-
 # --------------------------------------------------------------------------- #
 # The session
 # --------------------------------------------------------------------------- #
@@ -246,6 +173,7 @@ class DesktopSession:
         self.confirm_seconds = desktop_confirm.CARD_SECONDS
         self.watchdog: desktop_stop.Watchdog | None = None
         self.escape_watcher = None
+        self.app_grants: app_grants.AppGrants | None = None   # per-app grants of the chat's session (None: not asked)
 
     # ---- life
     def alive(self) -> bool:
@@ -257,7 +185,7 @@ class DesktopSession:
         if not self.alive():
             raise SessionEnded(f"the desktop session {self.state}: {self.end_reason}")
 
-    def end(self, state: str = ENDED, reason: str = "") -> None:
+    def end(self, state: str = ENDED, reason: str = "", sync: bool = True) -> None:
         """Ends the session: held inputs released first, then the claim; never resumed by itself."""
         if self.state != ACTIVE:
             return
@@ -275,12 +203,18 @@ class DesktopSession:
                 release()
             except Exception:                             # one failing release never keeps the others from running
                 pass
-        self.journal.write("session_end", reason=f"{state}: {reason}"[:200])
+        self.journal.write("session_end", sync, reason=f"{state}: {reason}"[:200])
         self.claim.release()
         _forget(self)
 
     def cancel(self, reason: str = "cancelled by the owner") -> None:
         self.end(CANCELLED, reason)
+
+    def release_claim(self, reason: str) -> None:
+        """The turn that used it ended: held inputs and the claim released; resumable by its chat's next call."""
+        if self.alive():
+            _RESUME[self.owner.chat_id] = self
+            self.end(ENDED, reason, sync=False)           # lost in a crash: recover() ends it, nothing else changes
 
     def stop(self, source: str, reason: str = "") -> desktop_stop.StopRecord:
         """The priority stop (DESK-03): never waits for the model; the desktop stays stopped until the owner resumes."""
@@ -360,11 +294,18 @@ class DesktopSession:
             record.status = "simulated" if mode == desktop_modes.SIMULATION else "guided"
             self.journal.write(record.status, kind=planned.action.kind, verdict=record.decision.verdict)
             return record
-        if record.decision.verdict == desktop_gate.CONFIRM:
+        program = app_grants.needed(self.app_grants, planned.action, mode)   # a program not yet allowed (or None)
+        if program and program in self.app_grants.denied:
+            record.status, record.refusal = "not_confirmed", app_grants.DENIED.format(app=program)
+            return record
+        if record.decision.verdict == desktop_gate.CONFIRM or program is not None:
             if phases.confirm is None or phases.identify is None:
                 record.status = "needs_confirmation"      # no way to ask the owner here: never run from here
                 return record
-            refusal = await self._confirmed(planned, record, phases)
+            refusal = await self._confirmed(planned, record, phases, program)
+            if program is not None:                       # the owner's answer about the program, for this session
+                self.app_grants.answered(program, not refusal, record.decision.verdict)
+                self.journal.write("app_answer", app=program[:80], allowed=not refusal)
             if refusal:
                 record.status, record.refusal = "not_confirmed", refusal
                 return record
@@ -428,18 +369,22 @@ class DesktopSession:
         reason = self.end_reason or getattr(self, "_stop_reason", "") or f"stopped ({self.switch.tripped.source})"
         return f"the desktop session stopped: {reason}"
 
-    async def _confirmed(self, planned: PlannedStep, record: StepRecord, phases: StepPhases) -> str:
-        """The trusted local confirmation of one step: "" = approved by the local owner, the target unchanged."""
+    async def _confirmed(self, planned: PlannedStep, record: StepRecord, phases: StepPhases,
+                         program: str | None = None) -> str:
+        """The trusted local confirmation of one step (and of its program, app_grants.py): "" = approved by the local
+        owner, the target unchanged."""
         action, decision = planned.action, record.decision
         identity = planned.identity or desktop_confirm.Identity(
             pid=action.target.pid if action.target else None, window=action.target.window if action.target else "",
             app=action.target.app if action.target else "", role=action.target.role if action.target else "",
             label=action.target.name if action.target else "")
+        words = {"action": planned.summary or action.kind, "effect": desktop_confirm.EFFECTS.get(decision.risk,
+                                                                                                    decision.risk),
+                 "risk": decision.risk, "reasons": decision.reasons}
         card = desktop_confirm.BROKER.issue(
-            desktop=self.desktop, chat_id=self.owner.chat_id, session_id=self.id, action=planned.summary or action.kind,
+            desktop=self.desktop, chat_id=self.owner.chat_id, session_id=self.id, identity=identity,
             target=(f"{action.target.role} \"{action.target.name}\"" if action.target else "the focused window"),
-            effect=desktop_confirm.EFFECTS.get(decision.risk, decision.risk), risk=decision.risk, identity=identity,
-            reasons=decision.reasons, seconds=self.confirm_seconds)
+            seconds=self.confirm_seconds, **app_grants.card_words(words, program, decision.verdict))
         record.card_id = card.id
         self.journal.write("confirm_asked", card=card.id, risk=decision.risk)
         try:
@@ -466,7 +411,7 @@ class DesktopSession:
 # --------------------------------------------------------------------------- #
 
 _SESSIONS: dict[str, DesktopSession] = {}           # chat id -> its running session
-_CHATS_ON: set[str] = set()                         # chats whose Desktop chip is on (in memory: off after a restart)
+_RESUME: dict[str, DesktopSession] = {}             # chat id -> its session released at the end of a turn
 _STATE_LOCK = threading.Lock()
 
 
@@ -500,23 +445,35 @@ async def open_session(settings, requester: Requester, scope: SessionScope, *, e
     if scope.mode == desktop_modes.DIRECT and (refusal := desktop_modes.direct_refusal(section, env, xinput2)):
         raise SessionRefused(refusal)
     folder = agent_folder(settings)
-    session_id = uuid.uuid4().hex[:16]
     desktop = desktop_identity(env)
+    previous = _RESUME.get(requester.chat_id)              # released at the end of a turn: resumed when unchanged
+    if previous is not None and (previous.scope.mode != scope.mode or previous.desktop != desktop
+                                 or previous.scope.kinds != frozenset(scope.kinds) or clock() >= previous.expires
+                                 or previous.scope.apps != frozenset(a.lower() for a in scope.apps)):
+        _RESUME.pop(requester.chat_id, None)
+        previous = None
+    session_id = previous.id if previous is not None else uuid.uuid4().hex[:16]
     if desktop_stop.switch_for(desktop).tripped is not None:
         raise SessionRefused("this desktop was stopped: switch the chat's Desktop chip on again to resume")
     claim = DesktopClaim(desktop, folder / "locks", session_id)
     await claim.acquire(float(section.claim_wait_s))
     recover(folder / "journal", desktop)                  # holding the claim: only dead sessions' steps are marked
-    if not chat_on(requester.chat_id):                    # switched off while it waited
-        claim.release()
-        raise SessionRefused("the Desktop chip of this chat was switched off")
-    journal = Journal(folder / "journal", session_id)
+    if not chat_on(requester.chat_id) or (previous is not None and _RESUME.get(requester.chat_id) is not previous):
+        claim.release()                                   # switched off (or the mode changed) while it waited
+        raise SessionRefused("the Desktop chip of this chat was switched off or its mode changed")
+    _RESUME.pop(requester.chat_id, None)
+    journal = previous.journal if previous is not None else Journal(folder / "journal", session_id)   # not read again
     session = DesktopSession(requester, SessionScope(frozenset(a.lower() for a in scope.apps),
                                                      frozenset(scope.kinds), minutes, scope.goal, scope.mode), desktop,
                              claim, journal, clock)
     session.confirm_seconds = float(getattr(section, "confirm_seconds", 60) or 60)
-    journal.write("session_start", chat=requester.chat_id, desktop=desktop, minutes=minutes,
-                  kinds=sorted(scope.kinds), apps=sorted(session.scope.apps), mode=scope.mode)
+    if previous is not None:                              # the same session again: its steps, expiry and grants
+        session.started, session.expires, session.steps = previous.started, previous.expires, previous.steps
+        session.app_grants = previous.app_grants
+        journal.write("session_resume", False, chat=requester.chat_id, mode=scope.mode, steps=session.steps)
+    else:
+        journal.write("session_start", chat=requester.chat_id, desktop=desktop, minutes=minutes,
+                      kinds=sorted(scope.kinds), apps=sorted(session.scope.apps), mode=scope.mode)
     with _STATE_LOCK:
         _SESSIONS[requester.chat_id] = session
     _start_stop_paths(session, section, env)
@@ -547,23 +504,36 @@ def _start_stop_paths(session: DesktopSession, section, env: dict | None) -> Non
 
 
 def chat_on(chat_id: str) -> bool:
-    return chat_id in _CHATS_ON
+    return chat_store.on(chat_id)
 
 
 def set_chat(chat_id: str, on: bool) -> dict:
     """The chat's Desktop chip. Off: its running session gets the priority stop (inputs released), no new one starts.
-    On: the owner's explicit resume of a stopped desktop (a stop never ends by itself)."""
+    On: the owner's explicit resume of a stopped desktop (a stop never ends by itself). Either way the chat's next
+    session is a new one (its per-app grants asked again)."""
     with _STATE_LOCK:
-        if on:
-            _CHATS_ON.add(chat_id)
-        else:
-            _CHATS_ON.discard(chat_id)
+        chat_store.set_on(chat_id, on)
+        _RESUME.pop(chat_id, None)
         running = _SESSIONS.get(chat_id)
     if on:
         desktop_stop.rearm_all()                          # the local owner's explicit resume
     elif running is not None:
         running.stop("chip", "the Desktop chip of the chat was switched off")
     return chat_state(chat_id)
+
+
+def turn_ended(chat_id: str) -> bool:
+    """The chat's turn ended (turn_phases/cleanup.py): its running session releases the desktop's claim."""
+    running = _SESSIONS.get(chat_id)
+    if running is None or running.state != ACTIVE:
+        return False
+    running.release_claim("the turn ended: the desktop is free; the chat's next desktop call resumes this session")
+    return True
+
+
+def forget_resume(chat_id: str) -> None:
+    """The next session of this chat is a new one (the mode changed)."""
+    _RESUME.pop(chat_id, None)
 
 
 def stop_chat(chat_id: str, source: str = "button") -> dict | None:
@@ -591,10 +561,12 @@ def chat_state(chat_id: str) -> dict:
 
 
 def stop_all(reason: str = "the desktop agent was switched off") -> int:
-    """Every session ends (the switch went off, the engine stops); every chip off. Returns how many ended."""
+    """Every session ends (the switch went off, the engine stops; tests); every chip off in memory (the saved chips
+    come back at the next chat_store.bind). Returns how many ended."""
     with _STATE_LOCK:
         running = list(_SESSIONS.values())
-        _CHATS_ON.clear()
+        _RESUME.clear()
+        chat_store.forget_all()
     for session in running:
         session.cancel(reason)
     return len(running)

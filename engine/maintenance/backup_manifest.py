@@ -121,6 +121,8 @@ STORES: tuple[Store, ...] = (
     Store("pyodide", EXCLUDE, "Pyodide for the Run button of code artifacts, downloaded by "
           "scripts/install/fetch_pyodide.py (a pinned public release, downloaded again by the same script)"),
     Store("connectors.json", INCLUDE, "the native connectors set in Settings > Connectors (their secrets are in secrets/)"),
+    Store("desktop_chats.json", INCLUDE, "the owner's Desktop chip and mode per chat (DESK chat, "
+          "engine/tools/desktop/chat_store.py): a few lines, kept across restarts"),
     Store("desktop_agent", EXCLUDE, "DESK-02: the desktop sessions' claim and step journals (which session holds the "
           "desktop now, the steps of the last ones): only meaningful on this computer while it runs"),
     Store("games", EXCLUDE, "F070: the play-test reports and step logs of the games, written again by the next run"),

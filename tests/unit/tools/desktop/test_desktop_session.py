@@ -297,7 +297,9 @@ def test_nothing_of_the_agent_is_imported_at_start_up():
              "engine.tools.desktop.screen_portal", "engine.tools.desktop.frame_encode",
              "engine.tools.desktop.deskd_screenshot", "engine.tools.desktop.x11_screen",
              # the chat's Desktop chip and mode picker driving the desktop tools (DESK chat): on use only too
-             "engine.tools.desktop.chat_desktop", "engine.tools.desktop.chat_screen", "engine.tools.desktop.chat_mode"}
+             "engine.tools.desktop.chat_desktop", "engine.tools.desktop.chat_screen", "engine.tools.desktop.chat_mode",
+             # the chips kept across restarts, the per-app grants, the claim (DESK chat): on use only too
+             "engine.tools.desktop.chat_store", "engine.tools.desktop.app_grants", "engine.tools.desktop.session_claim"}
     found = []
     for path in (ROOT / "engine").rglob("*.py"):
         name = ".".join(path.relative_to(ROOT).with_suffix("").parts)

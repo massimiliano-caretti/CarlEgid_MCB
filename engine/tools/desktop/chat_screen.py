@@ -164,6 +164,7 @@ def _fenced(chat: str, session: desk.DesktopSession, output: str, arguments: dic
 async def screenshot(tool, arguments: dict, context) -> ToolResult:
     """take_screenshot with desktop_agent.enabled on (called from its run(); the capture is the tool's own)."""
     chat = getattr(context, "conversation_id", "") or ""             # no chat: the chip is off
+    chat_desktop.bind(context)                                       # the chips saved across restarts
     if not desk.chat_on(chat):
         return await _own_capture(tool, arguments, context)          # chip off: today's behaviour
     why = chat_desktop.refusal(chat_desktop.SCREEN_TOOL, context)

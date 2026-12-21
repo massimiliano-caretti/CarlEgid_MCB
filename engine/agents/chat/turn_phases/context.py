@@ -133,12 +133,14 @@ def _agents_blocked_note(request) -> str:
 
 
 def _desktop_note(services: SettingsView, conversation_id: str) -> str:
-    """The chat's Desktop mode (desktop_agent.enabled, the chip on): its mode and what the desktop tools may do. Only
-    when the chip's route has already loaded the session module: off, or never switched on, nothing is imported."""
+    """The chat's Desktop mode (desktop_agent.enabled, the chip on): its mode and what the desktop tools may do. Off,
+    nothing is imported; on, the chips saved across restarts are read (chat_store.py, stdlib only) and the desktop
+    tools' module only in a chat with the chip on."""
     if getattr(getattr(services.settings, "desktop_agent", None), "enabled", False) is not True:
         return ""
-    loaded = sys.modules.get("engine.tools.desktop.session")
-    if loaded is None or not loaded.chat_on(conversation_id):
+    from engine.tools.desktop import chat_store
+    chat_store.bind(services.settings)
+    if not chat_store.on(conversation_id):
         return ""
     from engine.tools.desktop.chat_desktop import turn_note
     return turn_note(conversation_id)

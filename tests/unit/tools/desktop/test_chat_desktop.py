@@ -22,13 +22,14 @@ every input program and backend is replaced by a counter that fails the test whe
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from engine.tools.desktop import chat_mode, demo
+from engine.tools.desktop import chat_mode, chat_store, demo
 from engine.tools.desktop import session as desk
 from engine.tools.framework.base import ToolResult
 
@@ -84,11 +85,11 @@ class Vision:
         return "a window with a password field"
 
 
-def make_settings(tmp_path: Path, enabled: bool = True, direct: bool = True):
+def make_settings(tmp_path: Path, enabled: bool = True, direct: bool = True, ask_per_app: bool = False):
     return SimpleNamespace(
         desktop_agent=SimpleNamespace(enabled=enabled, session_minutes=5, claim_wait_s=0, confirm_seconds=5,
                                       watchdog_s=0, double_escape=False, direct_control=direct,
-                                      gate_existing_tools=False),
+                                      gate_existing_tools=False, ask_per_app=ask_per_app),
         paths=SimpleNamespace(data_dir=tmp_path / "data", workspace_dir=tmp_path / "workspace"),
         agent=SimpleNamespace(max_tool_output_chars=12000, desktop_app_capture=False, desktop_background_input=False))
 
@@ -296,7 +297,7 @@ def test_direct_is_refused_where_it_is_not_offered(fixture, tmp_path):
     with pytest.raises(desk.SessionRefused, match="direct control is off"):
         chat_mode.set_mode(CHAT, "direct", settings.desktop_agent)
     assert chat_mode.chat_mode(CHAT) == "guide"
-    chat_mode._CHAT_MODES[CHAT] = "direct"                           # picked earlier, switched off since
+    chat_store.set_mode(CHAT, "direct")                              # picked earlier, switched off since
     context = make_context(settings)
     assert tools().click.permission_plan({"x": 1, "y": 2}, context).skip is True
     result = asyncio.run(tools().click.run({"x": 1, "y": 2}, context))
@@ -387,3 +388,213 @@ def test_the_turn_note_says_the_mode_only_with_the_chip_on(fixture):
     desk.set_chat(CHAT, False)
     assert _desktop_note(services, CHAT) == ""
     assert _desktop_note(SimpleNamespace(settings=make_settings(fixture.tmp_path, enabled=False)), CHAT) == ""
+
+
+# --------------------------------------------------------------------------- #
+# The claim ends with the turn; the chat's next desktop call resumes the session
+# --------------------------------------------------------------------------- #
+
+OTHER = "chat-other"
+
+
+def test_the_end_of_the_turn_frees_the_desktop_and_the_next_call_resumes_the_session(fixture):
+    from engine.tools.desktop.session_journal import read
+
+    chip(mode="guide")
+    context = make_context(fixture.settings)
+    asyncio.run(tools().click.run({"x": SEND[0], "y": SEND[1]}, context))
+    first = desk._SESSIONS[CHAT]
+    desk.set_chat(OTHER, True)
+    other = dataclasses.replace(make_context(fixture.settings), conversation_id=OTHER)
+    busy = asyncio.run(tools().click.run({"x": SEND[0], "y": SEND[1]}, other))      # a turn in progress: exclusive
+    assert not busy.ok and "in use by another session" in busy.output and OTHER not in desk._SESSIONS
+    assert desk.turn_ended(CHAT) is True and CHAT not in desk._SESSIONS and not desk._LEASES
+    assert first.state == desk.ENDED and "the turn ended" in first.end_reason
+    freed = asyncio.run(tools().click.run({"x": SEND[0], "y": SEND[1]}, other))     # another chat takes it now
+    assert freed.ok and desk._SESSIONS[OTHER].owner.chat_id == OTHER
+    assert desk.turn_ended(OTHER) and desk.turn_ended(OTHER) is False            # nothing running: nothing to do
+    again = asyncio.run(tools().click.run({"x": SEND[0], "y": SEND[1]}, context))
+    resumed = desk._SESSIONS[CHAT]
+    assert again.ok and resumed is not first and resumed.id == first.id and resumed.journal.path == first.journal.path
+    assert resumed.steps == 2 and resumed.expires == first.expires and resumed.scope.mode == "guide"
+    statuses = [record["status"] for record in read(resumed.journal.path)]
+    assert statuses == ["session_start", "guided", "session_end", "session_resume", "guided"]
+    assert fixture.counter.calls == [] and fixture.app.inputs == 0
+
+
+def test_a_stop_still_needs_the_owners_resume_and_a_mode_change_starts_a_new_session(fixture):
+    chip(mode="guide")
+    context = make_context(fixture.settings)
+    asyncio.run(tools().click.run({"x": SEND[0], "y": SEND[1]}, context))
+    first = desk._SESSIONS[CHAT]
+    assert desk.stop_chat(CHAT) is not None and first.state == desk.CANCELLED
+    assert desk.turn_ended(CHAT) is False
+    stopped = asyncio.run(tools().click.run({"x": SEND[0], "y": SEND[1]}, context))
+    assert not stopped.ok and "this desktop was stopped" in stopped.output and CHAT not in desk._SESSIONS
+    desk.set_chat(CHAT, True)                                              # the owner's explicit resume
+    asyncio.run(tools().click.run({"x": SEND[0], "y": SEND[1]}, context))
+    second = desk._SESSIONS[CHAT]
+    assert second.id != first.id and second.steps == 1                     # a new session, never the stopped one
+    desk.turn_ended(CHAT)
+    chat_mode.set_mode(CHAT, "simulation", fixture.settings.desktop_agent)
+    asyncio.run(tools().click.run({"x": SEND[0], "y": SEND[1]}, context))
+    assert desk._SESSIONS[CHAT].id != second.id and desk._SESSIONS[CHAT].scope.mode == "simulation"
+    desk.turn_ended(CHAT)
+    chat_mode.set_mode(CHAT, "guide", fixture.settings.desktop_agent)      # back to guide: still a new session
+    asyncio.run(tools().click.run({"x": SEND[0], "y": SEND[1]}, context))
+    assert desk._SESSIONS[CHAT].id not in (first.id, second.id)
+
+
+def test_the_chip_and_the_mode_come_back_after_a_restart_with_no_session(fixture):
+    from engine.agents.chat.turn_phases.context import _desktop_note
+
+    chip(mode="background")
+    context = make_context(fixture.settings)                    # binds the data folder: saved from now on
+    assert tools().key.permission_plan({"keys": "Return"}, context).skip is True
+    chat_mode.set_mode(CHAT, "simulation", fixture.settings.desktop_agent)
+    saved = fixture.settings.paths.data_dir / "desktop_chats.json"
+    assert saved.stat().st_mode & 0o777 == 0o600
+    desk.stop_all("restart")                                    # the process ends: everything in memory is gone
+    assert not desk.chat_on(CHAT) and chat_mode.chat_mode(CHAT) == "guide"
+    note = _desktop_note(SimpleNamespace(settings=fixture.settings), CHAT)   # the first turn after the restart
+    assert note.startswith("Desktop mode on, SIMULATION")
+    assert desk.chat_on(CHAT) and chat_mode.chat_mode(CHAT) == "simulation" and CHAT not in desk._SESSIONS
+    result = asyncio.run(tools().click.run({"x": SEND[0], "y": SEND[1]}, context))
+    assert result.output.startswith("SIMULATION") and fixture.counter.calls == []
+
+
+# --------------------------------------------------------------------------- #
+# open_path with the chip
+# --------------------------------------------------------------------------- #
+
+@pytest.fixture
+def opener(monkeypatch, fixture):
+    from engine.tools.desktop import chat_desktop
+    from engine.tools.files import files as open_path
+
+    seen = SimpleNamespace(legacy=[], launched=[])
+
+    class Started:
+        async def wait(self):
+            return 0
+
+    async def start(*argv, **_kwargs):
+        seen.legacy.append(argv)
+        return Started()
+
+    async def launch(argv):
+        seen.launched.append(tuple(argv))
+        return 0, "started (pid 1)"
+    monkeypatch.setattr(open_path.spawn, "start", start)
+    monkeypatch.setattr(chat_desktop, "executor_launch", launch)
+    target = fixture.tmp_path / "report.txt"
+    target.write_text("x")
+    seen.target, seen.tool = str(target), open_path.OpenPathTool()
+    return seen
+
+
+def test_open_path_with_the_chip_off_and_with_the_agent_off_is_as_before(fixture, opener):
+    context = make_context(fixture.settings)
+    assert opener.tool.permission_plan({"target": opener.target}, context) is None
+    assert asyncio.run(opener.tool.run({"target": opener.target}, context)).output == f"Opened: {opener.target}"
+    sys.modules.pop("engine.tools.desktop.chat_desktop", None)
+    off = make_context(make_settings(fixture.tmp_path, enabled=False))
+    assert opener.tool.permission_plan({"target": opener.target}, off) is None
+    assert asyncio.run(opener.tool.run({"target": opener.target}, off)).ok
+    assert "engine.tools.desktop.chat_desktop" not in sys.modules
+    assert len(opener.legacy) == 2 and opener.launched == [] and CHAT not in desk._SESSIONS
+
+
+@pytest.mark.parametrize("mode, words", [("guide", "GUIDE MODE, nothing was opened"),
+                                         ("simulation", "SIMULATION, nothing was opened"),
+                                         ("background", "not possible in background")])
+def test_open_path_opens_nothing_in_guide_simulation_and_background(fixture, opener, mode, words):
+    chip(mode=mode)
+    context = make_context(fixture.settings)
+    assert opener.tool.permission_plan({"target": opener.target}, context).skip is True
+    result = asyncio.run(opener.tool.run({"target": "https://example.org/a"}, context))
+    assert words in result.output and opener.legacy == [] and opener.launched == []
+    assert result.ok == (mode != "background")
+    if mode == "background":
+        assert "new window to the front" in result.output and "not switched to direct control" in result.output
+
+
+def test_open_path_in_direct_goes_through_the_verified_open(fixture, opener):
+    chip(mode="direct", settings=fixture.settings)
+    context = make_context(fixture.settings)
+    assert opener.tool.permission_plan({"target": opener.target}, context) is None      # its ordinary permission
+    result = asyncio.run(opener.tool.run({"target": opener.target}, context))
+    assert result.ok and result.output.startswith(f"Opened (direct): {opener.target}"), result.output
+    folder = asyncio.run(opener.tool.run({"target": str(fixture.tmp_path)}, context))
+    url = asyncio.run(opener.tool.run({"target": "https://example.org/a"}, context))
+    assert folder.ok and url.ok and opener.legacy == []
+    assert opener.launched == [("xdg-open", opener.target), ("xdg-open", str(fixture.tmp_path)),
+                               ("xdg-open", "https://example.org/a")]
+    assert journal_statuses().count("done") == 3
+    delegated = make_context(fixture.settings, depth=1)
+    refused = asyncio.run(opener.tool.run({"target": opener.target}, delegated))
+    assert not refused.ok and "only the owner's own turns" in refused.output and len(opener.launched) == 3
+
+
+# --------------------------------------------------------------------------- #
+# Per-app authorisation (desktop_agent.ask_per_app)
+# --------------------------------------------------------------------------- #
+
+def test_the_first_step_on_a_program_asks_once_and_the_answer_lasts_the_session(fixture):
+    settings = make_settings(fixture.tmp_path, ask_per_app=True)
+    chip(mode="background")
+    remember_tree()
+    permissions = Permissions("confirmed")
+    context = make_context(settings, permissions)
+    kit = tools()
+    assert asyncio.run(kit.type.run({"ref": "a1", "text": "invoice"}, context)).ok
+    assert len(permissions.asked) == 1 and permissions.asked[0].startswith(f"allow CarlEgid on {demo.APP}")
+    assert asyncio.run(kit.type.run({"ref": "a1", "text": " 2026"}, context)).ok
+    assert asyncio.run(kit.click.run({"ref": "a3"}, context)).ok                # Delete: the gate's own card only
+    assert len(permissions.asked) == 2 and "Delete" in permissions.asked[1]
+    desk.turn_ended(CHAT)                                                       # the next turn: the same session
+    assert asyncio.run(kit.type.run({"ref": "a1", "text": "!"}, context)).ok and len(permissions.asked) == 2
+    desk.set_chat(CHAT, False)
+    desk.set_chat(CHAT, True)                                                   # a new session: asked again
+    assert asyncio.run(kit.type.run({"ref": "a1", "text": "?"}, context)).ok and len(permissions.asked) == 3
+    assert fixture.counter.calls == []
+
+
+def test_a_refused_program_sends_nothing_and_is_not_asked_again(fixture):
+    settings = make_settings(fixture.tmp_path, ask_per_app=True)
+    chip(mode="background")
+    remember_tree()
+    permissions = Permissions("denied")
+    context = make_context(settings, permissions)
+    first = asyncio.run(tools().type.run({"ref": "a1", "text": "invoice"}, context))
+    assert not first.ok and "did NOT approve" in first.output and fixture.app.inputs == 0
+    second = asyncio.run(tools().type.run({"ref": "a1", "text": "invoice"}, context))
+    assert not second.ok and f"did not allow CarlEgid on {demo.APP}" in second.output
+    assert len(permissions.asked) == 1 and fixture.app.search == ""
+
+
+def test_a_risky_first_step_asks_one_card_for_the_step_and_the_program(fixture):
+    settings = make_settings(fixture.tmp_path, ask_per_app=True)
+    chip(mode="background")
+    remember_tree()
+    permissions = Permissions("confirmed")
+    context = make_context(settings, permissions)
+    assert asyncio.run(tools().click.run({"ref": "a3"}, context)).ok and fixture.app.deleted == 1
+    from engine.tools.desktop import confirm
+
+    card = next(iter(confirm.BROKER.cards.values()))
+    assert len(permissions.asked) == 1 and card.risk == "delete" and "also allows CarlEgid" in card.reasons[-1]
+    assert asyncio.run(tools().type.run({"ref": "a1", "text": "x"}, context)).ok and len(permissions.asked) == 1
+
+
+@pytest.mark.parametrize("mode", ["guide", "simulation"])
+def test_guide_and_simulation_never_ask_about_a_program(fixture, mode):
+    settings = make_settings(fixture.tmp_path, ask_per_app=True)
+    chip(mode=mode)
+    remember_tree()
+    permissions = Permissions("confirmed")
+    context = make_context(settings, permissions)
+    for arguments in ({"ref": "a1", "text": "invoice"}, {"ref": "a2"}):
+        tool = tools().type if "text" in arguments else tools().click
+        assert asyncio.run(tool.run(arguments, context)).ok
+    assert permissions.asked == [] and fixture.app.inputs == 0

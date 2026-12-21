@@ -3,26 +3,23 @@ The mode picker next to the chat's Desktop chip (DESK chat): the mode of that ch
 local owner only (PUT /api/system/desktop-agent/mode); the model never sets it (chat_desktop.py only reads it).
 Imported on use only (the chip's routes, the desktop tools with desktop_agent.enabled on), never at start-up.
 
-  chat_mode()       guide until the owner picks another one (in memory: guide again after a restart)
+  chat_mode()       guide until the owner picks another one (kept across restarts: chat_store.py)
   set_mode()        Direct only where it is offered (desktop_agent.direct_control, and a desktop that tells the owner's
                     input from the agent's: modes.direct_refusal); a running session of another mode ends at once (a
-                    session never changes its own mode): the chat's next desktop step opens one in the new mode
+                    session never changes its own mode), a session released at a turn's end is never resumed: the
+                    chat's next desktop step opens a new one in the new mode (its per-app grants asked again)
   chat_state()      the chip's state (session.chat_state) with the mode and why Diretta is greyed out
 """
 
 from __future__ import annotations
 
-import threading
-
+from engine.tools.desktop import chat_store
 from engine.tools.desktop import modes as desktop_modes
 from engine.tools.desktop import session as desk
 
-_CHAT_MODES: dict[str, str] = {}                    # chat id -> the mode the owner picked (guide when absent)
-_LOCK = threading.Lock()
-
 
 def chat_mode(chat_id: str) -> str:
-    return _CHAT_MODES.get(chat_id, desktop_modes.GUIDE)
+    return chat_store.mode(chat_id)
 
 
 def direct_refusal(section, env: dict | None = None, xinput2=None) -> tuple[str, str]:
@@ -42,9 +39,10 @@ def set_mode(chat_id: str, mode: str, section, *, env: dict | None = None, xinpu
         code, why = direct_refusal(section, env, xinput2)
         if code:
             raise desk.SessionRefused(why)
-    with _LOCK:
-        previous = _CHAT_MODES.get(chat_id, desktop_modes.GUIDE)
-        _CHAT_MODES[chat_id] = mode
+    previous = chat_mode(chat_id)
+    chat_store.set_mode(chat_id, mode)
+    if previous != mode:
+        desk.forget_resume(chat_id)
     running = desk._SESSIONS.get(chat_id)
     if running is not None and running.state == desk.ACTIVE and running.scope.mode != mode:
         running.journal.write("mode_changed", previous=previous, mode=mode)
@@ -58,5 +56,4 @@ def chat_state(chat_id: str, section, *, env: dict | None = None, xinput2=None) 
 
 
 def forget_all() -> None:
-    with _LOCK:
-        _CHAT_MODES.clear()
+    chat_store.forget_all()

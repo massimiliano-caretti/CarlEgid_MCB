@@ -69,6 +69,10 @@ class DesktopAgentSettings:
     # owner's own input can be told from the agent's (X11 with XInput2; never on a native Wayland desktop, DESK-D2).
     # Off: sessions run in guide, simulation or background only
     direct_control: bool = False
+    # The first acting step on a program in a chat's desktop session asks the owner "allow CarlEgid on <program> for
+    # this session?" (the trusted card; guide and simulation never ask). Measured on DESK-00's 32 tasks: 3 cards in one
+    # chat session, 30 when every task is its own session (docs/DESKTOP_MODE.md). False = any program, as before
+    ask_per_app: bool = True
     # DESK-06's continuous capture (engine/tools/desktop/capture_stream.py): while a desktop session runs, frames of
     # the window / region / monitor the owner chose, only when something changed, faster while the agent acts, the
     # secret fields blacked out in every frame. Off: the agent sees only what take_screenshot gives it

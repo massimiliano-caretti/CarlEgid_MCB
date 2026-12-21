@@ -2,15 +2,16 @@
 Phase 6 of a chat turn: how it ended and the cleanup (engine/agents/chat/turn_phases/).
 
 interrupted / failed record a stop (the user's, or the engine shutting down) or an error and tell the client;
-cleanup ALWAYS runs, whatever phase the turn stopped in: the delegation record, the run's end, the model ticket, the
-turn outcome, the turn slot and the residency, the usage, the workflow example of a verified coding turn, the
-strategy overrides' end, and the final "done" event.
+cleanup ALWAYS runs, whatever phase the turn stopped in: the desktop's claim first (DESK: another chat may take the
+desktop), the delegation record, the run's end, the model ticket, the turn outcome, the turn slot and the residency, the
+usage, the workflow example of a verified coding turn, the strategy overrides' end, and the final "done" event.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 import time
 from typing import TYPE_CHECKING
 
@@ -67,6 +68,12 @@ async def failed(turn: TurnState, exc: Exception) -> None:
 
 async def cleanup(runner: "ChatRunner", turn: TurnState) -> None:
     services, request, conversation_id, residency = turn.services, turn.request, turn.conversation_id, turn.residency
+    desktop = sys.modules.get("engine.tools.desktop.session")    # DESK: loaded only once a chat used the desktop
+    if desktop is not None:
+        try:
+            desktop.turn_ended(conversation_id)        # the claim released: another chat may take the desktop
+        except Exception:                              # never keeps the rest of the cleanup from running
+            logger.exception("The desktop claim of %s was not released", conversation_id)
     runner._record_delegation(request, turn.recorder, turn.delegation_turn, conversation_id)
     await turn_cost.close(turn)                      # the checks' cost, in the run record before it ends
     runner._finish_run(turn.recorder, turn.loop, turn.run_status, turn.run_detail, turn.run_error)

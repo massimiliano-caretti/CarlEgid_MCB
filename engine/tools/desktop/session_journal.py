@@ -8,7 +8,9 @@ input is sent, with an idempotency key, so a crash or a kill can never make Carl
                       never executed again, whatever its status
   recover()           at the first claim of a desktop, for every journal of that desktop: each step with an intent and no outcome gets "cancelled, not run"
                       (dispatch_started says whether its input may have begun) and its session an end. It only
-                      writes: nothing is ever re-run
+                      writes: nothing is ever re-run. A journal seen finished (ended, every intent with its outcome)
+                      and unchanged since (same size and time) is not read again in this process (_FINISHED): a chat's
+                      session resumed turn after turn stays cheap to reopen
 
 What is written: kinds, target labels, sizes and digests; never typed text, never a screen.
 """
@@ -23,6 +25,15 @@ from pathlib import Path
 
 TERMINAL = ("done", "failed", "cancelled_not_run", "refused")
 SUFFIX = ".jsonl"
+_FINISHED: dict[str, tuple[int, int]] = {}         # journal path -> (size, mtime) when it was last seen finished
+
+
+def _stamp(path: Path) -> tuple[int, int] | None:
+    try:
+        found = path.stat()
+    except OSError:
+        return None
+    return found.st_size, found.st_mtime_ns
 
 
 def idempotency_key(session_id: str, index: int, kind: str, arguments: dict) -> str:
@@ -59,13 +70,15 @@ class Journal:
                 if record.get("key"):
                     self.status[record["key"]] = record["status"]
 
-    def write(self, status: str, **fields) -> dict:
+    def write(self, status: str, _sync: bool = True, **fields) -> dict:
+        """_sync False only for a record whose loss changes nothing (a claim released or resumed between turns)."""
         record = {"t": round(time.time(), 3), "session": self.session_id, "status": status, **fields}
         new = not self.path.exists()
         with self.path.open("a", encoding="utf-8") as out:
             out.write(json.dumps(record, ensure_ascii=False) + "\n")
             out.flush()
-            os.fsync(out.fileno())                        # on disk before any input is sent
+            if _sync:
+                os.fsync(out.fileno())                    # on disk before any input is sent
         if new:
             try:
                 os.chmod(self.path, 0o600)
@@ -73,6 +86,8 @@ class Journal:
                 pass
         if fields.get("key"):
             self.status[fields["key"]] = status
+        if status == "session_end" and "intent" not in self.status.values():
+            _FINISHED[str(self.path)] = _stamp(self.path)     # nothing left for recover() to mark
         return record
 
     def known(self, key: str) -> str | None:
@@ -104,10 +119,10 @@ def read(path: Path) -> list[dict]:
 # Recovery at start
 # --------------------------------------------------------------------------- #
 
-def pending(path: Path) -> list[dict]:
-    """The intents of a journal that have no outcome."""
+def pending(path: Path, records: list[dict] | None = None) -> list[dict]:
+    """The intents of a journal that have no outcome (records: the journal already read)."""
     last: dict[str, dict] = {}
-    for record in read(path):
+    for record in read(path) if records is None else records:
         if record.get("key"):
             last[record["key"]] = record
     return [record for record in last.values() if record["status"] == "intent"]
@@ -122,13 +137,16 @@ def recover(folder: Path, desktop: str | None = None) -> list[dict]:
         return []
     marked = []
     for path in sorted(folder.glob(f"*{SUFFIX}")):
+        if _FINISHED.get(str(path)) == _stamp(path):
+            continue                                      # finished and unchanged since: nothing to mark
         records = read(path)
         start = next((record for record in records if record.get("status") == "session_start"), {})
         if desktop is not None and start.get("desktop") not in (None, desktop):
             continue
         open_session = bool(records) and records[-1].get("status") != "session_end"
-        steps = pending(path)
+        steps = pending(path, records)                    # one read per journal
         if not steps and not open_session:
+            _FINISHED[str(path)] = _stamp(path)
             continue
         journal = Journal(folder, path.stem)
         for step in steps:

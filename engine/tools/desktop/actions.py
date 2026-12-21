@@ -20,8 +20,8 @@ the bench, the demo), never at start-up; no model-facing tool is registered for 
                   (with_modifiers), and after every action the X server's held keys and buttons are checked and any
                   left down is released (and said)
   windows / apps  list, focus, move, resize, minimise; open an app by its name (localised names of its desktop entry
-                  included), a folder, a web address, a mail draft with subject and body only (never a recipient, never
-                  sent); tabs, menus, zoom, selection, find, back / forward / reload as their keys (VERBS)
+                  included), a folder, a file, a web address, a mail draft with subject and body only (never a
+                  recipient, never sent); tabs, menus, zoom, selection, find, back / forward / reload as keys (VERBS)
   waits / state   wait until a text changes or a window appears (polled every 50 ms, never a fixed sleep); read an
                   element's text and states
 
@@ -478,6 +478,18 @@ class Executor:
         self.inputs += 1
         code, output = await self.launch(["xdg-open", str(folder)])
         return self._done(Outcome(code == 0, "open_folder", output, False, "unverified until its window appears"),
+                          started, before_inputs)
+
+    async def open_file(self, path: str) -> Outcome:
+        """A file in its default app (the chat's open_path in direct mode)."""
+        started, before_inputs = self.clock(), self.inputs
+        file = Path(path).expanduser()
+        if not file.is_file():
+            return self._done(Outcome(False, "open_file", f"{file} is not a file"), started, before_inputs)
+        self._guard("open_file")
+        self.inputs += 1
+        code, output = await self.launch(["xdg-open", str(file)])
+        return self._done(Outcome(code == 0, "open_file", output, False, "unverified until its window appears"),
                           started, before_inputs)
 
     async def open_url(self, url: str) -> Outcome:

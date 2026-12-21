@@ -34,8 +34,8 @@ SEVERITY = {ALLOW: 0, ASK: 1, CONFIRM: 2, REFUSE: 3}
 KINDS = ("click", "double_click", "right_click", "middle_click", "type", "key", "drag", "scroll", "hover",
          "close_window", "quit_app", "focus_window", "open_app",
          # DESK-08's action set; point / wait / read send no input (DESK-04's guide shows a point)
-         "move_window", "resize_window", "minimise_window", "open_url", "open_folder", "mail_draft", "point", "wait",
-         "read")
+         "move_window", "resize_window", "minimise_window", "open_url", "open_folder", "open_file", "mail_draft",
+         "point", "wait", "read")
 BUTTON_ROLES = {"push button", "button", "toggle button", "menu item", "link", "check menu item", "radio menu item"}
 SECRET_ROLES = {"password text"}
 SINGLE_LINE_ROLES = {"entry", "text", "spin button", "combo box", "search", "password text", "editbar"}

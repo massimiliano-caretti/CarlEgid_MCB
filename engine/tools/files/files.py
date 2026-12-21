@@ -60,11 +60,9 @@ def _sensitive(path: Path) -> bool:
 
 
 def is_sensitive_path(raw: str | None, context: ToolContext | None = None) -> bool:
-    """
-    Hidden folders/files (e.g. ~/.ssh, ~/.config) or typical names of secrets, checked on the path as written AND on
+    """Hidden folders/files (e.g. ~/.ssh, ~/.config) or typical names of secrets, checked on the path as written AND on
     the real path (a link in the project to ~/.ssh/id_rsa is sensitive). With a context, relative paths are resolved
-    like the tools do (against the project / working folder), not against the engine's own folder.
-    """
+    like the tools do (against the project / working folder), not against the engine's own folder."""
     if not raw:
         return False
     text = os.path.expanduser(str(raw).strip())
@@ -76,11 +74,9 @@ def is_sensitive_path(raw: str | None, context: ToolContext | None = None) -> bo
 
 
 def is_sensitive_in_folder(path: Path, folder: Path) -> bool:
-    """
-    is_sensitive_path for a file found inside a folder the user chose (e.g. an indexed folder), without a tool
+    """is_sensitive_path for a file found inside a folder the user chose (e.g. an indexed folder), without a tool
     context: only the part below the folder is checked (a folder path that itself contains "token" or a dot-folder does
-    not hide all its files); a real path that leaves the folder (a link to ~/.ssh/id_rsa) is checked whole.
-    """
+    not hide all its files); a real path that leaves the folder (a link to ~/.ssh/id_rsa) is checked whole."""
     def below(target: Path, root: Path) -> bool:
         return _sensitive(target.relative_to(root)) if target.is_relative_to(root) else _sensitive(target)
 
@@ -121,10 +117,8 @@ def is_utf16_text(path: Path) -> bool:
 
 
 def display_bytes(data: bytes) -> tuple[bytes, str]:
-    """
-    The bytes read_file numbers, as UTF-8, and a note naming the file's real encoding ("" = already UTF-8). A legacy
-    8-bit file (cp1252, latin-1) is shown with its real characters, the ones edit_file matches, not as U+FFFD.
-    """
+    """The bytes read_file numbers, as UTF-8, and a note naming the file's real encoding ("" = already UTF-8). A legacy
+    8-bit file (cp1252, latin-1) is shown with its real characters, the ones edit_file matches, not as U+FFFD."""
     if data[:2] in UTF16_BOMS:
         try:
             return data.decode("utf-16").encode("utf-8"), "[file encoded as UTF-16: shown converted to UTF-8]\n"
@@ -567,18 +561,18 @@ class OpenPathTool(Tool):
         if str(arguments.get("target") or "").strip().startswith(("http://", "https://")):
             return []
         return super().target_paths(arguments, context)
-    description = (
-        "Opens a file, folder or URL in its default desktop app (to read it: read_file)."
-    )
-    input_schema = {
-        "type": "object",
-        "properties": {"target": {"type": "string", "description": "URL, absolute or ~/ path"}},
-        "required": ["target"],
-    }
+    description = "Opens a file, folder or URL in its default desktop app (to read it: read_file)."
+    input_schema = {"type": "object",
+                    "properties": {"target": {"type": "string", "description": "URL, absolute or ~/ path"}},
+                    "required": ["target"]}
     annotations = ToolAnnotations(destructive_hint=False, idempotent_hint=False, open_world_hint=True)
 
     def permission_summary(self, arguments: dict) -> str:
         return msg("Open on the desktop: {target}", target=arguments.get("target"))
+
+    def permission_plan(self, arguments: dict, context: ToolContext):
+        from engine.tools.desktop.control import _chat_desktop     # desktop_agent.enabled: the chat's chip decides
+        return desk.open_permission_plan(context) if (desk := _chat_desktop(context)) else None
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         target = str(arguments.get("target", "")).strip()
@@ -588,6 +582,12 @@ class OpenPathTool(Tool):
             target = str(expand(target))
             if not Path(target).exists():                   # the desktop opener would fail silently
                 return ToolResult.failure(f"does not exist: {target}")
+        from engine.tools.desktop.control import _chat_desktop     # off: None, open as before (chat_desktop.open_path)
+        if desk := _chat_desktop(context):
+            return await desk.open_path(target, context, lambda: self._open(target))
+        return await self._open(target)
+
+    async def _open(self, target: str) -> ToolResult:
         command = open_command(target)          # xdg-open on Linux, open on macOS; None on Windows
         if command is None:
             try:

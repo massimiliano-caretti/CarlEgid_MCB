@@ -28,6 +28,14 @@ nothing here is imported and the tools behave exactly as before. Never imported 
   the screen   take_screenshot through chat_screen.py: the frame masked (privacy.py) before the vision model reads it,
                the screen's text fenced as untrusted data and kept as the session's screen data, so a step whose
                target only hostile screen text named is refused (untrusted.mandate_refusal)
+  open_path    (opens a file, a folder or a web address) with the chip on is one step of the same session: guide and
+               simulation say what would open and open nothing; background refuses it ("not possible in background":
+               a new window takes the front and the focus, which background never touches, modes.py); direct opens it
+               through actions.Executor (open_url / open_folder / open_file) after the tool's own permission. Chip off:
+               open_path exactly as before (it is no keyboard or mouse input, so the chip does not refuse it)
+  per app      desktop_agent.ask_per_app: the first acting step on a program asks the owner (app_grants.py)
+  restarts     the chip and the mode come back (chat_store.py); a session is released at the end of each turn
+               (session.turn_ended) and resumed by the chat's next desktop call
   turn_note()  one short line in a chip-on chat's turn note: the mode and what the tools may do (nothing otherwise)
 """
 
@@ -38,7 +46,7 @@ import sys
 from dataclasses import dataclass, field, replace
 from typing import Any, Awaitable, Callable
 
-from engine.tools.desktop import chat_mode
+from engine.tools.desktop import app_grants, chat_mode, chat_store
 from engine.tools.desktop import gate as desktop_gate
 from engine.tools.desktop import modes as desktop_modes
 from engine.tools.desktop import session as desk
@@ -46,7 +54,8 @@ from engine.tools.framework.base import PermissionPlan, ToolResult
 
 INPUT_TOOLS = ("mouse_click", "keyboard_type", "keyboard_key")
 SCREEN_TOOL = "take_screenshot"
-KINDS = frozenset({"click", "double_click", "right_click", "middle_click", "type", "key", "point"})
+OPEN_KINDS = ("open_url", "open_folder", "open_file")
+KINDS = frozenset({"click", "double_click", "right_click", "middle_click", "type", "key", "point", *OPEN_KINDS})
 MAX_SCREEN_TEXTS = 6                      # screen texts kept per chat for the mandate check
 MAX_SCREEN_CHARS = 6000
 CHIP_OFF = ("DESKTOP MODE IS OFF in this chat: nothing was sent. The owner turns it on with Desktop in the chat's top "
@@ -61,6 +70,10 @@ GUIDED = ("GUIDE MODE, nothing was sent. Show the owner: {words} -> {target}{whe
           "(or pick another mode next to Desktop in the top bar).")
 SIMULATED = "SIMULATION, nothing was sent: {words} -> {target}{where}; the safety gate would {verdict}{why}."
 STALE = "NOT SENT: {why}. Look again (take_screenshot) and re-plan."
+OPEN_GUIDED = ("GUIDE MODE, nothing was opened: {what}. Tell the owner how to open it themselves (or to pick another "
+               "mode next to Desktop in the top bar).")
+OPEN_SIMULATED = "SIMULATION, nothing was opened: {what}; the safety gate would {verdict}."
+OPEN_NOT_IN_BACKGROUND = "opening it would bring a new window to the front and take the focus"
 DONE = "Done ({mode}): {words} -> {target}. {evidence}"
 VERDICT_WORDS = {desktop_gate.ALLOW: "let it run", desktop_gate.ASK: "ask the owner's usual permission",
                  desktop_gate.CONFIRM: "ask the owner's explicit confirmation", desktop_gate.REFUSE: "refuse it"}
@@ -77,6 +90,7 @@ TURN_NOTES = {
 
 ENV: dict | None = None                   # the desktop of the sessions (None = this one; the tests name a fake one)
 executor_run: Callable[..., Awaitable[tuple[int, str]]] | None = None   # tests: the input program (None = xdotool)
+executor_launch: Callable[[list], Awaitable[tuple[int, str]]] | None = None   # tests: the opener (None = detached)
 
 _SCREEN_TEXTS: dict[str, list] = {}       # chat id -> recent untrusted.ScreenText (the session's screen data)
 
@@ -96,9 +110,15 @@ def requester_origin(context) -> str:
     return desk.LOCAL_OWNER
 
 
+def bind(context) -> None:
+    """The chips and modes saved in the data folder (chat_store.py), loaded once."""
+    chat_store.bind(getattr(getattr(context, "services", None), "settings", None))
+
+
 def refusal(tool_name: str, context) -> str:
     """Why this call may not use the desktop ("" = it may; for take_screenshot with the chip off: "" too, today's
     behaviour)."""
+    bind(context)
     if not desk.chat_on(getattr(context, "conversation_id", "") or ""):
         return CHIP_OFF if tool_name in INPUT_TOOLS else ""
     who = requester_origin(context)
@@ -131,16 +151,19 @@ async def session_for(context) -> desk.DesktopSession:
         if running.scope.mode == mode:
             return running
         running.cancel(f"the owner changed the mode to {mode}")
-    settings = context.services.settings
+    settings = getattr(getattr(context, "services", None), "settings", None)   # the turn's settings view
     scope = desk.SessionScope(frozenset({desktop_modes.ANY_APP}), KINDS, float(settings.desktop_agent.session_minutes),
                               mode=mode)
     try:
-        return await desk.open_session(settings, desk.Requester(desk.LOCAL_OWNER, chat), scope, env=ENV)
+        session = await desk.open_session(settings, desk.Requester(desk.LOCAL_OWNER, chat), scope, env=ENV)
     except desk.DesktopBusy:
         again = desk._SESSIONS.get(chat)           # a parallel call of the same turn opened it first
         if again is not None and again.alive() and again.scope.mode == mode:
             return again
         raise
+    asks = getattr(settings.desktop_agent, "ask_per_app", True) is not False
+    session.app_grants = (session.app_grants or app_grants.AppGrants()) if asks else None   # resumed: its grants kept
+    return session
 
 
 def _resolver():
@@ -416,10 +439,13 @@ async def _ask_owner(tool_name: str, arguments: dict, context, card, plan: _Plan
         await context.emit(event)
     decision = desktop_gate.decide(plan.action, "ask")
     title = gated._title(decision, plan.action.target.window if plan.action.target else "")
+    warning = msg(CONFIRM_WARNING)
+    if card.risk == "app":                            # the per-app card (app_grants.py)
+        title, warning = app_grants.title(plan.action), msg(app_grants.WARNING)
     try:
         outcome = await permissions.confirm_destructive(context.conversation_id, tool_name, arguments,
                                                         f"{card.action} -> {card.target}",
-                                                        preview(card, title, msg(CONFIRM_WARNING)), emit)
+                                                        preview(card, title, warning), emit)
     except asyncio.CancelledError:                    # expired or stopped: the dialog closes, silence cancels
         if card.request_id and hasattr(permissions, "resolve"):
             permissions.resolve(card.request_id, "deny")
@@ -468,6 +494,86 @@ def _answer(record: desk.StepRecord, plan: _Plan, mode: str, arguments: dict) ->
         evidence = record.verification.evidence if record.verification else detail
         return ToolResult(DONE.format(mode=mode, words=plan.words, target=target, evidence=evidence))
     return ToolResult.failure(f"the desktop action failed ({mode}): {detail}")
+
+
+# --------------------------------------------------------------------------- #
+# open_path with the chip on
+# --------------------------------------------------------------------------- #
+
+def _open_kind(target: str) -> str:
+    from pathlib import Path
+
+    if target.startswith(("http://", "https://")):
+        return "open_url"
+    return "open_folder" if Path(target).is_dir() else "open_file"
+
+
+def open_permission_plan(context) -> PermissionPlan | None:
+    """open_path's dialog: chip off as today (None); none for what opens nothing (a refusal, guide, simulation,
+    background, direct where it is not offered); direct: the tool's ordinary permission."""
+    bind(context)
+    chat = getattr(context, "conversation_id", "") or ""
+    if not desk.chat_on(chat):
+        return None
+    if requester_origin(context) != desk.LOCAL_OWNER or chat_mode.chat_mode(chat) != desktop_modes.DIRECT \
+            or chat_mode.direct_refusal(_section(context), ENV)[0]:
+        return PermissionPlan(skip=True)
+    return None
+
+
+async def open_path(target: str, context, legacy: Callable[[], Awaitable[ToolResult]]) -> ToolResult:
+    """open_path with desktop_agent.enabled on. legacy(): today's opener (the chip off)."""
+    bind(context)
+    chat = getattr(context, "conversation_id", "") or ""
+    if not desk.chat_on(chat):
+        return await legacy()
+    who = requester_origin(context)
+    if who != desk.LOCAL_OWNER:
+        return ToolResult.failure(NOT_OWNER.format(who=WHO.get(who, who)))
+    try:
+        session = await session_for(context)
+    except desk.SessionRefused as exc:
+        return ToolResult.failure(NO_SESSION.format(why=str(exc)))
+    mode, kind = session.scope.mode, _open_kind(target)
+    real = desktop_gate.DesktopAction(kind=kind, target=desktop_gate.Target(
+        role={"open_url": "web address", "open_folder": "folder"}.get(kind, "file"), name=target[:300]))
+    plan = _Plan(action=replace(real, kind="point") if mode == desktop_modes.GUIDE else real, real=real,
+                 words=f"open the {real.target.role} {target}")
+    if mode == desktop_modes.BACKGROUND:
+        plan.why_not = OPEN_NOT_IN_BACKGROUND
+    from engine.tools.web.browser import turn_user_texts
+
+    session.scope = replace(session.scope, goal=" ".join(turn_user_texts(context))[:2000])   # the owner's own words
+
+    async def observe():
+        return desk.Observation(version=session.steps, texts=_screen_texts(chat))
+
+    async def plan_step(_observation):
+        return desk.PlannedStep(plan.action, {"via": desktop_modes.VIA_INPUT, "target": target}, plan.words)
+
+    async def execute(_step):
+        from engine.tools.desktop import actions
+
+        executor = actions.Executor(mode=mode, scope_apps=frozenset({desktop_modes.ANY_APP}))
+        if executor_launch is not None:
+            executor.launch = executor_launch
+        outcome = await getattr(executor, kind)(target)
+        return desk.Execution(outcome.ok, "; ".join(part for part in (outcome.detail, outcome.consequence) if part))
+
+    async def verify(_step, execution):
+        return desk.Verification(execution.ok, execution.detail)
+    try:
+        record = await session.run_step(session.owner, desk.StepPhases(observe, plan_step, execute, verify))
+    except desk.SessionEnded as exc:
+        return ToolResult.failure(f"DESKTOP SESSION ENDED, nothing more is sent: {exc}. Tell the owner.")
+    if record.status == "guided":
+        return ToolResult(OPEN_GUIDED.format(what=plan.words))
+    if record.status == "simulated":
+        return ToolResult(OPEN_SIMULATED.format(what=plan.words,
+                                                verdict=VERDICT_WORDS.get(record.decision.verdict, "decide")))
+    if record.status == "done":
+        return ToolResult(f"Opened ({mode}): {target}. {record.verification.evidence if record.verification else ''}")
+    return _answer(record, plan, mode, {})
 
 
 # --------------------------------------------------------------------------- #

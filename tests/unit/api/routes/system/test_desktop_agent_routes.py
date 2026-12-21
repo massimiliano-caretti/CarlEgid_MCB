@@ -158,3 +158,33 @@ def test_the_mode_is_off_with_the_agent_and_never_set_from_the_network(isolated_
     with TestClient(create_app(), client=("192.168.1.50", 50000)) as remote:
         remote.app.state.services.settings.desktop_agent.enabled = True
         assert remote.put(MODE, json={"conversation_id": "x", "mode": "direct"}).status_code in (401, 403)
+
+
+def test_the_chip_and_the_mode_come_back_after_a_restart_and_no_session_runs(isolated_settings):
+    """The chip and the mode are the owner's choices (data/desktop_chats.json): a restarted engine shows them again,
+    with no desktop session running and nothing to resume."""
+    from engine.tools.desktop import chat_mode
+    from engine.tools.desktop import session as desk
+
+    with _client() as owner:
+        settings = owner.app.state.services.settings
+        settings.desktop_agent.enabled = True
+        chat = _ok(owner.post("/api/conversations", json={}))["id"]
+        plain = _ok(owner.post("/api/conversations", json={}))["id"]
+        _ok(owner.put(PATH, json={"conversation_id": chat, "on": True}))
+        _ok(owner.put(MODE, json={"conversation_id": chat, "mode": "background"}))
+        saved = settings.paths.data_dir / "desktop_chats.json"
+        assert saved.is_file() and saved.stat().st_mode & 0o777 == 0o600
+    desk.stop_all("the engine stops")                    # the process ends: the memory goes with it
+    chat_mode.forget_all()
+    with _client() as owner:
+        owner.app.state.services.settings.desktop_agent.enabled = True
+        state = _ok(owner.get(PATH, params={"conversation_id": chat}))
+        assert {key: state[key] for key in ("on", "mode", "session")} == {"on": True, "mode": "background",
+                                                                          "session": None}
+        fresh = _ok(owner.get(PATH, params={"conversation_id": plain}))         # never touched: off, guide
+        assert (fresh["on"], fresh["mode"]) == (False, "guide")
+        assert not desk._SESSIONS
+    desk.stop_all("test end")
+    desk._LEASES.clear()
+    chat_mode.forget_all()

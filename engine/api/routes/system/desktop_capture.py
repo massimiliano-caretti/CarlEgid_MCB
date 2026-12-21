@@ -5,7 +5,9 @@ next to the camera and screen settings. And the chat's Desktop chip (desktop_age
   GET /api/system/desktop-capture        the switches (agent.desktop_app_capture, agent.desktop_background_input) and,
                                          for the window picture, the app's text and the background input: available /
                                          unavailable / not_verified with why. Read only: probing changes nothing
-  GET /api/system/desktop-agent/chat     ?conversation_id=: the chat's Desktop chip (on / off) and its running session
+  GET /api/system/desktop-agent/chat     ?conversation_id=: the chat's Desktop chip (on / off), its mode and its running
+                                         session. The chip and the mode are kept across restarts (chat_store.py:
+                                         data/desktop_chats.json); after a restart no session runs
   PUT /api/system/desktop-agent/chat     {conversation_id, on}: on = the chat may open a desktop session (every action
                                          still through engine/tools/desktop/gate.py); off = its session stops at once
                                          (inputs released) and no new one starts. The local owner only (this computer);
@@ -58,7 +60,11 @@ def _desktop_chat(services: ConversationStorage, access: Access, conversation_id
         raise HTTPException(status_code=404, detail=msg("The desktop agent is off (desktop_agent.enabled)."))
     if not access.local:
         raise HTTPException(status_code=403, detail=msg("The desktop agent is controlled from this computer only."))
-    return owned_conversation(services, conversation_id, access.user_id)["id"]
+    chat = owned_conversation(services, conversation_id, access.user_id)["id"]
+    from engine.tools.desktop import chat_store
+
+    chat_store.bind(services.settings)                   # the chips and modes saved across restarts
+    return chat
 
 
 @router.get("/desktop-agent/chat", **typed(DesktopAgentChat))
