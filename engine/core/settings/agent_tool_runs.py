@@ -69,3 +69,16 @@ class DesktopAgentSettings:
     # owner's own input can be told from the agent's (X11 with XInput2; never on a native Wayland desktop, DESK-D2).
     # Off: sessions run in guide, simulation or background only
     direct_control: bool = False
+    # DESK-06's continuous capture (engine/tools/desktop/capture_stream.py): while a desktop session runs, frames of
+    # the window / region / monitor the owner chose, only when something changed, faster while the agent acts, the
+    # secret fields blacked out in every frame. Off: the agent sees only what take_screenshot gives it
+    capture_stream: bool = False
+    capture_backend: str = "auto"            # auto | deskd (X11, the helper) | x11 (mss / import) | portal (GNOME Wayland, not verified live) | browser
+    capture_fps_active: float = 8.0          # frames per second at most while the agent acts or the owner talks
+    capture_fps_idle: float = 1.0            # ... and otherwise
+    capture_ring: int = 3                    # frames kept in memory at most (older ones dropped)
+    capture_max_age_s: float = 2.0           # an older frame is stale: never handed out, its coordinates refused
+    # take_screenshot through the desktop helper (carlegid-deskd) while a desktop session on this display uses it:
+    # its MIT-SHM grab and a JPEG instead of mss and PNG (docs/DESKD.md). Off: take_screenshot exactly as before
+    screenshot_helper: bool = False
+    screenshot_format: str = "jpeg"          # jpeg (quality 90, 4:4:4) | png_fast (lossless, zlib level 1)

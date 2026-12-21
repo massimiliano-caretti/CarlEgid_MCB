@@ -2611,6 +2611,14 @@ desktop_agent:                         # the real-time desktop agent (DESK; engi
   double_escape: true                  # Escape twice within a second stops a session (X11 / XWayland; only Escape is compared)
   gate_existing_tools: false           # mouse_click / keyboard_type / keyboard_key through the desktop gate and its confirmation (more confirmations: see docs)
   direct_control: false                # a desktop session may drive the real pointer and keyboard (X11 with XInput2 only; off: guide, simulation, background)
+  capture_stream: false                # continuous capture of the chosen window / region / monitor while a session runs (DESK-06; secret fields masked)
+  capture_backend: auto                # auto | deskd | x11 | portal (GNOME Wayland, not verified live) | browser
+  capture_fps_active: 8                # frames per second at most while the agent acts or the owner talks
+  capture_fps_idle: 1                  # ... and otherwise (a frame only when something changed)
+  capture_ring: 3                      # frames kept in memory at most
+  capture_max_age_s: 2                 # an older frame is stale: never handed out, its coordinates refused
+  screenshot_helper: false             # take_screenshot through the desktop helper during a session (fast grab + JPEG; off: as before)
+  screenshot_format: jpeg              # jpeg (quality 90, 4:4:4) | png_fast (lossless)
 
 legaldocs:                             # legal document checks: word_revisions (.docx tracked changes, comments, redline), pdf_redaction_check
   describe_attachments: false          # an uploaded .docx / PDF gets a one-line review note (tracked changes, text under black boxes, metadata...)

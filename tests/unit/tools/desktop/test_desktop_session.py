@@ -291,7 +291,11 @@ def test_nothing_of_the_agent_is_imported_at_start_up():
              # DESK-01 / DESK-04 / DESK-07 / DESK-08: on use only too
              "engine.tools.desktop.capabilities", "engine.tools.desktop.demo", "engine.tools.desktop.modes",
              "engine.tools.desktop.targets", "engine.tools.desktop.target_reading", "engine.tools.desktop.actions",
-             "engine.tools.desktop.keymap"}
+             "engine.tools.desktop.keymap",
+             # DESK-06: the continuous capture, its portal backend, the frame encoder, take_screenshot's helper path
+             "engine.tools.desktop.capture_stream", "engine.tools.desktop.capture_backends",
+             "engine.tools.desktop.screen_portal", "engine.tools.desktop.frame_encode",
+             "engine.tools.desktop.deskd_screenshot", "engine.tools.desktop.x11_screen"}
     found = []
     for path in (ROOT / "engine").rglob("*.py"):
         name = ".".join(path.relative_to(ROOT).with_suffix("").parts)

@@ -68,6 +68,7 @@ class CaptureScope:
     pid: int | None = None
     region: Box | None = None
     monitor: int | None = None
+    monitor_name: str = ""                 # monitor scope: followed by name (an unplug never shifts it to another)
 
 
 @dataclass(frozen=True)
@@ -96,8 +97,11 @@ def excluded(app: str, title: str = "", extra: tuple[str, ...] = ()) -> str:
     return ""
 
 
-def black_out(image, rects: list[Box], origin: Box):
-    """Fills each rectangle (screen coordinates) inside the frame with black; returns how many were drawn."""
+def black_out(image, rects: list[Box], origin: Box, scale: float = 1.0):
+    """Fills each rectangle (screen coordinates) inside the frame with black; returns how many were drawn. `scale`:
+    image pixels per screen unit (a HiDPI stream); the edges are rounded outwards, so a mask is never smaller."""
+    import math
+
     from PIL import ImageDraw
 
     draw = ImageDraw.Draw(image)
@@ -106,8 +110,10 @@ def black_out(image, rects: list[Box], origin: Box):
         inside = rect.intersect(origin)
         if inside is None:
             continue
-        left, top = inside.x - origin.x, inside.y - origin.y
-        draw.rectangle([left, top, left + inside.width - 1, top + inside.height - 1], fill=(0, 0, 0))
+        left, top = math.floor((inside.x - origin.x) * scale), math.floor((inside.y - origin.y) * scale)
+        right = math.ceil((inside.x - origin.x + inside.width) * scale) - 1
+        bottom = math.ceil((inside.y - origin.y + inside.height) * scale) - 1
+        draw.rectangle([left, top, right, bottom], fill=(0, 0, 0))
         drawn += 1
     return drawn
 
@@ -128,7 +134,8 @@ class PrivateCapture:
     def revoke(self) -> None:
         self.authorised = False
 
-    def frame(self) -> Frame:
+    def prepare(self) -> tuple[Box, list[Box]]:
+        """(the box to grab now, the secret fields to black out in it): CaptureRefused when no frame may be taken."""
         if not self.authorised:
             raise CaptureRefused("the capture permission was revoked")
         if not self.alive():
@@ -152,10 +159,18 @@ class PrivateCapture:
             rects = self.secrets(box)
         except SecretUnplaced as exc:
             raise CaptureRefused(f"a secret field cannot be masked: no frame ({exc})") from exc
-        image = self.grab(box)                       # cropped at the source: nothing outside the box is ever read
-        masked = black_out(image, rects, box) if rects else 0
+        return box, rects
+
+    def finish(self, image, box: Box, rects: list[Box], scale: float = 1.0) -> Frame:
+        """The grabbed image of `box` with every secret field blacked out, as the next versioned frame."""
+        masked = black_out(image, rects, box, scale) if rects else 0
         self.version += 1
         return Frame(image=image, box=box, version=self.version, masked=masked)
+
+    def frame(self) -> Frame:
+        box, rects = self.prepare()
+        image = self.grab(box)                       # cropped at the source: nothing outside the box is ever read
+        return self.finish(image, box, rects)
 
 
 def secret_boxes(nodes) -> list[Box]:
