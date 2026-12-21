@@ -10,7 +10,7 @@ same computer, kept out of git like all of `data/`).
 |---|---|---|---|
 | PC-1.1 fine-tuning against Unsloth | [t55-finetune-200](../eval/plans/t55-finetune-200.yaml) | `scripts/bench/finetune_vs_unsloth.py` | [2026-12-09-pc11.json](../eval/results/t55-finetune-200/2026-12-09-pc11.json) |
 | PC-1.2 documents against Open WebUI | [l7-documents-v2](../eval/plans/l7-documents-v2.yaml) | `scripts/bench/rag_vs_openwebui.py` | [2026-12-09-pc12.json](../eval/results/l7-documents-v2/2026-12-09-pc12.json) |
-| PC-1.3 coding against OpenHands (descriptive, 4 tasks) | [ca0-trials4](../eval/plans/ca0-trials4.yaml), [ca0-lean3](../eval/plans/ca0-lean3.yaml) | `scripts/bench/coding_vs_openhands.py` | [trials-20261212_140503.json](../eval/results/ca0-trials4/trials-20261212_140503.json), [lean3-3.json](../eval/results/ca0-lean3/lean3-3.json) |
+| PC-1.3 coding against OpenHands (descriptive: 4 tasks, then 12) | [ca0-trials4](../eval/plans/ca0-trials4.yaml), [ca0-lean3](../eval/plans/ca0-lean3.yaml), [ca0-new3arm](../eval/plans/ca0-new3arm.yaml) | `scripts/bench/coding_vs_openhands.py` | [trials-20261212_140503.json](../eval/results/ca0-trials4/trials-20261212_140503.json), [lean3-3.json](../eval/results/ca0-lean3/lean3-3.json), [new3arm-r1.json](../eval/results/ca0-new3arm/new3arm-r1.json) |
 
 **PC-1.3 is recorded as a description only (n = 4), never as a win or a loss.** The full campaign ([ca0-reduced](../eval/plans/ca0-reduced.yaml)) was stopped by the owner on 2026-12-09 at 07:18, before any task was graded, and the one-hour pilot [ca0-1h](../eval/plans/ca0-1h.yaml) never ran. Two 4-task pilots ran instead, below in "PC-1.3"; the first is unfavourable to CarlEgid, the second is contaminated. Both are also in "Null and negative results".
 
@@ -221,7 +221,17 @@ mode was designed on these same 4 tasks after ca0-trials4, so the run is contami
 anything on other tasks); CarlEgid's "model calls 0" in the record means *not measured* (bench turns ran in temporary
 chats, which keep no trace: fixed by BENCH-HONEST, calls now traced by default), not zero calls; OpenHands' 105 calls
 and 1,279,471 prompt tokens were measured at its proxy. The next comparison, [ca0-new3arm](../eval/plans/ca0-new3arm.yaml)
-(19 tasks NOT used to tune the lean mode, three arms with the same instruments), has not run.
+(19 tasks NOT used to tune the lean mode, three arms with the same instruments), is below.
+
+**ca0-new3arm** (2026-12-20, the first 12 of its 19 tasks to stay within the owner's 5 hours;
+[record](../eval/results/ca0-new3arm/new3arm-r1.json)): on tasks NOT used to tune anything, with the same instruments
+on every arm, qwen3.5:9b through the same Ollama, 300 s per task: CarlEgid's full harness resolved 4 of 12, the
+same model in a minimal loop 3 of 12, OpenHands Agent Canvas 1.46.0 5 of 12. CarlEgid against OpenHands: -0.08
+(interval -0.42 to 0.25, McNemar p = 1.0; only CarlEgid 1 task, only OpenHands 2): unfavourable to CarlEgid, not
+significant at n = 12. CarlEgid against the minimal loop: +0.08 (interval 0.0 to 0.33). CarlEgid hit the 300 s cap on
+7 tasks (the minimal loop on 2), read the most prompt tokens (2,121,476 against OpenHands' 1,742,091 and the minimal
+loop's 794,251) and had 2 regressions; its checker caught 2 of its 4 "done" claims as failing (0 false done left in
+its final messages). Seconds, median: CarlEgid 300.0, minimal loop 142.5, OpenHands 300.8.
 
 ## Null and negative results
 
@@ -231,6 +241,8 @@ Listed so that no unfavourable or empty result is hidden:
   out on 3 and edited a protected path once (above).
 - **Coding, ca0-lean3**: no difference (4 of 4 for every arm), on the tasks the lean mode was tuned on: a null result
   that says nothing about other tasks (above).
+- **Coding, ca0-new3arm** (2026-12-20): CarlEgid 4 of 12, OpenHands 5 of 12, the minimal loop 3 of 12 on unseen tasks;
+  CarlEgid timed out on 7 of 12 at 300 s and spent the most prompt tokens: unfavourable, not significant at n = 12.
 - **Documents, PC-1.2**: Open WebUI's answers passed CarlEgid's own document check more often (0.917 against 0.849, a
   self-check, not an independent faithfulness measure; see PC-1.2).
 - **Document check, Q16-RAG-a** (2026-12-19, `scripts/eval/grounding_perturbations.py`, no recorded run of a plan):
@@ -283,7 +295,7 @@ Listed so that no unfavourable or empty result is hidden:
 | [embedding_ab](../eval/results/embedding_ab/2026-12-08_qwen3-embedding-0.6b/summary.md) | the embedding model A/B (see "Null and negative results") |
 | [talk-game-ab](../eval/results/talk-game-ab/run1.json), [word-sense-ab](../eval/results/word-sense-ab/talks-20261118.json) | two conversation-check A/Bs (see "Null and negative results") |
 | [desk-00](../eval/results/desk-00/2026-12-19_222758_xvfb_all.jsonl) | the desktop tools' measuring harness (DESK-00, scripted, no model, private Xvfb): the baseline of 2026-12-19 and its rerun after DESK step 2, with and without the gate (see "Null and negative results" and eval/README.md) |
-| [l7-documents-v2](../eval/results/l7-documents-v2/2026-12-09-pc12.json), [t55-finetune-200](../eval/results/t55-finetune-200/2026-12-09-pc11.json), [ca0-trials4](../eval/results/ca0-trials4/trials-20261212_140503.json), [ca0-lean3](../eval/results/ca0-lean3/lean3-3.json) | PC-1.2, PC-1.1 and PC-1.3 above |
+| [l7-documents-v2](../eval/results/l7-documents-v2/2026-12-09-pc12.json), [t55-finetune-200](../eval/results/t55-finetune-200/2026-12-09-pc11.json), [ca0-trials4](../eval/results/ca0-trials4/trials-20261212_140503.json), [ca0-lean3](../eval/results/ca0-lean3/lean3-3.json), [ca0-new3arm](../eval/results/ca0-new3arm/new3arm-r1.json) | PC-1.2, PC-1.1 and PC-1.3 above |
 
 Every folder under eval/results has a row on this page or in CLAIMS.md (`scripts/ci/check_results_rows.py`, run by the
 suite).

@@ -59,11 +59,12 @@ both speed intervals already excluded a tie. Intervals are 98.33%.
 
 ## Coding against OpenHands: described, not claimed
 
-Two pilots of 4 tasks each on the same local model (qwen3.5:9b) and 240 s per task; four pairs detect nothing, so
-neither is a claim either way (details and caveats in [COMPARISONS.md](COMPARISONS.md), PC-1.3).
+Two pilots of 4 tasks each (240 s per task) and one run of 12 unseen tasks (300 s per task), all on the same local
+model (qwen3.5:9b); none detects a difference, so none is a claim either way (details and caveats in [COMPARISONS.md](COMPARISONS.md), PC-1.3).
 
 - Unfavourable: CarlEgid resolved 1 of 4 tasks, OpenHands Agent Canvas 1.46.0 3 of 4 (McNemar p = 0.5); CarlEgid timed out on 3 and edited a protected path once. ([result](../eval/results/ca0-trials4/trials-20261212_140503.json))
 - Null and contaminated: CarlEgid's lean mode, its full harness and OpenHands resolved 4 of 4 each, on the same 4 tasks the lean mode had been tuned on; CarlEgid's model calls were not measured in that run (recorded as 0). ([result](../eval/results/ca0-lean3/lean3-3.json))
+- Unfavourable, not significant: on 12 tasks never used for tuning, CarlEgid resolved 4, OpenHands Agent Canvas 1.46.0 5 and the same model in a minimal loop 3 (CarlEgid against OpenHands -0.08, interval -0.42 to 0.25, McNemar p = 1.0); CarlEgid hit the 300 s limit on 7 tasks and read the most prompt tokens. ([result](../eval/results/ca0-new3arm/new3arm-r1.json))
 
 ## Notes on the 2026-12-09 runs
 
