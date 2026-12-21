@@ -792,6 +792,10 @@ agent:
   property_checks_max_s: 30            # time box of one property-check run (seconds)
   coding_thinking_budget: auto         # a step whose thinking passes coding_thinking_budget_tokens is asked again with
   coding_thinking_budget_tokens: 800   # thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens broke a function)
+  step_output_cap: auto                # with a real deadline (bench, automation) one step writes at most
+  step_output_time_share: 0.6          # this share of the time left at the measured speed (num_predict): a tool call's
+                                       # body is not streamed (night trial v2/18: one 7,833-token step, 260 s). off | auto
+                                       # (small models) | on
   coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,
                                        # editor, finish) and a short static method, every deterministic guard kept, a stuck
                                        # watch: off | auto (size class small) | on. Off until the paired A/B lean vs full

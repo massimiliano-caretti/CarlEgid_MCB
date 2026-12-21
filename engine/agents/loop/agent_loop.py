@@ -329,6 +329,8 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
                 messages.append({"role": "user", "content": note})
             self._pending_notes = []
             options = self._take_num_predict_boost(options)
+            from engine.agents.loop import step_output_cap
+            options = step_output_cap.apply(self, options)   # a real deadline: one step writes at most its share
             if self._config.stream_to_user:
                 await self._ctx.emit(stream_events.StreamEvent("context_usage", {
                     "used": sum(map(estimate_tokens, messages)) + self._tools_tokens(),

@@ -274,6 +274,12 @@ class CodingReviewSettings:
     # with thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens renamed a project function and broke it)
     coding_thinking_budget: str = "auto"
     coding_thinking_budget_tokens: int = 800
+    # step_output_cap (engine/agents/loop/step_output_cap.py): with the caller's real time budget (bench, automation), one
+    # step writes at most step_output_time_share of the time left at the turn's measured speed (num_predict); Ollama
+    # does not stream a tool call's body, and night trial v2/18 lost 260 s to one 7,833-token step. off | auto (small
+    # models) | on
+    step_output_cap: str = "auto"
+    step_output_time_share: float = 0.6
     # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
     # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
     # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,
