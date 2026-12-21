@@ -42,7 +42,7 @@ from engine.api.contracts import typed
 from engine.api.contracts.owner_tools import DesktopAgentChat, DesktopCaptureState, DesktopVoiceFile
 from engine.api.dependencies import get_chat_runner, get_services, owned_conversation, read_upload, require_owner
 from engine.core.i18n import msg
-from engine.core.service_views import ConversationStorage, SettingsView
+from engine.core.service_views import ConversationStorage, MediaBackends, SettingsView
 from engine.security.auth.access_policy import Access
 
 logger = logging.getLogger(__name__)
@@ -211,7 +211,7 @@ async def desktop_voice(websocket: WebSocket):
     await _voice_session(websocket, services, chat, mode, continuous, params.get("language") or None)
 
 
-async def _voice_session(websocket: WebSocket, services, chat: str, mode: str, continuous: bool,
+async def _voice_session(websocket: WebSocket, services: MediaBackends, chat: str, mode: str, continuous: bool,
                          language: str | None) -> None:
     from engine.tools.desktop import voice_control, voice_stream
     from engine.tools.desktop.voice_endpoint import pcm16_to_float
