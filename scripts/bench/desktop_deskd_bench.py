@@ -436,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
     commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,
                             text=True).stdout.strip()
     header = {"type": "run", "bench": "desk-00 deskd micro", "date": datetime.now().isoformat(timespec="seconds"),
-              "commit": commit, "helper": str(options.helper) if options.helper else "the crate's build",
+              "commit": commit, "helper": options.helper.name if options.helper else "the crate's build",
               "sections": list(sections), "display": "Xvfb 1920x1080 (private, own D-Bus)", "cpus": os.cpu_count(),
               "load": [round(v, 2) for v in os.getloadavg()], "elapsed_s": round(time.monotonic() - started, 1)}
     out.parent.mkdir(parents=True, exist_ok=True)

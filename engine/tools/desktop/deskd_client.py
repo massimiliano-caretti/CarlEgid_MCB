@@ -52,14 +52,11 @@ ENV_TRACE = "CARLEGID_DESKD_TRACE"                    # an absolute file: the he
 
 
 def _trace_file():
-    """CARLEGID_DESKD_TRACE=/abs/file (a diagnostic, off by default): the helper then writes one JSON line per
-    foreign-XTest takeover (the event, the echo ledger's pending entries, the last raw events: key codes included)
-    to its stderr, appended to that file. Anything else (unset, relative, unwritable): no trace."""
+    """CARLEGID_DESKD_TRACE=/abs/file (off by default): the helper's stderr, where it writes one JSON line per foreign-
+    XTest takeover (docs/DESKD.md §5). Unset, relative or unwritable: no trace."""
     value = os.environ.get(ENV_TRACE, "")
-    if not os.path.isabs(value):
-        return None
     try:
-        return open(value, "ab", buffering=0)  # noqa: SIM115 - handed to the child, closed after the spawn
+        return open(value, "ab", buffering=0) if os.path.isabs(value) else None  # noqa: SIM115 - the child's stderr
     except OSError:
         return None
 
@@ -384,8 +381,21 @@ class DeskdClient:
             except ProcessLookupError:
                 pass
         if self._fallback is not None and self._held is not None:
-            self._fallback.release_and_repeat(lambda: proto.read_page(self._held))
+            self._fallback.release_and_repeat(self._page_reader())
         self.events.fallback_releases.append((why, started, time.monotonic_ns()))
+
+    def _page_reader(self) -> Callable[[], proto.PageView]:
+        """The page for the delayed re-sweeps, read each time; once close() has unmapped it, the last one read."""
+        held, last = self._held, []
+
+        def read() -> proto.PageView:
+            try:
+                last[:] = [proto.read_page(held)]
+            except (TypeError, ValueError):                # unmapped by close()
+                if not last:
+                    raise
+            return last[0]
+        return read
 
     def page(self) -> proto.PageView:
         return proto.read_page(self._held)

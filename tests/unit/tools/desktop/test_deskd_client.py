@@ -226,6 +226,20 @@ def test_the_helpers_trace_is_off_unless_an_absolute_file_is_named(tmp_path, mon
     assert trace.read_text(encoding="utf-8").splitlines() == ["switch=1", "switch=1"]
 
 
+def test_a_resweep_after_the_client_closed_reads_the_last_page_and_raises_nothing(tmp_path):
+    client, _log = start(tmp_path)
+    readers = []
+    client._fallback = SimpleNamespace(release_and_repeat=lambda read_page: readers.append(read_page) or 0,
+                                       release=lambda page: 0, close=lambda: None)
+    try:
+        os.kill(client.process.pid, signal.SIGKILL)
+        assert wait_for(lambda: bool(readers), 2.0)
+        first = readers[0]()
+    finally:
+        client.close()
+    assert readers[0]() == first, "the page unmapped by close(): the last one read stands"
+
+
 # --------------------------------------------------------------------------- #
 # The route and backends.py's hook
 # --------------------------------------------------------------------------- #

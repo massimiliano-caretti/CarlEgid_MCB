@@ -328,3 +328,35 @@ fn foreign_input_still_takes_over_at_once() {
     assert_eq!((kind, source), (proto::TK_FOREIGN_XTEST, ours.xtest_keyboard));
     assert!(status == proto::STOPPED || status == proto::OK, "status {status}"); // OK: it ended first
 }
+
+#[test]
+fn a_modifier_pressed_while_it_is_down_makes_no_raw_event() {
+    // the known gap (docs/DESKD.md §8, §11): another program's press of a modifier our device already holds is
+    // dropped by the server, so no raw event can show it; a plain key comes back repeat-flagged, and is seen
+    let Some(server) = xvfb_or_skip("a_modifier_pressed_while_it_is_down_makes_no_raw_event") else { return };
+    let (ours, root, _, _) = x::connect_to(Some(&server.display)).unwrap();
+    let (other, _, _, _) = x::connect_to(Some(&server.display)).unwrap();
+    let listener = x::connect_to(Some(&server.display)).unwrap().0;
+    monitor::listen(&listener, root).unwrap();
+    let shift = crate::x::read_keymap(&ours).unwrap().keycode_of(crate::keymap::XK_SHIFT_L).unwrap();
+    let presses = |listener: &RustConnection| {
+        x::sync(listener).unwrap();
+        let mut seen = Vec::new();
+        while let Ok(Some(event)) = listener.poll_for_event() {
+            if let x11rb::protocol::Event::XinputRawKeyPress(e) = event {
+                seen.push(e.detail as u8);
+            }
+        }
+        seen
+    };
+    fake(&ours, root, x::KEY_PRESS, shift, 0, 0);
+    fake(&other, root, x::KEY_PRESS, shift, 0, 0); // the other program's press: dropped
+    fake(&other, root, x::KEY_RELEASE, shift, 0, 0);
+    fake(&ours, root, x::KEY_RELEASE, shift, 0, 0);
+    assert_eq!(presses(&listener), vec![shift], "only our own press of the modifier is seen");
+    fake(&ours, root, x::KEY_PRESS, 38, 0, 0);
+    fake(&other, root, x::KEY_PRESS, 38, 0, 0); // a plain key: delivered, repeat-flagged
+    fake(&other, root, x::KEY_RELEASE, 38, 0, 0);
+    fake(&ours, root, x::KEY_RELEASE, 38, 0, 0);
+    assert_eq!(presses(&listener), vec![38, 38]);
+}
