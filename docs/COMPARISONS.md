@@ -284,6 +284,18 @@ Listed so that no unfavourable or empty result is hidden:
   10 clicks on Send or Delete still go through without a confirmation (not this step's work); the PNG encoding
   (39.6 ms p50) keeps the observation near today's (36.8 against 42.7 ms p50); one earlier helper run
   (`2026-12-20_002233`) had two unexplained refused actions, not reproduced since.
+- **Desktop tools, DESK-06 grab and screenshot, 2026-12-21** (internal; docs/DESKD.md §8). Same frozen tasks and
+  private Xvfb, 5 repeats, helper arm before and after: the grab inside the bench's loop went from 4.26 / 6.69 to
+  1.59 / 4.85 ms p50 / p95 (target ≤ 3 / ≤ 6 now met: a fresh frame ring paid a page fault per page on its first
+  grab; the helper now warms it at start, so its cold start rose from 1.72 to 6.11 ms, still under 20), and the
+  observation from 35.9 to 12.6 ms p50 because the session's screenshot is now a JPEG q90 (16.1 ms) instead of a PNG
+  (37.2 ms); [before](../eval/results/desk-00/2026-12-21_165917_xvfb_deskd_all.jsonl) and
+  [after](../eval/results/desk-00/2026-12-21_172210_xvfb_deskd_all.jsonl) both 138 of 160. Unfavourable or open: the
+  JPEG is about 4x larger than the PNG on a plain screen (73 against 19 KB) and lossy (56 dB; OCR recall 0.771
+  against 0.785 on a dense text page, [encode bench](../eval/results/desk-00/2026-12-21_170435_xvfb_encode.jsonl));
+  two task runs per arm are refused after a false takeover by the helper's own XTEST keyboard (not fixed); the micro
+  grab is slightly slower (1.42 against 1.19 ms p50, at a higher load); the GNOME portal capture is built but not
+  verified live.
 
 ## Other recorded results (internal A/Bs, not claims)
 

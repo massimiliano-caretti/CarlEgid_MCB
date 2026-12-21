@@ -211,6 +211,11 @@ class AccessibleSecrets:
             reader = ReaderClient()
         self.reader = reader
 
+    def close(self) -> None:
+        closing = getattr(self.reader, "close", None)
+        if closing is not None:
+            closing()
+
     def __call__(self, box: Box) -> list[Box]:
         from engine.tools.desktop import privacy, x11_screen
 

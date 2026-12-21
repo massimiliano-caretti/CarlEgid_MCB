@@ -246,14 +246,18 @@ python scripts/bench/desktop_bench.py --reproduce eval/results/desk-00/<run>.jso
 
 The deskd arm (`--arm deskd`, `scripts/bench/desktop_bench_deskd.py`) runs the same frozen tasks with the desktop
 agent on and carlegid-deskd (docs/DESKD.md) carrying the input through today's tools (backends.py's hook), a drag
-through the helper, and the helper's capture encoded with take_screenshot's PNG encoder. What the frozen tasks cannot
+through the helper, and the helper's capture encoded as take_screenshot's helper path encodes it (DESK-06: JPEG;
+`--frame-format png_mss` = the PNG of the runs before 2026-12-21). What the frozen tasks cannot
 take is measured by `scripts/bench/desktop_deskd_bench.py` (micro latencies, 100 stops each during a typing, a drag
 and a held chord with inputs after the ack counted by the app AND by the X server, takeovers by a second master
 device and by foreign XTest, the fault injections) and `scripts/bench/desktop_deskd_checks.py` (the study's checks
 done first). All in the private Xvfb; `*_xvfb_deskd_*.jsonl` in `results/desk-00/`.
+`scripts/bench/desktop_encode_bench.py` measures the frame encodings (time, size, PSNR, and the words tesseract reads
+back from a page of small UI text): `*_xvfb_encode.jsonl`.
 
 ```bash
 python scripts/bench/desktop_bench.py --mode xvfb --arm deskd --split all --allow-final --repeats 5
 python scripts/bench/desktop_deskd_bench.py --stops 100
 python scripts/bench/desktop_deskd_checks.py
+python scripts/bench/desktop_encode_bench.py
 ```

@@ -99,6 +99,12 @@ interleaves other clients' requests between ours, and the press of a key already
 ring the engine reads without a copy (BGRX). DAMAGE on the root (bounding box) tells whether anything changed since
 the last frame: if not, the answer is `UNCHANGED` after one round trip, and nothing is grabbed. RandR screen changes
 bump a layout generation; an action can carry the generation of its observation and is refused when it is stale.
+Since DESK-06 a capture may name a rectangle (a window, a region, a monitor): only it is read, `UNCHANGED` then means
+nothing changed inside it, and a rectangle not wholly on the screen is refused (the engine clips first; the helper
+never widens nor clips). The one round trip that collects DAMAGE is a `GetGeometry` of the root, so a resolution
+change is seen on the capture itself: the layout generation goes up and the old size is never used (a screen larger
+than the ring: refused). At open, one discarded grab warms slot 0: the X server's first write into a fresh mapping
+of the ring pays a page fault per 4 KiB page, measured 3.6-5.3 ms for 1080p, 1.5 ms after (§8).
 
 **Dead man.** While the held page lists a held input the engine pings every 20 ms (100 ms otherwise); if the helper
 holds something and hears nothing for 300 ms it releases, pauses and says `DEADMAN`.
@@ -113,6 +119,10 @@ holds something and hears nothing for 300 ms it releases, pauses and says `DEADM
 | `deskd_build.py` | built? current? (the doctor and the build script) |
 | `deskd_proto.py` | the wire format and the held page |
 | `backends.py` (hook) | `click`, `type_text`, `press_keys` go to the helper while a session on this display uses it |
+| `deskd_screenshot.py` | take_screenshot through the helper (`desktop_agent.screenshot_helper`, off): its grab, then a JPEG |
+| `capture_stream.py`, `capture_backends.py`, `x11_screen.py` | DESK-06's continuous capture (§12) |
+| `screen_portal.py`, `portal_frames.py` | its GNOME Wayland backend: ScreenCast portal + PipeWire (not verified live) |
+| `frame_encode.py` | BGRX to a picture, JPEG or fast PNG (measured in §12) |
 
 The watchdog declares the helper hung when a PONG is 50 ms late with nothing pending on the socket; `stop()`
 declares it hung when its `STOP_ACK` is 20 ms late. Either way the engine SIGKILLs it (so it can send nothing more)
@@ -121,8 +131,8 @@ keycodes, then `XSync`, repeated at +20 and +60 ms. That connection chains its o
 `XSetIOErrorExitHandler` (libX11 1.7+): a broken display never ends the engine.
 
 Once a session uses the helper it never silently falls back: a takeover pauses it, a helper that hung or died ends
-with an error for the action. `take_screenshot` is not wired to the helper yet (the bench's deskd arm uses the
-helper's capture directly).
+with an error for the action. `take_screenshot` uses the helper's capture only with `desktop_agent.screenshot_helper`
+on and a session on this display (§12); otherwise it keeps mss and its PNG, unchanged.
 
 ## 7. Experimental checks done first (private Xvfb only)
 
@@ -190,7 +200,7 @@ none). Open.
 | click dispatch, hold excluded | ≤ 1 ms p50 (+ 8 ms hold) | 0.187 p50, 0.297 p95; with the 8 ms hold 8.47 | met |
 | key chord | ≤ 0.5 ms p50 | 0.132 p50, 0.216 p95 | met |
 | typing, verified text | ≤ 0.3 ms/char p50, 100 % equal | 500 plain chars 0.015 ms/char, 20 of 20 exact; 78 mixed (accented capitals, newlines, symbols, doubled letters) 0.046 ms/char, 20 of 20 exact | met |
-| raw grab 1080p | ≤ 3 ms p50, ≤ 6 ms p95 | 1.19 p50, 1.42 p95 at the engine (helper alone 1.05 / 1.20); in the frozen tasks' event loop 4.8 / 7.1 | met in isolation; not met inside the bench's loaded event loop |
+| raw grab 1080p | ≤ 3 ms p50, ≤ 6 ms p95 | 1.19 p50, 1.42 p95 at the engine (helper alone 1.05 / 1.20); in the frozen tasks' event loop 4.8 / 7.1 | met in isolation; in the bench's loop not met on 12-20, met since DESK-06 (1.59 / 4.85, below) |
 | unchanged-screen observation | ≤ 0.3 ms p50 | 0.062 p50, 0.093 p95 | met |
 | stop ack, all inputs processed by the server | ≤ 2 ms p50, ≤ 10 ms p99 during typing / drag | typing 0.264 p50, 1.95 p99 (99 of 100 mid-typing); drag 0.354 / 0.603 (100 mid-drag); chord 0.366 / 4.96 | met |
 | inputs after the stop / keys held | 0 / 0 in 100 of 100 | key presses the X server processed after the ack: 0 / 0 in each of typing, drag, chord (no partial ack, no fallback, no false takeover) | met |
@@ -199,7 +209,7 @@ none). Open.
 | helper killed mid-typing -> released, keymap restored | ≤ 40 ms, 10 of 10 | 0.95 p50, 1.20 max, 10 of 10, scratch keycodes restored | met |
 | engine killed -> helper releases and exits | (not in the table) | 2.64 p50 (1 ms polling resolution), 10 of 10 | |
 | X server killed | engine survives | survived | met |
-| helper cold start / RSS | ≤ 20 ms / ≤ 8 MB | 1.72 ms p50, 2.08 max (n = 20) / 2.9 MB after the workload; binary 0.6 MB | met |
+| helper cold start / RSS | ≤ 20 ms / ≤ 8 MB | 1.72 ms p50, 2.08 max (n = 20; 6.11 p50 since DESK-06's warm-up grab) / 2.9 MB after the workload; binary 0.6 MB | met |
 | cost while desktop_agent is off | 0 processes, 0 imports | start-up module sets identical | met |
 | GNOME portal fresh frame | ≤ 40 ms p50 | not measured (Wayland capture is not built; DESK-L1) | not run |
 
@@ -207,6 +217,38 @@ none). Open.
 a server time after the helper's ack) is the target's metric: 0. The app's count is not: GTK still delivers, after
 the ack, the key events the server processed BEFORE it (26,414 over 100 typing stops: the toolkit's backlog of a
 typing at 0.015 ms per character), which no release can recall.
+
+**DESK-06, 2026-12-21: the grab in the frozen tasks, and a cheaper picture.** Why 4.8 ms there and 1.19 ms alone: the
+frozen bench opens a new session, so a new helper and a new frame ring, for every task, and the X server's first
+write into a fresh memfd mapping takes a page fault per 4 KiB page (the first grab of a ring took 3.6-5.3 ms, the
+next ones about 1.1 ms); the micro bench reuses one helper and never saw it. `posix_fallocate` only halved it, and
+huge pages for shared memory are off on this machine; the helper now makes one discarded grab when it opens the
+ring, which moves the cost to the start (cold start 1.72 -> 6.11 ms p50, 6.83 max; target ≤ 20 still met). The
+screenshot of a session now goes through the helper and a JPEG (quality 90, no chroma subsampling) instead of mss and
+PNG (choice and data: `scripts/bench/desktop_encode_bench.py`,
+[`2026-12-21_170435_xvfb_encode.jsonl`](../eval/results/desk-00/2026-12-21_170435_xvfb_encode.jsonl)). Same frozen
+tasks, 5 repeats, both halves, before (commit 1ab60eec1, load 6.4)
+[`165917`](../eval/results/desk-00/2026-12-21_165917_xvfb_deskd_all.jsonl) and after (commit 24a4f2bec, load 10.5)
+[`172210`](../eval/results/desk-00/2026-12-21_172210_xvfb_deskd_all.jsonl); micro after
+[`173153`](../eval/results/desk-00/2026-12-21_173153_xvfb_deskd_micro.jsonl) against `010138`:
+
+| | before | after | |
+|---|---|---|---|
+| raw grab 1080p in the frozen tasks, at the engine, p50 / p95 | 4.26 / 6.69 ms | 1.59 / 4.85 ms (helper alone 1.24 / 4.32) | target ≤ 3 / ≤ 6: now met |
+| picture encoding p50 / p95 | PNG 37.2 / 65.2 ms | JPEG 16.1 / 27.7 ms | |
+| observation p50 / p95 | 35.9 / 60.7 ms | 12.6 / 25.3 ms | |
+| unchanged screen p50 | 0.355 ms | 0.322 ms | |
+| wait per action, median | 34.8 ms | 31.1 ms | |
+| task runs succeeded | 138 of 160 | 138 of 160 | |
+| micro: grab at the engine p50 / p95 | 1.194 / 1.42 ms | 1.415 / 2.106 ms | met, a little slower (load 8.4 against 3-6) |
+| micro: unchanged, stop during typing, drag, watchdog | 0.062, 0.248, 0.314, 67.3 ms | 0.064, 0.254, 0.319, 67.4 ms | unchanged |
+| micro: RSS / binary | 2,896 KB / 618,432 B | 2,940 KB / 621,728 B | |
+
+Both new arms fail X1 and X2 5 of 5 (as above) and two more task runs each (before T2 twice, after V2 and S3 once):
+in all four the helper reported a takeover by a "foreign XTest" device that is its own XTEST keyboard (source 5),
+so it released and refused the rest of the task. This is the "unexplained refused actions" above, now seen with its
+cause recorded in the helper's events, and it is not fixed here (DESK-06 did not touch the takeover ledger): open.
+The 140 of 160 of 2026-12-20 had none of them.
 
 **How this differs from the other agent's figures.** Their numbers (study §6) are their own claims on their own
 hardware, mostly a live X11 or a nested GNOME session; ours are a private Xvfb on this laptop, under load, with the
@@ -245,10 +287,54 @@ Xlib arm and a final-split-only run under the DESK-BENCH rules: neither is done;
 
 ## 11. Not done yet
 
-- **Wayland-native windows**: capture through the ScreenCast portal and PipeWire (raw frames in the helper), input
-  through the RemoteDesktop portal / libei: a later step (extra crates, the owner's OK first).
+- **Wayland-native windows**: capture through the ScreenCast portal and PipeWire is built in the engine (DESK-06,
+  §12: dbus_fast and the system's GStreamer, no new crate) but NOT verified live (DESK-L1); input through the
+  RemoteDesktop portal / libei: a later step (extra crates, the owner's OK first).
 - **GNOME live checks** (DESK-L1, on the owner's session, with his OK): §7 items 1, 7 and 8.
-- `take_screenshot` through the helper; per-window capture; per-app pacing notes (Qt, Chromium/Electron: no such app
+- per-app pacing notes (Qt, Chromium/Electron: no such app
   runs in the private display yet, so the doubled-letter gap and the settle time are measured for GTK 4 only);
   typing under other layouts (`setxkbmap it`, a second group active).
 - A same-machine comparison with the other agent (DESK-BENCH): until then no claim against it.
+
+## 12. Continuous capture (DESK-06)
+
+`engine/tools/desktop/capture_stream.py`, behind `desktop_agent.capture_stream` (off by default; also needs
+`desktop_agent.enabled`). What the desktop agent sees while a session runs, and nothing else:
+
+- **Session-bound.** A stream belongs to one desktop session (DESK-02) and one scope the owner chose: a window (its X11
+  id, and its pid when known), a region, or a monitor. Every frame checks that the session is alive and not stopped;
+  the session's end and the priority stop (DESK-03) end the stream; a takeover of the helper pauses it.
+- **Private (DESK-PRIV).** Every frame goes through `privacy.PrivateCapture`: the scope is located again, an excluded
+  program (or one covering the window) refuses the frame, only the scope's rectangle is grabbed, and the secret fields
+  of every accessible window overlapping it (password, PIN, one-time code, card: AT-SPI roles and labels) are black
+  in every frame, in image pixels for a HiDPI stream too. A secret field that cannot be placed means no frame. Without
+  an accessibility reader nothing is known, so nothing is masked: the frame is still the scope only.
+- **Change-gated, adaptive, bounded.** A frame only when something changed inside the scope (the helper's DAMAGE:
+  `UNCHANGED` costs one round trip; PipeWire's damage-driven frames; a pixel comparison for the mss fallback), with
+  its dirty rectangle; `capture_fps_active` (8) for 3 s after a session step or a `poke()` (the agent acts, the owner
+  talks), `capture_fps_idle` (1) otherwise; a ring of `capture_ring` (3) frames; a frame older than
+  `capture_max_age_s` (2 s) or from an older layout is stale: `latest()` never returns it and `to_screen()` refuses
+  its coordinates.
+- **Stamped.** Each frame: its observation version (`observation()` gives the session's `Observation`), monotonic
+  and wall time, the layout generation, its box on the screen and its scale (image pixels per screen unit).
+- **Layout.** A new layout (screen size, monitors, their size in mm or scale) drops every older frame. A monitor is
+  followed by its RandR name: unplugged, the capture ends (it never moves to the monitor that takes its index); a
+  region is clipped to the screen, never extended; a window that disappears ends its capture. Negative positions (a
+  monitor left of the primary, as a portal reports it) are kept as they are.
+
+**Backends.** `deskd` (X11 / XWayland: the session's helper, region capture, its own layout generation), `x11` (mss,
+else ImageMagick's `import`), `portal` (GNOME Wayland: `screen_portal.py`), `browser` (frames pushed by the web
+interface's screen sharing; their coordinates are the shared surface's, so they are never used for a click).
+
+**GNOME Wayland portal: NOT VERIFIED LIVE.** `screen_portal.py` runs the ScreenCast flow on the session bus with
+dbus_fast (CreateSession, SelectSources: one monitor or one window, the cursor drawn in, `persist_mode` 0, then
+Start, which shows GNOME's own dialog: one dialog per stream, and a stream lives as long as its desktop session;
+declined = no frame), OpenPipeWireRemote, and `portal_frames.py`, run by the system's Python with GStreamer's
+`pipewiresrc`, keeps only the newest frame. Checked here only on a fake bus and on a GStreamer test pattern; no portal
+was opened and no real screen captured. DESK-L1 checks it on the owner's session. The web interface does not push
+frames to a stream yet: the `browser` backend is the engine's side only.
+
+**take_screenshot.** With `desktop_agent.screenshot_helper` on and a session on this display, `take_screenshot`
+grabs the whole screen through the helper and saves a JPEG (`screenshot_format`: `jpeg`, quality 90 with no chroma
+subsampling, or `png_fast`, lossless at zlib level 1). The picture keeps the screen's size, so the model's pixel
+coordinates stay the screen's; no tool schema changes. Any other case keeps mss and its PNG.

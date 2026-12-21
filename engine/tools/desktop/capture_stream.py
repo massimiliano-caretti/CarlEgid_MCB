@@ -345,6 +345,9 @@ class CaptureStream:
         self.state, self.end_reason = ENDED, reason
         self.ring.clear()
         self.private.revoke()
+        closing = getattr(self.private.secrets, "close", None)
+        if closing is not None:
+            closing()                                 # the accessibility reader it may have started
         if self._wake is not None:
             self._wake.set()
         if getattr(self.session, "capture_stream", None) is self:
@@ -414,9 +417,10 @@ async def open_stream(settings, session, scope: CaptureScope, *, backend: Backen
         elif kind == X11:
             backend = X11Backend()
         elif kind == PORTAL:
-            from engine.tools.desktop.screen_portal import PortalBackend
+            from engine.tools.desktop.screen_portal import PortalBackend, fallback_backend, portal_tools
 
-            backend = PortalBackend(scope)
+            missing = portal_tools()                  # no dbus_fast / GStreamer: the browser's sharing instead
+            backend = fallback_backend(missing) if missing else PortalBackend(scope)
         else:
             backend = BrowserBackend()
     stream = CaptureStream(session, scope, backend, secrets=secrets if secrets is not None else AccessibleSecrets(),
