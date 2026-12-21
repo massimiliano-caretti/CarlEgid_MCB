@@ -136,6 +136,10 @@ class CodingReviewSettings:
     # Probe cap (same module): after this many print-only scripts with no edit or test run in between, the next one is
     # not run (its result says why) until an edit or a run_tests happens; a probe never counts as progress. 0 = no cap
     probe_cap: int = 3
+    # Drafts count as probes (same module): a script that defines a function / class named after one the request names
+    # (moving_median_heap for "moving_median") is the change written outside the file (night trial 2026-12-20, v2/16:
+    # eight drafts, ~290 s, no edit). off | auto (small models) | on
+    probe_drafts: str = "auto"
     # Conventions detected on sample files (engine/coding/knowledge/conventions_digest.py): a compact block in the
     # project notes of coding turns when neither CarlEgid.md nor the knowledge file documents conventions (stable
     # prompt, cached per project); False = the notes exactly as before

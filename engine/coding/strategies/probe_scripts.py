@@ -18,6 +18,14 @@ or a run_tests):
   - progress  a probe never counts as the step's progress (engine/agents/loop/progress.py decides progress from new
             successful calls; the loop undoes that credit for a probe), so a probing loop reaches the stuck checks.
 The detection is shared with scripts/bench/waste_report.py, so the report and the loop count the same thing.
+
+Drafts (agent.probe_drafts, auto = small models; night trial 2026-12-20, docs/research/2026-12-21-ca0-new3arm-
+forensics.md): a script that DEFINES a function or class named after one the request names (`moving_median_heap`,
+`moving_median_bisect` for "sensors.stats.moving_median") is the change written in a scratch script instead of the file.
+They print little, so the print rule above never saw them: on v2/16 qwen3.5:9b wrote eight such drafts in a row
+(6,274 tokens, ~180 s of generation and ~110 s of their runs) and never edited sensors/stats.py. With the setting on a
+draft counts as a probe of the same run (nudge, closing note, cap). A script that only calls the project's function (a
+benchmark, a check) is not a draft.
 """
 
 from __future__ import annotations
@@ -48,6 +56,32 @@ STRICT_REFUSAL_NOTE = ("NOT RUN: {count} debugging scripts already ran with no e
 CLOSED_NOTE = ("[{count} debugging scripts with no edit: scripts are closed until you change a file. Do not write another "
                "one: read the code involved with read_file, then edit it.]")
 SHELL_TOOLS = frozenset({"run_shell", "shell_session"})
+DEFINED_NAME = re.compile(r"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+([A-Za-z_]\w*)", re.MULTILINE)
+CODE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+MIN_NAME = 5                      # shorter request words are not taken for code names
+
+
+def request_names(text: str) -> frozenset[str]:
+    """The code names of a request: snake_case or camelCase words (`find_duplicates`, formatMoney), the last part of a
+    dotted path (sensors.stats.moving_median -> moving_median); plain words are left out."""
+    names = set()
+    for word in CODE_NAME.findall(text or ""):
+        if len(word) < MIN_NAME:
+            continue
+        inner = word.strip("_")
+        if "_" in inner or any(ch.isupper() for ch in inner[1:]) and any(ch.islower() for ch in inner):
+            names.add(word)
+    return frozenset(names)
+
+
+def is_draft(code: str, targets: frozenset[str] | set[str]) -> bool:
+    """Code that defines a function / class named after one of the request's (the name itself or name_variant)."""
+    if not targets:
+        return False
+    for name in DEFINED_NAME.findall(code or ""):
+        if any(name == target or name.startswith(target + "_") for target in targets):
+            return True
+    return False
 
 
 def is_debug_script(code: str) -> bool:
@@ -82,7 +116,11 @@ def counter_for(settings, lean: bool = False) -> "ProbeCounter | None":
     from engine.agents.strategy.strategy_overrides import agent_of
 
     strict = bool(getattr(agent_of(settings), "probe_cap_strict", False))
-    return ProbeCounter(limit=PROBE_LIMIT if nudge else 0, cap=cap, strict=strict) if nudge or cap else None
+    if not (nudge or cap):
+        return None
+    counter = ProbeCounter(limit=PROBE_LIMIT if nudge else 0, cap=cap, strict=strict)
+    counter.drafts_setting = agent_of(settings)
+    return counter
 
 
 class ProbeCounter:
@@ -97,11 +135,26 @@ class ProbeCounter:
         self.closed = False               # the note of a reached cap was given in this run
         self.nudges = 0
         self.refusals = 0
+        self.targets: frozenset[str] = frozenset()   # the request's code names when drafts count (agent.probe_drafts)
+        self.drafts_setting = None        # the agent settings, read once with the turn's model (counter_for)
 
     def is_probe(self, name: str, arguments: dict) -> bool:
         if name == "run_shell" or (self.strict and name in SHELL_TOOLS):
             return bool(INLINE_SCRIPT.search(str((arguments or {}).get("command") or "")))
-        return name in SCRIPT_TOOLS and is_debug_script(str((arguments or {}).get("code") or ""))
+        code = str((arguments or {}).get("code") or "")
+        return name in SCRIPT_TOOLS and (is_debug_script(code) or is_draft(code, self.targets))
+
+    def _read_targets(self, loop) -> None:
+        """Once per turn, with the turn's model: the request's code names when agent.probe_drafts is on for it."""
+        settings, self.drafts_setting = self.drafts_setting, None
+        if settings is None:
+            return
+        try:
+            from engine.llm.catalogue.model_profile import on_for_size
+            if on_for_size(settings, "probe_drafts", getattr(getattr(loop, "_config", None), "model", None)):
+                self.targets = request_names(str(getattr(loop, "_request_text", "") or ""))
+        except Exception:                 # a help: the print rule alone, as before
+            self.targets = frozenset()
 
     def refusal(self, name: str, arguments: dict) -> str:
         """Before a call runs: the refusal of a probe beyond the cap ("" = the call may run)."""
@@ -131,6 +184,7 @@ class ProbeCounter:
 
     def refuse(self, loop, call: dict) -> str:
         """The refusal of this call under the cap ("" = it runs), recorded in the turn trace."""
+        self._read_targets(loop)
         text = self.refusal(call["name"], call.get("arguments") or {})
         if text:
             loop._trace.event("probe_cap", f"probe refused: {self.run} debug scripts without an edit or a test run",
@@ -142,6 +196,7 @@ class ProbeCounter:
         After one call ran: a probe gives the step back the progress it had before the call (a probe is never
         progress), the run is updated and the nudge note added when due.
         """
+        self._read_targets(loop)
         arguments = call.get("arguments") or {}
         if self.is_probe(call["name"], arguments):
             loop._step_progress = progress_before
