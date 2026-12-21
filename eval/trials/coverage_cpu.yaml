@@ -61,6 +61,7 @@ switches:
   desktop_agent.direct_control: cpu-opt-in-checks
   desktop_agent.capture_stream: cpu-opt-in-checks
   desktop_agent.screenshot_helper: cpu-opt-in-checks
+  desktop_agent.streaming_planner: cpu-opt-in-checks
   interface.notebook_browser_kernel: cpu-opt-in-checks
   interface.notebook_widgets: cpu-opt-in-checks
   integrations.mcp_bridge.destructive_hint_confirms: cpu-opt-in-checks

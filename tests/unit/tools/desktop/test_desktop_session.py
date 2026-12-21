@@ -302,7 +302,10 @@ def test_nothing_of_the_agent_is_imported_at_start_up():
              "engine.tools.desktop.chat_store", "engine.tools.desktop.app_grants", "engine.tools.desktop.session_claim",
              # DESK-09's instant commands: imported by the turn's prepare phase only with desktop_agent.enabled on
              "engine.tools.desktop.instant", "engine.tools.desktop.instant_grammar",
-             "engine.tools.desktop.instant_steps", "engine.tools.desktop.instant_replies"}
+             "engine.tools.desktop.instant_steps", "engine.tools.desktop.instant_replies",
+             # DESK-11's streaming planner: imported by the model call / the turn only with both switches on
+             "engine.tools.desktop.plan_turn", "engine.tools.desktop.plan_run", "engine.tools.desktop.plan_steps",
+             "engine.tools.desktop.plan_desktop"}
     found = []
     for path in (ROOT / "engine").rglob("*.py"):
         name = ".".join(path.relative_to(ROOT).with_suffix("").parts)

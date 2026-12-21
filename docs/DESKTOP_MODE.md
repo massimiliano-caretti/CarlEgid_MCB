@@ -17,6 +17,8 @@ modes (`modes.py`), target selection (`targets.py`) and the action set (`actions
 | `desktop_agent.ask_per_app` | `true` | the first acting step on a program in a session asks the owner "allow CarlEgid on <program> for this session?" (see below) |
 | `desktop_agent.watchdog_s`, `double_escape` | `10`, `true` | the priority stop paths (DESK-03) |
 | `desktop_agent.instant_commands` | `true` | in a chat with the chip on, a message naming ONE desktop command ("scorri in basso", "nuova scheda") runs without a model (see below); false: every message goes to the model |
+| `desktop_agent.streaming_planner` | `false` | the model writes its plan as a `desk` block in its reply, and each step runs while it writes the next (DESK-11, see below); off: nothing of it is imported, turns as before |
+| `desktop_agent.plan_attempts`, `plan_seconds` | `3`, `180` | the planner's bounds: plans (the first and its re-plans) in one turn, and no re-plan after this long from the first |
 
 ## What each state does
 
@@ -116,6 +118,86 @@ private Xvfb, `test_instant_commands_live.py`, the real reader and input program
 scroll 27 ms, keys 69 ms, a click after the trusted card 58 ms, a dictation 142 ms (the first step, the helper
 starting). Every instant command writes its timings in the session journal (`instant_command`).
 
+## The streaming planner (DESK-11)
+
+With `desktop_agent.streaming_planner` on (off by default), in a chat with the chip on, the model may write its plan
+INSIDE its reply, one typed step per line in a fenced `desk` block. No model-facing tool is added (the five desktop
+tools stay as they are, the schema-token baseline is unchanged): the step format is one paragraph of the turn note,
+105 tokens by the engine's estimate, only in a chip-on chat with the switch on.
+
+    ```desk
+    type "fattura marzo" into "Search"
+    click "Send" -> "Sent: 1"
+    expect "Sent: 1"
+    done
+    ```
+
+| Step | Does |
+|---|---|
+| `click "Label" [in "Window"]`, `click X Y` (also `double_click`, `right_click`) | the element so named (found again on a new observation right before the input; none or several: the plan stops), or a pixel |
+| `type "text" [into "Label"]` | at the focus, or into the field so named (its accessible text interface) |
+| `key ctrl+s` | one key combination |
+| `open URL-or-/path` | a web address, a folder or a file in its default program |
+| `wait "Label" [seconds]` | until it is shown (15 s at most) |
+| `expect "Label" [= "text"]` | the final state: CarlEgid reads it, never the model |
+| `done` | the model's claim that the task is complete: it counts only with evidence |
+| `... -> "text"` | after an acting step: the change it should show (waited 4 s at most, measured) |
+
+Code: `engine/tools/desktop/plan_steps.py` (the format and the incremental line reader: pure), `plan_run.py` (the
+runner: the queue, the halts, the sends, the checked end), `plan_desktop.py` (the driver on the desktop path),
+`plan_turn.py` (the chat turn: `model_call.py` feeds it every streamed piece of the main agent's reply, `progress.py`
+gives the model the checked result as a note at the end of the reply, `loop_run.py` says whether the turn is the
+owner's own, `context.py` adds the format to the turn note).
+
+- **Overlap.** Each line is a step as soon as its newline arrives: one worker per plan validates it, finds its target
+  again, applies the gate, runs it and measures its consequence while the model writes the next line. The worker
+  starts when the block opens (the desktop session and a baseline reading of the screen are ready before the first
+  step is complete); the end of the reply waits for the last step.
+- **Every step is one step of the chat's desktop session**, exactly as the model's tools: the same claim, gate, mode
+  (Guida and Simulazione never send input; In background only AT-SPI, never escalated; Diretta the element's own
+  action or text where it has one, else the pointer or the keys), per-program card, trusted card for a risky step,
+  the target identified again before the input, the journal (`plan_start`, `intent`, `plan_halt`, `send_check`,
+  `plan_end` with the overlap), and the tool's ordinary permission (`mouse_click`, `keyboard_type`, `keyboard_key`,
+  `open_path`: full access and "always allow" apply as they do for the tools).
+- **Halts.** A step that fails, is stale, finds no target or several, or does not show its `->` change stops the plan:
+  nothing after it runs. The model gets the checked result and re-plans (at most `plan_attempts` plans and
+  `plan_seconds` from the first; past the bounds a plan is written but never run, and the model tells the owner). A
+  refusal (the gate, the owner's card, hostile screen text, a private program) stops it with no re-plan: never worked
+  around. A plan written while an earlier result is still unread is not run.
+- **Send-like steps** (the gate's send, submit, purchase, booking, delete, grant, account): the program's witness (its
+  own sent counter or folder, `plan_desktop.WITNESSES`, or the step's own `->` change) is read before the input. An
+  uncertain outcome (a helper error, a timeout, no visible change, a stop during its input) is checked against the
+  witness BEFORE anything else, read again for 2 s (a program applies an accessibility action a moment later: GTK,
+  live). It went: the plan goes on. Still uncertain (or no witness): the plan stops, the owner is asked, and the turn
+  runs no other plan. A send is never sent twice: a later plan of the turn that repeats it is refused.
+- **"Done" only with evidence.** The model's `done` makes the plan end `done` only when the independent checker
+  agrees: the program's own checker (`plan_desktop.CHECKERS`) and the `expect` lines read on the screen, each one
+  evidence only when it CHANGED since the plan began (an `expect` of what was already shown, or no `expect` at all, is
+  "not verified"). Otherwise the plan ends `unverified` and the model is told not to say it is done.
+- **Stop.** The chat's Stop, Escape twice, the chip switched off and the watchdog stop the desktop session: the plan
+  ends at once, nothing queued or still to be written runs, and the model's stream stops being read. A cancelled turn
+  aborts the worker.
+- **Who.** Only the owner's own interactive turn in this computer's CarlEgid window (never a network user, another
+  host, an automation, a channel, a custom or delegated agent, an MCP client's servers, a VS Code client, a plan-mode
+  or read-only turn): their `desk` lines stay text, nothing runs.
+
+Measured (2026-12-21, load average ~10, `scripts/bench/desktop_plan_bench.py`, 10 alternated repeats per cell, the
+real driver on demo.py's fixture with each element action costing 40 or 150 ms, a plan of a typing, a send with its
+`->` change, an `expect` and `done`):
+
+| Line every | App action | From the first token to the verified end, p50: overlap / sequential | After the reply's end, p50 |
+|---|---|---|---|
+| 150 ms | 40 ms | 1054.5 / 1139.2 ms | 0.6 / 86.1 ms |
+| 400 ms | 40 ms | 2805.4 / 2890.1 ms | 0.6 / 86.0 ms |
+| 150 ms | 150 ms | 1055.3 / 1358.8 ms | 0.6 / 306.2 ms |
+| 400 ms | 150 ms | 2805.6 / 3110.7 ms | 0.6 / 306.4 ms |
+
+The whole execution hides behind the writing as long as a step takes less than the model needs to write the next
+line; then the verified result is ready 0.6 ms after the reply ends, instead of the sum of the steps. In the suite's
+private Xvfb with the GTK fixture (`test_plan_turn_live.py`, In background), the first input went out 364 ms before
+the reply's last line; Send showed no change on screen, was checked against the fixture's sent counter and counted
+once.
+
 ## Between turns: the desktop is free again
 
 The desktop's claim (one writer per desktop) is held only while a turn uses it: at the end of the chat's turn
@@ -191,6 +273,8 @@ X11 session ("GNOME on Xorg" at the login screen).
 the claim released at the end of a turn and resumed; `open_path` in every state; per-program cards; the chip after a
 restart), `test_chat_store.py`, `test_app_grants.py`,
 `tests/unit/tools/desktop/test_chat_desktop_live.py` (a private Xvfb with the DESK-00 fixture app, never the owner's
-display), `test_instant_grammar.py` (the 141-utterance table), `test_instant_commands.py` (instant commands through the
+display), `test_plan_steps.py`, `test_plan_run.py`, `test_plan_turn.py` (the streaming planner: the uncertain send,
+done with evidence only, the overlap, every mode, Stop while streaming, owner only, off = the golden turn),
+`test_plan_turn_live.py` (the planner in the private Xvfb), `test_instant_grammar.py` (the 141-utterance table), `test_instant_commands.py` (instant commands through the
 real chat turn: zero model calls, every mode, the cards, Stop, owner only, chip off and switch off as before), `tests/unit/api/routes/system/test_desktop_agent_routes.py` (the chip and the mode routes),
 `tests/interface/test_desktop_chip_interface.py` (the chip and the picker).

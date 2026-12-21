@@ -35,6 +35,17 @@ logger = logging.getLogger(__name__)
 INTERRUPTED_PAUSE_S = 600.0          # a backend that died mid-answer is not used for this model meanwhile
 
 
+def _desk_plan(loop):
+    """DESK-11's streaming desktop planner (engine/tools/desktop/plan_turn.py): None unless desktop_agent.enabled AND
+    desktop_agent.streaming_planner are on (off: nothing of it is imported, the call is exactly as before)."""
+    section = getattr(getattr(loop._services, "settings", None), "desktop_agent", None)
+    if not loop._config.stream_to_user or getattr(section, "streaming_planner", False) is not True \
+            or getattr(section, "enabled", False) is not True:
+        return None
+    from engine.tools.desktop import plan_turn
+    return plan_turn.relay_for(loop)
+
+
 
 class ModelCallMixin:
     """Model calls of the steps and their recoveries (state in AgentLoop.__init__)."""
@@ -283,6 +294,7 @@ class ModelCallMixin:
         # a call written as text is held back from the chat while it streams (engine/agents/loop/text_call_mask.py)
         mask = TextCallMask() if self._config.stream_to_user and (tools or text_tools or self._tools) else None
         draft = artifact_draft.relay_for(self)             # an artifact being written: its live preview
+        desk = _desk_plan(self)                            # a ```desk block: each step runs as it is written
         try:
             # aclosing: even if the turn is interrupted the stream closes and frees the GPU right away
             stream = self._services.ollama.chat_stream(model.name, messages, tools=tools, think=think, options=options)
@@ -311,10 +323,14 @@ class ModelCallMixin:
                                 await self._ctx.emit(stream_events.token(shown))
                             if content_guard is not None and content_guard.feed(message["content"]):
                                 degenerate = content_guard
+                            if desk is not None:
+                                desk.feed(message["content"])
                         raw_calls += message.get("tool_calls") or []
                         if draft is not None:
                             await artifact_draft.relay_chunk(self, draft, message, bool(mask is not None and mask.held))
                         if degenerate is not None or over_budget:   # looping / over budget: stop (frees the GPU)
+                            break
+                        if desk is not None and desk.stopped:     # the desktop was stopped: nothing more is written
                             break
                         if chunk.get("done"):               # final chunk: Ollama reports the token counts of the call
                             final = chunk
@@ -325,12 +341,16 @@ class ModelCallMixin:
             finally:                                    # one join, whatever ends the stream
                 turn.content, turn.thinking = "".join(content_parts), "".join(thinking_parts)
         except asyncio.CancelledError:
+            if desk is not None:
+                desk.abort("the answer was stopped")
             # The user stopped the answer: we save what was generated so far
             if self._config.stream_to_user and (turn.content or turn.thinking):
                 self._transcript.add_assistant(turn.content + "\n\n*[answer interrupted]*", turn.thinking, [], model.name, message_id)
                 self._interrupted_text_saved = bool((turn.content or "").strip())   # file_answer.on_stop: an answer
             raise
         except Exception as exc:
+            if desk is not None:
+                desk.abort("the model call failed")
             exc = guard.converted(exc)
             self._trace.record_call(model=model.name, options=options, messages=messages, tools=tools, think=think,
                                     content=turn.content, thinking=turn.thinking, first_token_s=first_token_s,
@@ -343,6 +363,10 @@ class ModelCallMixin:
             if watchdog is not None:
                 watchdog.cancel()
         await artifact_draft.relay_end(self, draft)
+        if desk is not None:                               # every step written runs (or not) before the reply ends
+            if degenerate is not None:
+                desk.abort("the reply repeated itself")
+            await desk.finish(complete=not over_budget and final.get("done_reason") != "length")
 
         if degenerate is not None:
             from engine.coding.assist.repetition_guard import trim_degenerate

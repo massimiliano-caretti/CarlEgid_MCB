@@ -327,6 +327,10 @@ class ProgressMixin:
         before_finish hooks when the turn changed files (once per batch of edits): True when one failed
         and the model must go on (the report is in a note), at most BEFORE_FINISH_RETRIES times per turn.
         """
+        if "_desk_plan" in self.__dict__:               # DESK-11: a desktop plan's checked result, then the model goes on
+            from engine.tools.desktop import plan_turn
+            if await plan_turn.turn_end(self):
+                return True
         from engine.agents.loop import finish_notes
         if await finish_notes.turn_end(self):            # one note before the end: the model goes on once
             return True

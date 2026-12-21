@@ -143,7 +143,11 @@ def _desktop_note(services: SettingsView, conversation_id: str) -> str:
     if not chat_store.on(conversation_id):
         return ""
     from engine.tools.desktop.chat_desktop import turn_note
-    return turn_note(conversation_id)
+    note = turn_note(conversation_id)
+    if getattr(services.settings.desktop_agent, "streaming_planner", False) is True:   # DESK-11: the step format
+        from engine.tools.desktop.plan_turn import TURN_NOTE
+        note = f"{note}\n{TURN_NOTE}" if note else TURN_NOTE
+    return note
 
 
 def _stray_note(runner: "ChatRunner", turn: TurnState) -> str:

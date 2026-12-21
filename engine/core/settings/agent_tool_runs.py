@@ -92,3 +92,11 @@ class DesktopAgentSettings:
     # its MIT-SHM grab and a JPEG instead of mss and PNG (docs/DESKD.md). Off: take_screenshot exactly as before
     screenshot_helper: bool = False
     screenshot_format: str = "jpeg"          # jpeg (quality 90, 4:4:4) | png_fast (lossless, zlib level 1)
+    # DESK-11's streaming planner (engine/tools/desktop/plan_turn.py): in a chat with the Desktop chip on, the model
+    # writes its plan in a ```desk block, one typed step per line, and each complete line is validated, its target found
+    # again, the gate applied, then run and its consequence measured while the model writes the next one; a send-like
+    # step with an uncertain outcome is checked against the program's state and never sent twice; "done" only when
+    # the independent checker agrees. No new model-facing tool. Off: nothing of it is imported, turns as before
+    streaming_planner: bool = False
+    plan_attempts: int = 3                   # plans (the first and its re-plans) in one turn at most
+    plan_seconds: float = 180.0              # no re-plan after this long from the turn's first plan

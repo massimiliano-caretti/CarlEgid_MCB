@@ -264,3 +264,12 @@ python scripts/bench/desktop_deskd_bench.py --sections fresh --fresh 300 --fresh
 python scripts/bench/desktop_deskd_checks.py
 python scripts/bench/desktop_encode_bench.py
 ```
+
+DESK-11's streaming planner (`scripts/bench/desktop_plan_bench.py`): a fake model writes a `desk` plan line by line
+(150 or 400 ms per line) and the real relay, runner, driver, session and gate run it on demo.py's in-memory fixture,
+whose element actions cost `--app-ms`; the overlap arm against a sequential arm that runs the steps only after the
+whole reply, alternated, 10 repeats each. Raw runs in `results/desk-11/` (`*_plan_overlap_app<ms>.jsonl`).
+
+```bash
+python scripts/bench/desktop_plan_bench.py --repeats 10 --app-ms 40 --out eval/results/desk-11/<date>_plan_overlap_app40.jsonl
+```

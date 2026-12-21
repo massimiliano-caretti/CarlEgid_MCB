@@ -215,6 +215,10 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     turn.loop.blueprints = request.blueprints                         # the blueprints A/B (None = agent.blueprints)
     turn.loop.tool_dialect = request.tool_dialect                     # this turn's dialect (None = agent.tool_dialect)
     turn.loop.tool_dialect_standard_only = request.tool_dialect_standard_only
+    desktop = getattr(services.settings, "desktop_agent", None)
+    if getattr(desktop, "enabled", False) is True and getattr(desktop, "streaming_planner", False) is True:
+        from engine.tools.desktop.plan_turn import owner_request   # DESK-11: only the owner's own turn runs a plan
+        turn.loop.desk_owner_turn = owner_request(request)
     # scripts for the notebook, result checks (domain_checks.py)
     turn.loop.domain_turn = turn.domain_turn
     turn.loop.self_note_facts = turn.self_note               # the self note as built (nothing reads it now)

@@ -2629,6 +2629,9 @@ desktop_agent:                         # the real-time desktop agent (DESK; engi
   capture_max_age_s: 2                 # an older frame is stale: never handed out, its coordinates refused
   screenshot_helper: false             # take_screenshot through the desktop helper during a session (fast grab + JPEG; off: as before)
   screenshot_format: jpeg              # jpeg (quality 90, 4:4:4) | png_fast (lossless)
+  streaming_planner: false             # the model writes its plan in a 'desk' block, one step per line, each run as it is written (DESK-11; same session, gate, cards)
+  plan_attempts: 3                     # plans (the first and its re-plans) in one turn at most
+  plan_seconds: 180                    # no re-plan after this long from the turn's first plan
 
 legaldocs:                             # legal document checks: word_revisions (.docx tracked changes, comments, redline), pdf_redaction_check
   describe_attachments: false          # an uploaded .docx / PDF gets a one-line review note (tracked changes, text under black boxes, metadata...)
