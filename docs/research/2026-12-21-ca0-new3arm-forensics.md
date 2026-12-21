@@ -179,8 +179,8 @@ tokens ... 2.58 tokens per second`, then 2.65, 3.15, 3.18, 3.45, 3.19, 3.10 up t
 with no reload. At 03:25:02 it was still 34.26.
 
 That window holds OpenHands' v2/15, 16, 17, 20 and 22, which ran at 7.1, 3.2, 3.3, 3.0 and 2.9 tokens/s (proxy
-`generated / eval_s`) against 28-36 everywhere else. Their completion tokens in campaign 115-123 are 1,221, 523, 794,
-305 and 152, against 3,555-9,981 for the other OpenHands tasks.
+`generated / eval_s`) against 22.0-36.4 for its other seven tasks (median of its 12: 25.3). Their completion
+tokens in campaign 115-123 are 1,221, 523, 794, 305 and 152, against 3,555-9,981 for the other OpenHands tasks.
 
 The cause is not determined; a CPU-heavy leftover in the OpenHands sandbox is one possibility. Speed came back after
 the 03:51 grading. CarlEgid's one win over OpenHands (v2/17) is inside that window, so **5 vs 4 is not a clean
@@ -198,7 +198,7 @@ offline on the recorded steps.
 | C | A script that defines a function the request names (`moving_median`, `def moving_median_v2`) counts as a probe. | `agent.probe_drafts` (auto = small models) | Replay of the tool calls: v2/16 is nudged at tool #3, closed at #4, and #5-#8 are refused (before: no nudge, 8 scripts). No other task changes; v2/03 keeps its recorded nudge, cap and refusals (#9, #10; #11, #15). |
 | D | The acceptance-tests-first note is not shown when the request says the new tests must pass on the current code, or asks for a refactor that keeps the behaviour (the existing tests are the criterion). | (always; part of the note's own rules) | The note is skipped for v2/13, v2/14 and v2/06's request text. It is kept for v2/03, v2/20 and a refactor that adds a feature (unit tests). |
 | E | **Off, needs a GPU trial:** the note asks for ONE short test of the main behaviour and shows one example. | `agent.acceptance_minimal` (off) | Text only. The 15,653 test tokens of the non-test tasks are the ceiling of the saving. Only a paired run can show the pass rate holds. Listed in `eval/off_status.yaml` as "waiting for its GPU run". |
-| F | The bench summary flags the tasks whose decode speed was under half the campaign median (`fairness.slow_decode`), and the log prints a FAIRNESS line. | (reporting only) | On this trial's proxy rows it flags OpenHands' v2/15, 16, 17, 20 and 22. |
+| F | The bench summary flags the tasks whose decode speed was under half the campaign median (`fairness.slow_decode`), and the log prints a FAIRNESS line. | (reporting only) | Run on this trial's proxy rows (OpenHands only, median 25.3 tokens/s) it flags v2/15, 16, 17, 20 and 22 and nothing else. |
 | G | A coding turn gets the to-do reminder only when the user asks what is left. | `agent.coding_no_personal_context` (true) | v2/06's first prompt loses about 3,000 characters. Nothing is marked as mentioned, so the next ordinary chat still reminds the user. |
 
 Large models: B, C and E are `auto` / off, so a large model behaves as before. A changes only when the context

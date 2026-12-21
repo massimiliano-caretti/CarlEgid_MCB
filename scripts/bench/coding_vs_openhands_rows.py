@@ -131,7 +131,7 @@ def slow_decode(rows: dict[str, dict[str, dict]], done: list[str], share: float 
     """
     Fairness of the GPU (forensics 2026-12-21, ca0-new3arm): the tasks of each arm whose model wrote at less than
     `share` of the median writing speed of every measured task of the run (generated / eval_s of Ollama's own
-    timings). Night trial 2026-12-20: OpenHands' v2/15, 16, 17, 20 and 22 ran at 2.9-7.1 tokens/s against 28-36 for
+    timings). Night trial 2026-12-20: OpenHands' v2/15, 16, 17, 20 and 22 ran at 2.9-7.1 tokens/s against 22-36 for
     every other task of both arms (Ollama journal: "eval time ... 2.58 tokens per second", same slot, no reload), so
     their outcome says nothing about the harness. {"median_tokens_per_s", "tasks": {arm: [task, ...]}}; tasks without
     measured calls are left out.
