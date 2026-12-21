@@ -43,7 +43,7 @@ from engine.agents.prompts.prompt_state import PromptStateStore
 from engine.agents.runs.turn_broadcast import TurnBroadcast
 from engine.agents.runs.turn_journal import TurnJournal
 from engine.core.background_tasks import run_to_end
-from engine.core.perf import PHASES
+from engine.core.perf import IDLE_HEAP, PHASES
 from engine.core.platform import net_attempts, net_block
 from engine.storage import temporary_chat
 from engine.storage.conversation_store import turn_snapshot
@@ -172,7 +172,7 @@ class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, Tur
         in its scope (engine/storage/temporary_chat): what it makes stays in its TEMPORARY_CHAT folder, nothing is kept.
         """
         layout = temporary_chat.layout_of(conversation["id"]) if conversation.get("temporary") else None
-        with temporary_chat.turn(layout):
+        with temporary_chat.turn(layout), IDLE_HEAP.turn():     # the full collection waits for the end (PERF-14)
             await self._run_phases(request, conversation, emit)
 
     async def _run_phases(self, request: ChatTurnRequest, conversation: dict, emit) -> None:

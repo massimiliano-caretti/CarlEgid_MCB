@@ -313,7 +313,7 @@ async def client_configs_check(body: CheckBody, services: SettingsView = Depends
 async def performance(request: Request):
     """Measuring only (I217 M0): where the engine's own time goes; nothing here changes a turn."""
     from engine.agents.runs import solution_cost
-    from engine.core.perf import PHASES
+    from engine.core.perf import IDLE_HEAP, PHASES
     from engine.core.perf.lock_stats import LOCKS
     from engine.core.ports import in_use
 
@@ -322,6 +322,7 @@ async def performance(request: Request):
     cache = getattr(getattr(services, "ollama", None), "embedding_cache", None)
     return {"phases": PHASES.summary(), "enabled": PHASES.enabled,
             "loop_lag": monitor.stats() if monitor is not None else None, "locks": LOCKS.summary(),
+            "idle_heap": IDLE_HEAP.stats(),        # PERF-14: the full collections run between turns
             "ports": in_use(),                     # the implementation of each hot pure function (I217 M5)
             "embeddings": cache.stats() if cache is not None else None,   # I219-13: duplicates in flight, counted
             "solutions": solution_cost.report(services) if services is not None else None}   # cost to an accepted change

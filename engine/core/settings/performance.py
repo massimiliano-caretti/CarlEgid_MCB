@@ -61,6 +61,10 @@ class PerformanceSettings:
     loop_lag_ms: int = 200
     # At the end of the start-up the heap is frozen (gc.freeze): full collections stop walking the start-up's objects
     gc_freeze: bool = True
+    # PERF-14 (engine/core/perf/loop_lag.py IdleHeap): with the start-up frozen, a full collection runs once CarlEgid
+    # has been idle 1 s after the last chat turn (never inside one): the turns' cyclic garbage is freed while nobody
+    # waits, not by a 20-80 ms full collection in the middle of a later turn. false = as before
+    gc_idle_collect: bool = True
     # The first chat turn after a start as fast as the next ones: what it would load the first time (the turn's
     # modules, the interface catalogs, the domain agents' manifests) is loaded at start-up in a thread
     # (engine/app/turn_warm_up.py). false = loaded by the first turn, on the event loop (as before)

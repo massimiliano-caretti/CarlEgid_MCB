@@ -8,11 +8,37 @@ recorded too (threads idle in a wait, a queue, a socket or a sleep are left out)
 Python frame of its own: the stack ends in asyncio's runners.py (267 of 1064 logged stalls, 82 of 307 s, none of them
 told who held the GIL). Full garbage collections (they hold the GIL for the whole pass, on any thread) are timed too.
 Measuring only; started by the engine's lifespan when performance.loop_lag_ms > 0.
+
+IDLE_HEAP (PERF-14, performance.gc_idle_collect) is the one part that acts: the full garbage collections run between
+chat turns instead of inside them. Why: a chat turn's objects form one big reference cycle (the TurnState, its loop,
+context, budget, broadcast, the closures that point back at them, the turn's frozen copy of the chat's messages: ~900
+objects in a light turn, more in a long chat). They live through many young collections, so they reach the oldest
+generation and, once the turn is over, only a FULL collection frees them. CPython 3.12 starts one at most every 10
+middle collections, when what reached the oldest generation since the last one passes a quarter of what survived it: in
+the offline bench (bench/latency/gc_pauses.py, 1,011 turns 1.1 s apart) every ~50 turns, each walking ~50 turns of
+garbage (30,000-90,000 objects) and every long-lived object made after the start-up freeze (~59,000: caches, lazy
+imports): 19-21 full collections inside the turns, median 33-58 ms, up to 92 ms, the whole engine stopped.
+
+What: when the last running chat turn ends and CarlEgid stays idle for IDLE_S (no turn started meanwhile), one full
+collection runs on the loop if anything reached the oldest generation since the last one (about one idle second in
+four): the turns' garbage is freed while nobody waits and the collector's own trigger is no longer reached inside a
+turn (0 full collections inside the same 1,011 turns). Never inside a turn: a turn that starts while the step waits
+cancels it. Its length is the same walk, moved to the idle second (median 14-21 ms, up to 94 ms). Turns less than
+IDLE_S apart (a script chaining them) leave no idle second: there it changes nothing.
+
+Not done: freezing the survivors again (gc.freeze) after the first turns. A frozen object is never scanned again, and a
+finished turn's cycle stays alive for seconds in the tasks and timers it started (they hold its context variables): 8
+refreezes froze 35,006 objects of such cycles in 1,000 turns, never freed (bench --leak-check); waiting until no turn's
+context was alive, no refreeze ever happened.
+
+Off (the setting false, or performance.gc_freeze false: nothing was frozen at the start): turn() only counts the turns
+and the collector runs exactly as before.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import gc
 import logging
 import sys
@@ -20,6 +46,8 @@ import threading
 import time
 import traceback
 from collections import deque
+from contextlib import contextmanager
+from typing import Iterator
 
 logger = logging.getLogger(__name__)
 
@@ -202,3 +230,76 @@ class LoopLagMonitor:
         return {"threshold_ms": round(self.threshold_s * 1000), "stalls": self._count,
                 "max_ms": max([self._max_ms] + [stall["lag_ms"] for stall in last]), "last": last[::-1],
                 "full_collections": self._gc_count, "full_collection_max_ms": round(self._gc_max_ms, 1)}
+
+
+IDLE_S = 1.0                      # IdleHeap: CarlEgid idle this long after the last chat turn, the collection runs
+
+
+class IdleHeap:
+    """The process's one keeper (the collector is the process's): IDLE_HEAP below."""
+
+    def __init__(self) -> None:
+        self.enabled = False
+        self.idle_s = IDLE_S
+        self._running = 0                          # chat turns running now
+        self._epoch = 0                            # turns started so far: a step armed before a start is stale
+        self._pending: asyncio.TimerHandle | None = None
+        self.collections = 0                       # full collections run at idle
+        self.skipped = 0                           # idle steps with nothing in the oldest generation to free
+        self.max_ms = 0.0
+        self.last_ms = 0.0
+
+    def configure(self, enabled: bool, idle_s: float = IDLE_S) -> None:
+        """After the start-up freeze (engine/app/warm_up.py): on only when the start-up's objects are frozen."""
+        self.enabled = bool(enabled)
+        self.idle_s = max(0.0, float(idle_s))
+        if not self.enabled:
+            self._cancel()
+
+    @contextmanager
+    def turn(self) -> Iterator[None]:
+        """Around a whole chat turn, cleanup included (ChatRunner._run_turn). Off: counts the turn, nothing else."""
+        self._running += 1
+        self._epoch += 1
+        self._cancel()
+        try:
+            yield
+        finally:
+            self._running = max(0, self._running - 1)
+            if self.enabled and not self._running:
+                self._arm()
+
+    def _arm(self) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._cancel()
+        # an empty context: the timer keeps none of the turn's context variables (and through them the turn) alive
+        self._pending = loop.call_later(self.idle_s, self.step, self._epoch, context=contextvars.Context())
+
+    def _cancel(self) -> None:
+        if self._pending is not None:
+            self._pending.cancel()
+            self._pending = None
+
+    def step(self, epoch: int) -> None:
+        """One full collection at idle; nothing if a turn started since, or nothing reached the oldest generation."""
+        self._pending = None
+        if not self.enabled or self._running or epoch != self._epoch:
+            return
+        if gc.get_count()[2] == 0:                 # no middle collection since the last full one: nothing promoted
+            self.skipped += 1
+            return
+        started = time.perf_counter()
+        gc.collect()
+        self.last_ms = (time.perf_counter() - started) * 1000
+        self.max_ms = max(self.max_ms, self.last_ms)
+        self.collections += 1
+
+    def stats(self) -> dict:
+        return {"enabled": self.enabled, "idle_collections": self.collections, "idle_skipped": self.skipped,
+                "idle_collection_max_ms": round(self.max_ms, 1), "idle_collection_last_ms": round(self.last_ms, 1)}
+
+
+IDLE_HEAP = IdleHeap()

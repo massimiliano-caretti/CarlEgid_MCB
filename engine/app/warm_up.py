@@ -246,9 +246,18 @@ async def background_startup(services: EngineStartup, app=None) -> None:
         _guarded("aligned Piper voices", aligned_voices()),
         _guarded("canvas documents into artifacts", canvas_documents()),
     )
-    if getattr(getattr(services.settings, "performance", None), "gc_freeze", True):
-        from engine.core.perf import freeze_heap
-        await asyncio.to_thread(freeze_heap)
+    await freeze_after_start(getattr(services.settings, "performance", None))
+
+
+async def freeze_after_start(performance) -> None:
+    """The start-up's heap frozen (performance.gc_freeze), then the full collection between chat turns switched on or
+    off (PERF-14, performance.gc_idle_collect: engine/core/perf/loop_lag.py IdleHeap). Nothing frozen: it stays off."""
+    if not getattr(performance, "gc_freeze", True):
+        return
+    from engine.core.perf import IDLE_HEAP, freeze_heap
+
+    await asyncio.to_thread(freeze_heap)
+    IDLE_HEAP.configure(getattr(performance, "gc_idle_collect", False))
 
 
 def security_checks(services: SettingsView) -> Callable[[], Awaitable]:

@@ -196,6 +196,9 @@ performance:                           # speed of the local models (every value 
   loop_lag_ms: 200                     # an event-loop stall longer than this is logged once with the blocking code (0 = off)
   gc_freeze: true                      # the start-up's objects leave the garbage collector: shorter full collections
                                        # (false = as before)
+  gc_idle_collect: true                # the turns' garbage freed by a full collection 1 s after the last turn, never
+                                       # inside one (PERF-14: no 20-80 ms collection in the middle of a turn).
+                                       # false = as before
   warm_turn_path: true                 # the first turn's modules, catalogs and agent manifests loaded at start-up in a
                                        # thread: the first answer after a start waits no longer than the next (false = as before)
 

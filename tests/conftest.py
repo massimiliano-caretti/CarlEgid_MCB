@@ -198,6 +198,9 @@ def pytest_runtest_teardown(item, nextitem):
     """
     if gc.get_freeze_count():
         gc.unfreeze()
+    keeper = getattr(sys.modules.get("engine.core.perf.loop_lag"), "IDLE_HEAP", None)
+    if keeper is not None and keeper.enabled:        # switched on by that start-up's freeze (PERF-14): off again
+        keeper.configure(False)
     # the session's overlay stays a missing file: a test that wrote a local value there (a settings route without
     # isolated_settings) would change every later test's settings
     if NO_LOCAL_OVERLAY.exists():
