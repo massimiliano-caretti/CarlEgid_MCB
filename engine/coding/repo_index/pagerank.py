@@ -1,7 +1,8 @@
 """
 Personalized PageRank over the symbol graph of the repository index (Aider-style repo map ranking).
 
-Graph (files are the nodes; built from the index tables, cached per index version):
+Graph (files are the nodes; built from the index tables, cached per index version; the version is recomputed only
+when the index connection's generation changed, see current_version):
   refs      file F references a symbol defined in file G (call / instantiation / inheritance, resolved by the index)
             -> edge F -> G, weight sqrt(number of references)
   imports   file F imports file G -> edge F -> G, weight IMPORT_WEIGHT
@@ -23,7 +24,9 @@ from __future__ import annotations
 
 import logging
 import re
+import sqlite3
 import threading
+import weakref
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
@@ -63,6 +66,8 @@ class FileGraph:
 _graphs: "OrderedDict[tuple, FileGraph]" = OrderedDict()
 _ranks: "OrderedDict[tuple, tuple[np.ndarray, np.ndarray | None]]" = OrderedDict()
 _lock = threading.Lock()
+# index object -> (its connection's generation, graph_version at that generation): see current_version
+_versions: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
 
 
 def graph_version(index) -> tuple:
@@ -73,6 +78,46 @@ def graph_version(index) -> tuple:
                           "COUNT(target_file_id) AS r FROM imports")[0]
     return (str(getattr(index, "db_path", id(index))), files["n"], files["t"], files["s"], refs["n"], refs["m"],
             imports["n"], imports["m"], imports["r"])
+
+
+def connection_generation(index) -> tuple | None:
+    """
+    A cheap stamp that changes whenever the index's data can have changed: the connection itself, SQLite's
+    data_version (bumped by every commit of ANOTHER connection or process) and the connection's total_changes (every
+    row this connection inserted, updated or deleted, committed or not). None when the index has no SQLite connection
+    of its own (then graph_version is computed every time, as before).
+    """
+    conn = getattr(index, "conn", None)
+    lock = getattr(index, "lock", None)
+    if not isinstance(conn, sqlite3.Connection) or lock is None:
+        return None
+    try:
+        with lock:
+            return (id(conn), conn.execute("PRAGMA data_version").fetchone()[0], conn.total_changes)
+    except (sqlite3.Error, TypeError, IndexError):
+        return None
+
+
+def current_version(index) -> tuple:
+    """
+    graph_version(index), recomputed only when the connection's generation changed (PERF-11): the aggregate queries
+    of graph_version cost tens of milliseconds on a large index, the generation microseconds. The generation is read
+    BEFORE graph_version, so a write in between only makes the next call recompute.
+    """
+    generation = connection_generation(index)
+    if generation is not None:
+        try:
+            with _lock:
+                known = _versions.get(index)
+        except TypeError:                                    # not weak-referenceable: no memo
+            known, generation = None, None
+        if known is not None and known[0] == generation:
+            return known[1]
+    version = graph_version(index)
+    if generation is not None:
+        with _lock:
+            _versions[index] = (generation, version)
+    return version
 
 
 def build_graph(index, version: tuple | None = None) -> FileGraph:
@@ -178,7 +223,7 @@ def symbol_scores(graph: FileGraph, rank: np.ndarray) -> dict[int, float]:
 
 def graph_for(index) -> FileGraph:
     """The cached graph of the index at its current version (rebuilt when the index changed)."""
-    version = graph_version(index)
+    version = current_version(index)
     with _lock:
         graph = _graphs.get(version)
         if graph is not None:
@@ -262,3 +307,4 @@ def clear_cache() -> None:
     with _lock:
         _graphs.clear()
         _ranks.clear()
+        _versions.clear()
