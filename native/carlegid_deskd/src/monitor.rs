@@ -7,7 +7,14 @@
 //! THIS thread bumps the epoch, releases everything (the same routine as STOP) and only then tells the engine.
 //! It reports THAT a key was pressed, never which one (Escape excepted): no keylogging.
 //! RandR screen changes bump the layout generation (coordinate actions on an older observation are refused).
-
+//!
+//! The raw events are selected by `listen()`, which main() calls BEFORE it sends HELLO: the server delivers raw
+//! events only to clients that had selected them when it processed the input, so an action processed before the
+//! selection would leave its entries in the ledger with no echo ever coming, and the next press of ours would look
+//! foreign (the "foreign XTest" refusals of the 2026-12-21 frozen runs: docs/DESKD.md §8).
+//!
+//! With CARLEGID_DESKD_TRACE set, a foreign-XTest takeover also writes one JSON line to stderr: the event, the
+//! ledger's pending entries and the last raw events seen (key codes included: a diagnostic, off by default).
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -19,6 +26,7 @@ use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
 
 use crate::ledger::Kind;
+use crate::x::XResult;
 use crate::proto;
 use crate::state::now_ns;
 use crate::x::{discover_devices, read_keymap, Devices};
@@ -26,6 +34,19 @@ use crate::Helper;
 
 const DEADBAND_PX: f64 = 6.0;
 const DEADBAND_WINDOW_NS: u64 = 250_000_000;
+
+const TRACE_DEPTH: usize = 32;
+
+/// One raw event as the monitor saw it (for the trace only).
+#[derive(Debug, Clone, Copy, Default)]
+struct Seen {
+    what: u8, // b'k' key press, b'b' button press, b'm' motion
+    source: u16,
+    detail: u32,
+    flags: u32,
+    time: u32,
+    at_ns: u64,
+}
 
 struct Monitor {
     helper: Arc<Helper>,
@@ -35,29 +56,37 @@ struct Monitor {
     escape: u8,
     motion_sum: f64,
     motion_since: u64,
+    trace: bool,
+    seen: [Seen; TRACE_DEPTH],
+    seen_next: usize,
 }
 
-pub fn monitor_loop(helper: Arc<Helper>, conn: RustConnection, root: u32) {
-    let ready = (|| -> crate::x::XResult<()> {
-        conn.xinput_xi_query_version(2, 2)?.reply()?;
-        // presses and motions only: a release takes nothing over and is not in the echo ledger
-        let raw = xinput::XIEventMask::RAW_KEY_PRESS | xinput::XIEventMask::RAW_BUTTON_PRESS
-            | xinput::XIEventMask::RAW_MOTION;
-        conn.xinput_xi_select_events(root, &[
-            xinput::EventMask { deviceid: 1, mask: vec![raw] },                            // every master
-            xinput::EventMask { deviceid: 0, mask: vec![xinput::XIEventMask::HIERARCHY] }, // every device
-        ])?;
-        if conn.randr_query_version(1, 5).ok().and_then(|c| c.reply().ok()).is_some() {
-            conn.randr_select_input(root, randr::NotifyMask::SCREEN_CHANGE)?;
-        }
-        crate::x::sync(&conn)
-    })();
-    if ready.is_err() {
-        return; // no XI2 here: HELLO did not claim the capability, the engine knows
+/// Selects the raw events (and hierarchy and RandR changes) on the monitor's connection and returns once the server
+/// has processed the selection. main() calls it before HELLO, so before any action of ours can reach the server:
+/// every event of ours has its echo. Err: no XI 2.2 here, and HELLO does not claim CAP_XI2.
+pub fn listen(conn: &RustConnection, root: u32) -> XResult<()> {
+    conn.xinput_xi_query_version(2, 2)?.reply()?;
+    // presses and motions only: a release takes nothing over and is not in the echo ledger
+    let raw = xinput::XIEventMask::RAW_KEY_PRESS | xinput::XIEventMask::RAW_BUTTON_PRESS
+        | xinput::XIEventMask::RAW_MOTION;
+    conn.xinput_xi_select_events(root, &[
+        xinput::EventMask { deviceid: 1, mask: vec![raw] },                            // every master
+        xinput::EventMask { deviceid: 0, mask: vec![xinput::XIEventMask::HIERARCHY] }, // every device
+    ])?;
+    if conn.randr_query_version(1, 5).ok().and_then(|c| c.reply().ok()).is_some() {
+        conn.randr_select_input(root, randr::NotifyMask::SCREEN_CHANGE)?;
     }
+    crate::x::sync(conn)
+}
+
+/// The monitor thread's body, on a connection `listen()` prepared: the events that arrived in the meantime wait in
+/// the connection and are judged once the devices are known.
+pub fn monitor_loop(helper: Arc<Helper>, conn: RustConnection) {
     let escape = read_keymap(&conn).ok().and_then(|m| m.keycode_of(crate::keymap::XK_ESCAPE)).unwrap_or(9);
-    let mut monitor = Monitor { helper, conn, devices: Devices::default(), absolute: HashMap::new(), escape,
-                                motion_sum: 0.0, motion_since: 0 };
+    let devices = helper.devices; // the action connection's own: right even if the first re-read fails
+    let mut monitor = Monitor { helper, conn, devices, absolute: HashMap::new(), escape, motion_sum: 0.0,
+                                motion_since: 0, trace: std::env::var_os("CARLEGID_DESKD_TRACE").is_some_and(|v| !v.is_empty()),
+                                seen: [Seen::default(); TRACE_DEPTH], seen_next: 0 };
     monitor.read_devices();
     loop {
         let Ok(event) = monitor.conn.wait_for_event() else { return };
@@ -85,7 +114,20 @@ impl Monitor {
         source != 0 && (source == self.devices.xtest_keyboard || source == self.devices.xtest_pointer)
     }
 
+    fn remember(&mut self, what: u8, source: u16, detail: u32, flags: u32, time: u32) {
+        self.seen[self.seen_next % TRACE_DEPTH] = Seen { what, source, detail, flags, time, at_ns: now_ns() };
+        self.seen_next = self.seen_next.wrapping_add(1);
+    }
+
     fn handle(&mut self, event: Event) {
+        if self.trace {
+            match &event {
+                Event::XinputRawKeyPress(e) => self.remember(b'k', e.sourceid, e.detail, u32::from(e.flags), e.time),
+                Event::XinputRawButtonPress(e) => self.remember(b'b', e.sourceid, e.detail, u32::from(e.flags), e.time),
+                Event::XinputRawMotion(e) => self.remember(b'm', e.sourceid, 0, u32::from(e.flags), e.time),
+                _ => {}
+            }
+        }
         match event {
             Event::XinputRawKeyPress(e) => {
                 if u32::from(e.flags) & u32::from(xinput::KeyEventFlags::KEY_REPEAT) != 0
@@ -136,10 +178,27 @@ impl Monitor {
             if matched {
                 return;
             }
+            if self.trace {
+                self.write_trace(source, kind, detail, time);
+            }
             self.takeover(proto::TK_FOREIGN_XTEST, source, time);
             return;
         }
         self.takeover(takeover, source, time);
+    }
+
+    fn write_trace(&self, source: u16, kind: Kind, detail: u32, time: u32) {
+        let now = now_ns();
+        let pending = self.helper.ledger.lock().map(|l| l.describe(now)).unwrap_or_default();
+        let count = self.seen_next.min(TRACE_DEPTH);
+        let raw: Vec<String> = (0..count)
+            .map(|i| self.seen[(self.seen_next + TRACE_DEPTH - count + i) % TRACE_DEPTH])
+            .map(|s| format!("[\"{}\",{},{},{},{},{}]", s.what as char, s.source, s.detail, s.flags, s.time,
+                             now.saturating_sub(s.at_ns) / 1000))
+            .collect();
+        eprintln!("{{\"trace\":\"foreign_xtest\",\"source\":{source},\"kind\":\"{kind:?}\",\"detail\":{detail},\
+                   \"time\":{time},\"chord\":{},\"pending\":[{pending}],\"raw_us_ago\":[{}]}}",
+                  self.helper.shared.chord_held.load(Ordering::Acquire), raw.join(","));
     }
 
     /// Release first, then report: never waits for the engine, the session or the model.

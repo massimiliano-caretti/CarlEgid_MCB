@@ -88,6 +88,14 @@ impl Ledger {
         }
     }
 
+    /// The pending entries for a trace line: [kind, detail, x, y, µs since sent], oldest first.
+    pub fn describe(&self, now: u64) -> String {
+        let items: Vec<String> = self.entries.iter()
+            .map(|e| format!("[\"{:?}\",{},{},{},{}]", e.kind, e.detail, e.x, e.y, now.saturating_sub(e.sent_ns) / 1000))
+            .collect();
+        items.join(",")
+    }
+
     pub fn clear(&mut self) {
         self.entries.clear();
     }

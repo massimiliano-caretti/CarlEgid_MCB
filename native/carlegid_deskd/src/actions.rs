@@ -37,7 +37,7 @@ pub fn act_loop(helper: Arc<Helper>, fd: OwnedFd, mut capture: Option<Capture>) 
     }
 }
 
-fn handle(helper: &Helper, header: Header, body: &[u8], capture: &mut Option<Capture>) -> Vec<u8> {
+pub(crate) fn handle(helper: &Helper, header: Header, body: &[u8], capture: &mut Option<Capture>) -> Vec<u8> {
     let (seq, epoch) = (header.seq, header.epoch);
     let refuse = |status: u8, text: &str| proto::done(seq, helper.shared.epoch(), status, 0, 0, 0, text);
     match header.kind {

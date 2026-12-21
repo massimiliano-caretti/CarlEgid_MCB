@@ -9,12 +9,15 @@
 //!   carlegid-deskd --version
 //!
 //! Threads: this one serves `ctl` (PING, STOP, RESUME, SHUTDOWN; the dead-man rule), the action thread serves
-//! `act` (actions.rs, capture.rs), the monitor thread watches XI2 raw events for a takeover (monitor.rs).
+//! `act` (actions.rs, capture.rs), the monitor thread watches XI2 raw events for a takeover (monitor.rs); its raw events
+//! are selected before HELLO, so the engine's first action already has its echo.
 
 mod actions;
 mod capture;
 mod keymap;
 mod ledger;
+#[cfg(test)]
+mod live_tests;
 mod monitor;
 mod proto;
 mod state;
@@ -174,7 +177,10 @@ fn main() {
     let (act_conn, root, width, height) = x::connect().unwrap_or_else(|e| fail(&format!("X: {e}")));
     let (devices, _) = x::discover_devices(&act_conn).unwrap_or_else(|e| fail(&format!("XInput 2: {e}")));
     let mut caps = proto::CAP_XTEST | proto::CAP_XKB;
-    if devices.xtest_keyboard != 0 {
+    // the monitor listens BEFORE HELLO: no action can reach the server before the selection (monitor.rs)
+    let monitor_conn = x::connect().unwrap_or_else(|e| fail(&format!("X: {e}"))).0;
+    let listening = devices.xtest_keyboard != 0 && monitor::listen(&monitor_conn, root).is_ok();
+    if listening {
         caps |= proto::CAP_XI2;
     }
     shared.page.set_devices(devices.xtest_keyboard, devices.xtest_pointer);
@@ -184,7 +190,6 @@ fn main() {
     if capture.is_some() {
         caps |= proto::CAP_SHM | proto::CAP_DAMAGE;
     }
-    let monitor_conn = x::connect().unwrap_or_else(|e| fail(&format!("X: {e}"))).0;
     let emergency = x::connect().unwrap_or_else(|e| fail(&format!("X: {e}"))).0;
     let act = ActX::new(act_conn, root, devices).unwrap_or_else(|e| fail(&format!("X keymap: {e}")));
     let helper = Arc::new(Helper {
@@ -220,11 +225,11 @@ fn main() {
         let helper = helper.clone();
         std::thread::Builder::new().name("act".into()).spawn(move || actions::act_loop(helper, act_fd, capture)).ok();
     }
-    if devices.xtest_keyboard != 0 {
+    if listening {
         let helper = helper.clone();
         std::thread::Builder::new()
             .name("monitor".into())
-            .spawn(move || monitor::monitor_loop(helper, monitor_conn, root))
+            .spawn(move || monitor::monitor_loop(helper, monitor_conn))
             .ok();
     }
     control_loop(&helper, parent);

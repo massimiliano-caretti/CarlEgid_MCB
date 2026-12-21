@@ -22,7 +22,12 @@ pub const SCRATCH_POOL: usize = crate::state::SCRATCH_SLOTS;
 pub type XResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 pub fn connect() -> XResult<(RustConnection, u32, u16, u16)> {
-    let (conn, screen) = x11rb::connect(None)?;
+    connect_to(None)
+}
+
+/// `connect()` to a named display (None: $DISPLAY); the live tests name their private Xvfb.
+pub fn connect_to(display: Option<&str>) -> XResult<(RustConnection, u32, u16, u16)> {
+    let (conn, screen) = x11rb::connect(display)?;
     let root = &conn.setup().roots[screen];
     let info = (root.root, root.width_in_pixels, root.height_in_pixels);
     Ok((conn, info.0, info.1, info.2))

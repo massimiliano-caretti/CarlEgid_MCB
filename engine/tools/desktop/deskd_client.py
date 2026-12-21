@@ -48,6 +48,20 @@ PING_TICK_S = 0.005                                   # the watchdog's own clock
 RING_SLOTS = 3
 DEFAULT_RING = (3840, 2160)
 KEPT_ENV = ("DISPLAY", "XAUTHORITY", "LANG", "LC_ALL", "XDG_RUNTIME_DIR")
+ENV_TRACE = "CARLEGID_DESKD_TRACE"                    # an absolute file: the helper's takeover diagnostics go there
+
+
+def _trace_file():
+    """CARLEGID_DESKD_TRACE=/abs/file (a diagnostic, off by default): the helper then writes one JSON line per
+    foreign-XTest takeover (the event, the echo ledger's pending entries, the last raw events: key codes included)
+    to its stderr, appended to that file. Anything else (unset, relative, unwritable): no trace."""
+    value = os.environ.get(ENV_TRACE, "")
+    if not os.path.isabs(value):
+        return None
+    try:
+        return open(value, "ab", buffering=0)  # noqa: SIM115 - handed to the child, closed after the spawn
+    except OSError:
+        return None
 
 
 class DeskdError(RuntimeError):
@@ -209,6 +223,9 @@ class DeskdClient:
         proto.prepare_page(self._held, token, (ring[0], ring[1], RING_SLOTS))
         env = {key: os.environ[key] for key in KEPT_ENV if os.environ.get(key)}
         env["DISPLAY"] = display
+        trace = _trace_file() if stderr is subprocess.DEVNULL else None
+        if trace is not None:
+            env[ENV_TRACE], stderr = "1", trace
         passed = (ctl_child.fileno(), act_child.fileno(), self._held_fd, self._frames_fd)
         argv = [str(binary), "--ctl", str(passed[0]), "--act", str(passed[1]), "--held", str(passed[2]),
                 "--frames", str(passed[3])]
@@ -219,6 +236,8 @@ class DeskdClient:
         finally:
             ctl_child.close()
             act_child.close()
+            if trace is not None:
+                trace.close()                         # the child has its own copy
         self._handshake(token)
         act.setblocking(False)
         for target, name in ((self._read_ctl, "deskd-ctl"), (self._watchdog, "deskd-watchdog")):

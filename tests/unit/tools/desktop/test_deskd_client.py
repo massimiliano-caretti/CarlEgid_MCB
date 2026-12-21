@@ -204,6 +204,28 @@ def test_a_dead_helper_is_noticed_at_once_and_its_inputs_released(tmp_path):
         client.close()
 
 
+def test_the_helpers_trace_is_off_unless_an_absolute_file_is_named(tmp_path, monkeypatch):
+    """CARLEGID_DESKD_TRACE: the helper gets the switch and its stderr goes to that file, appended; unset or relative
+    (or unwritable), the helper sees no switch and its stderr stays closed."""
+    binary, _log = fake_binary(tmp_path)
+    shown = tmp_path / "carlegid-deskd-shows-env"
+    shown.write_text(f'#!/bin/sh\necho "switch=$CARLEGID_DESKD_TRACE" >&2\nexec "{binary}" "$@"\n', encoding="utf-8")
+    shown.chmod(0o755)
+    trace = tmp_path / "trace.log"
+
+    def run_once():
+        client = deskd_client.DeskdClient.start(shown, display=":97", fallback=False)
+        client.close()
+    for value in ("", "relative/trace.log", str(tmp_path / "missing" / "trace.log")):
+        monkeypatch.setenv(deskd_client.ENV_TRACE, value)
+        run_once()
+    assert not trace.exists() and not (tmp_path / "relative").exists()
+    monkeypatch.setenv(deskd_client.ENV_TRACE, str(trace))
+    run_once()
+    run_once()
+    assert trace.read_text(encoding="utf-8").splitlines() == ["switch=1", "switch=1"]
+
+
 # --------------------------------------------------------------------------- #
 # The route and backends.py's hook
 # --------------------------------------------------------------------------- #
