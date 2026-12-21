@@ -109,6 +109,8 @@ class Frame:
     layout_gen: int
     dirty: tuple[int, int, int, int]
     grab_us: int
+    x: int = 0                                          # where the grabbed rectangle starts on the screen
+    y: int = 0
 
 
 @dataclass(frozen=True)
@@ -450,14 +452,22 @@ class DeskdClient:
                      epoch: int | None = None) -> Reply:
         return await self._done(proto.SCROLL, proto.SCROLL_BODY.pack(x, y, observation, dy, dx), epoch)
 
-    async def capture(self, force: bool = False) -> Frame | Unchanged | Reply:
-        header, payload = await self._request(proto.CAPTURE, proto.CAPTURE_BODY.pack(int(force)))
+    async def capture(self, force: bool = False,
+                      region: tuple[int, int, int, int] | None = None) -> Frame | Unchanged | Reply:
+        """region (x, y, width, height) must lie wholly on the screen (else BAD_REQUEST: never widened, never
+        clipped by the helper); None = the whole screen. UNCHANGED = nothing changed inside it since its last frame."""
+        flags = (proto.CAPTURE_FORCE if force else 0) | (proto.CAPTURE_HAS_REGION if region is not None else 0)
+        body = proto.CAPTURE_BODY.pack(flags) + (proto.CAPTURE_REGION.pack(*region) if region is not None else b"")
+        header, payload = await self._request(proto.CAPTURE, body)
         if header.kind == proto.UNCHANGED:
             return Unchanged(proto.UNCHANGED_BODY.unpack_from(payload)[0])
         if header.kind == proto.FRAME:
             (slot, _format, _pad, seq, width, height, stride, offset, layout, dx, dy, dw, dh,
              grab_us) = proto.FRAME_BODY.unpack_from(payload)
-            return Frame(slot, seq, width, height, stride, offset, layout, (dx, dy, dw, dh), grab_us)
+            x = y = 0
+            if len(payload) >= proto.FRAME_BODY.size + proto.FRAME_ORIGIN.size:     # (an older helper: the screen)
+                x, y = proto.FRAME_ORIGIN.unpack_from(payload, proto.FRAME_BODY.size)
+            return Frame(slot, seq, width, height, stride, offset, layout, (dx, dy, dw, dh), grab_us, x, y)
         status, _pad, count, _detail, _server, mono = proto.DONE_BODY.unpack_from(payload)
         return Reply(status, count, payload[proto.DONE_BODY.size:].decode(errors="replace"), header.epoch, mono)
 

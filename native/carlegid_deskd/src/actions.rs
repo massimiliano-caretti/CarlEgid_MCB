@@ -12,7 +12,7 @@ use std::sync::{Arc, MutexGuard};
 use std::time::Duration;
 
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::ConnectionExt as _;
+use x11rb::protocol::xproto::{ConnectionExt as _, Rectangle};
 
 use crate::capture::{Capture, Outcome, FORMAT_BGRX};
 use crate::keymap::{self, KeyPress};
@@ -450,12 +450,23 @@ fn scroll(helper: &Helper, epoch: u32, reader: &mut Reader, capture: &Option<Cap
 }
 
 fn capture_reply(helper: &Helper, header: Header, body: &[u8], capture: &mut Option<Capture>) -> Vec<u8> {
-    let force = Reader::new(body).u16().unwrap_or(0) & 1 != 0;
+    let mut reader = Reader::new(body);
+    let flags = reader.u16().unwrap_or(0);
+    let force = flags & 1 != 0;
+    // bit 1: a region follows (x, y, width, height); without it, the whole screen
+    let region = if flags & 2 != 0 {
+        match (reader.i16(), reader.i16(), reader.u16(), reader.u16()) {
+            (Some(x), Some(y), Some(width), Some(height)) => Some(Rectangle { x, y, width, height }),
+            _ => return proto::done(header.seq, helper.shared.epoch(), proto::BAD_REQUEST, 0, 0, 0, "short region"),
+        }
+    } else {
+        None
+    };
     let epoch = helper.shared.epoch();
     let Some(capture) = capture.as_mut() else {
         return proto::done(header.seq, epoch, proto::UNSUPPORTED, 0, 0, 0, "no MIT-SHM 1.2 capture here");
     };
-    match capture.capture(force, helper.shared.layout_gen.load(Ordering::Acquire)) {
+    match capture.capture(force, &helper.shared.layout_gen, region) {
         Ok(Outcome::Unchanged(seq)) => {
             helper.shared.stats_unchanged.fetch_add(1, Ordering::Relaxed);
             Writer::new(proto::UNCHANGED, header.seq, epoch).u32(seq).buf
@@ -477,9 +488,12 @@ fn capture_reply(helper: &Helper, header: Header, body: &[u8], capture: &mut Opt
                 .u16(frame.dirty.width)
                 .u16(frame.dirty.height)
                 .u32(frame.grab_us)
+                .i16(frame.x)
+                .i16(frame.y)
                 .buf
         }
         Ok(Outcome::Busy) => proto::done(header.seq, epoch, proto::BUSY, 0, 0, 0, "every frame slot is held by the engine"),
+        Ok(Outcome::Refused(why)) => proto::done(header.seq, epoch, proto::BAD_REQUEST, 0, 0, 0, &why),
         Err(error) => proto::done(header.seq, epoch, proto::X_ERROR, 0, 0, 0, &format!("capture failed: {error}")),
     }
 }

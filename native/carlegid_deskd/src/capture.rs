@@ -5,6 +5,14 @@
 //! copy in the helper, no RGBA swizzle (BGRX goes to the engine as it is). A slot the engine still holds (no
 //! FRAME_DONE yet) is never overwritten. DAMAGE (bounding-box level) on the root tells what changed: when nothing
 //! did since the last frame, the answer is UNCHANGED after one round trip, without touching the framebuffer.
+//!
+//! A capture may ask for a REGION of the screen (DESK-06's window / region / monitor scopes): only that rectangle is
+//! read, written at the slot's start with its own stride, and UNCHANGED means nothing changed INSIDE it. A region
+//! that is not wholly on the screen is refused (the engine clips first: a capture never grows past what it asked).
+//! The round trip that collects DAMAGE is a GetGeometry of the root: a resolution change is seen on that same trip,
+//! bumps the layout generation and is never answered with the old size (larger than the ring: refused).
+//! At open, one discarded grab warms slot 0: the X server's first write into a fresh mapping of the ring pays a page
+//! fault per 4 KiB page (about 4 ms for 1080p, measured), at start instead of on the first observation.
 
 use std::collections::VecDeque;
 use std::os::fd::OwnedFd;
@@ -13,8 +21,10 @@ use x11rb::connection::Connection;
 use x11rb::protocol::damage::{self, ConnectionExt as _};
 use x11rb::protocol::shm::ConnectionExt as _;
 use x11rb::protocol::xfixes::ConnectionExt as _;
-use x11rb::protocol::xproto::{self, Rectangle};
+use x11rb::protocol::xproto::{self, ConnectionExt as _, Rectangle};
 use x11rb::rust_connection::RustConnection;
+
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::x::{sync, XResult};
 
@@ -31,12 +41,15 @@ pub struct Frame {
     pub layout_gen: u32,
     pub dirty: Rectangle,
     pub grab_us: u32,
+    pub x: i16,
+    pub y: i16,
 }
 
 pub enum Outcome {
     Frame(Frame),
     Unchanged(u32),
     Busy,
+    Refused(String),
 }
 
 pub struct Capture {
@@ -48,8 +61,9 @@ pub struct Capture {
     damage: u32,
     slot_size: u64,
     held_by_engine: Vec<bool>,
+    ring: (u32, u32),
     seq: u32,
-    last: Option<(u32, u32)>, // (seq, layout gen)
+    last: Option<(u32, u32, Rectangle)>, // (seq, layout gen, the rectangle grabbed)
     dirty: Option<Rectangle>,
     observations: VecDeque<(u32, u32)>, // (observation id, layout generation)
 }
@@ -78,6 +92,10 @@ impl Capture {
         let damage = conn.generate_id()?;
         conn.damage_create(damage, root_info.root, damage::ReportLevel::BOUNDING_BOX)?;
         sync(&conn)?;
+        // warm slot 0 (see the top): the grab is discarded, DAMAGE is untouched
+        conn.shm_get_image(root_info.root, 0, 0, root_info.width_in_pixels, root_info.height_in_pixels, !0,
+                           xproto::ImageFormat::Z_PIXMAP.into(), seg, 0)?
+            .reply()?;
         let slot_size = ((ring_w as u64 * ring_h as u64 * 4) + 4095) & !4095;
         Ok(Some(Capture {
             conn,
@@ -88,6 +106,7 @@ impl Capture {
             damage,
             slot_size,
             held_by_engine: vec![false; slots as usize],
+            ring: (ring_w, ring_h),
             seq: 0,
             last: None,
             dirty: None,
@@ -106,11 +125,37 @@ impl Capture {
         }
     }
 
-    pub fn capture(&mut self, force: bool, layout_gen: u32) -> XResult<Outcome> {
-        sync(&self.conn)?; // every damage event generated so far is now in our queue
+    /// One capture of `region` (None = the whole screen). `layout_gen` is the shared layout generation: bumped here
+    /// when the screen's size changed since the last capture.
+    pub fn capture(&mut self, force: bool, layout_gen: &AtomicU32, region: Option<Rectangle>) -> XResult<Outcome> {
+        // one round trip: every damage event generated so far is now in our queue, and the screen's size is current
+        let geometry = self.conn.get_geometry(self.root)?.reply()?;
+        if (geometry.width, geometry.height) != (self.width, self.height) {
+            self.width = geometry.width;
+            self.height = geometry.height;
+            self.last = None;
+            self.dirty = None;
+            layout_gen.fetch_add(1, Ordering::AcqRel);
+        }
+        let generation = layout_gen.load(Ordering::Acquire);
+        if self.width as u32 > self.ring.0 || self.height as u32 > self.ring.1 {
+            return Ok(Outcome::Refused(format!(
+                "the screen ({}x{}) is larger than the frame ring ({}x{}): capture refused",
+                self.width, self.height, self.ring.0, self.ring.1
+            )));
+        }
         self.collect_damage();
-        if let Some((seq, generation)) = self.last {
-            if !force && self.dirty.is_none() && generation == layout_gen {
+        let full = Rectangle { x: 0, y: 0, width: self.width, height: self.height };
+        let rect = region.unwrap_or(full);
+        if !inside(rect, full) {
+            return Ok(Outcome::Refused(format!(
+                "the region {}x{}+{}+{} is not wholly on the {}x{} screen: capture refused",
+                rect.width, rect.height, rect.x, rect.y, self.width, self.height
+            )));
+        }
+        if let Some((seq, last_generation, last_rect)) = self.last {
+            let untouched = self.dirty.map_or(true, |dirty| intersection(dirty, rect).is_none());
+            if !force && untouched && last_generation == generation && same(last_rect, rect) {
                 return Ok(Outcome::Unchanged(seq));
             }
         }
@@ -122,30 +167,38 @@ impl Capture {
         self.conn.damage_subtract(self.damage, x11rb::NONE, x11rb::NONE)?;
         let offset = slot as u64 * self.slot_size;
         self.conn
-            .shm_get_image(self.root, 0, 0, self.width, self.height, !0, xproto::ImageFormat::Z_PIXMAP.into(), self.seg,
-                           offset as u32)?
+            .shm_get_image(self.root, rect.x, rect.y, rect.width, rect.height, !0,
+                           xproto::ImageFormat::Z_PIXMAP.into(), self.seg, offset as u32)?
             .reply()?;
         let grab_us = ((crate::state::now_ns() - started) / 1000) as u32;
-        let full = Rectangle { x: 0, y: 0, width: self.width, height: self.height };
-        let dirty = if self.last.is_none() { full } else { self.dirty.unwrap_or(full) };
-        self.dirty = None;
+        let fresh = self.last.map_or(true, |(_, last_generation, last_rect)| {
+            last_generation != generation || !same(last_rect, rect)
+        });
+        let dirty = if fresh { rect } else { self.dirty.and_then(|d| intersection(d, rect)).unwrap_or(rect) };
+        // what changed outside this rectangle is kept (a later capture of it must not answer UNCHANGED)
+        self.dirty = match self.dirty {
+            Some(old) if !inside(old, rect) => Some(old),
+            _ => None,
+        };
         self.seq = self.seq.wrapping_add(1).max(1);
         self.held_by_engine[slot] = true;
-        self.last = Some((self.seq, layout_gen));
-        self.observations.push_back((self.seq, layout_gen));
+        self.last = Some((self.seq, generation, rect));
+        self.observations.push_back((self.seq, generation));
         if self.observations.len() > OBSERVATIONS_KEPT {
             self.observations.pop_front();
         }
         Ok(Outcome::Frame(Frame {
             slot: slot as u8,
             seq: self.seq,
-            width: self.width,
-            height: self.height,
-            stride: self.width as u32 * 4,
+            width: rect.width,
+            height: rect.height,
+            stride: rect.width as u32 * 4,
             offset,
-            layout_gen,
+            layout_gen: generation,
             dirty,
             grab_us,
+            x: rect.x,
+            y: rect.y,
         }))
     }
 
@@ -159,6 +212,33 @@ impl Capture {
     pub fn observation_valid(&self, observation: u32, layout_gen: u32) -> bool {
         self.observations.iter().any(|&(id, generation)| id == observation && generation == layout_gen)
     }
+}
+
+fn same(a: Rectangle, b: Rectangle) -> bool {
+    (a.x, a.y, a.width, a.height) == (b.x, b.y, b.width, b.height)
+}
+
+/// Is `inner` wholly inside `outer` (and not empty)?
+fn inside(inner: Rectangle, outer: Rectangle) -> bool {
+    inner.width > 0
+        && inner.height > 0
+        && inner.x >= outer.x
+        && inner.y >= outer.y
+        && inner.x as i32 + inner.width as i32 <= outer.x as i32 + outer.width as i32
+        && inner.y as i32 + inner.height as i32 <= outer.y as i32 + outer.height as i32
+}
+
+fn intersection(a: Rectangle, b: Rectangle) -> Option<Rectangle> {
+    let left = (a.x as i32).max(b.x as i32);
+    let top = (a.y as i32).max(b.y as i32);
+    let right = (a.x as i32 + a.width as i32).min(b.x as i32 + b.width as i32);
+    let bottom = (a.y as i32 + a.height as i32).min(b.y as i32 + b.height as i32);
+    (right > left && bottom > top).then(|| Rectangle {
+        x: left as i16,
+        y: top as i16,
+        width: (right - left) as u16,
+        height: (bottom - top) as u16,
+    })
 }
 
 fn union(a: Rectangle, b: Rectangle) -> Rectangle {
@@ -179,5 +259,23 @@ mod tests {
         let b = Rectangle { x: 0, y: 12, width: 4, height: 10 };
         let u = union(a, b);
         assert_eq!((u.x, u.y, u.width, u.height), (0, 10, 15, 12));
+    }
+
+    #[test]
+    fn a_region_must_lie_wholly_on_the_screen() {
+        let screen = Rectangle { x: 0, y: 0, width: 100, height: 50 };
+        assert!(inside(Rectangle { x: 0, y: 0, width: 100, height: 50 }, screen));
+        assert!(inside(Rectangle { x: 10, y: 10, width: 5, height: 5 }, screen));
+        assert!(!inside(Rectangle { x: -1, y: 0, width: 5, height: 5 }, screen));
+        assert!(!inside(Rectangle { x: 96, y: 0, width: 5, height: 5 }, screen));
+        assert!(!inside(Rectangle { x: 0, y: 0, width: 0, height: 5 }, screen));
+    }
+
+    #[test]
+    fn damage_outside_a_region_does_not_touch_it() {
+        let region = Rectangle { x: 10, y: 10, width: 10, height: 10 };
+        assert!(intersection(Rectangle { x: 30, y: 30, width: 5, height: 5 }, region).is_none());
+        let hit = intersection(Rectangle { x: 15, y: 0, width: 20, height: 12 }, region).unwrap();
+        assert_eq!((hit.x, hit.y, hit.width, hit.height), (15, 10, 5, 2));
     }
 }

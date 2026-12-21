@@ -39,6 +39,7 @@ TAKEOVER_BODY = struct.Struct("<BBHQQIH")
 DEADMAN_BODY = struct.Struct("<QH")
 DONE_BODY = struct.Struct("<BBHIIQ")
 FRAME_BODY = struct.Struct("<BBHIHHIQIhhHHI")
+FRAME_ORIGIN = struct.Struct("<hh")          # after FRAME_BODY: where the grabbed rectangle starts on the screen
 UNCHANGED_BODY = struct.Struct("<I")
 STATE_BODY = struct.Struct("<IHHIIIIBBH")
 MOVE_BODY = struct.Struct("<iiI")
@@ -47,7 +48,9 @@ TYPE_BODY = struct.Struct("<HHHH")
 KEYS_BODY = struct.Struct("<HH")
 DRAG_BODY = struct.Struct("<iiiiIBBH")
 SCROLL_BODY = struct.Struct("<iiIhh")
-CAPTURE_BODY = struct.Struct("<H")
+CAPTURE_BODY = struct.Struct("<H")              # flags: 1 force, 2 a CAPTURE_REGION follows
+CAPTURE_REGION = struct.Struct("<hhHH")         # x, y, width, height: wholly on the screen, else refused
+CAPTURE_FORCE, CAPTURE_HAS_REGION = 1, 2
 FRAME_DONE_BODY = struct.Struct("<B")
 
 
