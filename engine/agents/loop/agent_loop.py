@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 from engine.agents.runs import activity, agent_runs
 from engine.agents.loop import adaptive_thinking, args_only_calls, file_answer
 from engine.agents.strategy.attempts import AttemptsLog
+from engine.agents.loop.common import offered_tools
 from engine.agents.loop.common import (  # noqa: F401  (re-exported: the public import path of these names)
     ANALYSIS_REQUEST, ANALYSIS_TITLE, BEFORE_FINISH_FAILED_NOTE, BEFORE_FINISH_RETRIES, CHANGE_STRATEGY_HINT,
     COMMAND_SNAPSHOT_TOOLS, CONTEXT_STEP, EDITING_TOOLS, LESSON_TOOLS, MALFORMED_CALL_NOTE, MAX_REPETITION_RETRIES,
@@ -43,7 +44,6 @@ from engine.agents.loop.tools import ToolExecutionMixin
 from engine.agents.loop import chat_budget, live_pages
 from engine.agents.loop.turn_notices import TurnNoticesMixin
 from engine.agents.runs.transcripts import Transcript
-from engine.coding.remote import tools as remote_tools
 from engine.coding.workspace.checkpoints import BestStateTracker
 from engine.coding.turn.lessons import PendingError
 from engine.core import log_context, stream_events
@@ -79,7 +79,7 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
         self._ctx = tool_context
         self._build_system_prompt = build_system_prompt
         self._on_safe_point = on_safe_point
-        self._tools = {tool.name: tool for tool in remote_tools.swapped(config.tools, tool_context)}   # remote chat
+        self._tools = {tool.name: tool for tool in offered_tools(config.tools, tool_context)}   # remote chat: swapped
         self._ctx.active_tools = list(self._tools)
         self.produced_files: list[dict] = []
         self.produced_previews: list[dict] = []

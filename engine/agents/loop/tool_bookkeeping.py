@@ -10,8 +10,7 @@ import asyncio
 import logging
 from contextlib import nullcontext
 
-from engine.agents.loop.common import COMMAND_SNAPSHOT_TOOLS
-from engine.coding.remote import tools as remote_tools
+from engine.agents.loop.common import COMMAND_SNAPSHOT_TOOLS, offered_tools
 from engine.core.i18n import msg
 from engine.security.guards.injection_guard import is_external_file
 from engine.security.permissions.rule_sources import without_denied_tools
@@ -41,7 +40,7 @@ class ToolBookkeepingMixin:
         """
         policy = self._project_policy()
         candidates = []
-        for tool in remote_tools.swapped(self._services.tools.select(names, computer_access=self._ctx.computer_access),
+        for tool in offered_tools(self._services.tools.select(names, computer_access=self._ctx.computer_access),
                                          self._ctx):                  # a remote chat: its remote tools
             # The one availability policy of find_tools and of the run-time checks (access_guard.unavailable_reason):
             # computer access, a network user's limits, plan mode / read-only turn, the project's toolbox

@@ -23,7 +23,6 @@ from engine.agents.review.todos import TODO_STORE, restore_from_runs as restore_
 from engine.assistant.media_player import answer_instantly, normalize_state
 from engine.agents.tool_choice import toolbox as project_toolbox
 from engine.agents.specialists import arena_turn
-from engine.coding.remote import binding as remote_binding
 from engine.coding.workspace import chat_worktree, scratch
 from engine.coding.turn import conversation_detection
 from engine.coding.workspace.added_folders import extra_roots_for
@@ -206,7 +205,11 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
 
     turn.profile = runner._turn_profile(request)            # behaviour profile with the persona applied
     # A chat bound to ssh://host/path (engine/coding/remote/binding.py) works there: no local project in that turn
-    remote = remote_binding.workspace_for(services, turn.conversation, request.restricted)
+    remote = None
+    if not request.restricted and (turn.conversation or {}).get("remote_workspace"):
+        # imported here: the SSH workspace package (14 modules) loads only for a chat bound to a remote host
+        from engine.coding.remote import binding as remote_binding
+        remote = remote_binding.workspace_for(services, turn.conversation, request.restricted)
     turn.project_root = None if request.restricted or remote else runner._code_folder(turn.conversation)
     if turn.project_root is not None:
         # The folder the user opened as the project is trusted (a repository cloned there is no longer external)

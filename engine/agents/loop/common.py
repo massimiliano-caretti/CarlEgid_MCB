@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import re
 from dataclasses import dataclass, field
-from typing import Awaitable, Callable
+from typing import Any, Awaitable, Callable
 
 from engine.agents.modes.edits import FILE_CHANGING_TOOLS
 from engine.agents.modes.requirements import CONTINUATION
@@ -327,3 +327,12 @@ class ModelTurn:
     estimated_tokens: int = 0            # estimate of the prompt (messages + tool definitions)
     unparsed_calls: int = 0              # tool calls returned without a name (cut too early to be identified)
     call_failed: bool = False            # every recovery of a malformed tool call failed: content is a system notice
+
+
+def offered_tools(tools: list, context: Any) -> list:
+    """The tools of this turn; a chat bound to a remote host gets its remote versions (the SSH workspace package is
+    imported only then, so a local chat never loads it)."""
+    if getattr(context, "remote", None) is None:
+        return list(tools)
+    from engine.coding.remote import tools as remote_tools
+    return remote_tools.swapped(tools, context)
