@@ -7,7 +7,8 @@ Near duplicates with datasets.py's shingles, bands and verification, computed le
                (datasets.MINHASH_PERMUTATIONS), the bin keeps its smallest hash, an empty bin takes the next filled
                bin's value offset by the distance (densification by rotation); two signatures agree in a bin with
                probability = the Jaccard similarity, as with 64 separate permutations, for a 64th of the work.
-               Rows are signed in batches (one vectorised pass and one np.minimum.at per batch)
+               Rows are signed in batches (one vectorised pass and one np.minimum.at per batch, the empty bins of
+               every row filled at once: PERF-12, 2026-12-21)
   bands        16 LSH bands of 4 values (datasets.BANDS); a pair sharing a band is a candidate
   screen       a candidate whose 64 signature values agree less than threshold - SCREEN_MARGIN is dropped (the share
                estimates the Jaccard similarity with a standard deviation of at most 0.0625: 4 deviations); texts that
@@ -42,6 +43,8 @@ ADD_BATCH = 512
 SCREEN_CHUNK = 1 << 16                 # candidate pairs screened at a time (bounded memory)
 _BIN_STARTS = np.arange(BINS, dtype=np.uint64) << BIN_SHIFT
 _BIN_NUMBERS = np.arange(BINS)
+_TWICE = np.arange(2 * BINS, dtype=np.int16)                               # small: the running minimum is faster
+_BIN_NUMBERS16 = _TWICE[:BINS]
 
 
 # --------------------------------------------------------------------------- #
@@ -51,13 +54,16 @@ _BIN_NUMBERS = np.arange(BINS)
 def _fnv(codes: np.ndarray, width: int) -> np.ndarray:
     """The 64-bit hash of every window of `width` code points (uint64 arithmetic wraps: FNV-1a, vectorised)."""
     count = codes.size - width + 1
-    hashes = np.full(count, FNV_OFFSET, dtype=np.uint64)
-    for offset in range(width):
-        hashes = (hashes ^ codes[offset:offset + count]) * FNV_PRIME
+    hashes = codes[:count] ^ FNV_OFFSET                      # in place from here: no temporary per step (PERF-12)
+    hashes *= FNV_PRIME
+    for offset in range(1, width):
+        hashes ^= codes[offset:offset + count]
+        hashes *= FNV_PRIME
+    shifted = np.empty_like(hashes)
     for multiplier in FMIX:
-        hashes ^= hashes >> SHIFT33
+        hashes ^= np.right_shift(hashes, SHIFT33, out=shifted)
         hashes *= multiplier
-    hashes ^= hashes >> SHIFT33
+    hashes ^= np.right_shift(hashes, SHIFT33, out=shifted)
     return hashes
 
 
@@ -94,6 +100,23 @@ def _densify(values: np.ndarray) -> np.ndarray:
     return values[source] + ((source - _BIN_NUMBERS) % BINS).astype(np.uint64) * ROTATION
 
 
+def _densify_rows(values: np.ndarray) -> np.ndarray:
+    """_densify() of every row of a (rows, BINS) block at once (PERF-12: the per-row loop was two thirds of the
+    signing time of short rows); the next filled bin of each bin is a reversed running minimum over the row twice."""
+    filled = values != EMPTY
+    partial = ~filled.all(axis=1)
+    if not partial.any():
+        return values
+    block, present = values[partial], filled[partial]
+    positions = np.where(np.concatenate([present, present], axis=1), _TWICE, np.int16(2 * BINS))
+    following = np.minimum.accumulate(positions[:, ::-1], axis=1)[:, ::-1][:, :BINS]
+    dense = np.take_along_axis(block, (following % BINS).astype(np.intp), axis=1)
+    dense += (following - _BIN_NUMBERS16).astype(np.uint64) * ROTATION
+    dense[~present.any(axis=1)] = LOW_BITS
+    values[partial] = dense
+    return values
+
+
 def signature(hashes: np.ndarray) -> np.ndarray:
     """One row's signature from its sorted shingle hashes (the reference of signatures())."""
     values = np.full(BINS, EMPTY, dtype=np.uint64)
@@ -115,16 +138,16 @@ def signatures(norms: list[str]) -> np.ndarray:
         codes = np.frombuffer(b"".join(e for e, ok in zip(encoded, long) if ok), dtype=np.uint32).astype(np.uint64)
         sizes = lengths[long]
         hashes = _fnv(codes, datasets.SHINGLE)
-        row = np.repeat(np.arange(sizes.size), sizes)[:hashes.size]
-        inside = np.arange(hashes.size) + datasets.SHINGLE <= np.cumsum(sizes)[row]   # not across two rows
-        hashes, row = hashes[inside], row[inside]
+        tail = np.arange(datasets.SHINGLE - 1, 0, -1)
+        inside = np.ones(hashes.size, dtype=bool)
+        inside[(np.cumsum(sizes)[:-1, None] - tail).ravel()] = False     # windows across two rows: the last
+        hashes = hashes[inside]                                           # SHINGLE - 1 starts of every row
+        row = np.repeat(np.arange(sizes.size), sizes - (datasets.SHINGLE - 1))
         cells = np.full(sizes.size * BINS, EMPTY, dtype=np.uint64)
         np.minimum.at(cells, row * BINS + (hashes >> BIN_SHIFT).astype(np.int64), hashes & LOW_BITS)
-        out[long] = cells.reshape(-1, BINS)
+        out[long] = _densify_rows(cells.reshape(-1, BINS))
     for index in np.flatnonzero(~long):                        # shorter than one shingle (rare)
         out[index] = signature(shingles(norms[index]))
-    for index in np.flatnonzero(long & (out == EMPTY).any(axis=1)):
-        out[index] = _densify(out[index])
     return out
 
 

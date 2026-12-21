@@ -235,6 +235,21 @@ def test_the_near_index_finds_what_datasets_leakage_finds():
     index.close()
 
 
+def test_the_empty_bins_of_every_row_are_filled_at_once_as_row_by_row():
+    """PERF-12: _densify_rows (one pass over a batch) gives _densify's values for every row, empty rows included."""
+    import numpy as np
+
+    from engine.domains.science.mlresearch.dataset_import import near_index
+
+    rng = np.random.default_rng(12)
+    values = rng.integers(0, 1 << 58, size=(400, near_index.BINS), dtype=np.uint64)
+    for row, share in enumerate(rng.random(400)):
+        values[row, rng.random(near_index.BINS) < share] = near_index.EMPTY     # from no bin empty to all empty
+    values[0], values[1] = near_index.EMPTY, values[2]
+    expected = np.array([near_index._densify(row.copy()) for row in values])
+    assert np.array_equal(near_index._densify_rows(values.copy()), expected)
+
+
 # --------------------------------------------------------------------------- #
 # Cache, output folder safety
 # --------------------------------------------------------------------------- #
