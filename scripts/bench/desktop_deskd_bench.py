@@ -1,9 +1,10 @@
 """
 The deskd measurements (docs/DESKD.md §8 targets) that the frozen DESK-00 task set cannot take: micro latencies,
-100 stops per kind with their inputs-after and keys-held counts, takeovers through a second master device, and the
-fault injections. Everything in the bench's PRIVATE Xvfb (desktop_bench_display.py); no model, no network.
+100 stops per kind with their inputs-after and keys-held counts, takeovers through a second master device, the
+fault injections, and fresh helpers whose first action is sent at once (false takeovers, optionally under CPU load). Everything in the bench's PRIVATE Xvfb (desktop_bench_display.py); no model, no network.
 
-    python scripts/bench/desktop_deskd_bench.py [--stops 100] [--out eval/results/desk-00/<date>_xvfb_deskd_micro.jsonl]
+    python scripts/bench/desktop_deskd_bench.py [--stops 100] [--fresh 100 --fresh-load 0] [--sections micro,...]
+                                                [--helper BINARY] [--out eval/results/desk-00/<date>_xvfb_deskd_micro.jsonl]
 
 "inputs after stop" is counted two ways: as DESK-00 does (the fixture app's input events stamped after the engine
 had the ack: an event sent before the stop but handled late by the app counts too) and at the X server (raw key /
@@ -208,6 +209,57 @@ async def takeovers(helper: Path, rig: Path, runs: int) -> dict:
             "foreign_xtest_same_master": {**summary(foreign), "runs_detail": foreign}}
 
 
+# --------------------------------------------------------------------------- fresh helpers
+
+def _burn(stop) -> None:
+    while not stop.is_set():
+        sum(i * i for i in range(20_000))
+
+
+async def fresh(helper: Path, runs: int, burners: int) -> dict:
+    """A fresh helper per run, its first action sent at once after HELLO (as a session's first click, then a typing):
+    nothing else touches this display, so every takeover is a false one. `burners` busy processes contend for every
+    CPU, as the frozen bench's load did when the helper lost its first echo (docs/DESKD.md §8, 2026-12-21)."""
+    import multiprocessing
+
+    from desktop_bench_display import PrivateDisplay
+    from engine.tools.desktop.deskd_client import DeskdClient
+
+    stop = multiprocessing.Event()
+    workers = [multiprocessing.Process(target=_burn, args=(stop,), daemon=True) for _ in range(burners)]
+    for worker in workers:
+        worker.start()
+    rows = []
+    try:
+        with PrivateDisplay() as display:
+            def start():
+                display.assert_private()
+                return DeskdClient.start(helper, display=display.display, ring=(1920, 1080))
+            for index in range(runs):
+                began = time.monotonic_ns()
+                client = await asyncio.to_thread(start)
+                started = time.monotonic_ns()
+                try:
+                    clicked = await client.click(100 + index % 400, 100 + index % 300)
+                    typed = await client.type_text("abc")
+                    await asyncio.sleep(0.01)
+                    rows.append({"start_ms": ms(started - began), "click": clicked.status, "type": typed.status,
+                                 "takeovers": [[t.kind, t.source] for t in client.events.takeovers]})
+                finally:
+                    await asyncio.to_thread(client.close)
+    finally:
+        stop.set()
+        for worker in workers:
+            worker.join(5)
+            if worker.is_alive():
+                worker.kill()
+    return {"runs": len(rows), "burners": burners, "load_after": [round(v, 2) for v in os.getloadavg()],
+            "false_takeovers": sum(bool(r["takeovers"]) for r in rows),
+            "refused": sum(r["click"] != proto.OK or r["type"] != proto.OK for r in rows),
+            "start_ms": quantiles([r["start_ms"] for r in rows]),
+            "runs_with_takeover": [dict(r, index=i) for i, r in enumerate(rows) if r["takeovers"]]}
+
+
 # --------------------------------------------------------------------------- faults
 
 async def _wait(predicate, timeout_s: float = 2.0) -> bool:
@@ -329,34 +381,63 @@ def xvfb_killed(helper: Path) -> dict:
             "survived": done.returncode == 0 and done.stdout.strip().startswith("alive")}
 
 
-async def run_all(helper: Path, rig: Path, runs: int, micro_n: int) -> dict:
+SECTIONS = ("micro", "stops", "takeovers", "faults", "fresh")
+
+
+async def run_all(helper: Path, rig: Path, runs: int, micro_n: int, fresh_n: int = 100, fresh_load: int = 0,
+                  sections: tuple[str, ...] = SECTIONS) -> dict:
     random.seed(19)
-    return {"micro": await micro(helper, rig, micro_n), "stops": await stops(helper, rig, runs),
-            "takeovers": await takeovers(helper, rig, max(10, runs // 2)), "faults": await faults(helper, rig, 10)}
+    out = {}
+    if "micro" in sections:
+        out["micro"] = await micro(helper, rig, micro_n)
+    if "stops" in sections:
+        out["stops"] = await stops(helper, rig, runs)
+    if "takeovers" in sections:
+        out["takeovers"] = await takeovers(helper, rig, max(10, runs // 2))
+    if "faults" in sections:
+        out["faults"] = await faults(helper, rig, 10)
+    if "fresh" in sections:
+        out["fresh"] = await fresh(helper, fresh_n, 0)
+        if fresh_load:
+            out["fresh_loaded"] = await fresh(helper, fresh_n, fresh_load)
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--stops", type=int, default=100)
     parser.add_argument("--micro", type=int, default=200)
+    parser.add_argument("--fresh", type=int, default=100, help="fresh helpers, first action at once")
+    parser.add_argument("--fresh-load", type=int, default=0,
+                        help="also run the fresh helpers with this many busy processes (0: not)")
+    parser.add_argument("--sections", default=",".join(SECTIONS), help="a comma list of " + ", ".join(SECTIONS))
+    parser.add_argument("--helper", type=Path, help="measure this helper binary instead of the crate's build "
+                        "(an older commit's, for a before / after)")
     parser.add_argument("--out", type=Path)
     options = parser.parse_args(argv)
+    sections = tuple(name for name in options.sections.split(",") if name)
+    if set(sections) - set(SECTIONS):
+        parser.error(f"unknown section: {sorted(set(sections) - set(SECTIONS))}")
     from desktop_bench_display import missing
 
     helper, rig, why = build()
+    if options.helper is not None:
+        helper = options.helper.resolve()
     reasons = missing() + ([why] if why else [])
     if reasons:
         print(json.dumps({"skipped": reasons}))
         return 0
     started = time.monotonic()
-    results = asyncio.run(run_all(helper, rig, options.stops, options.micro))
+    results = asyncio.run(run_all(helper, rig, options.stops, options.micro, options.fresh, options.fresh_load,
+                                  sections))
     out = options.out or RESULTS / f"{datetime.now():%Y-%m-%d_%H%M%S}_xvfb_deskd_micro.jsonl"
     if out.exists():
         raise SystemExit(f"{out} exists: raw runs are never overwritten")
     commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,
                             text=True).stdout.strip()
     header = {"type": "run", "bench": "desk-00 deskd micro", "date": datetime.now().isoformat(timespec="seconds"),
-              "commit": commit, "display": "Xvfb 1920x1080 (private, own D-Bus)", "cpus": os.cpu_count(),
+              "commit": commit, "helper": str(options.helper) if options.helper else "the crate's build",
+              "sections": list(sections), "display": "Xvfb 1920x1080 (private, own D-Bus)", "cpus": os.cpu_count(),
               "load": [round(v, 2) for v in os.getloadavg()], "elapsed_s": round(time.monotonic() - started, 1)}
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8") as handle:
