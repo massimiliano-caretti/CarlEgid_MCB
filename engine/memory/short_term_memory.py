@@ -29,10 +29,19 @@ changes. A coding or plan turn likewise adds the decisions of the dropped part a
 against its source before it is kept, and what is stored is checked once when first read
 (engine/memory/summary_check.py). That first reading is remembered per stored text, so a summary still changes only
 when it is rewritten: a file deleted between two turns cannot change the system prompt.
+
+A summary request byte-identical to one already sent (same model, options and prompt: the same previous summary and the
+same folded messages) is not sent again: the model's reply is reused and checked again as a fresh one would be (PERF-1).
+Measured offline (2026-12-21): two updates of the same long chat ran side by side, the one after a turn starting while
+the one before it was still folding, and asked the model every chunk twice; an identical request still in flight is
+waited for. The on-demand compaction and the API compactor always ask the model (a retry of theirs is meant).
 """
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import json
 import logging
 from collections import OrderedDict
 
@@ -58,6 +67,9 @@ SUMMARY_GROWTH_TOKENS = 600
 MIN_SUMMARY_INPUT_TOKENS = 512
 # Chats whose fold notice is tracked in memory (the oldest are forgotten: at worst one notice is shown again)
 MAX_TRACKED_CHATS = 512
+# Model replies to summary requests kept for an identical request (at most ~1024 tokens each: some 256 KB in all; one
+# fold of a 900-message chat is about 25 requests)
+MAX_REUSED_REPLIES = 64
 
 
 class CompactionFailed(RuntimeError):
@@ -103,6 +115,10 @@ class ShortTermMemory:
         self._floors: dict[str, int] = {}
         # Stored summary already checked, per chat: stored text -> checked text (see _checked)
         self._checked: "OrderedDict[str, tuple[str, str]]" = OrderedDict()
+        # The model's reply to each recent summary request, by the request's hash (see _reply_once)
+        self._replies: "OrderedDict[str, asyncio.Future]" = OrderedDict()
+        self.reuse_replies = True      # False: every request asks the model (the code before PERF-1, the golden tests)
+        self.reused = 0                # requests not sent again (diagnostics, tests)
 
     # ------------------------------------------------------------------ #
     # Reading / writing the summary
@@ -401,24 +417,69 @@ class ShortTermMemory:
 
     async def summarize_messages(self, messages: list[dict], model: str | None = None) -> str:
         """One summary of `messages` (role/content dicts) from nothing: the compactor of /v1/responses/compact (A63-06)."""
-        return await self._summarize("", messages, model)
+        return (await self._summary_reply("", messages, model) or "").strip()      # always asked: a retry is meant
 
     async def _summarize(self, previous: str, messages: list[dict], model: str | None = None, options: dict | None = None) -> str:
-        return (await self._summary_reply(previous, messages, model, options) or previous).strip()
+        """One chunk folded into the progressive summary (the previous one when nothing is left of the reply)."""
+        return (await self._summary_reply(previous, messages, model, options, reuse=True) or previous).strip()
 
     async def _summary_reply(self, previous: str, messages: list[dict], model: str | None = None,
-                             options: dict | None = None) -> str:
-        """The summary the model writes for `previous` + `messages`, checked against them ("" when nothing is left)."""
+                             options: dict | None = None, reuse: bool = False) -> str:
+        """
+        The summary the model writes for `previous` + `messages`, checked against them ("" when nothing is left).
+        reuse: the reply to an identical request sent before (or still in flight) stands for the model's (_reply_once).
+        """
         text = "\n\n".join(stored_message_as_text(m)[:MESSAGE_CHARS] for m in messages)
         context = await self._context_for(model, options)
         room = self._input_room(context, previous, model) if context else None
         if room is not None:
             text = clip_to_tokens(text, room)          # never more than the context the call really has
         prompt = SUMMARY_PROMPT.format(previous=previous or "(none)", new_messages=text)
-        reply = await self._client.chat(model or self._model, [{"role": "user", "content": prompt}], think=False,
-                                        options=options or None)
+        if reuse and self.reuse_replies:
+            reply = await self._reply_once(model or self._model, prompt, options or None)
+        else:
+            reply = await self._client.chat(model or self._model, [{"role": "user", "content": prompt}], think=False,
+                                            options=options or None)
         # The check stays in this step on purpose: an await here (a thread, L2.2) let a turn that came meanwhile stop
         # the side call and throw the model's finished summary away, to be written again after the turn
         source = source_of([previous, *(stored_message_as_text(m) for m in messages)],
                            [m.get("created_at") for m in messages])
         return checked_summary(without_reasoning(reply.get("content") or ""), source)
+
+    async def _reply_once(self, model: str, prompt: str, options: dict | None) -> dict:
+        """
+        The model's reply to the summary request, asked once: a byte-identical request (same client, model, options
+        and prompt) sent before gets the reply it got, one still in flight is waited for. A request that failed or was
+        stopped is forgotten (the next one asks the model, as before); a waiter stopped itself stops, one whose request
+        was stopped for another caller asks the model itself.
+        """
+        key = hashlib.sha256(json.dumps([id(self._client), model, options, prompt], sort_keys=True, default=str)
+                             .encode()).hexdigest()
+        known = self._replies.get(key)
+        if known is not None:
+            try:
+                reply = await asyncio.shield(known)
+                if self._replies.get(key) is known:
+                    self._replies.move_to_end(key)
+                self.reused += 1
+                return {"content": reply.get("content")}
+            except asyncio.CancelledError:
+                task = asyncio.current_task()
+                if task is None or task.cancelling():
+                    raise                                   # this caller was stopped, not only the first request
+            except Exception:                               # another loop's or a failed request: ask the model
+                pass
+        future = asyncio.get_running_loop().create_future()
+        self._replies[key] = future
+        self._replies.move_to_end(key)
+        while len(self._replies) > MAX_REUSED_REPLIES:
+            self._replies.popitem(last=False)
+        try:
+            reply = await self._client.chat(model, [{"role": "user", "content": prompt}], think=False, options=options)
+        except BaseException:
+            if self._replies.get(key) is future:
+                del self._replies[key]
+            future.cancel()
+            raise
+        future.set_result({"content": reply.get("content")})
+        return reply

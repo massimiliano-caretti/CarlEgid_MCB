@@ -1,6 +1,7 @@
 """
-The offline engine-overhead harness (bench/latency/engine_overhead.py, TODO_LIST L2.2) and its turn-module lister
-(bench/latency/turn_modules.py): the pure parts on fabricated values, then a short real run through ChatRunner.
+The offline engine-overhead harness (bench/latency/engine_overhead.py, TODO_LIST L2.2), its turn-module lister
+(bench/latency/turn_modules.py) and its summary-request counter (bench/latency/summary_calls.py, PERF-1): the pure
+parts on fabricated values, then a short real run through ChatRunner.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import pytest
 import yaml
 
 from bench.latency import engine_overhead as harness
+from bench.latency import summary_calls
 from bench.latency import turn_modules
 
 
@@ -125,3 +127,17 @@ def test_a_short_run_through_the_real_chat_runner(services, tmp_path, monkeypatc
 def test_every_scenario_has_a_message_and_a_script(scenario):
     message, scripts = harness.turn_script(scenario, 2)
     assert message and scripts and all(isinstance(chunk, dict) for script in scripts for chunk in script)
+
+
+def test_the_summary_counter_tells_a_same_chat_repeat_from_another_chat_s_same_texts():
+    key = summary_calls.request_key("m", None, "", ["a", "b"])
+    assert key == summary_calls.request_key("m", {}, "", ["a", "b"])
+    assert key != summary_calls.request_key("m", None, "- before", ["a", "b"])
+    assert key != summary_calls.request_key("other", None, "", ["a", "b"])
+    records = [{"key": key, "seqs": [1, 2], "caller": "summary_for", "accepted": True},
+               {"key": key, "seqs": [1, 2], "caller": "summary_for", "accepted": True},      # the same chat again
+               {"key": key, "seqs": [9, 10], "caller": "prepare_next", "accepted": True},    # another chat, same texts
+               {"key": "other", "seqs": [3], "caller": "prepare_next", "accepted": False}]
+    assert summary_calls.tally(records, 2) == {
+        "attempts": 4, "model_calls": 2, "accepted": 3, "repeats": {"same_chat": 1, "other_chat": 1}, "distinct": 2,
+        "by_caller": {"summary_for": 2, "prepare_next": 2}}
