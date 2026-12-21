@@ -99,7 +99,7 @@ def requester_origin(context) -> str:
 def refusal(tool_name: str, context) -> str:
     """Why this call may not use the desktop ("" = it may; for take_screenshot with the chip off: "" too, today's
     behaviour)."""
-    if not desk.chat_on(context.conversation_id):
+    if not desk.chat_on(getattr(context, "conversation_id", "") or ""):
         return CHIP_OFF if tool_name in INPUT_TOOLS else ""
     who = requester_origin(context)
     return "" if who == desk.LOCAL_OWNER else NOT_OWNER.format(who=WHO.get(who, who))
