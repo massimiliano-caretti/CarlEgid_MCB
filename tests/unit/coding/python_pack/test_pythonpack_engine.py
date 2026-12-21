@@ -278,7 +278,8 @@ def _drive(tmp_path, driver: str, *args: str) -> dict:
 def test_drivers_profile_memory_debug(tmp_path):
     (tmp_path / "app.py").write_text(SCRIPT)
     kind, target, argv = runners.target_of("app.py")
-    profile = _drive(tmp_path, runners.PROFILE_DRIVER, kind, target, str(tmp_path / "out.prof"), "10", json.dumps(argv))
+    # 60 rows: on a loaded machine the cold imports can outrank the script's own function in cumulative time
+    profile = _drive(tmp_path, runners.PROFILE_DRIVER, kind, target, str(tmp_path / "out.prof"), "60", json.dumps(argv))
     names = [row["function"] for row in profile["rows"]]
     assert profile["exit"] == 0 and "slow" in names and "_run_target" not in names and (tmp_path / "out.prof").is_file()
     assert any("slow (app.py:1)" in line for line in runners.profile_rows_text(profile["rows"], tmp_path))
