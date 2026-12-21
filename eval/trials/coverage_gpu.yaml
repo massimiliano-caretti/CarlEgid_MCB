@@ -5,6 +5,7 @@
 # Generated from trial_plan.coverage() of the plan with agent A's GPU trials (run_all.with_extra);
 # tests/tooling/test_trials_screens.py checks the two agree.
 # coverage_cpu.yaml (agent A) lists the CPU lane's switches.
+agent.acceptance_minimal: screens-code
 agent.addressee_fix: screens-chat
 agent.agentless_extend_chat: screens-code
 agent.agentless_require_named_test: screens-code

@@ -60,6 +60,8 @@ SCREENS: tuple[Screen, ...] = (
 )
 
 NOT_TRIALLED: tuple[NotTrialled, ...] = (
+    NotTrialled("agent.acceptance_minimal", "elsewhere", "the one-small-test acceptance note (forensics of the ca0-new3arm "
+                "run, 2026-12-21) is judged by a paired rerun of eval/plans/ca0-new3arm.yaml, not by the screens"),
     NotTrialled("lab.learned_localization", "elsewhere", "LAB-4's ranking learned from the user's own verified fixes "
                 "of a project: a fresh copy has no fixes, so a screen would compare two identical rankings; judged per "
                 "project on its held-out fixes (learned.measure) and by the lab's A/B (TODO EV-AB: LAB-1 ab.py on the "
