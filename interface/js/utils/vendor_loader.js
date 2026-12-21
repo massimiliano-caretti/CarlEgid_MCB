@@ -15,6 +15,7 @@ const FALLBACK_URLS = {
 const GLOBALS = { hljs: "hljs", katex: "katex", chart: "Chart" };
 const PENDING_CODE = "hlPending";          // data-hl-pending on <code> waiting for highlight.js
 const PENDING_MATH = "mathPending";        // data-math-pending on <span> waiting for KaTeX
+const LATER_CODE = "hlLater";              // data-hl-later on <code> of an older turn, coloured near the view
 
 const loading = new Map();
 let manifest = null;
@@ -73,8 +74,19 @@ function highlightNow(codeElement, language) {
   } catch (_) { /* leave the code without colours */ }
 }
 
-/** Colours a <code> element now, or as soon as highlight.js has been loaded. */
-export function highlightCode(codeElement, language = "") {
+/**
+ * Colours a <code> element now, or as soon as highlight.js has been loaded; with later(element, work), when that
+ * says (the text is the same before and after: only the colours wait; data-hl-later marks the block meanwhile).
+ */
+export function highlightCode(codeElement, language = "", later = null) {
+  if (later) {
+    codeElement.dataset[LATER_CODE] = language || "";
+    later(codeElement, () => {
+      delete codeElement.dataset[LATER_CODE];
+      highlightCode(codeElement, language);
+    });
+    return;
+  }
   if (window.hljs) {
     highlightNow(codeElement, language);
     return;

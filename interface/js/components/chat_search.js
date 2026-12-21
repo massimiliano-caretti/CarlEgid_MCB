@@ -6,6 +6,7 @@
 import { t } from "../i18n/index.js";
 import { el, icon } from "../utils/dom.js";
 import { ICONS } from "../utils/icons.js";
+import { runNow } from "./near_view.js";
 
 const SEARCH_ICON = '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>';
 
@@ -58,6 +59,8 @@ export class ChatSearch {
     this.clearMarks();
     const needle = query.trim().toLowerCase();
     if (needle.length < 2) return;
+    // The code of an older turn not coloured yet: coloured first, or its colours would later replace the marks
+    this.column.querySelectorAll("code[data-hl-later]").forEach((code) => runNow(code));
     const walker = document.createTreeWalker(this.column, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => (node.parentElement.closest("button, script, style, .chat-search-bar") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });

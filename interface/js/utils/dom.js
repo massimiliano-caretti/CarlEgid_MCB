@@ -38,11 +38,19 @@ export function appendChildren(node, children) {
   return node;
 }
 
+// Each icon's markup parsed once, then copied: parsing it at every call cost a long chat about 60 ms (PERF-7: ~8
+// icons under every turn)
+const parsedIcons = new Map();
+
 /** Creates an SVG icon from its inner markup (path, circle...). */
 export function icon(innerMarkup) {
+  const parsed = parsedIcons.get(innerMarkup);
+  if (parsed) return parsed.cloneNode(true);
   const wrapper = document.createElement("span");
   wrapper.innerHTML = `<svg viewBox="0 0 24 24">${innerMarkup}</svg>`;
-  return wrapper.firstElementChild;
+  const svg = wrapper.firstElementChild;
+  if (typeof svg?.cloneNode === "function" && parsedIcons.size < 500) parsedIcons.set(innerMarkup, svg.cloneNode(true));
+  return svg;
 }
 
 export function clear(node) {

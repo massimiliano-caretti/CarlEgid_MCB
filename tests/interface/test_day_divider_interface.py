@@ -86,9 +86,11 @@ console.log(JSON.stringify({
 @needs_node
 def test_a_long_chat_drawn_in_parts_keeps_the_line_where_the_parts_meet():
     out = run_node(SETUP + """
+const { EAGER_MESSAGES } = await import("__JS__/components/chat_view.js");
 const messages = [];
-for (let i = 0; i < 140; i++) {
-  messages.push({ id: `m${i}`, role: i % 2 ? "assistant" : "user", content: `m${i}`, created_at: i < 20 ? at(20, 10, 0) : at(21, 9, i % 60) });
+const cut = 100 - EAGER_MESSAGES;                  // where the latest turns start (an even index: a user message)
+for (let i = 0; i < 100; i++) {
+  messages.push({ id: `m${i}`, role: i % 2 ? "assistant" : "user", content: `m${i}`, created_at: i < cut ? at(20, 10, 0) : at(21, 9, i % 60) });
 }
 view.renderMessages(messages);
 const early = lines().length;
@@ -96,11 +98,11 @@ await view.drawn;
 await tick(); await tick();
 const found = lines();
 const next = column.children[column.children.indexOf(found[0]) + 1];
-console.log(JSON.stringify({ early, count: found.length, text: found[0].textContent, expected: label(at(21, 9, 20)),
-  nextIsUser: next.classList.contains("turn-user") }));
+console.log(JSON.stringify({ early, count: found.length, text: found[0].textContent, expected: label(at(21, 9, cut % 60)),
+  nextIsUser: next.classList.contains("turn-user"), firstLatest: next.getAttribute("data-message-id") === `m${cut}` }));
 """)
     assert out["early"] == 1                    # the latest turns are drawn first: the line is already there
-    assert out["count"] == 1 and out["text"] == out["expected"] and out["nextIsUser"]
+    assert out["count"] == 1 and out["text"] == out["expected"] and out["nextIsUser"] and out["firstLatest"]
 
 
 @needs_node

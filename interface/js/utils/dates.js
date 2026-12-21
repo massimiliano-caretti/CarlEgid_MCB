@@ -38,6 +38,15 @@ export function groupConversations(conversations) {
   return groups;
 }
 
+// One formatter per locale: toLocaleString builds a new Intl.DateTimeFormat at every call, about 0.1 ms each, and a
+// long chat formats the time of every message (PERF-7: 65 ms of a 1,000-message chat). Same text as toLocaleString.
+const timeFormats = new Map();
+
 export function formatTime(isoDate) {
-  return new Date(isoDate).toLocaleString(currentLocale(), { dateStyle: "medium", timeStyle: "short" });
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return date.toLocaleString();                  // "Invalid Date", as before
+  const locale = currentLocale();
+  let format = timeFormats.get(locale);
+  if (!format) timeFormats.set(locale, format = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }));
+  return format.format(date);
 }

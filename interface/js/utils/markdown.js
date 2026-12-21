@@ -263,14 +263,15 @@ export function detectLanguage(codeElement) {
  * During streaming (highlight=false) the code is not re-highlighted at every fragment.
  * The inline code spans that are file references become links (only in a chat with a project folder).
  * Every table gets a "Copy table" button (utils/table_copy.js) once its part of the answer is complete.
+ * later(element, work), when given, decides when the colours are added (an older turn of a long chat: near the view).
  */
-export function enhanceCodeBlocks(container, onOpenCanvas, highlight = true) {
+export function enhanceCodeBlocks(container, onOpenCanvas, highlight = true, later = null) {
   const blocks = [];
   container.querySelectorAll("pre > code").forEach((codeElement) => {
     const pre = codeElement.parentElement;
     const language = detectLanguage(codeElement);
     const code = codeElement.textContent;
-    if (highlight) highlightCode(codeElement, language);      // now, or when highlight.js has been loaded
+    if (highlight) highlightCode(codeElement, language, later);   // now, or when highlight.js has been loaded
 
     const copyButton = el("button", { title: t("Copy the code") }, [icon(ICONS.copy), el("span", { text: t("Copy") })]);
     copyButton.addEventListener("click", async () => {

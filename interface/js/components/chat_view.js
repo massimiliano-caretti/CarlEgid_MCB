@@ -10,15 +10,35 @@ import { welcomeMark } from "../utils/icons.js";
 import { AssistantTurnView, UserTurnView } from "./turn_views.js";
 import { showArtifactAttachment, showArtifactCard } from "./artifact_card.js";
 import { greetingText, homeChips, renderHomeChips } from "./home_greeting.js";
+import { forgetPending, nearScheduler, runNow } from "./near_view.js";
+import { loadVendor } from "../utils/vendor_loader.js";
 import "../utils/day_divider.js";
 
 const Days = globalThis.CarlEgidDayDivider;       // the line between two days, shared with VS Code (utils/day_divider.js)
 
 const SCROLL_STICK_THRESHOLD_PX = 140;
-// A long chat opens on its latest turns at once; the older ones follow in short chunks above them (I219-19: 1000
-// messages were one 300-400 ms task of the main thread, 3000 almost one second)
-const EAGER_MESSAGES = 120;
-const CHUNK_MESSAGES = 150;
+// A long chat opens on its latest turns at once; the older ones follow in short slices above them (I219-19: 1000
+// messages were one 300-400 ms task of the main thread, 3000 almost one second). PERF-7: the latest turns are what
+// fills a screen or two, and a slice of older turns stops after SLICE_MS (whole turns), so the page answers to the
+// keyboard and the mouse between two slices instead of freezing 100 ms for every 150 messages.
+export const EAGER_MESSAGES = 40;           // exported for the tests
+const SLICE_MS = 12;
+
+/** Lets the browser paint and handle input before the next slice (a task of its own, never clamped like a timer). */
+function yieldToPage() {
+  if (globalThis.scheduler?.yield) return globalThis.scheduler.yield();
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** After the latest turns are on screen: the next frame painted (or 100 ms, a hidden tab paints none). */
+function afterPaint() {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, 100);
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => setTimeout(() => { clearTimeout(timer); resolve(); }, 0));
+    }
+  });
+}
 
 /**
  * Where the latest turns start: the first user message at or after `from` (default: EAGER_MESSAGES from the end),
@@ -166,6 +186,7 @@ export class ChatView {
       }
     } else {
       clear(this.column);
+      forgetPending();                      // the buttons and colours still waiting belonged to the turns just removed
       const generation = ++this.drawGeneration;
       if (!messages.length) {
         this.drawn = Promise.resolve();
@@ -195,25 +216,48 @@ export class ChatView {
   }
 
   /**
-   * The turns before the latest ones, drawn CHUNK_MESSAGES at a time, each chunk in its own task and inserted above
-   * the turns already shown at the same distance from the bottom (what the person is reading does not move).
+   * The turns before the latest ones, drawn once the latest are painted, a slice of whole turns per task (at most
+   * about SLICE_MS of work), each slice inserted above the turns already shown at the same distance from the bottom
+   * (what the person is reading does not move). Their text is complete at once (find, selection, copy, search); the
+   * buttons under them and the colours of their code wait until they near the view (near_view.js).
    */
   async drawOlder(messages, generation) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await afterPaint();
     const anchor = this.column.firstChild;           // the latest turns, drawn by renderMessages meanwhile
-    const drawing = { assistantTurn: null, toolCallOwners: new Map(), days: new Days.DayTracker() };
+    const drawing = { assistantTurn: null, toolCallOwners: new Map(), days: new Days.DayTracker(), later: nearScheduler() };
     for (let start = 0; start < messages.length;) {
       if (generation !== this.drawGeneration || !anchor?.isConnected) return;
-      const end = olderCut(messages, start + CHUNK_MESSAGES) || messages.length;   // a turn is never split
       const chunk = document.createDocumentFragment();
-      this.appendMessages(messages.slice(start, end), chunk, drawing);
+      const began = performance.now();
+      do {
+        const end = olderCut(messages, start + 1) || messages.length;               // one whole turn
+        this.appendMessages(messages.slice(start, end), chunk, drawing);
+        start = end;
+      } while (start < messages.length && performance.now() - began < SLICE_MS);
       const fromBottom = this.scroller.scrollHeight - this.scroller.scrollTop;
       this.column.insertBefore(chunk, anchor);
       this.scroller.scrollTop = this.scroller.scrollHeight - fromBottom;
-      start = end;
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await yieldToPage();
     }
     if (drawing.assistantTurn) drawing.assistantTurn.showActions({ canRegenerate: false });
+    this.colourOlderCode(generation);                // after `drawn`: the whole text is already in the page
+  }
+
+  /**
+   * The code of the older turns not coloured yet (still far from the view), coloured in slices once the whole chat
+   * is drawn, the nearest to the bottom first: soon every block has its colours, as before (the browser's find then
+   * never sees a block change under it), and the page never stops for long.
+   */
+  async colourOlderCode(generation) {
+    const codes = [...this.column.querySelectorAll("code[data-hl-later]")].reverse();
+    if (!codes.length) return;
+    try { await loadVendor("hljs"); } catch (_) { return; }      // loaded first: never all the blocks in one task
+    for (let index = 0; index < codes.length;) {
+      if (generation !== this.drawGeneration) return;
+      const began = performance.now();
+      while (index < codes.length && performance.now() - began < SLICE_MS) runNow(codes[index++]);
+      await yieldToPage();
+    }
   }
 
   /** Draws saved messages into `target`; `drawing` carries the open assistant turn and the tool calls' owners. */
@@ -230,7 +274,7 @@ export class ChatView {
         const view = new UserTurnView(message, {
           client: this.turnContext.client, onEdit: this.handlers.onEditMessage, onDelete: this.turnContext.onDelete,
           onImageClick: this.turnContext.onImageClick,
-          onSelectBranch: this.turnContext.onSelectBranch, onOpenPreview: this.turnContext.onOpenPreview,
+          onSelectBranch: this.turnContext.onSelectBranch, onOpenPreview: this.turnContext.onOpenPreview, later: drawing.later,
         });
         view.root.dayBefore = dayBefore;
         target.append(view.root);
@@ -238,6 +282,7 @@ export class ChatView {
       }
       if (!assistantTurn) {
         assistantTurn = new AssistantTurnView(this.turnContext);
+        assistantTurn.later = drawing.later || null;     // an older turn: its buttons and code colours near the view
         if (newDay) target.append(dayDivider(newDay));
         target.append(assistantTurn.root);
       } else if (newDay) {

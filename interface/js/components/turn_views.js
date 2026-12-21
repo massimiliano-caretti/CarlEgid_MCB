@@ -36,7 +36,7 @@ import { renderIntentCard } from "./intent_card.js";
 import { renderExpertCard, showCloudBadge } from "./expert_card.js";
 import { renderDeliveryReport } from "./run_view.js";
 import { isMeshFileName, model3dPreview, routeNotice } from "./model3d_viewer.js";
-import { citationMap, markUnsupported, renderEvidenceCard } from "./evidence_card.js";
+import { citationMap, linkCitations, markUnsupported, renderEvidenceCard } from "./evidence_card.js";
 import { ActivityLine, thoughtSummary, turnFooter } from "./activity_line.js";
 import { CodeRender, OPEN_DIFF_ROWS, diffStatElement, fillToolOutput, renderCodeView, summaryDecoration } from "./code_view.js";
 import { originLabel, userMessageOrigin } from "./user_origin.js";
@@ -316,7 +316,8 @@ function arenaBadge(name, args) {
 }
 
 export class UserTurnView {
-  constructor(message, { client, onEdit, onDelete, onImageClick, onSelectBranch, onOpenPreview, pending = false, queued = null }) {
+  // later(element, work): an older turn of a long chat, its buttons drawn when it nears the view (near_view.js)
+  constructor(message, { client, onEdit, onDelete, onImageClick, onSelectBranch, onOpenPreview, pending = false, queued = null, later = null }) {
     // Typed while CarlEgid was working, on a chat channel, by another chat or a callback: the note for the model is
     // not shown, a label is (components/user_origin.js)
     const origin = userMessageOrigin(message);
@@ -330,9 +331,15 @@ export class UserTurnView {
     if (text) this.root.append(el("div.user-bubble", { text, title: message.created_at ? formatTime(message.created_at) : "" }));
     this.label = el("div.muted", { style: "font-size:12px;margin-top:4px", text: pending ? t("Queued: CarlEgid will read it as soon as possible") : originLabel(origin) });
     this.root.append(this.label);
+    const actions = el(`div.message-actions${later ? ".actions-later" : ""}`);
+    this.root.append(actions);
+    const draw = () => this.drawActions(actions, message, { text, fromChat, callback, onEdit, onDelete, onSelectBranch, pending, queued });
+    if (later) later(this.root, draw); else draw();
+  }
 
-    const actions = appendQueuedActions(el("div.message-actions", {}, [actionButton("copy", t("Copy"), () => copyToClipboard(text))]),
-      pending && queued, actionButton);                  // a queued message: "send now" and the bin
+  drawActions(actions, message, { text, fromChat, callback, onEdit, onDelete, onSelectBranch, pending, queued }) {
+    actions.append(actionButton("copy", t("Copy"), () => copyToClipboard(text)));
+    appendQueuedActions(actions, pending && queued, actionButton);       // a queued message: "send now" and the bin
     if (onEdit && message.id && !pending && !fromChat && !callback) actions.append(actionButton("edit", t("Edit and resend"), () => onEdit(message, text)));
     const bin = pending ? null : deleteButton(onDelete, message.id, "user");
     if (bin) actions.append(bin);
@@ -347,7 +354,6 @@ export class UserTurnView {
           title: t("Next version"), "aria-label": t("Next version") }),
       ]));
     }
-    this.root.append(actions);
   }
 }
 
@@ -542,7 +548,7 @@ export class AssistantTurnView {
     if (streaming) return this.renderStreaming(segment);
     segment.stream = null;                 // final rendering: always the whole text, as before
     const markdown = renderMarkdown(segment.text);
-    const blocks = enhanceCodeBlocks(markdown, this.context.onOpenCanvas, true);
+    const blocks = enhanceCodeBlocks(markdown, this.context.onOpenCanvas, true, this.later);
     if (this.sources) linkCitations(markdown, this.sources);
     segment.textHost.replaceChildren(markdown);
     return blocks;
@@ -758,9 +764,16 @@ export class AssistantTurnView {
     return INTERRUPTED_MARKERS.some((marker) => text.endsWith(marker)) || (text.length > 0 && !/[.!?)`*"»。！？」』）]$/.test(text));
   }
 
+  // this.later(element, work): an older turn of a long chat, its buttons (and code colours) drawn near the view
   showActions({ canRegenerate }) {
     this.canRegenerate = canRegenerate;
     if (this.kindButtons) this.showTurnKindVote(this.turnKindVote || null);
+    if (!this.later) return this.drawActions(canRegenerate);
+    this.actions.classList.add("actions-later");                // its height kept meanwhile (chat.css)
+    this.later(this.root, () => this.drawActions(canRegenerate));
+  }
+
+  drawActions(canRegenerate) {
     const text = this.fullText();
     const feedbackButton = (rating, iconName, title) => {
       const button = actionButton(iconName, title, () => this.rate(rating, button));
@@ -802,28 +815,6 @@ export class AssistantTurnView {
       el("button.button.primary", { text: t("Send"), onclick: () => { close(); apply(area.value.trim() || null); } }),
     );
     area.focus();
-  }
-}
-
-/** Turns the "[3]" citation numbers of a rendered answer into links to its sources (code is left alone). */
-function linkCitations(root, sources) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => (node.parentElement.closest("pre, code, a") || !/\[\d{1,3}\]/.test(node.nodeValue)
-      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
-  });
-  const nodes = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode);
-  for (const node of nodes) {
-    const fragment = document.createDocumentFragment();
-    node.nodeValue.split(/(\[\d{1,3}\])/).forEach((piece) => {
-      const source = /^\[\d{1,3}\]$/.test(piece) ? sources.get(piece.slice(1, -1)) : null;
-      if (source && isSafeHttpUrl(source.url)) {
-        fragment.append(el("a.citation", { href: source.url, target: "_blank", rel: "noopener noreferrer", title: source.title, text: piece.slice(1, -1) }));
-      } else {
-        fragment.append(piece);
-      }
-    });
-    node.replaceWith(fragment);
   }
 }
 

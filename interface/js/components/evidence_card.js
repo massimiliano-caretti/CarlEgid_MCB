@@ -10,6 +10,7 @@
 
 import { t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
+import { isSafeHttpUrl } from "../utils/markdown.js";
 
 const RANK_LABELS = { dense: "d", bm25: "b", exact: "e", fused: "f", reranked: "r" };
 
@@ -103,6 +104,28 @@ export function markUnsupported(root, sentences) {
     const [before, after] = [node.nodeValue.slice(0, node.nodeValue.indexOf(sentence)), node.nodeValue.slice(node.nodeValue.indexOf(sentence) + sentence.length)];
     const fragment = document.createDocumentFragment();
     fragment.append(before, el("mark.unsupported-claim", { title: t("Not backed by the excerpts of your documents: verify it"), text: sentence }), after);
+    node.replaceWith(fragment);
+  }
+}
+
+/** Turns the "[3]" citation numbers of a rendered answer into links to its sources (code is left alone). */
+export function linkCitations(root, sources) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (node.parentElement.closest("pre, code, a") || !/\[\d{1,3}\]/.test(node.nodeValue)
+      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const fragment = document.createDocumentFragment();
+    node.nodeValue.split(/(\[\d{1,3}\])/).forEach((piece) => {
+      const source = /^\[\d{1,3}\]$/.test(piece) ? sources.get(piece.slice(1, -1)) : null;
+      if (source && isSafeHttpUrl(source.url)) {
+        fragment.append(el("a.citation", { href: source.url, target: "_blank", rel: "noopener noreferrer", title: source.title, text: piece.slice(1, -1) }));
+      } else {
+        fragment.append(piece);
+      }
+    });
     node.replaceWith(fragment);
   }
 }
