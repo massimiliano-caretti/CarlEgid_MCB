@@ -1,11 +1,11 @@
 """
 Phase 1 of a chat turn: prepare (engine/agents/chat/turn_phases/).
 
-The instant media answer, the turn slot, the user message saved and journaled, the custom agent and the effort, the
-routing and the model (its queue and residency), the tool context (folders, permissions, verification level, plan
-mode, the delegation context), the kind of turn (coding / conversation) and the harness profile, the turn's
-checkpoint, todo list and hooks, and the request's embedding. False when the turn ends here (answered instantly, run
-as an Arena, a missing model, a prompt_submit hook): the cleanup still runs.
+The instant media answer, the instant desktop command (DESK-09), the turn slot, the user message saved and journaled,
+the custom agent and the effort, the routing and the model (its queue and residency), the tool context (folders,
+permissions, verification level, plan mode, the delegation context), the kind of turn (coding / conversation) and the
+harness profile, the turn's checkpoint, todo list and hooks, and the request's embedding. False when the turn ends
+here (answered instantly, run as an Arena, a missing model, a prompt_submit hook): the cleanup still runs.
 """
 
 from __future__ import annotations
@@ -59,6 +59,9 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     residency = turn.residency
     # A media player is open and the message is a short command ("pausa", "louder"): no model turn at all
     if await answer_instantly(services, request, conversation_id, runner._record_user_message, emit):
+        return False
+    # DESK-09: one desktop command ("scorri in basso") in a chat with the Desktop chip on runs without a model turn
+    if await _desktop_instant(runner, turn):
         return False
     await _timed(turn, "wait_slot", runner._wait_for_turn_slot(emit, conversation_id))
     turn.slot_taken = True
@@ -360,6 +363,15 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     await _timed(turn, "embed", runner._embed_turn_text(turn.user_text))
     _report(turn)
     return True
+
+
+async def _desktop_instant(runner: "ChatRunner", turn: TurnState) -> bool:
+    """An instant desktop command, done and answered (engine/tools/desktop/instant.py). desktop_agent.enabled off:
+    nothing is imported nor read, the turn is exactly as before."""
+    if getattr(getattr(turn.services.settings, "desktop_agent", None), "enabled", False) is not True:
+        return False
+    from engine.tools.desktop import instant
+    return await instant.answer(runner, turn)
 
 
 def _program_effort(turn: TurnState, request) -> None:

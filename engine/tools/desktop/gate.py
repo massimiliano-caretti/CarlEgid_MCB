@@ -13,8 +13,8 @@ flag, it never lowers a verdict and never takes the final decision.
 Built on the policies of accessible_actions.py (send / submit / buy / pay / book / delete / log in / save always
 confirmed: the browser agent's multilingual words, engine/integrations/browser/safety.py) and extended with: Enter /
 Return / ctrl+Enter in a field that submits (or whose kind is unknown), typing into a password / PIN / one-time code
-/ card / IBAN field or typing such a value, a newline typed into a single-line field, closing windows, quitting apps,
-granting access, sharing or disclosing data, system shortcuts (lock, log out, force quit, switching console: never
+/ card / IBAN field or typing such a value, a newline typed into a single-line field, Delete outside a text field and
+shift+Delete anywhere (they delete the selected item: DESK-09), closing windows, quitting apps, granting access, sharing or disclosing data, system shortcuts (lock, log out, force quit, switching console: never
 sent; run dialogs: confirm), and CarlEgid's own interface (its windows and its confirmation cards are never a
 target: refused). A target that cannot be identified is treated as sensitive.
 """
@@ -68,6 +68,7 @@ NEVER_KEY_PATTERNS = (re.compile(r"^ctrl\+alt\+f\d{1,2}$"), re.compile(r"sysrq")
 RUN_DIALOG_KEYS = {"alt+f2", "super+r"}
 CLOSE_KEYS = {"alt+f4", "ctrl+w", "ctrl+q", "ctrl+shift+w", "ctrl+shift+q", "super+q", "cmd+q", "cmd+w", "ctrl+f4"}
 ENTER_KEYS = {"return", "enter", "kp_enter"}
+DELETE_KEYS = {"delete", "shift+delete", "kp_delete"}       # outside a text field: deletes the selected item (file...)
 SUBMIT_COMBOS = {"ctrl+return", "ctrl+enter", "ctrl+kp_enter", "shift+return", "alt+return", "super+return",
                  "cmd+return", "cmd+enter"}
 KEY_ALIASES = {"control": "ctrl", "control_l": "ctrl", "control_r": "ctrl", "alt_l": "alt", "alt_r": "alt",
@@ -181,6 +182,11 @@ def _single_line(target: Target | None) -> bool | None:
     return None
 
 
+def _text_field(target: Target | None) -> bool:
+    """A field that takes text (Delete removes a character there), as far as its role tells."""
+    return target is not None and (target.role in SINGLE_LINE_ROLES or target.role in MULTILINE_ROLES)
+
+
 def _click_reasons(action: DesktopAction, target: Target | None, found: list) -> None:
     if target is None or not (target.role or target.name):
         found.append((CONFIRM, "unknown", "the element under the pointer is not identified"))
@@ -216,6 +222,9 @@ def _key_reasons(action: DesktopAction, target: Target | None, found: list) -> N
             found.append((CONFIRM, "submit", "Enter submits this field"))
         elif single is not False and not (target is not None and target.submits is False):
             found.append((CONFIRM, "submit", "Enter in a field that may submit (single-line or unknown)"))
+    if keys in DELETE_KEYS and (keys == "shift+delete" or not _text_field(target)):
+        found.append((CONFIRM, "delete", f"{action.keys} deletes the selected item"
+                                         + (" without the trash" if keys == "shift+delete" else "")))
     if _secret_field(target):
         found.append((CONFIRM, "secret", f"keys into a {_secret_field(target)} field"))
 

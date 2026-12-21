@@ -2615,6 +2615,7 @@ desktop_agent:                         # the real-time desktop agent (DESK; engi
   gate_existing_tools: false           # mouse_click / keyboard_type / keyboard_key through the desktop gate and its confirmation (more confirmations: see docs)
   direct_control: false                # a desktop session may drive the real pointer and keyboard (X11 with XInput2 only; off: guide, simulation, background)
   ask_per_app: true                    # the first action on a program in a chat's desktop session asks "allow CarlEgid on <program>?" (never in guide / simulation)
+  instant_commands: true               # one desktop command typed in IT/EN ("scorri in basso", "nuova scheda") runs without a model in a chip-on chat (same mode, gate, cards)
   capture_stream: false                # continuous capture of the chosen window / region / monitor while a session runs (DESK-06; secret fields masked)
   capture_backend: auto                # auto | deskd | x11 | portal (GNOME Wayland, not verified live) | browser
   capture_fps_active: 8                # frames per second at most while the agent acts or the owner talks

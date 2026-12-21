@@ -73,6 +73,12 @@ class DesktopAgentSettings:
     # this session?" (the trusted card; guide and simulation never ask). Measured on DESK-00's 32 tasks: 3 cards in one
     # chat session, 30 when every task is its own session (docs/DESKTOP_MODE.md). False = any program, as before
     ask_per_app: bool = True
+    # DESK-09: a message naming ONE desktop command in Italian or English ("scorri in basso", "nuova scheda", "premi
+    # ctrl+t", "scrivi la frase ...") runs at once, without a model, in a chat with the Desktop chip on, through the
+    # same session, mode, gate and cards as the model's tools (engine/tools/desktop/instant.py). True: it only exists
+    # inside desktop_agent.enabled and the chip, in the mode the owner picked (Guide by default sends nothing), and
+    # anything not sure goes to the model. False = every message goes to the model, as before
+    instant_commands: bool = True
     # DESK-06's continuous capture (engine/tools/desktop/capture_stream.py): while a desktop session runs, frames of
     # the window / region / monitor the owner chose, only when something changed, faster while the agent acts, the
     # secret fields blacked out in every frame. Off: the agent sees only what take_screenshot gives it

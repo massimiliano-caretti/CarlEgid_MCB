@@ -55,7 +55,8 @@ from engine.tools.framework.base import PermissionPlan, ToolResult
 INPUT_TOOLS = ("mouse_click", "keyboard_type", "keyboard_key")
 SCREEN_TOOL = "take_screenshot"
 OPEN_KINDS = ("open_url", "open_folder", "open_file")
-KINDS = frozenset({"click", "double_click", "right_click", "middle_click", "type", "key", "point", *OPEN_KINDS})
+KINDS = frozenset({"click", "double_click", "right_click", "middle_click", "type", "key", "point", *OPEN_KINDS,
+                   "scroll", "open_app"})      # the last two: the instant commands only (instant_steps.py)
 MAX_SCREEN_TEXTS = 6                      # screen texts kept per chat for the mandate check
 MAX_SCREEN_CHARS = 6000
 CHIP_OFF = ("DESKTOP MODE IS OFF in this chat: nothing was sent. The owner turns it on with Desktop in the chat's top "

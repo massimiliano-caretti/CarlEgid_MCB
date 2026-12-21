@@ -16,6 +16,7 @@ modes (`modes.py`), target selection (`targets.py`) and the action set (`actions
 | `desktop_agent.session_minutes` | `30` | a chat's desktop session ends after this long (counted from its first desktop call, across turns); the next desktop call opens a new one |
 | `desktop_agent.ask_per_app` | `true` | the first acting step on a program in a session asks the owner "allow CarlEgid on <program> for this session?" (see below) |
 | `desktop_agent.watchdog_s`, `double_escape` | `10`, `true` | the priority stop paths (DESK-03) |
+| `desktop_agent.instant_commands` | `true` | in a chat with the chip on, a message naming ONE desktop command ("scorri in basso", "nuova scheda") runs without a model (see below); false: every message goes to the model |
 
 ## What each state does
 
@@ -48,6 +49,72 @@ an automation, a delegated agent (the `computer` specialist included), an MCP cl
 network is refused in a chat with the chip on. Private programs (`privacy.EXCLUDED_APPS`: password managers, banking)
 are never acted on, and their windows and every password / PIN / card field are blacked out of a frame before the vision
 model reads it (no frame at all when one cannot be placed).
+
+## Instant commands, without a model (DESK-09)
+
+In a chat with the chip on, a message that names ONE desktop command in Italian or English runs at once as one step
+of the chat's desktop session, and the turn answers with one short line in the language the owner used: no model
+call, no model loaded, no turn slot waited for. Anything else, or anything not sure, goes to the model exactly as
+before. Code: `engine/tools/desktop/instant_grammar.py` (the grammar: pure, no I/O), `instant.py` (the turn: who, the
+moment, the measures), `instant_steps.py` (the step), `instant_replies.py` (the reply, translated with the interface's
+catalogs); called by the turn's prepare phase (`engine/agents/chat/turn_phases/prepare.py`, right after the media
+player's instant answer) only while `desktop_agent.enabled` is on.
+
+| Command | Examples | Sent |
+|---|---|---|
+| scroll at the pointer | "scorri in basso", "scorri un po' in alto", "scendi", "scorri giù di 3", "scroll down a bit" | the wheel, 5 steps (a bit: 2, a lot: 15, or the number said) |
+| repeat (within 15 s) | "ancora", "di nuovo", "again" (the same scroll, or the same zoom / tab / back / forward key); "ancora un po'", "a bit more": half the last scroll | as the repeated command |
+| keys | "premi invio", "premi ctrl+shift+t", "premi control e c", "premi alt f4", "press page down" | the combination (one key, modifiers before it) |
+| tabs, find, back / forward / reload | "nuova scheda", "chiudi la scheda", "scheda successiva", "vai alla scheda 3", "riapri la scheda chiusa", "cerca nella pagina", "torna indietro", "torna avanti", "ricarica la pagina" | their keys, ONLY when the focused program is a known browser (else: the model) |
+| zoom | "zoom avanti", "rimpicciolisci", "ripristina lo zoom", "zoom in" | ctrl+plus / ctrl+minus / ctrl+0, in any program |
+| click at the pointer | "clicca", "clicca qui", "doppio clic", "clic destro", "right click" | the button where the pointer is |
+| open | "apri la calcolatrice", "avvia il terminale", "apri la cartella Documenti", "vai su github.com", "open youtube.com" | the app, folder or site, only when exactly ONE exists (an app by its name in the language used; a folder by its XDG name, a path, or, after "cartella", one folder of the home) |
+| dictation | "scrivi la frase scorri in basso", "scrivi: ...", "scrivi 'ciao'", "digita 1234", "type hello" | ONLY the text, whatever words it holds |
+
+Never a command (the model's turn, as before): "scrivi una mail a Mario" (no dictation marker: it asks to compose),
+"scrivi il testo della lettera", quoted words outside a dictation ("cosa fa \"scorri in basso\"?"), negations ("non
+scorrere", "don't press enter", "mai", "senza": nothing is done), questions without a polite opener ("scorri in
+basso?"; "puoi scorrere in basso?" is a request), two commands ("scorri in basso e poi clicca su Salva"), words left
+over, a key that is not one combination, "avanti" and "vai avanti" (also "go on"), "ingrandisci" (also "maximise"),
+"aggiorna" (also "update"), "clicca su Salva" (finding the button is the model's work), a repeat older than 15 s or
+of a typing, an app or folder that does not exist or exists twice. The table of 141 utterances is
+`tests/unit/tools/desktop/test_instant_grammar.py`.
+
+Same session, gate and cards as the model's tools: a typed, key or click command goes through
+`chat_desktop.build_plan` and its phases exactly as `keyboard_type` / `keyboard_key` / `mouse_click` (the click at the
+pointer's position now); a scroll targets the element or window under the pointer (identified again before the
+input); an open goes through `actions.Executor.open_app` / `open_folder` / `open_url`. So:
+
+| Mode | An instant command |
+|---|---|
+| **Guida** | nothing is sent: "Modalità Guida, non è stato inviato nulla: scorri in basso (5 scatti)...", and whether it would need the owner's confirmation |
+| **Simulazione** | nothing is sent: the plan and the gate's verdict |
+| **In background** | dictation into a field that takes text and a click on an element with an action (AT-SPI); the wheel, keys and opening are "not possible in background", never escalated |
+| **Diretta** | acts. The owner's typed command is the step's ordinary permission (the gate's "ask"): no dialog asks again what they just ordered; a risky step (alt+F4 / ctrl+w close, Delete outside a text field and shift+Delete, Enter that may submit, a secret...) still gets the trusted card, the first step on a program the per-program card; lock / log out keys are never sent |
+
+Only the owner's own interactive turn in this computer's CarlEgid window: an automation, a scheduled or woken turn, a
+delegated or custom agent, an MCP client or a script's servers, a remote channel, a user connected from the network or
+from another host, a VS Code client, a turn in plan mode or read-only, an edited, regenerated or resumed turn, a
+message with attachments: never instant (the model's turn, whose desktop tools refuse them as before). Private
+programs are refused; the chat's Stop, the Desktop chip, Escape twice and the watchdog stop a command as they stop the
+model's steps. The command is journalled like any step, plus an `instant_command` line with its times.
+
+On by default (`desktop_agent.instant_commands`) because it only exists inside `desktop_agent.enabled` (off by
+default) and in a chat whose chip the owner switched on, in the mode he picked (Guida, the default, sends nothing),
+and anything not sure goes to the model. False: every message goes to the model, as before.
+
+The gate learned one rule for it (the model's tools get it too): Delete outside a text field (it deletes the selected
+file or item) and shift+Delete anywhere (without the trash) need the trusted confirmation.
+
+Measured (2026-12-21, machine load average ~8, the fake desktop of `test_instant_commands.py`, 200 alternating
+"scorri in basso" / "premi ctrl+s" turns through the real `ChatRunner`, Diretta): the grammar parses a command in
+0.09 ms (a sentence that is not a command: 35-45 µs, then the turn goes on as before); from the request to the input
+program 2.3 ms p50 / 2.7 ms p95 with the data on tmpfs, 7.7 ms p50 / 12.4 ms p95 on the NVMe disk (most of it is
+saving the owner's message in the chat); the whole turn, reply saved, 2.9 ms p50 (tmpfs) / 13.8 ms p50 (disk). The
+first command of a chat also opens the desktop session: 11-23 ms to the input. With a real X server (the suite's
+private Xvfb, `test_instant_commands_live.py`, the real reader and input programs) from the words to the input:
+scroll 27 ms, keys 69 ms, a click after the trusted card 58 ms, a dictation 142 ms (the first step, the helper
+starting). Every instant command writes its timings in the session journal (`instant_command`).
 
 ## Between turns: the desktop is free again
 
@@ -124,5 +191,6 @@ X11 session ("GNOME on Xorg" at the login screen).
 the claim released at the end of a turn and resumed; `open_path` in every state; per-program cards; the chip after a
 restart), `test_chat_store.py`, `test_app_grants.py`,
 `tests/unit/tools/desktop/test_chat_desktop_live.py` (a private Xvfb with the DESK-00 fixture app, never the owner's
-display), `tests/unit/api/routes/system/test_desktop_agent_routes.py` (the chip and the mode routes),
+display), `test_instant_grammar.py` (the 141-utterance table), `test_instant_commands.py` (instant commands through the
+real chat turn: zero model calls, every mode, the cards, Stop, owner only, chip off and switch off as before), `tests/unit/api/routes/system/test_desktop_agent_routes.py` (the chip and the mode routes),
 `tests/interface/test_desktop_chip_interface.py` (the chip and the picker).
