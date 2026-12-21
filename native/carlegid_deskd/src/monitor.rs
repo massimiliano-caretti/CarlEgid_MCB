@@ -14,7 +14,9 @@
 //! foreign (the "foreign XTest" refusals of the 2026-12-21 frozen runs: docs/DESKD.md §8).
 //!
 //! With CARLEGID_DESKD_TRACE set, a foreign-XTest takeover also writes one JSON line to stderr: the event, the
-//! ledger's pending entries and the last raw events seen (key codes included: a diagnostic, off by default).
+//! ledger's pending entries and the last raw events seen, after the release (a diagnostic, off by default; key codes
+//! only of the helper's own XTEST devices, never of the owner's).
+
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -26,10 +28,9 @@ use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
 
 use crate::ledger::Kind;
-use crate::x::XResult;
 use crate::proto;
 use crate::state::now_ns;
-use crate::x::{discover_devices, read_keymap, Devices};
+use crate::x::{discover_devices, read_keymap, Devices, XResult};
 use crate::Helper;
 
 const DEADBAND_PX: f64 = 6.0;
@@ -115,6 +116,7 @@ impl Monitor {
     }
 
     fn remember(&mut self, what: u8, source: u16, detail: u32, flags: u32, time: u32) {
+        let detail = if self.ours(source) { detail } else { 0 }; // never the owner's keys
         self.seen[self.seen_next % TRACE_DEPTH] = Seen { what, source, detail, flags, time, at_ns: now_ns() };
         self.seen_next = self.seen_next.wrapping_add(1);
     }
@@ -178,10 +180,10 @@ impl Monitor {
             if matched {
                 return;
             }
-            if self.trace {
-                self.write_trace(source, kind, detail, time);
-            }
             self.takeover(proto::TK_FOREIGN_XTEST, source, time);
+            if self.trace {
+                self.write_trace(source, kind, detail, time); // after the release: the trace never delays it
+            }
             return;
         }
         self.takeover(takeover, source, time);
