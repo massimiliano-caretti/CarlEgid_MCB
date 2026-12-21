@@ -460,9 +460,15 @@ class TurnContextMixin:
     def _tools_tokens(model, tools: list) -> int:
         return len(json.dumps([tool.schema() for tool in tools], ensure_ascii=False)) // 3 if model.has_tools and tools else 0
 
-    def _indispensable_context(self, model, parts: PromptParts, tools: list, reply_tokens: int | None = None) -> int:
-        """The planner's min_ctx of the turn's first request: prompt + tool definitions + reply room (no history)."""
-        return required_context(estimate_text_tokens(parts.stable) + self._tools_tokens(model, tools)
+    def _indispensable_context(self, model, parts: PromptParts, tools: list, reply_tokens: int | None = None,
+                               tools_tokens: int | None = None) -> int:
+        """
+        The planner's min_ctx of the turn's first request: prompt + tool definitions + reply room (no history).
+        tools_tokens: the definitions' tokens when the caller already has them (_tools_tokens of the same tools).
+        """
+        if tools_tokens is None:
+            tools_tokens = self._tools_tokens(model, tools)
+        return required_context(estimate_text_tokens(parts.stable) + tools_tokens
                                 + estimate_text_tokens(parts.dynamic), reply_tokens=reply_tokens)
 
     async def _planned_context(self, model, parts: PromptParts, tools: list,
@@ -478,7 +484,7 @@ class TurnContextMixin:
         dynamic_tokens = estimate_text_tokens(parts.dynamic)
         options = await services.memory_planner.options_for(
             model, services.context_builder.context_window(model),
-            min_ctx=self._indispensable_context(model, parts, tools, reply_tokens))
+            min_ctx=self._indispensable_context(model, parts, tools, reply_tokens, tools_tokens=tools_tokens))
         num_ctx = options["num_ctx"]
         extra_reserve = max(0, reply_reserve(num_ctx, reply_tokens) - reply_reserve(num_ctx))
         return num_ctx, dynamic_tokens + tools_tokens + extra_reserve
