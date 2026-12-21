@@ -89,12 +89,12 @@ class ResolveMixin:
             path_ids = {path: file_id for file_id, (path, _, _) in files.items()}
             # Imports: of the changed files, or all of them when the set of files changed (new targets may exist)
             if all_imports:
-                rows = self.conn.execute("SELECT id, file_id, module, name, level, system FROM imports").fetchall()
+                rows = self.conn.execute("SELECT id, file_id, module, name, level, system, target_file_id FROM imports").fetchall()
             elif changed_ids:
                 rows = []
                 for start in range(0, len(changed_ids), 500):
                     chunk = changed_ids[start:start + 500]
-                    rows += self.conn.execute("SELECT id, file_id, module, name, level, system FROM imports WHERE file_id IN "
+                    rows += self.conn.execute("SELECT id, file_id, module, name, level, system, target_file_id FROM imports WHERE file_id IN "
                                               f"({','.join('?' * len(chunk))})", chunk).fetchall()
             else:
                 rows = []
@@ -110,24 +110,25 @@ class ResolveMixin:
                 if key not in cache:
                     targets = table.resolve(info[1], info[0], row["module"], row["name"] or "", row["level"])
                     cache[key] = path_ids.get(targets[0]) if targets else None      # Go: first file of the package
-                updates.append((cache[key], row["id"]))
+                if cache[key] != row["target_file_id"]:          # an update to the same value is not written
+                    updates.append((cache[key], row["id"]))
             self.conn.executemany("UPDATE imports SET target_file_id = ? WHERE id = ?", updates)
             # References: of the changed files + those naming a symbol defined / removed by the change
             ref_rows: list[sqlite3.Row] = []
             if all_imports and (len(changed_ids) > 2000 or not self.complete):
-                ref_rows = self.conn.execute("SELECT id, file_id, caller_id, callee, qualifier FROM refs").fetchall()
+                ref_rows = self.conn.execute("SELECT id, file_id, caller_id, callee, qualifier, target_id FROM refs").fetchall()
             else:
                 seen: set[int] = set()
                 for start in range(0, len(changed_ids), 500):
                     chunk = changed_ids[start:start + 500]
-                    for row in self.conn.execute("SELECT id, file_id, caller_id, callee, qualifier FROM refs WHERE file_id IN "
+                    for row in self.conn.execute("SELECT id, file_id, caller_id, callee, qualifier, target_id FROM refs WHERE file_id IN "
                                                  f"({','.join('?' * len(chunk))})", chunk):
                         seen.add(row["id"])
                         ref_rows.append(row)
                 names = sorted(affected_names)
                 for start in range(0, len(names), 500):
                     chunk = names[start:start + 500]
-                    for row in self.conn.execute("SELECT id, file_id, caller_id, callee, qualifier FROM refs WHERE callee IN "
+                    for row in self.conn.execute("SELECT id, file_id, caller_id, callee, qualifier, target_id FROM refs WHERE callee IN "
                                                  f"({','.join('?' * len(chunk))})", chunk):
                         if row["id"] not in seen:
                             ref_rows.append(row)
@@ -136,12 +137,13 @@ class ResolveMixin:
     def _resolve_refs(self, rows: list[sqlite3.Row], files: dict[int, tuple]) -> None:
         if not rows:
             return
-        candidates: dict[str, list[tuple]] = {}
+        candidates: dict[str, _Candidates | None] = {}
 
-        def by_name(name: str) -> list[tuple]:
+        def by_name(name: str) -> _Candidates | None:
             if name not in candidates:
-                candidates[name] = [(r[0], r[1], r[2] or "", r[3]) for r in self.conn.execute(
+                options = [(r[0], r[1], r[2] or "", r[3]) for r in self.conn.execute(
                     "SELECT id, file_id, container, kind FROM symbols WHERE name = ?", (name,))]
+                candidates[name] = _Candidates(options, files) if options else None
             return candidates[name]
 
         imports_of: dict[int, tuple[dict[str, set[int]], set[int]]] = {}
@@ -176,45 +178,82 @@ class ResolveMixin:
         for row in rows:
             options = by_name(row["callee"])
             target = None
-            if options:
+            if options is not None:
                 target = self._pick(row, options, files, import_maps, caller_container)
-            updates.append((target, row["id"]))
+            if target != row["target_id"]:                      # an update to the same value is not written
+                updates.append((target, row["id"]))
         self.conn.executemany("UPDATE refs SET target_id = ? WHERE id = ?", updates)
 
     @staticmethod
-    def _pick(row, options: list[tuple], files: dict[int, tuple], import_maps, caller_container) -> int | None:
+    def _pick(row, options: _Candidates, files: dict[int, tuple], import_maps, caller_container) -> int | None:
+        """The symbol a reference names, when it is the only one a rule leaves (the rules only count candidates)."""
         file_id, qualifier = row["file_id"], row["qualifier"] or ""
         names, imported_files = import_maps(file_id)
-
-        def unique(items: list[tuple]) -> int | None:
-            return items[0][0] if len(items) == 1 else None
-
+        local = options.by_file.get(file_id, ())
         if qualifier in ("self", "this", "cls", "super", "Self", "static"):
             container = caller_container(row["caller_id"])
-            same = [o for o in options if o[1] == file_id and (not container or o[2] == container)]
-            return unique(same) or unique([o for o in options if o[1] == file_id])
+            same = [o for o in local if not container or o[2] == container]
+            return _unique(same) or _unique(local)
         if qualifier:
             if qualifier in names:
-                return unique([o for o in options if o[1] in names[qualifier]])
-            by_class = [o for o in options if o[2] and o[2].split(".")[-1] == qualifier]
+                return options.one_in(names[qualifier])
+            by_class = options.by_class.get(qualifier)
             if by_class:
-                return unique(by_class)
-            code = [o for o in options if not files.get(o[1], ("", "", 0))[2] and o[3] in ("method", "function")]
-            return unique(code) if len(options) == 1 or len(code) == 1 else None
+                return _unique(by_class)
+            return _unique(options.callable_code)           # one option, or one non-test method / function
         if row["callee"] in names:
-            found = unique([o for o in options if o[1] in names[row["callee"]]])
+            found = options.one_in(names[row["callee"]])
             if found:
                 return found
-        local = [o for o in options if o[1] == file_id]
         if local:
-            top = [o for o in local if not o[2] or o[3] == "class"]
-            return unique(local) or unique(top)
-        code = [o for o in options if not files.get(o[1], ("", "", 0))[2]]
-        if len(code) == 1:
-            return code[0][0]
-        if len(options) == 1:
-            return options[0][0]
-        imported = [o for o in options if o[1] in imported_files]
-        return unique(imported)
+            return _unique(local) or _unique([o for o in local if not o[2] or o[3] == "class"])
+        if len(options.code) == 1:
+            return options.code[0][0]
+        if len(options.all) == 1:
+            return options.all[0][0]
+        return options.one_in(imported_files)
 
     # ------------------------------------------------------------------ git
+
+
+def _unique(items) -> int | None:
+    return items[0][0] if len(items) == 1 else None
+
+
+class _Candidates:
+    """
+    The symbols of one name (id, file_id, container, kind), grouped once per resolution pass (PERF-5): _pick's rules
+    only ask whether exactly one candidate passes a filter, so the filters are tables built here, never per reference.
+    """
+
+    __slots__ = ("all", "by_file", "by_class", "code", "callable_code")
+
+    def __init__(self, options: list[tuple], files: dict[int, tuple]):
+        self.all = options
+        self.by_file: dict[int, list[tuple]] = {}
+        self.by_class: dict[str, list[tuple]] = {}         # by the last part of the container
+        self.code: list[tuple] = []                         # outside test files
+        self.callable_code: list[tuple] = []                # methods and functions outside test files
+        for option in options:
+            self.by_file.setdefault(option[1], []).append(option)
+            if option[2]:
+                self.by_class.setdefault(option[2].split(".")[-1], []).append(option)
+            if not files.get(option[1], ("", "", 0))[2]:
+                self.code.append(option)
+                if option[3] in ("method", "function"):
+                    self.callable_code.append(option)
+
+    def one_in(self, file_ids) -> int | None:
+        """The id of the only candidate defined in one of file_ids, None when there are none or several."""
+        found: int | None = None
+        if len(file_ids) < len(self.by_file):
+            groups = (self.by_file.get(file_id) for file_id in file_ids)
+        else:
+            groups = (items for file_id, items in self.by_file.items() if file_id in file_ids)
+        for items in groups:
+            if not items:
+                continue
+            if found is not None or len(items) > 1:
+                return None
+            found = items[0][0]
+        return found

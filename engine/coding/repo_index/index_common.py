@@ -65,6 +65,11 @@ CREATE VIEW IF NOT EXISTS test_links AS
      WHERE t.is_test = 1 AND t.tested_stem != '';
 """
 
+# The indexes of the references: an empty index (a first build) creates them once after the references are written
+# and resolved, faster than keeping them up to date row by row (PERF-5); every open of the index creates them too.
+REF_INDEXES = {line.split()[5]: line.strip() for line in SCHEMA.splitlines()
+               if line.startswith("CREATE INDEX IF NOT EXISTS refs_")}
+
 
 def content_hash(data: bytes) -> str:
     return hashlib.blake2b(data, digest_size=16).hexdigest()

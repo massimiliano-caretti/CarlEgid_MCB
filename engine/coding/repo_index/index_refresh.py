@@ -11,7 +11,7 @@ from typing import Callable, Iterable
 from engine.storage.sql_transaction import atomic
 from engine.coding.repo_index import extractors, gitinfo, walker
 from engine.coding.repo_index.index_common import (  # noqa: F401
-    logger, SCHEMA_VERSION, MAX_FILE_BYTES, MINIFIED_LINE_CHARS, BATCH_FILES, SWEEP_MIN_INTERVAL_S, SWEEP_COST_FACTOR, GIT_CHECK_INTERVAL_S, SCHEMA, content_hash, normalized_name, _Extracted, Progress,
+    logger, SCHEMA_VERSION, MAX_FILE_BYTES, MINIFIED_LINE_CHARS, BATCH_FILES, SWEEP_MIN_INTERVAL_S, SWEEP_COST_FACTOR, GIT_CHECK_INTERVAL_S, SCHEMA, REF_INDEXES, content_hash, normalized_name, _Extracted, Progress,
 )
 
 
@@ -62,10 +62,15 @@ class RefreshMixin:
     def _refresh(self, budget_s: float | None, on_progress: Callable[[int, int], None] | None) -> dict:
         started = time.monotonic()
         self.progress = Progress("building", 0, 0, time.time())
+        cold = False
         try:
             files, truncated = walker.list_source_files(self.root, self.max_files)
             with self.lock:
                 known = {row["path"]: row for row in self.conn.execute("SELECT id, path, mtime, size, hash FROM files")}
+            # a first build (it resolves every reference, never by callee / file): the reference indexes at the end
+            cold = not known and bool(files) and not self.complete
+            if cold:
+                self._reference_indexes(False)
             listed = set(files)
             deleted = [path for path in known if path not in listed]
             added = [path for path in files if path not in known]
@@ -101,6 +106,9 @@ class RefreshMixin:
                     stats["complete"] = False
                     break
             self._resolve(changed_ids, affected_names, table, set_changed or not self.complete)
+            if cold:
+                cold = False
+                self._reference_indexes(True)
             git_changed = self._refresh_git()
             with self.lock, atomic(self.conn):          # rolled back on any interruption (CRIT-4)
                 self._set_meta("complete", "1" if stats["complete"] else "0")
@@ -116,6 +124,18 @@ class RefreshMixin:
         except Exception as exc:
             self.progress.state, self.progress.error = "error", f"{type(exc).__name__}: {exc}"
             raise
+        finally:
+            if cold:                                # interrupted: the indexes back before anything else reads
+                try:
+                    self._reference_indexes(True)
+                except sqlite3.Error as exc:        # never hides the interruption (every open creates them too)
+                    logger.warning("Repository index: the reference indexes were not created again: %s", exc)
+
+    def _reference_indexes(self, on: bool) -> None:
+        """Drop (a first build: faster writes and resolution) or create the indexes of the references (PERF-5)."""
+        with self.lock, atomic(self.conn):          # rolled back on any interruption (CRIT-4)
+            for name, statement in REF_INDEXES.items():
+                self.conn.execute(statement if on else f"DROP INDEX IF EXISTS {name}")
 
     def _refresh_git(self, force: bool = False) -> bool:
         if self.git_commits <= 0 or not walker.git_toplevel(self.root):
