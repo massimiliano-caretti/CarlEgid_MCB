@@ -55,7 +55,7 @@ VOLATILE = [
     (re.compile(r"\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b"), "<day>"),
     (re.compile(r"\b(January|February|March|April|May|June|July|August|September|October|November|December)"
                 r"( \d{1,2})?(,? \d{4})?\b"), "<month>"),
-    (re.compile(r"(/tmp|/private/var|[A-Z]:\\)[^\s\"']*"), "<path>"),
+    (re.compile(r"(/tmp|/dev/shm|/private/var|[A-Z]:\\)[^\s\"']*"), "<path>"),
     # the day of the month left before a month already replaced ("<day> 6 <month> 2026"): the golden changed every day
     (re.compile(r"\b\d{1,2} <month>( \d{4})?"), "<date>"),
     (re.compile(r"\bG:\d{3}\.\d{4}\b"), "<version>"),   # CarlEgid's version, raised with every change (config/VERSION)
