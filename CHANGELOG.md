@@ -7,6 +7,25 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0767 - 2026-12-21
+
+- Coding, after studying the night run against OpenHands step by step (docs/research/2026-12-21-ca0-new3arm-forensics.md).
+  CarlEgid lost its time mostly writing, not reading. Fixes, each checked by replaying that night's recorded steps
+  (whether they solve more tasks still needs a new run on the GPU):
+  - The model's context grows only when the prompt and the whole reply would really not fit
+    (performance.grow_when_needed, on). That night it was reloaded 4 times for nothing (83 s); replayed: 0 times.
+  - Under a real time limit, one step may write at most its share of the time left (agent.step_output_cap, automatic
+    for small models). One step had written for 4 minutes 20 seconds; no completed step of that night is cut.
+  - Throw-away scripts that redraft the function the request names count as probes (agent.probe_drafts, automatic for
+    small models): one task had redrafted it in 7 scripts and never edited the file.
+  - The "write the acceptance tests first" note is no longer added when it contradicts the request (tests that must
+    pass on the current code, a refactor that keeps the behaviour). A shorter note asking for one small test
+    (agent.acceptance_minimal) is built but OFF until a GPU run shows it helps.
+  - In a coding turn the to-do reminder is added only when the user asks what is left.
+  - The comparison's summary flags tasks during which the model server ran much slower than usual: that night Ollama
+    slowed down about tenfold from 03:25 to 03:51, so the 5 against 4 says nothing either way. The cause is not known.
+- Tests: the recorded chat-turn checks no longer fail when the tests run from a /dev/shm temporary folder.
+
 ## G:001.0766 - 2026-12-21
 
 - Comparisons page and claims: the result of the night run against OpenHands on 12 coding tasks never used for
