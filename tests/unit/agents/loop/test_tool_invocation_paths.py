@@ -38,6 +38,8 @@ DIRECT_CALLS = {
     "engine/domains/science/bioinformatics/tools/quick.py::BioSequenceTool": NESTED,
     "engine/domains/engineering/mechanics/tools.py::CreateDxfTool": NESTED,
     "engine/domains/engineering/naval/tools/files.py::CreateDxfTool": NESTED,
+    "engine/tools/desktop/chat_screen.py::tool": "internal: take_screenshot's own run() going on to its own capture "
+                                                 "(the chip off), already inside invoke_tool",
 }
 
 
