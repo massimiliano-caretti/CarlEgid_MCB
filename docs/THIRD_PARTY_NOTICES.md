@@ -139,6 +139,23 @@ into the binary in the user's own folder. x11rb and x11rb-protocol 0.14.0 (MIT O
 linux-raw-sys 0.12.1 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), bitflags 2.13.2 (MIT OR Apache-2.0),
 gethostname 1.1.0 (Apache-2.0). No C library is linked besides the system's libc and libgcc_s.
 
+### Rust crates of the native ports (`native/carlegid_native/Cargo.lock`)
+
+These crates are not in the repository. `cargo` fetches them from crates.io when the user builds the optional
+native ports (`python scripts/install/build_native.py`, docs/NATIVE.md), at the versions of the committed
+`Cargo.lock`, and links them into the library in the user's own folder:
+
+- pyo3, pyo3-ffi, pyo3-macros, pyo3-macros-backend and pyo3-build-config 0.30.1 (MIT OR Apache-2.0)
+- heck 0.5.0, libc 0.2.192, once_cell 1.21.4, proc-macro2 1.0.107, quote 1.0.47 and syn 3.0.10 (MIT OR Apache-2.0)
+- portable-atomic 1.15.0 (Apache-2.0 OR MIT)
+- target-lexicon 0.13.6 (Apache-2.0 WITH LLVM-exception)
+- unicode-ident 1.0.27 ((MIT OR Apache-2.0) AND Unicode-3.0)
+
+Some of them only run at build time: the macro crates (pyo3-macros, pyo3-macros-backend, heck, proc-macro2, quote,
+syn, unicode-ident), pyo3-build-config and target-lexicon. pyo3, pyo3-ffi, libc and once_cell are linked into the
+library. portable-atomic is only built on targets without native 64-bit atomics (not on x86-64 Linux). The library
+links the Python stable ABI and the system's libc.
+
 ## 3. External programs and services
 
 CarlEgid calls these programs or services when they are installed or configured; it never ships them.

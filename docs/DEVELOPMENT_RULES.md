@@ -84,6 +84,10 @@ building it; follow them literally.
   references; `GET /api/system/performance` says which implementation runs.
 - A native build only where the port's micro-benchmark still shows a gap after the Python is right; never a
   dependency of the minimal profile; work above ~5 ms releases the GIL or runs in `asyncio.to_thread`.
+- The native candidates live in one optional Rust library, `native/carlegid_native` (PyO3, built per user by
+  `scripts/install/build_native.py`, loaded lazily by `engine/core/native_library.py`; docs/NATIVE.md). Their Python
+  adapters are in `engine/core/native_ports.py` and do not import when it is not built. A contract change raises the
+  library's API number.
 
 ## Prompt-cache contract (performance)
 - Within a turn every request to the model must be a **byte-exact prefix-extension** of the previous one, except at

@@ -19,7 +19,8 @@ identical texts are 1.0 at once (difflib's own value for them). I218 P1-3: two D
 language pass quick_ratio and cost difflib up to seconds: the exact upper bound 2 * LCS / (|a| + |b|) (bit-parallel,
 milliseconds) decides them first; verdicts are unchanged, below the threshold the value may be that bound.
 PERF-9 (2026-12-21): the comparisons and the exact matcher are counted and timed (phases echo_guard.compare and
-echo_guard.exact, GET /api/system/performance): how often the exact matcher runs on real chats, measuring only.
+echo_guard.exact, GET /api/system/performance); the exact count is the matched_chars port, so a built carlegid_native
+(docs/NATIVE.md) gives difflib's ratio about 30x faster, the same float.
 Live 2026-10-24 (seq 9936-9940, the same line three times): the answer still held its "<think>" block, 1 700 characters
 of reasoning next to a line of 80, so the copy never reached the threshold. think_tags now moves the block on Ollama;
 normalised() drops one here too, for any backend. Over the 200 answers since 10-17 no copy passes the threshold after
@@ -49,8 +50,8 @@ logger = logging.getLogger(__name__)
 ECHO_MIN_CHARS = 40                     # short answers ("Ok.", "Fatto!") may rightly be the same
 ECHO_SIMILARITY = 0.9                   # difflib ratio of the normalised texts
 OFFLOAD_CHARS = 2000                    # both texts together above this: the ratio runs in a worker thread
-# PERF-9: how often a comparison needs the exact matcher (difflib's ratio), counted and timed in the phase
-# statistics (GET /api/system/performance): measuring only, the verdicts are the same
+# PERF-9: how often a comparison needs the exact matcher (difflib's ratio or its native port), counted and timed in
+# the phase statistics (GET /api/system/performance): measuring only, the verdicts are the same
 COMPARE_PHASE, EXACT_PHASE = "echo_guard.compare", "echo_guard.exact"
 ECHO_NOTE = ("[System note] Your answer repeated your previous answer almost word for word, so it was not shown. "
              "Read the person's NEW message and answer that, in new words.")
@@ -121,12 +122,18 @@ def similarity(first: str, second: str) -> float:
     if bound < ECHO_SIMILARITY:
         PHASES.add(COMPARE_PHASE, time.perf_counter() - started)
         return bound                            # an upper bound of the ratio, already below the threshold
-    exact = time.perf_counter()
-    ratio = matcher.ratio()
+    exact, count = time.perf_counter(), resolve("matched_chars")           # a port (engine/core/ports.py)
+    ratio = matcher.ratio() if count is matched_chars_reference else 2.0 * count(a, b) / (len(a) + len(b))
     ended = time.perf_counter()
     PHASES.add(EXACT_PHASE, ended - exact)
     PHASES.add(COMPARE_PHASE, ended - started)
     return ratio
+
+
+def matched_chars_reference(a: str, b: str) -> int:
+    """The characters of difflib's matching blocks: ratio() is 2.0 * this / (|a| + |b|) exactly, the same expression
+    (the reference of the matched_chars port; similarity() asks its own matcher's ratio() while this one is in use)."""
+    return sum(block.size for block in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks())
 
 
 def lcs_length(a: str, b: str) -> int:

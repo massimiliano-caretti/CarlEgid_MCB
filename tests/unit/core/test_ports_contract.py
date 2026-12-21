@@ -6,6 +6,7 @@ only when it gives exactly the reference's results.
 
 from __future__ import annotations
 
+import difflib
 import random
 
 import numpy as np
@@ -59,6 +60,54 @@ def test_dense_order_contract(dense_order):
     for size, k in ((0, 3), (5, 0), (5, 10), (1000, 1), (1000, 50), (20, 20)):
         scores = rng.integers(0, 6, size).astype(np.float32)        # many ties: the order by position matters
         assert dense_order(scores, k).tolist() == np.argsort(-scores, kind="stable")[:max(k, 0)].tolist()
+
+
+@pytest.mark.parametrize("matched", _impls("matched_chars"))
+def test_matched_chars_contract(matched):
+    for a, b, expected in (("", "", 0), ("abc", "", 0), ("abcd", "bcde", 3), ("same", "same", 4),
+                           ("è perché", "perche è", 5), ("a\ud800b", "a\ud800c", 2), ("ab😄c", "ab😄d", 3)):
+        assert matched(a, b) == expected
+    rng = random.Random(11)
+    for _ in range(300):
+        a = "".join(rng.choice("abcd ") for _ in range(rng.randint(0, 40)))
+        b = "".join(rng.choice("abcd ") for _ in range(rng.randint(0, 40)))
+        blocks = difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks()
+        assert matched(a, b) == sum(block.size for block in blocks)
+        if a or b:          # the echo guard's ratio from the count: difflib's float exactly
+            assert 2.0 * matched(a, b) / (len(a) + len(b)) == difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+@pytest.mark.parametrize("signatures", _impls("minhash_signatures"))
+def test_minhash_signatures_contract(signatures):
+    from engine.domains.science.mlresearch.dataset_import import near_index
+
+    rng = random.Random(13)
+    texts = ["", "a", "abcd", "abcde", "字😄 é", "the same row", "the same row"]
+    texts += ["".join(rng.choice("ab cd字é😄") for _ in range(rng.randint(0, 300))) for _ in range(120)]
+    values = signatures(texts)
+    assert values.dtype == np.uint64 and values.shape == (len(texts), near_index.BINS)
+    for row, text in zip(values, texts):
+        assert (row == near_index.signature(near_index.shingles(text))).all()
+    assert signatures([]).shape == (0, near_index.BINS)
+    with pytest.raises(UnicodeEncodeError):          # the strict encoding of the reference
+        signatures(["a\ud800b"])
+
+
+@pytest.mark.parametrize("cosine_rows", _impls("cosine_rows"))
+def test_cosine_rows_contract(cosine_rows):
+    from engine.domains.framework.similarity import Vector, VectorRows, cosine
+
+    rng = random.Random(17)
+    for width in (0, 1, 3, 64, 1024):
+        query = Vector(rng.uniform(-1.0, 1.0) for _ in range(width))
+        vectors = [Vector(rng.gauss(0.0, 0.05) for _ in range(width)) for _ in range(25)]
+        vectors += [Vector([0.0] * width), Vector(vectors[0])]           # a zero vector, a tie
+        rows = VectorRows(vectors)
+        assert cosine_rows(query, rows) == [cosine(query, vector) for vector in vectors]
+    mixed = VectorRows([Vector([1, 2, 3]), Vector([1.0, 2.0]), [0.5, 0.25, 4.0]])   # ints, widths, a plain list
+    query = Vector([0.5, -1.0, 2.0])
+    assert cosine_rows(query, mixed) == [cosine(query, vector) for vector in mixed.vectors]
+    assert cosine_rows(query, VectorRows()) == []
 
 
 def test_the_reference_is_forced_and_reported(monkeypatch):

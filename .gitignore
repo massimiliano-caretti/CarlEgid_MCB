@@ -36,6 +36,9 @@ htmlcov/
 .venv/
 venv/
 
+# --- Rust (cargo builds outside the repository: these only guard a build run by hand inside it) ----------------
+/native/*/target/
+
 # --- Node / editors / OS --------------------------------------------------------------------------------------
 node_modules/
 *.vsix

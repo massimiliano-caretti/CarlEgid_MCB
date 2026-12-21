@@ -17,7 +17,7 @@ imports.
 | app | 0 | 19 | core 47, integrations 31, llm 22, agents 21, assistant 20, storage 14, memory 13, security 11, domains 10, api 8, coding 8, sandbox 6, maintenance 5, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 323 | core 226, tools 43, agents 25, storage 25, memory 21, formats 17, llm 14, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
 | coding | 0 | 377 | core 166, agents 70, sandbox 41, tools 32, llm 21, domains 14, security 8, storage 8, integrations 6, memory 4, formats 3, assistant 1, maintenance 1 | 12 |
-| domains | 0 | 1220 | tools 697, core 454, formats 272, coding 46, storage 37, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
+| domains | 0 | 1220 | tools 697, core 456, formats 272, coding 46, storage 37, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
 | formats | 0 | 488 | core 31, domains 15, storage 10, knowledge 4, sandbox 4, security 4, assistant 2, integrations 1, llm 1, tools 1 | 10 |
 | integrations | 0 | 225 | core 226, security 44, tools 27, assistant 26, coding 26, agents 25, storage 21, domains 10, sandbox 9, memory 8, formats 7, knowledge 3, llm 3, app 1 | 11 |
 | knowledge | 0 | 52 | core 34, formats 28, llm 9, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
@@ -28,7 +28,7 @@ imports.
 | llm | 1 | 224 | core 132 | 12 |
 | sandbox | 1 | 72 | core 29, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 52 | core 38 | 14 |
-| core | 3 | 104 | coding 1 ↑ | 16 |
+| core | 3 | 106 | coding 1 ↑ | 16 |
 
 ## launch
 
@@ -153,10 +153,10 @@ imports.
 | computing | core 38, tools 22, coding 10, security 10, sandbox 2, storage 2 |
 | engineering | tools 126, core 76, formats 54, coding 10, storage 5, sandbox 4, security 3, integrations 1 |
 | everyday | tools 145, core 120, formats 52, storage 13, integrations 8, assistant 4, coding 3, security 2, memory 1, sandbox 1 |
-| framework | agents 20, core 17, tools 7, llm 2, coding 1, memory 1, storage 1 |
+| framework | agents 20, core 18, tools 7, llm 2, coding 1, memory 1, storage 1 |
 | humanities | tools 98, core 51, formats 33, coding 6, assistant 4, storage 4, security 3, integrations 2, knowledge 2, sandbox 2, llm 1 |
 | professional | tools 20, core 11, formats 11, coding 2, knowledge 2, security 2, agents 1 |
-| science | tools 172, core 119, formats 31, llm 23, sandbox 17, integrations 11, storage 10, security 9, coding 8, agents 5, knowledge 3, assistant 2 |
+| science | tools 172, core 120, formats 31, llm 23, sandbox 17, integrations 11, storage 10, security 9, coding 8, agents 5, knowledge 3, assistant 2 |
 
 ## formats
 

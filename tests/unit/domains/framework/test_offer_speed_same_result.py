@@ -67,6 +67,23 @@ def test_similarity_scores_are_the_former_ones_and_the_cache_keeps_the_norms():
     on_demand._vectors.clear()
 
 
+def test_text_cosines_keep_the_rows_while_the_vectors_are_the_same_objects():
+    """PERF-13: the agents' vectors are packed once per set of cached vectors, a new object means new rows."""
+    from engine.domains.framework import similarity
+
+    rng = random.Random(4)
+    vectors = {text: Vector(rng.uniform(-1.0, 1.0) for _ in range(32)) for text in ("a", "b", "c")}
+    query = Vector(rng.uniform(-1.0, 1.0) for _ in range(32))
+    found = similarity.text_cosines(query, vectors, ["a", "b", "a", "c"])
+    assert found == {text: former_cosine(query, vector) for text, vector in vectors.items()}
+    rows = similarity._last_rows
+    similarity.text_cosines(query, vectors, ["a", "b", "c"])
+    assert similarity._last_rows is rows                                  # the same vectors: the same rows
+    vectors["b"] = Vector(vectors["b"])                                   # re-embedded: equal values, a new object
+    assert similarity.text_cosines(query, vectors, ["a", "b", "c"]) == found and similarity._last_rows is not rows
+    assert similarity.text_cosines(query, vectors, []) == {}
+
+
 def former_vocabulary(name: str, label: str = "", triggers=()) -> set[str]:
     words = {name.lower()} | set(agent_names.FIELD_NAMES.get(name, ()))
     words |= {word.lower() for word in agent_names.WORD.findall(label or "") if len(word) >= agent_names.STEM_MIN}

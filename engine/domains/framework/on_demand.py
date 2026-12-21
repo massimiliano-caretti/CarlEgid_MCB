@@ -81,7 +81,7 @@ from engine.domains.framework.similarity import (  # noqa: F401  (re-exported: t
     MARGIN, MIN_SIMILARITY, SIMILARITY_CALIBRATED, SIMILARITY_DIRECTIVE_Z, SIMILARITY_LEGACY,
     SIMILARITY_MAX_OFFERS, SIMILARITY_MIN_WORDS, SIMILARITY_Z, SimilarityRule, Vector, spread,
 )
-from engine.domains.framework.similarity import cosine as _cosine
+from engine.domains.framework.similarity import text_cosines
 from engine.core.service_views import ConversationStorage, GateTurn, ModelAccess
 
 logger = logging.getLogger(__name__)
@@ -329,12 +329,14 @@ async def similarity_scores(services: ModelAccess, text: str, candidates: list[C
     except Exception as exc:
         logger.info("On-demand agents: embeddings not available (%s)", exc)
         return {}, []
+    cosines = text_cosines(request_vector, vectors, [t for c in candidates for t in _texts_of(c) if t in vectors]
+                           + [t for t in reference_texts if t in vectors])
     scores = {}
     for candidate in candidates:
-        found = [_cosine(request_vector, vectors[t]) for t in _texts_of(candidate) if t in vectors]
+        found = [cosines[t] for t in _texts_of(candidate) if t in vectors]
         if found:
             scores[candidate.name] = max(found)
-    reference = [_cosine(request_vector, vectors[t]) for t in reference_texts if t in vectors]
+    reference = [cosines[t] for t in reference_texts if t in vectors]
     reference += [scores[c.name] for c in candidates if c.name in scores]
     return scores, reference
 

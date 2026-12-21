@@ -14,10 +14,14 @@ from __future__ import annotations
 
 import math
 import re
+from array import array
 from dataclasses import dataclass
+from itertools import chain
 from operator import mul
 from statistics import median
 from typing import Any
+
+from engine.core.ports import resolve
 
 MIN_SIMILARITY = 0.5                     # absolute floor of the cosine (same as the semantic tool selection)
 MARGIN = 0.08                            # above the median of the reference scores by at least this much
@@ -54,6 +58,60 @@ def cosine(a: list[float], b: list[float]) -> float:
     dot = sum(map(mul, a, b))
     norm = _norm(a) * _norm(b)
     return dot / norm if norm else 0.0
+
+
+class VectorRows:
+    """
+    The vectors every request is compared with (the agents' descriptions and examples, on_demand.similarity_scores),
+    kept with their norms for as long as the same vectors are cached (PERF-13). A native cosine_rows asks packed(): the
+    rows as one float64 block, built once on the first ask (the reference never pays for it).
+    """
+
+    __slots__ = ("vectors", "norms", "_block")
+
+    def __init__(self, vectors=()):
+        self.vectors = tuple(vectors)
+        self.norms = [_norm(vector) for vector in self.vectors]
+        self._block: tuple | None = None            # (width, matrix bytes, norms bytes); () = not packable
+
+    def cosines(self, query: list[float]) -> list[float]:
+        return [cosine(query, vector) for vector in self.vectors]
+
+    def packed(self, query: list[float]) -> tuple | None:
+        """(query bytes, query norm, matrix bytes, norms bytes) for carlegid_native.cosine_rows, or None when the rows
+        or the query are not one width of plain floats (an int multiplies and sums differently): then cosines()."""
+        if self._block is None:
+            widths = {len(vector) for vector in self.vectors}
+            floats = all(set(map(type, vector)) <= {float} for vector in self.vectors)
+            self._block = (widths.pop(), array("d", chain.from_iterable(self.vectors)).tobytes(),
+                           array("d", self.norms).tobytes()) if len(widths) == 1 and floats else ()
+        if not self._block or len(query) != self._block[0] or not set(map(type, query)) <= {float}:
+            return None
+        return array("d", query).tobytes(), _norm(query), self._block[1], self._block[2]
+
+
+def cosine_rows(query: list[float], rows: VectorRows) -> list[float]:
+    """[cosine(query, row) for row in rows]: the cosine_rows port (engine/core/ports.py), the same floats."""
+    return resolve("cosine_rows")(query, rows)
+
+
+def cosine_rows_reference(query: list[float], rows: VectorRows) -> list[float]:
+    return rows.cosines(query)
+
+
+_last_rows: VectorRows | None = None
+
+
+def text_cosines(query: list[float], vectors: dict[str, list[float]], texts: list[str]) -> dict[str, float]:
+    """{text: cosine(query, vectors[text])} through cosine_rows, on the rows of the previous call while they are the
+    very same vector objects (the agent offers' cached embeddings: a native port packs them once, not per request)."""
+    global _last_rows
+    unique = list(dict.fromkeys(texts))
+    rows = [vectors[text] for text in unique]
+    last = _last_rows
+    if last is None or len(last.vectors) != len(rows) or any(a is not b for a, b in zip(last.vectors, rows)):
+        last = _last_rows = VectorRows(rows)
+    return dict(zip(unique, cosine_rows(query, last)))
 
 
 def spread(scores: list[float]) -> float:

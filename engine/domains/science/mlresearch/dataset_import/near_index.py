@@ -8,7 +8,7 @@ Near duplicates with datasets.py's shingles, bands and verification, computed le
                bin's value offset by the distance (densification by rotation); two signatures agree in a bin with
                probability = the Jaccard similarity, as with 64 separate permutations, for a 64th of the work.
                Rows are signed in batches (one vectorised pass and one np.minimum.at per batch, the empty bins of
-               every row filled at once: PERF-12, 2026-12-21)
+               every row filled at once: PERF-12, 2026-12-21); a built carlegid_native signs each row in one pass
   bands        16 LSH bands of 4 values (datasets.BANDS); a pair sharing a band is a candidate
   screen       a candidate whose 64 signature values agree less than threshold - SCREEN_MARGIN is dropped (the share
                estimates the Jaccard similarity with a standard deviation of at most 0.0625: 4 deviations); texts that
@@ -27,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
+from engine.core.ports import resolve
 from engine.domains.science.mlresearch import datasets
 
 FNV_OFFSET, FNV_PRIME = np.uint64(0xCBF29CE484222325), np.uint64(0x100000001B3)
@@ -129,6 +130,12 @@ def signature(hashes: np.ndarray) -> np.ndarray:
 
 
 def signatures(norms: list[str]) -> np.ndarray:
+    """(rows, 64) signatures of many texts: the minhash_signatures port (engine/core/ports.py), the reference below or
+    a built carlegid_native's single pass per row (the same values)."""
+    return resolve("minhash_signatures")(norms)
+
+
+def signatures_reference(norms: list[str]) -> np.ndarray:
     """(rows, 64) signatures of many texts in one vectorised pass; equal to signature(shingles(text)) per row."""
     encoded = [norm.encode("utf-32-le") for norm in norms]
     lengths = np.fromiter((len(e) >> 2 for e in encoded), dtype=np.int64, count=len(encoded))

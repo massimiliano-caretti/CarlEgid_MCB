@@ -15,8 +15,10 @@ a benchmark of the reference).
   in_use()               {port: label} of the ports resolved so far, "not used yet" for the others: the read-out
                          never imports a module (the first /api/system/performance cost 227 ms when it did)
 
-The candidates name a package nobody installs today ("carlegid_native"): until one exists, resolve() returns the
-reference at the cost of one failed import per port per process. Never a dependency of the minimal profile.
+The native candidates are engine/core/native_ports.py, adapters over carlegid_native (Rust, native/carlegid_native,
+built per user by scripts/install/build_native.py: engine/core/native_library.py). Not built, the adapters do not
+import and resolve() returns the reference, at the cost of one failed import per port per process. Never a dependency
+of the minimal profile.
 """
 
 from __future__ import annotations
@@ -40,8 +42,19 @@ class Port:
 
 PORTS: dict[str, Port] = {port.name: port for port in (
     Port("lcs_length", "(str, str) -> int: length of the longest common subsequence",
-         "engine.agents.loop.echo_guard:lcs_length", ("carlegid_native:lcs_length",),
+         "engine.agents.loop.echo_guard:lcs_length", ("engine.core.native_ports:lcs_length",),
          "echo guard bound, I218 P1-3: difflib seconds -> bit-parallel milliseconds at 6000 chars"),
+    Port("matched_chars", "(str, str) -> int: the characters of difflib.SequenceMatcher(None, a, b, autojunk=False)'s "
+         "matching blocks", "engine.agents.loop.echo_guard:matched_chars_reference",
+         ("engine.core.native_ports:matched_chars",),
+         "echo guard exact ratio, PERF-9: 371 ms on two near-identical 6000-char answers (study 2026-12-21)"),
+    Port("minhash_signatures", "(list[str]) -> uint64 array (rows, 64): the dataset import's near-duplicate signatures",
+         "engine.domains.science.mlresearch.dataset_import.near_index:signatures_reference",
+         ("engine.core.native_ports:signatures",),
+         "dataset import, PERF-12: the signatures were two thirds of a 10k-row import's near check"),
+    Port("cosine_rows", "(Vector, VectorRows) -> list[float]: similarity.cosine of the query with every row, bit for bit",
+         "engine.domains.framework.similarity:cosine_rows_reference", ("engine.core.native_ports:cosine_rows",),
+         "agent offers, PERF-13: 100 cosines of 1024 values a turn, 1.8-3.2 ms on the event loop"),
     Port("tokenize", "(str) -> list[str]: code-aware BM25 tokens (identifiers whole and by parts, paths)",
          "engine.agents.virtual_context.index:tokenize_reference",
          ("engine.agents.virtual_context.index:tokenize_fast", "carlegid_native:tokenize"),
