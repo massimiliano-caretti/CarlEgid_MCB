@@ -261,5 +261,13 @@ def retry_steps(loop: Any) -> int | None:
     return 0 if _time_over(loop, turn) else max(0, int(loop._config.max_steps) - int(loop.steps))
 
 
+def step_options(loop, options: dict) -> dict:
+    """A step's output cap under a real deadline (step_output_cap.py); imported here, at the first step, so the
+    start-up module count does not grow."""
+    from engine.agents.loop import step_output_cap
+
+    return step_output_cap.apply(loop, options)
+
+
 __all__ = ["chat_run", "closing_notice", "incomplete", "model_waited", "must_close", "paused", "ready_part",
-           "retry_steps", "slow_model", "stop_text", "time_left", "turn_of"]
+           "retry_steps", "slow_model", "step_options", "stop_text", "time_left", "turn_of"]
