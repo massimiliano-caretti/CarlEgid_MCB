@@ -330,7 +330,7 @@ def _type_delay() -> int:
 
 async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict],
                     gate: bool = False, a11y: bool = False,
-                    arm: str = "today") -> tuple[list[TaskTiming], object, dict]:
+                    arm: str = "today", frame_format: str = "jpeg") -> tuple[list[TaskTiming], object, dict]:
     policies = today_policies()
     if mode == "sim":
         from desktop_bench_drivers import SimulatedDesk
@@ -357,7 +357,7 @@ async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict],
             if helper is not None:
                 from desktop_bench_deskd import DeskdDesk
 
-                desk = DeskdDesk(workspace, helper)
+                desk = DeskdDesk(workspace, helper, frame_format=frame_format)
             else:
                 desk = LiveDesk(workspace, gate=gate, a11y=a11y)
             try:
@@ -373,6 +373,7 @@ async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict],
                 extra["target_sources"] = dict(targets._SHARED.used)      # which DESK-07 source named each target
             if helper is not None:
                 extra["helper_events"] = desk.helper_events   # takeovers, dead-man, engine releases, by task index
+                extra["frame_format"] = frame_format
             return done, desk, extra
     finally:
         shutil.rmtree(workspace, ignore_errors=True)
@@ -384,6 +385,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--split", choices=("dev", "final", "all"), default="dev")
     parser.add_argument("--arm", choices=("today", "deskd"), default="today",
                         help="xvfb only: today's tools, or the desktop agent on with carlegid-deskd (docs/DESKD.md)")
+    parser.add_argument("--frame-format", choices=("jpeg", "png_fast", "png_mss"), default="jpeg",
+                        help="deskd arm: the observation's encoding (take_screenshot's helper path: jpeg; png_mss: "
+                             "the PNG of today's take_screenshot, as the deskd runs before DESK-06)")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--allow-final", action="store_true", help="the final split is never used to tune")
     parser.add_argument("--out", type=Path, help="the JSONL run (default eval/results/desk-00/<date>_<mode>_<split>)")
@@ -399,6 +403,7 @@ def main(argv: list[str] | None = None) -> int:
         options.gate = bool(old_header.get("gate"))
         options.a11y = bool(old_header.get("a11y"))
         options.arm = old_header.get("arm", "today")
+        options.frame_format = old_header.get("frame_format", "png_mss" if options.arm == "deskd" else "jpeg")
         options.allow_final = True
     if options.split != "dev" and not options.allow_final:
         parser.error("the final split is never used to tune: pass --allow-final to measure it")
@@ -407,7 +412,8 @@ def main(argv: list[str] | None = None) -> int:
     document, sha = load_tasks()
     tasks = select(document["tasks"], options.split)
     done, desk, extra = asyncio.run(run_bench(options.mode, options.split, options.repeats, tasks, options.gate,
-                                              options.a11y and options.mode == "xvfb", options.arm))
+                                              options.a11y and options.mode == "xvfb", options.arm,
+                                              options.frame_format))
     if options.arm != "today":
         extra["arm"] = options.arm
     summary = summarise([task.as_record() for task in done])

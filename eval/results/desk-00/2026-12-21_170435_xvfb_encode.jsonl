@@ -1,0 +1,21 @@
+{"type": "run", "bench": "desk-00-encode", "date": "2026-12-21T17:04:35", "commit": "1ab60eec1", "repeats": 15, "screen": "private Xvfb 1920x1080, GTK 4 fixture app", "machine": {"cpus": 20, "load": [4.94, 4.81, 3.47]}, "tesseract": "/usr/bin/tesseract"}
+{"type": "encode", "picture": "screen", "candidate": "today_png6_mss", "ms_p50": 35.06, "ms_min": 31.5, "bytes": 18880, "psnr_db": null}
+{"type": "encode", "picture": "screen", "candidate": "png_level1", "ms_p50": 19.79, "ms_min": 19.38, "bytes": 39330, "psnr_db": null}
+{"type": "encode", "picture": "screen", "candidate": "png_level0", "ms_p50": 15.31, "ms_min": 14.0, "bytes": 6223976, "psnr_db": null}
+{"type": "encode", "picture": "screen", "candidate": "jpeg_q90_444", "ms_p50": 7.22, "ms_min": 7.11, "bytes": 73147, "psnr_db": 56.41}
+{"type": "encode", "picture": "screen", "candidate": "jpeg_q85_420", "ms_p50": 6.44, "ms_min": 6.02, "bytes": 44793, "psnr_db": 51.08}
+{"type": "encode", "picture": "screen", "candidate": "jpeg_q75_420", "ms_p50": 5.42, "ms_min": 4.97, "bytes": 42624, "psnr_db": 49.74}
+{"type": "encode", "picture": "screen", "candidate": "webp_lossless_m0", "ms_p50": 40.84, "ms_min": 38.26, "bytes": 100708, "psnr_db": null}
+{"type": "encode", "picture": "screen", "candidate": "webp_q85_m0", "ms_p50": 23.34, "ms_min": 21.74, "bytes": 11462, "psnr_db": 52.59}
+{"type": "encode", "picture": "screen", "candidate": "engine_png_fast", "ms_p50": 20.47, "ms_min": 18.98, "bytes": 39330, "psnr_db": null}
+{"type": "encode", "picture": "screen", "candidate": "engine_jpeg", "ms_p50": 9.96, "ms_min": 7.36, "bytes": 73147, "psnr_db": 56.41}
+{"type": "encode", "picture": "text", "candidate": "today_png6_mss", "ms_p50": 60.88, "ms_min": 53.37, "bytes": 372662, "psnr_db": null, "words": 2294, "word_recall": 0.7851}
+{"type": "encode", "picture": "text", "candidate": "png_level1", "ms_p50": 53.54, "ms_min": 50.3, "bytes": 456404, "psnr_db": null, "words": 2294, "word_recall": 0.7851}
+{"type": "encode", "picture": "text", "candidate": "png_level0", "ms_p50": 35.57, "ms_min": 34.19, "bytes": 6223976, "psnr_db": null, "words": 2294, "word_recall": 0.7851}
+{"type": "encode", "picture": "text", "candidate": "jpeg_q90_444", "ms_p50": 11.25, "ms_min": 10.85, "bytes": 1056807, "psnr_db": 38.0, "words": 2294, "word_recall": 0.7707}
+{"type": "encode", "picture": "text", "candidate": "jpeg_q85_420", "ms_p50": 8.22, "ms_min": 7.95, "bytes": 809826, "psnr_db": 31.75, "words": 2294, "word_recall": 0.7908}
+{"type": "encode", "picture": "text", "candidate": "jpeg_q75_420", "ms_p50": 7.74, "ms_min": 7.35, "bytes": 652221, "psnr_db": 29.71, "words": 2294, "word_recall": 0.7825}
+{"type": "encode", "picture": "text", "candidate": "webp_lossless_m0", "ms_p50": 55.53, "ms_min": 54.23, "bytes": 157448, "psnr_db": null, "words": 2294, "word_recall": 0.7851}
+{"type": "encode", "picture": "text", "candidate": "webp_q85_m0", "ms_p50": 69.46, "ms_min": 66.87, "bytes": 632914, "psnr_db": 33.81, "words": 2294, "word_recall": 0.786}
+{"type": "encode", "picture": "text", "candidate": "engine_png_fast", "ms_p50": 52.63, "ms_min": 49.11, "bytes": 456404, "psnr_db": null, "words": 2294, "word_recall": 0.7851}
+{"type": "encode", "picture": "text", "candidate": "engine_jpeg", "ms_p50": 11.55, "ms_min": 11.23, "bytes": 1056807, "psnr_db": 38.0, "words": 2294, "word_recall": 0.7707}

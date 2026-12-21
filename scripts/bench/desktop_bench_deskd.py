@@ -12,8 +12,9 @@ desktop agent ON and carlegid-deskd (docs/DESKD.md) carrying the input:
   - a stopped typing is stopped as a turn is stopped: the tool call is cancelled, and the hook sends STOP to the
     helper before the call ends (stop_ack = the cancelled call returned)
   - the observation is the helper's capture (MIT-SHM into the shared ring; UNCHANGED when DAMAGE saw nothing, then
-    the previous image is reused) encoded with the SAME PNG encoder as take_screenshot (mss.tools.to_png); grab and
-    encode are recorded apart. take_screenshot itself is not wired to the helper yet: this is the bench's path
+    the previous image is reused) encoded as take_screenshot's helper path encodes it (DESK-06, deskd_screenshot.py:
+    frame_encode, JPEG by default; --frame-format png_mss = the PNG encoder of today's take_screenshot, mss.tools.to_png,
+    as the runs before DESK-06); grab (at the engine and inside the helper) and encode are recorded apart
 
 The helper binary is the crate's own release build (desktop_deskd_rig.build()); nothing is installed.
 """
@@ -35,8 +36,9 @@ class DeskdDesk(LiveDesk):
     ARM = "deskd"
     backend = "carlegid-deskd (XTest + MIT-SHM, through backends.py's hook)"
 
-    def __init__(self, workspace: Path, helper: Path, slow_ms: int = 1500):
+    def __init__(self, workspace: Path, helper: Path, slow_ms: int = 1500, frame_format: str = "jpeg"):
         super().__init__(workspace, slow_ms)
+        self.frame_format = frame_format
         self.helper = helper
         self.session = None
         self.client = None
@@ -93,7 +95,18 @@ class DeskdDesk(LiveDesk):
         started = time.monotonic_ns()
         result = await self.client.capture(force=self.png is None)
         grabbed = time.monotonic_ns()
-        if hasattr(result, "slot"):
+        if hasattr(result, "slot") and self.frame_format != "png_mss":
+            from engine.tools.desktop import frame_encode
+
+            try:
+                image = frame_encode.to_image(self.client.frame_view(result), result.width, result.height,
+                                              result.stride)
+            finally:
+                await self.client.frame_done(result)
+            self.png = frame_encode.save(image, Path(self.context.workspace) / "outputs" / "deskd_frame",
+                                         self.frame_format)
+            unchanged = False
+        elif hasattr(result, "slot"):
             pixels = numpy.frombuffer(self.client.frame_view(result), dtype=numpy.uint8)
             rgb = pixels.reshape(result.height, result.stride // 4, 4)[:, :result.width, 2::-1].tobytes()
             del pixels
@@ -108,7 +121,10 @@ class DeskdDesk(LiveDesk):
             return False, f"no frame: {result}", 0.0, {}
         encoded = time.monotonic_ns()
         self.observation_extra = {"grab_ms": round((grabbed - started) / 1e6, 3),
-                                  "encode_ms": round((encoded - grabbed) / 1e6, 3), "unchanged": unchanged}
+                                  "encode_ms": round((encoded - grabbed) / 1e6, 3), "unchanged": unchanged,
+                                  "frame_format": self.frame_format}
+        if not unchanged:
+            self.observation_extra["helper_grab_ms"] = round(result.grab_us / 1000, 3)
         description = await self.vision.describe_path(self.png, "What does the screen show?")
         return True, description, self.vision.ms, self.vision.last
 

@@ -61,6 +61,11 @@ def _session_here():
     return None
 
 
+def session_here():
+    """The active desktop session on this display, or None (take_screenshot's helper path asks)."""
+    return _session_here()
+
+
 def why_not(session_id: str) -> str:
     return _REFUSED.get(session_id, "")
 

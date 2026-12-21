@@ -163,6 +163,16 @@ class TakeScreenshotTool(Tool):
             return await run_capture(arguments, context)
         if arguments.get("window"):
             return await self._front_window(arguments, context)
+        if "engine.tools.desktop.session" in sys.modules:   # a desktop session may carry the helper (DESK-06)
+            from engine.tools.desktop import deskd_screenshot
+
+            fast = await deskd_screenshot.capture(context)
+            if fast is not None:
+                target, size = fast
+                question = str(arguments.get("question") or "") or "Describe in detail what is on the screen."
+                question += (f"\n(The screenshot measures {size[0]}x{size[1]} pixels; if positions are needed give "
+                             "coordinates in pixels.)")
+                return await self._described(context, target, question, "Screenshot saved")
         try:
             import mss
             import mss.tools
