@@ -25,7 +25,11 @@ the text / graph results by RRF and degrade to text search when they are not bui
 LSP (engine/coding/lsp) is an optional precise symbol source: files of the regex-extracted languages re-indexed
 after an edit take the documentSymbol of an already running language server (lsp_source.py); never required.
 
-Settings (agent.*): repo_index (on/off), repo_index_max_files, repo_index_git_commits, repo_index_duplicate_notes.
+The first scan of a project (and a refresh of many changed files) parses in worker processes (scan_pool.py, PERF-5c):
+the same database as a scan in one thread, rowids included.
+
+Settings (agent.*): repo_index (on/off), repo_index_max_files, repo_index_git_commits, repo_index_duplicate_notes,
+repo_index_scan_workers (-1 auto, 0 serial).
 """
 
 from __future__ import annotations
@@ -114,7 +118,8 @@ def get_index(root: Path | str | None, create: bool = True) -> RepoIndex | None:
         try:
             index = RepoIndex(root, db_path_for(root, directory),
                               max_files=int(_agent_setting("repo_index_max_files", DEFAULT_MAX_FILES) or DEFAULT_MAX_FILES),
-                              git_commits=int(_agent_setting("repo_index_git_commits", DEFAULT_GIT_COMMITS) or 0))
+                              git_commits=int(_agent_setting("repo_index_git_commits", DEFAULT_GIT_COMMITS) or 0),
+                              scan_workers=_agent_setting("repo_index_scan_workers", -1))
         except (sqlite3.Error, OSError) as exc:
             logger.warning("Repository index not available for %s: %s", root, exc)
             return None

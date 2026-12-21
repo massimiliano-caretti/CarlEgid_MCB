@@ -264,11 +264,11 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     # sandbox (engine/coding/workspace/project_trust.py): "ask_downloaded" asks once per project when the folder looks cloned or
     # downloaded (the answer is remembered), the user's own projects are trusted; "trust" = always use them
     project_local_tools: str = "ask_downloaded"
-    # Repository graph index of the open project (engine/coding/repo_index): repo map, impact tests, ripple, explorer,
-    # find_related and the "search before writing" note
+    # Repository graph index (engine/coding/repo_index): repo map, impact tests, ripple, explorer, find_related, notes
     repo_index: bool = True
     repo_index_max_files: int = 50000
     repo_index_git_commits: int = 300
+    repo_index_scan_workers: int = -1   # a first scan's worker processes (scan_pool.py): -1 auto, 0 serial, n at most
     repo_index_duplicate_notes: bool = True
     # Semantic code search (engine/coding/repo_index/semantic.py): embeddings (memory.embedding_model) of code chunks,
     # built in the background only when the embedding model fits next to the main one; auto | off

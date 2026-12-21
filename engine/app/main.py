@@ -206,15 +206,16 @@ async def shutdown_services(services: EngineShutdown, chat_runner: ChatRunner | 
     await step("reranker server", method(getattr(services, "knowledge", None), "shutdown_reranker"))   # if started
 
     def stop_helper_workers() -> None:
-        """The Parakeet, Granite-Docling, claim NLI and PostgreSQL vector store helpers, when one was started: ended
-        with a request in progress too (a page on the CPU takes minutes), so the thread waiting for the answer returns
-        and no helper works on after the engine. Nothing is imported for a worker that was never used."""
+        """The Parakeet, Granite-Docling, claim NLI, PostgreSQL vector store and repository index scan helpers, when
+        one was started: ended with a request in progress too (a page on the CPU takes minutes), so the thread waiting
+        for the answer returns and no helper works on after the engine. Nothing is imported for a worker never used."""
         import sys
         end = method(getattr(services, "stt", None), "shutdown_parakeet")
         if end is not None:
             end()
-        for name in ("granite_docling", "claim_nli", "vector_stores.pgvector_store"):    # engine.knowledge.*
-            if (workers := sys.modules.get(f"engine.knowledge.{name}")) is not None:
+        for name in ("knowledge.granite_docling", "knowledge.claim_nli", "knowledge.vector_stores.pgvector_store",
+                     "coding.repo_index.scan_pool"):
+            if (workers := sys.modules.get(f"engine.{name}")) is not None:
                 workers.stop_workers()
 
     await step("helper workers", stop_helper_workers)
@@ -500,8 +501,7 @@ def create_app() -> FastAPI:
     from engine.llm.speeds import inference_metrics
     inference_metrics.reset()                      # a fresh application: its own live metrics (the Metrics page)
     app.state.local_proof = local_proof.LocalProof.from_settings(settings)   # SEC-16b: "this computer" proves it
-    # First the network gate (Host / Origin / who is asking), then CORS (added last = outermost: refusals have the
-    # CORS headers too)
+    # First the network gate (Host / Origin / who is asking), then CORS (added last = outermost: refusals have it too)
     app.add_middleware(NetworkGateMiddleware, interface_port=port, lan_access=lan_access,
                        extension_origin=BrowserExtensionCorsMiddleware(None, extension_origins).allows,
                        extra_host_names=extra_names, local_proof=app.state.local_proof,

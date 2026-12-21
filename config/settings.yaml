@@ -754,6 +754,9 @@ agent:
   repo_index: true                     # coding: incremental repository graph index (symbols, calls, tests, git co-change)
   repo_index_max_files: 50000          # source files indexed at most per project (vendored / generated / ignored skipped)
   repo_index_git_commits: 300          # recent commits read for co-change pairs and churn (0 = no git history)
+  repo_index_scan_workers: -1          # first scan / large refresh: files parsed by worker processes at a low priority
+                                       # (-1 auto = min(4, half the cores); 0 = one at a time; n = at most n, never
+                                       # above half the cores); below 300 files to read always one at a time
   repo_index_duplicate_notes: true     # "search before writing": note when an edit adds a function similar to an existing one
   semantic_code_search: auto          # search_code mode=semantic / find_related questions: code by meaning (embeddings of
                                        # memory.embedding_model, built in the background only if it fits next to the main model) | off

@@ -2,54 +2,71 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 import time
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Iterator
 
 from engine.storage.sql_transaction import atomic
 from engine.coding.repo_index import extractors, gitinfo, walker
 from engine.coding.repo_index.index_common import (  # noqa: F401
     logger, SCHEMA_VERSION, MAX_FILE_BYTES, MINIFIED_LINE_CHARS, BATCH_FILES, SWEEP_MIN_INTERVAL_S, SWEEP_COST_FACTOR, GIT_CHECK_INTERVAL_S, SCHEMA, REF_INDEXES, content_hash, normalized_name, _Extracted, Progress,
+    SCAN_PARALLEL_FROM, extract_data, read_extract,
 )
 
 
 class RefreshMixin:
-    def _read(self, relative: str, known: sqlite3.Row | None, force: bool = False,
-              precise: bool = False) -> _Extracted | None:
-        """Stat + (when changed) read and extract one file; None when the file is unchanged or gone."""
+    def _job(self, relative: str, known: sqlite3.Row | None,
+             force: bool = False) -> tuple[_Extracted | None, tuple | None]:
+        """(None, the arguments of read_extract) when the file changed and must be read; else (what _read returns,
+        None): None for an unchanged or gone file, the facts of a skipped one (too large)."""
         path = self.root / relative
         try:
             stat = path.stat()
         except OSError:
-            return None
+            return None, None
         if known is not None and not force and known["mtime"] == stat.st_mtime and known["size"] == stat.st_size:
-            return None
+            return None, None
         if stat.st_size > MAX_FILE_BYTES:
             return _Extracted(relative, stat.st_size, stat.st_mtime, f"size:{stat.st_size}:{stat.st_mtime}",
-                              extractors.FileFacts(extractors.language_of(relative)), "too large")
+                              extractors.FileFacts(extractors.language_of(relative)), "too large"), None
+        return None, (path, relative, stat.st_size, stat.st_mtime, known["hash"] if known is not None else None, force,
+                      self.use_tree_sitter)
+
+    def _read(self, relative: str, known: sqlite3.Row | None, force: bool = False,
+              precise: bool = False) -> _Extracted | None:
+        """Stat + (when changed) read and extract one file; None when the file is unchanged or gone."""
+        item, job = self._job(relative, known, force)
+        if job is None:
+            return item
+        if not (precise and self._lsp_symbols is not None):
+            return read_extract(*job)
         try:
-            data = path.read_bytes()
+            data = job[0].read_bytes()
         except OSError:
             return None
-        digest = content_hash(data)
-        if known is not None and known["hash"] == digest and not force:
-            return _Extracted(relative, stat.st_size, stat.st_mtime, digest, None)
-        text = data.decode("utf-8", errors="replace")
-        lines = text.count("\n") + 1
-        if len(text) / lines > MINIFIED_LINE_CHARS:
-            return _Extracted(relative, stat.st_size, stat.st_mtime, digest,
-                              extractors.FileFacts(extractors.language_of(relative)), "minified")
-        facts = extractors.extract(relative, text, self.use_tree_sitter)
-        if precise and self._lsp_symbols is not None and facts.source == "regex" and not facts.error:
+        item = extract_data(data, *job[1:])
+        facts = item.facts
+        if facts is not None and facts.source == "regex" and not facts.error and not item.skipped:
             try:
-                symbols = self._lsp_symbols(self.root, relative, text)
+                symbols = self._lsp_symbols(self.root, relative, data.decode("utf-8", errors="replace"))
             except Exception:
                 symbols = None
             if symbols:
                 facts.symbols, facts.source = symbols, "lsp"
-        return _Extracted(relative, stat.st_size, stat.st_mtime, digest, facts)
+        return item
+
+    def _items(self, files: list[str], known: dict[str, sqlite3.Row]) -> Iterator[_Extracted | None]:
+        """What _read returns for every listed file, in order: read here, or by worker processes (PERF-5c, a first
+        build or a large refresh; scan_pool.py) with the same result."""
+        if self.scan_workers and len(files) >= SCAN_PARALLEL_FROM:
+            from engine.coding.repo_index import scan_pool          # lazy: only a large scan starts processes
+            workers = scan_pool.worker_count(self.scan_workers)
+            if workers >= 2:
+                return scan_pool.parallel_items(self, files, known, workers)
+        return (self._read(relative, known.get(relative)) for relative in files)
 
     def refresh(self, budget_s: float | None = None, on_progress: Callable[[int, int], None] | None = None) -> dict:
         """
@@ -85,26 +102,26 @@ class RefreshMixin:
                     affected_names |= self._delete_files([known[p]["id"] for p in deleted])
             table = self._table(files) if set_changed or self._path_table is None else self._path_table
             batch: list[_Extracted] = []
-            for number, relative in enumerate(files, 1):
-                item = self._read(relative, known.get(relative))
-                if item is not None:
-                    batch.append(item)
-                if len(batch) >= BATCH_FILES or (batch and number == len(files)):
-                    ids, names = self._write_batch(batch)
-                    changed_ids += ids
-                    affected_names |= names
-                    stats["reindexed"] += sum(1 for b in batch if b.facts is not None)
-                    batch = []
-                self.progress.done = number
-                if on_progress is not None and (number % 200 == 0 or number == len(files)):
-                    on_progress(number, len(files))
-                if budget_s is not None and time.monotonic() - started > budget_s and number < len(files):
-                    if batch:
+            with contextlib.closing(self._items(files, known)) as items:     # worker processes end on any exit
+                for number, item in enumerate(items, 1):
+                    if item is not None:
+                        batch.append(item)
+                    if len(batch) >= BATCH_FILES or (batch and number == len(files)):
                         ids, names = self._write_batch(batch)
                         changed_ids += ids
                         affected_names |= names
-                    stats["complete"] = False
-                    break
+                        stats["reindexed"] += sum(1 for b in batch if b.facts is not None)
+                        batch = []
+                    self.progress.done = number
+                    if on_progress is not None and (number % 200 == 0 or number == len(files)):
+                        on_progress(number, len(files))
+                    if budget_s is not None and time.monotonic() - started > budget_s and number < len(files):
+                        if batch:
+                            ids, names = self._write_batch(batch)
+                            changed_ids += ids
+                            affected_names |= names
+                        stats["complete"] = False
+                        break
             self._resolve(changed_ids, affected_names, table, set_changed or not self.complete)
             if cold:
                 cold = False

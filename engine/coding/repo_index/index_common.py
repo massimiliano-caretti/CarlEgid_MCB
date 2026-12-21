@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from dataclasses import dataclass
+from pathlib import Path
 
 from engine.coding.repo_index import extractors
 from engine.coding.repo_index.resolver import split_identifier
@@ -15,6 +16,7 @@ SCHEMA_VERSION = "2"                 # 2: tree-sitter extractors for the compile
 MAX_FILE_BYTES = 1_000_000          # bigger files are listed but not parsed
 MINIFIED_LINE_CHARS = 1000          # average line length above which a file is treated as minified / generated
 BATCH_FILES = 400                   # files extracted between two commits
+SCAN_PARALLEL_FROM = 300            # files to read from which worker processes extract them (scan_pool.py, PERF-5c)
 SWEEP_MIN_INTERVAL_S = 5.0          # sweeps on query at most this often (scaled up by their measured cost)
 SWEEP_COST_FACTOR = 15.0
 GIT_CHECK_INTERVAL_S = 60.0
@@ -87,6 +89,31 @@ class _Extracted:
     digest: str
     facts: extractors.FileFacts | None      # None: unchanged content (only mtime refreshed)
     skipped: str = ""
+
+
+def read_extract(path: Path, relative: str, size: int, mtime: float, known_hash: str | None, force: bool,
+                 use_tree_sitter: bool) -> _Extracted | None:
+    """Read, hash and extract one changed file (RefreshMixin._read, or a worker process of scan_pool.py: the same code
+    either way). None when the file cannot be read."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    return extract_data(data, relative, size, mtime, known_hash, force, use_tree_sitter)
+
+
+def extract_data(data: bytes, relative: str, size: int, mtime: float, known_hash: str | None, force: bool,
+                 use_tree_sitter: bool) -> _Extracted:
+    """The facts of a file's content; facts None when the content did not change (only its mtime is refreshed)."""
+    digest = content_hash(data)
+    if known_hash == digest and not force:
+        return _Extracted(relative, size, mtime, digest, None)
+    text = data.decode("utf-8", errors="replace")
+    lines = text.count("\n") + 1
+    if len(text) / lines > MINIFIED_LINE_CHARS:
+        return _Extracted(relative, size, mtime, digest, extractors.FileFacts(extractors.language_of(relative)),
+                          "minified")
+    return _Extracted(relative, size, mtime, digest, extractors.extract(relative, text, use_tree_sitter))
 
 
 @dataclass

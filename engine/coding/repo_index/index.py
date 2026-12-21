@@ -37,12 +37,13 @@ from engine.coding.repo_index.index_resolve import ResolveMixin
 
 class RepoIndex(RefreshMixin, ResolveMixin):
     def __init__(self, root: Path, db_path: Path, max_files: int = 50_000, git_commits: int = 300,
-                 use_tree_sitter: bool = True):
+                 use_tree_sitter: bool = True, scan_workers: int = 0):
         self.root = Path(root).resolve()
         self.db_path = Path(db_path)
         self.max_files = max(1, int(max_files))
         self.git_commits = max(0, int(git_commits))
         self.use_tree_sitter = use_tree_sitter
+        self.scan_workers = scan_workers           # worker processes of a large scan (scan_pool.worker_count)
         self.lock = threading.RLock()
         self.build_lock = threading.Lock()          # one sweep at a time
         self.progress = Progress()
