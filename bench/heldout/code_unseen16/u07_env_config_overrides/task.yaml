@@ -1,0 +1,24 @@
+id: u07_env_config_overrides
+title: Environment variables override the config file
+category: feature_multi
+language: python
+difficulty: medium
+time_budget_s: 300
+requires: [python]
+prompt: |
+  In the container we can't edit mailrelay's TOML file, so settings must also come from environment
+  variables. Add this to mailrelay/config.py: a variable MAILRELAY_<SECTION>__<KEY> (double underscore,
+  upper case, e.g. MAILRELAY_SMTP__TIMEOUT=2.5) overrides that setting, on top of the defaults and the file.
+  The text is converted to the type of the default: int, float, str, and bool accepting
+  true/false/yes/no/1/0 in any case. A value that cannot be converted, or a MAILRELAY_ variable with "__"
+  that names an unknown section or key, raises ConfigError naming the variable. load() should take an
+  optional environ mapping (default: os.environ) so tests can pass their own. `python -m mailrelay show`
+  must print the overridden values.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_env_overrides.py]
+  regression: [test_hidden_file_config.py]
+allowed: ["mailrelay/**", "tests/**", "README.md", "conf/**"]

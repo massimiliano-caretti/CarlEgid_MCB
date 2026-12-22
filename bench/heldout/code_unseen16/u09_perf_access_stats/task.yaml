@@ -1,0 +1,20 @@
+id: u09_perf_access_stats
+title: The access-log statistics take minutes
+category: performance
+language: python
+difficulty: medium
+time_budget_s: 300
+requires: [python]
+prompt: |
+  The nightly report over our access logs has become unbearably slow: on a day with 200,000 requests the
+  three functions in weblogs/stats.py (top_paths, p95_latency_by_path and visitors_per_day) take minutes.
+  Make them fast: together they must handle 200,000 records in well under 2 seconds on a laptop. Their
+  signatures, results and the order of the results must not change.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_stats_speed.py]
+  regression: [test_hidden_stats_results.py]
+allowed: ["weblogs/**", "tests/**"]

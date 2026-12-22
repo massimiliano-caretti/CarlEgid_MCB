@@ -1,0 +1,22 @@
+id: u06_semver_release_order
+title: Release notes list versions in the wrong order
+category: bugfix_multi
+language: python
+difficulty: medium
+time_budget_s: 300
+requires: [python]
+prompt: |
+  Our release-notes tool gets version order wrong. The changelog puts v1.10.0 below v1.9.0, `latest`
+  answers 1.9.3 although 1.10.0 is out, and 2.0.0-rc.1 is listed after 2.0.0. Versions must follow Semantic
+  Versioning precedence everywhere the tool sorts or picks versions: major, minor and patch compared as
+  numbers; a pre-release (2.0.0-rc.1) comes before its release; pre-release identifiers compared one by one
+  (numeric ones as numbers and lower than alphanumeric ones, a shorter list first when all else is equal, so
+  rc.2 < rc.10 and alpha < alpha.1 < beta); build metadata after "+" is ignored. Tags may start with "v".
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_precedence.py]
+  regression: [test_hidden_relnotes_regression.py]
+allowed: ["relnotes/**", "tests/**"]

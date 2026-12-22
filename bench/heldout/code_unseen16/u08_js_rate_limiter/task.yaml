@@ -1,0 +1,23 @@
+id: u08_js_rate_limiter
+title: The gateway's rate limiter never limits (JavaScript)
+category: bugfix_multi
+language: javascript
+difficulty: medium
+time_budget_s: 300
+requires: [node]
+prompt: |
+  The rate limiter of our little API gateway doesn't work. In production a client can send as many requests
+  as it likes. With the fake clock in the tests we also saw two more problems: a client that calls more
+  often than once a second never gets new tokens, and after a long pause a client can burst more than
+  `capacity` requests. What we want: every client key (see src/keys.js) has its own token bucket that holds
+  at most `capacity` tokens and refills continuously at `refillPerSec` tokens per second (fractions of a
+  second count). A request takes one token; without one the middleware answers 429 with a Retry-After
+  header of the whole seconds until the next token (rounded up). Tests: `node --test`.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: node
+  target: [limiter_target.test.mjs]
+  regression: [limiter_kept.test.mjs]
+allowed: ["src/**", "test/**"]

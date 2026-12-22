@@ -1,0 +1,25 @@
+id: u10_write_tests_shipping
+title: Write a test suite for the shipping rates
+category: test_writing
+language: python
+difficulty: medium
+time_budget_s: 300
+requires: [python]
+prompt: |
+  shipping/rates.py decides what customers pay for delivery and it has basically no tests, so nobody dares
+  to touch it. Write a pytest suite in tests/test_rates.py that pins down its current behaviour: zones by
+  country (including unknown countries and lower-case codes), billable weight (volumetric weight, rounding
+  up to the half kilo), the price per zone and per extra kilo, free domestic shipping from the threshold,
+  express, and the weight limit. Every test has to pass against the code as it is today; leave shipping/
+  untouched.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: mutation
+  framework: pytest
+  tests: ["tests/test_*.py"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["shipping/**"]
+allowed: ["tests/**"]

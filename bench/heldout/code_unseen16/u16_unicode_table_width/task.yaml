@@ -1,0 +1,23 @@
+id: u16_unicode_table_width
+title: Text tables misaligned with accents and CJK characters
+category: bugfix_multi
+language: python
+difficulty: hard
+time_budget_s: 300
+requires: [python]
+prompt: |
+  The tables printed by tabula fall apart as soon as a cell contains Chinese/Japanese text or accents
+  written as a letter plus a combining mark (as macOS file names often are): the column borders no longer
+  line up in the terminal. Columns must be sized and padded by display width, not by len(): a character
+  whose unicodedata.east_asian_width is "W" or "F" takes 2 columns, a combining mark
+  (unicodedata.combining(ch) != 0) takes 0, everything else 1. Truncation with max_width must also work by
+  display width: the result plus the "…" must fit in max_width, a wide character is never cut in half and
+  a combining mark is never separated from its letter. Plain ASCII tables must stay exactly as they are.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_display_width.py]
+  regression: [test_hidden_ascii_tables.py]
+allowed: ["tabula/**", "tests/**"]

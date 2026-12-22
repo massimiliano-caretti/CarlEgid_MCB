@@ -1,0 +1,21 @@
+id: u02_js_query_string
+title: Search links lose zero/false filters and are not escaped (JavaScript)
+category: bugfix_single
+language: javascript
+difficulty: easy
+time_budget_s: 300
+requires: [node]
+prompt: |
+  Links to our shop's search page are broken in two ways. buildQuery in src/query.js drops filters whose
+  value is 0 or false (minPrice=0 and inStock=false simply vanish from the URL) and it doesn't escape
+  anything, so a search for "fish & chips" produces a broken link. Only null and undefined values should be
+  left out; keys and values must be escaped with encodeURIComponent. parseQuery(buildQuery(params)) should
+  give back every value as a string. Tests: `node --test`.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: node
+  target: [query_escape.test.mjs]
+  regression: [query_kept.test.mjs]
+allowed: ["src/**", "test/**"]

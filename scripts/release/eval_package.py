@@ -9,7 +9,8 @@ third party reruns CarlEgid's measurements from, frozen at one commit.
 
 What goes in (`git archive` of the commit: committed files only, so never data/, CarlEgid_corpo/ or the local
 settings; the build refuses any such path anyway): eval/ (the plans, the task and case sets, the public result
-summaries, REPRODUCE.md), bench/suite_micro, bench/suite_v2, bench/rag_qa, every script REPRODUCE.md names and the
+summaries, REPRODUCE.md), bench/suite_micro, bench/suite_v2, bench/heldout (the frozen held-out coding sets),
+bench/rag_qa, every script REPRODUCE.md names and the
 scripts and bench modules they import (followed through the imports; the engine itself is not packaged: a rerun
 uses CarlEgid at the recorded commit), plus MANIFEST.json:
 
@@ -50,7 +51,7 @@ if str(ROOT) not in sys.path:
 
 from engine.maintenance.evaluation import ledger, plans  # noqa: E402
 
-SETS = ("eval", "bench/suite_micro", "bench/suite_v2", "bench/rag_qa")
+SETS = ("eval", "bench/suite_micro", "bench/suite_v2", "bench/heldout", "bench/rag_qa")
 PAGE = "eval/REPRODUCE.md"
 SCRIPT = re.compile(r"python (?:-m pytest )?((?:scripts|bench|tests)/[\w/.-]+\.py)")
 LOCAL = ("scripts/", "bench/", "tests/")              # the imports followed into the package (not the engine)

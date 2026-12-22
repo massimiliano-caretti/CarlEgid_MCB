@@ -1,0 +1,21 @@
+id: u04_cli_week_option
+title: A --week option for the worklog report
+category: feature_multi
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  Typing --since and --until every Monday is tedious. Add a --week option to `python -m worklog report`
+  that takes an ISO week such as 2026-W10 and reports Monday to Sunday of that week (both included). A
+  value that is not in the YYYY-Www form, or a week that does not exist, must be a usage error (exit
+  status 2, like the other bad options), and so must --week combined with --since or --until. Without
+  --week the report must not change.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_week_option.py]
+  regression: [test_hidden_table_unchanged.py]
+allowed: ["worklog/**", "tests/**", "README.md"]

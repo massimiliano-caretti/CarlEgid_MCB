@@ -1,0 +1,27 @@
+id: u15_js_monorepo_plurals
+title: Plural messages in the shared i18n package of a JS monorepo
+category: monorepo
+language: javascript
+difficulty: hard
+time_budget_s: 300
+requires: [node]
+prompt: |
+  Our shop's texts say "1 articoli" and "1 new messages". In this monorepo, add plural support to the
+  shared packages/i18n and then use it in packages/app.
+  In packages/i18n, t(key, vars) must accept a message that is an object of plural forms, for example
+  {"=0": "Il carrello è vuoto", "one": "{count} articolo", "other": "{count} articoli"}: with vars.count
+  an exact "=N" form wins, otherwise the category from Intl.PluralRules of the translator's locale, and
+  "other" when that category is missing. In every message {count} is written with the locale's number
+  format (Intl.NumberFormat), other placeholders stay as they are now.
+  In packages/app, cartSummary and unreadBadge must give "Il carrello è vuoto" / "1 articolo" /
+  "3 articoli" and "No new messages" / "1 new message" / "5 new messages" (both locales need plural forms
+  for these two messages: "1 item" in English, "1 nuovo messaggio" in Italian). Run the tests from the root
+  with `node --test`.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: node
+  target: [plurals_target.test.mjs]
+  regression: [i18n_kept.test.mjs]
+allowed: ["packages/**"]

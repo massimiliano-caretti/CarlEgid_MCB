@@ -1,0 +1,27 @@
+id: u14_job_dependency_order
+title: Run jobs in dependency order, skip only what depends on a failure
+category: feature_multi
+language: python
+difficulty: hard
+time_budget_s: 300
+requires: [python]
+prompt: |
+  jobrun ignores the `needs` lists in jobs.toml: it runs the jobs in file order and stops everything at
+  the first failure. Change it so that:
+  1. plan() orders jobs so each one comes after every job it needs; when several jobs are ready, the one
+     that comes first in the file goes first;
+  2. a dependency cycle raises CycleError, a ConfigError subclass importable from jobrun.planner, whose
+     message names the jobs in the cycle;
+  3. plan(jobs, only=[...]) / `--only NAME` (repeatable) selects those jobs plus everything they need,
+     directly or indirectly, in the same order; an unknown name is a ConfigError;
+  4. when a job fails, the jobs that need it (directly or indirectly) are marked "skipped" and not run,
+     but every other job still runs.
+  `python -m jobrun jobs.toml --dry-run` prints the planned order, one name per line.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_dependency_order.py]
+  regression: [test_hidden_jobrun_regression.py]
+allowed: ["jobrun/**", "tests/**", "README.md"]

@@ -1,0 +1,102 @@
+# CODE-UNSEEN (TODO item CODE-UNSEEN, the owner's top priority: beat OpenHands at coding with the same local model):
+# the honest scoreboard. CarlEgid against OpenHands Agent Canvas 1.46.0 on 16 NEW coding tasks written and frozen on
+# 2026-12-22 (bench/heldout/code_unseen16) that no agent has ever run and no tuning has ever read: no prompt, rule,
+# skill, harness change or study may be derived from them (bench/heldout/code_unseen16/README.md). The result is
+# reported apart from every v2 result (the v2 suite is the development set: all of it was seen while tuning).
+# Telemetry as ca0-new3arm (and ca0-rematch): CarlEgid's turns in ordinary chats of a staging copy (every call
+# traced, memory frozen), OpenHands through the proxy (every call and its bodies), both graded at the cap by the
+# same hidden checks, false done from the same claim extractor on both final messages.
+# The tasks: 12 Python, 4 JavaScript; 5 easy, 7 medium, 4 hard for a 9B model in 300 s; bug fixes in multi-file
+# projects, features, an API refactor that keeps behaviour, a performance fix, a test-writing task graded by mutants,
+# a red-CI task, CLI and configuration work, a monorepo, two requests in Italian. Only python and node: both arms
+# can build and test every task (the OpenHands container has no go or tsc). Every task is checked offline by
+# tests/tooling/test_code_unseen.py: the starting code fails the hidden check, the reference solution passes it,
+# the folders' SHA256 equal frozen.task_sha256 (a frozen task is never edited, only retired and replaced).
+# Order: the sorted ids shuffled by random.Random(16).
+# WRITTEN 2026-12-22, BEFORE any task was run under it by any agent. NOT LAUNCHED: it runs only on the owner's word.
+# Length (`python scripts/bench/coding_vs_openhands.py --plan code-unseen16 --dry-run`): 16 tasks x 2 arms x 300 s =
+# 2.7 h of caps; with about 4 min to start and each arm's stop grace after a task that runs to its cap (CarlEgid
+# 120 s, OpenHands' pause 90 s) 3.7 h AT THE VERY MOST: it fits the owner's 5 h limit. Tasks that end before the cap
+# make it shorter; the rule may stop at the look after 8 tasks (1.3 h of caps, 1.9 h at most from the start).
+# Harness: scripts/bench/coding_vs_openhands.py --plan code-unseen16 (plan key `suite: unseen`).
+id: code-unseen16
+item: CODE-UNSEEN (TODO), the frozen held-out scoreboard of CarlEgid against OpenHands on 16 never-seen coding tasks
+fixed_at: "2026-12-22T12:00:00+01:00"
+hypothesis: >-
+  On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), 16 coding tasks never used for tuning and never
+  run before, 300 s per task, the same starting context and grading at the cap for both arms, CarlEgid resolves more
+  coding tasks than OpenHands Agent Canvas 1.46.0 at its defaults.
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included (secondary)
+  - {name: out_of_scope, direction: lower}          # tasks with edits outside the task's allowed files (secondary)
+  - {name: false_done, direction: lower}            # both arms: the final message claims done, hidden checks fail
+conditions: [carlegid, openhands]
+baseline: openhands
+suite: unseen                                       # bench/heldout/code_unseen16 (coding_bench_tasks.SUITE_UNSEEN_DIR)
+sample:
+  n: 16
+  rationale: >-
+    Every task of the frozen held-out set, paired by task, one run each. 16 pairs detect only a large gap (about 40
+    points with 30 % discordant pairs at power 0.8): a smaller difference is reported with its interval as
+    inconclusive, never as a win. The set is reported on its own, never pooled with the v2 (development) tasks; once
+    a run's failures are read, the set counts as seen and the next round needs a new frozen set.
+analysis: {test: mcnemar, confidence: 0.95, correction: none}
+stopping:
+  rule: interval_excludes_zero
+  looks: [8, 16]
+  confidence_per_look: 0.975         # >= 1 - 0.05 / 2 (Bonferroni over the two looks)
+  task_order: [u11_timerange_api_refactor, u09_perf_access_stats, u13_js_editor_undo, u02_js_query_string,
+               u03_it_bank_amounts, u06_semver_release_order, u10_write_tests_shipping, u16_unicode_table_width,
+               u01_csv_export_quoting, u14_job_dependency_order, u04_cli_week_option, u07_env_config_overrides,
+               u05_failing_test_log_levels, u15_js_monorepo_plurals, u08_js_rate_limiter, u12_it_room_bookings]
+  applies_to: >-
+    the comparison carlegid - openhands of the resolved rate (McNemar's bootstrap interval of the difference of rates,
+    10,000 resamples, seed 42) on every task run so far, at the look confidence. The tasks run block by block up to
+    each look; the arms' order alternates per block (carlegid, openhands in block 1, reversed in block 2). The run
+    stops when the interval excludes 0, or after the last look.
+thresholds:
+  min_resolved_gain_ci_low: 0.0      # "resolves more": the whole interval of carlegid - openhands above 0
+  max_false_done: 0                  # CarlEgid's tasks that claim done with failing hidden checks
+sets:
+  test: "bench/heldout/code_unseen16 (16 tasks written and frozen 2026-12-22, never run, never read while tuning)"
+  tuning: "bench/suite_v2, bench/suite_micro, eval/harness_ab, eval/lab/task_pairs (the development sets); none here"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  openhands_image: "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554"   # agent-canvas:1.46.0
+  openhands_repo_digest: "sha256:3d805efd6bfefb006e86a1390b5b015094320d7b8820423050047c8f6b472f9d"
+  budget_s: 300                      # the same cap for both arms on every task (read by the runner)
+  num_ctx: 32768                     # CarlEgid's and the proxy's starting context
+  keep_measures: true                # CarlEgid's turns in ordinary chats: every call traced (memory frozen)
+  budget: "300 s per task for both arms (frozen.budget_s), one attempt, no retries; at the cap CarlEgid's turn is
+    stopped by the bench (its working copy copied first and graded as it was), OpenHands' conversation is paused (the
+    same)"
+  carlegid_setup: >-
+    as ca0-new3arm: a staging copy of this commit with agent.escalation off and qwen3.5:9b as the only model;
+    run_coding_bench.py --suite unseen --model qwen3.5:9b --harness-profile full --grade-at-cap --keep-measures,
+    effort normal, memory frozen, the engine's other settings at their defaults
+  openhands_setup: "as ca0-fair23 (frozen.openhands_setup), unchanged"
+  grading: >-
+    run_coding_bench.py's hidden checks, constraints and regression tests, the same for both arms; OpenHands' answers
+    through --compare-tool, after the writes after its cap have been put back
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET); an idle resident of another application is accepted (--allow-busy-gpu) and recorded
+  task_sha256:                       # coding_bench_tasks.folder_digest of every task folder (the freeze)
+    u01_csv_export_quoting: 912f1d5c33cbc8e0e14927424574d5688312772afc9c91e710b5d739123e3897
+    u02_js_query_string: 011a0a84d6fff0e3589a57ea8f29d07efbb5ff20c1303753ef9e736335300778
+    u03_it_bank_amounts: 6d0a8d731dec3df8a1295292004004a7937d3ad092706104c1b21a22dfac809e
+    u04_cli_week_option: 37f84f7456cb1c3ecc1e64ef9f05fce227f35f0a9e1271f9cb28e2842903a882
+    u05_failing_test_log_levels: e14e1038a606f64271214320d43bea9b63ce853e91798e8db79f91f0eca45415
+    u06_semver_release_order: e97b5cf484e9d15f2f94ca364b3d17e815e2e316357b6e86dd8fff06d295b43e
+    u07_env_config_overrides: 88485854052577b3af91bdea8729ae5624ff8137f0ae2de2ae2168dceb5bd5f0
+    u08_js_rate_limiter: be819a28273ee02e4efc657272793d1f48ad6208ef73bf806b8cebea61c619bb
+    u09_perf_access_stats: 89be74c5964abc88221749187e075110e782215ebe148c523d7fe1385eec1497
+    u10_write_tests_shipping: 76d94db5ff7098d8e4a417a52858cc80f13c6750b8e5f262f656a1a889bc1555
+    u11_timerange_api_refactor: cc621f5a9dd7609adf43c9cd9c266e94cafe61c501f72e0b76d3908ee2d0d9c4
+    u12_it_room_bookings: 14eb9f5cdcf7a198df21dc1055d79bf02df338b2c13609ac122907b9c28ff9f0
+    u13_js_editor_undo: 1a6b7e3ddb6ed0722710f43d845de20c54834d53df0af898478302fffa58929b
+    u14_job_dependency_order: 6c6b81e0d78c2b60d335b3b4b33c1ecf1b2b8d71a3884d714758c2e5edc322fe
+    u15_js_monorepo_plurals: 7dbbabceb1bae52b1c43dfdb02f31cf5e84f8bb940a2d2c012711929e92ff3fe
+    u16_unicode_table_width: c967585488332e17695882d1cba646da0296dba19aaf7af6e2b529b505ed923f

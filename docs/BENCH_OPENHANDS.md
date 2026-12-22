@@ -169,3 +169,32 @@ Checked with the reference (gold) patches, no model: 19 of 20 instances pass eve
 test. `django__django-10097` does not: its test patch only adds data files, so the whole suite runs (about 280 s)
 and 7 `auth_tests.test_templates` tests fail in that order while they pass alone. It is left out of the scored
 subset (counted apart), so a model's result is measured on the 19 whose grading is known to be right.
+
+## 9. The frozen held-out set (CODE-UNSEEN)
+
+Every v2 task has been seen while CarlEgid's coding harness was tuned, so a v2 result is a development result, not a
+test. The honest scoreboard is a separate set: `bench/heldout/code_unseen16`, 16 tasks in the v2 format (12 Python,
+4 JavaScript; 5 easy, 7 medium, 4 hard for a 9B model in 300 s; bug fixes, features, a refactor that keeps
+behaviour, a performance fix, a test-writing task, a red-CI task, CLI and configuration work, a monorepo, two
+requests in Italian), written and frozen on 2026-12-22 before any agent ran on them. Its plan is
+`eval/plans/code-unseen16.yaml` (CarlEgid vs OpenHands, qwen3.5:9b, 300 s, the telemetry of ca0-new3arm; 3.7 h at the
+very most), NOT RUN until the owner says so:
+
+```bash
+python scripts/bench/coding_vs_openhands.py --plan code-unseen16 --dry-run
+```
+
+The rules, checked by `tests/tooling/test_code_unseen.py`:
+
+- **Never opened while tuning.** No prompt, rule, skill, workflow example, harness change, training example or
+  step-by-step study comes from this folder; only the bench's suite table (`--suite unseen`), the comparison harness,
+  the evaluation package and the training-data exclusion (`scripts/training/trajectory_filters.py`: a run on these
+  tasks never becomes a training example) name it. The suite is never part of `--suite all`.
+- **Reported apart.** Its result is its own line, never pooled with v2.
+- **Frozen.** The SHA256 of every task folder is pinned in the plan (`frozen.task_sha256`); the test fails when a
+  task changes. A broken task is retired and replaced with a new id, never edited.
+- **No leakage.** No task reuses a name, a file's content or a prompt (no 8 words in a row in common) of the v1, v2,
+  micro, pairs, harness A/B or reasoning sets, and no other plan names its tasks. Every task was checked offline: the
+  starting code fails the hidden check (its regression group passing), the reference solution passes it.
+- **Once read, used up.** When a run's failures have been studied, the set counts as seen; the next round needs a new
+  frozen set.

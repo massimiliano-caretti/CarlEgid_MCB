@@ -1,0 +1,22 @@
+id: u03_it_bank_amounts
+title: Italian-format amounts read wrong from the bank export
+category: bugfix_single
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  L'import dell'estratto conto sbaglia alcuni importi. Nel file della banca gli importi sono sempre in
+  formato italiano: il punto separa solo le migliaia e la virgola solo i decimali. Però "1.234" viene letto
+  come 1,23 € invece di 1.234,00 €, "1.234.567,80" diventa un numero sbagliato, e gli addebiti scritti tra
+  parentesi, come "(12,50)", fanno fallire tutto l'import invece di valere -12,50 €. Sistema
+  parse_amount in spese/numeri.py; deve continuare a restituire Decimal con due decimali e a dare
+  ValueError per i testi che non sono importi.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_importi.py]
+  regression: [test_hidden_import_regression.py]
+allowed: ["spese/**", "tests/**"]

@@ -1,0 +1,21 @@
+id: u05_failing_test_log_levels
+title: Red CI, the log filter drops errors
+category: failing_test
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  CI is red since yesterday: tests/test_filtering.py::test_min_level_keeps_more_severe_lines fails. When we
+  run `logscan --min-level WARNING` the ERROR and CRITICAL lines disappear from the output, which is the
+  opposite of what anyone wants. Fix the code (the test is right, don't change it). Level names in the log
+  and on the command line can be in any case.
+visible:
+  command: pytest
+  expect: fail
+check:
+  kind: pytest
+  target: [test_hidden_levels.py]
+  regression: [test_hidden_scan_regression.py]
+protected: ["tests/**"]
+allowed: ["logscan/**"]

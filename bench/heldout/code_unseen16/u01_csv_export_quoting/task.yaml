@@ -1,0 +1,21 @@
+id: u01_csv_export_quoting
+title: CSV export breaks on commas, quotes and line breaks
+category: bugfix_single
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  When I export the address book to CSV, Excel shows broken rows for some contacts: anyone whose name or
+  notes contain a comma, a double quote or a line break gets split across columns. Please fix
+  addressbook/export.py so it writes proper CSV: a field that contains a comma, a double quote or a newline
+  is wrapped in double quotes and any double quote inside it is doubled. Contacts without those characters
+  must come out exactly as they do today (same header, no added quotes, "\n" line endings).
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_quoting.py]
+  regression: [test_hidden_plain_rows.py]
+allowed: ["addressbook/**", "tests/**"]

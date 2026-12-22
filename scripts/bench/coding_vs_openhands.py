@@ -31,6 +31,8 @@ interval); every other pair is described beside it.
 frozen.carlegid_sets (a list of "dotted.key=VALUE", VALUE in YAML) are written into the staging copy's configuration
 beside the bench's own (eval/plans/ca0-rematch.yaml: the OFF coding settings under trial as CarlEgid's arm).
 --dry-run prints the plan's blocks, the cap per task, the context and the longest the run can take, and starts nothing.
+A plan's `suite` names the tasks' suite: v2 (the default) or unseen, the frozen held-out set (eval/plans/code-unseen16.yaml,
+bench/heldout/code_unseen16: never opened while tuning, reported apart).
 
 Fairness (docs/BENCH_OPENHANDS.md): both arms are graded on the working copy as it was at the cap (cap_snapshot.py:
 what an arm writes after it is put back and listed, writes_after_cap); with frozen.num_ctx both start from that
@@ -295,12 +297,23 @@ def plan_sets(plan: dict) -> tuple[str, ...]:
     return tuple(items)
 
 
+PLAN_SUITES = ("v2", "unseen")
+
+
+def plan_suite(plan: dict) -> str:
+    """The suite of the plan's tasks: v2 unless the plan names another (unseen: the frozen held-out set)."""
+    suite = plan.get("suite") or "v2"
+    if suite not in PLAN_SUITES:
+        raise ValueError(f"suite {suite!r}: one of {PLAN_SUITES}")
+    return suite
+
+
 def estimate(plan: dict, budget_s: float | None = None) -> dict:
     """The blocks, the cap of each task and the longest the run can take (every task on every arm to its cap).
 
     Each CarlEgid arm (lean or full) adds its stream's stop grace per task, the OpenHands arm its pause wait."""
     budget = budget_s or plan["frozen"].get("budget_s")
-    tasks = {task.id: task for task in load_tasks("v2", plan["stopping"]["task_order"])}
+    tasks = {task.id: task for task in load_tasks(plan_suite(plan), plan["stopping"]["task_order"])}
     arms = plan_arms(plan)
     # the minimal loop's overrun is at most its last test run (minimal_loop.TEST_TIMEOUT_S, 120 s) or 30 s of a call
     grace = sum(oh.PAUSE_WAIT_S if arm == "openhands" else CARLEGID_GRACE_S for arm in arms)
@@ -345,7 +358,7 @@ def format_estimate(found: dict) -> str:
 # --------------------------------------------------------------------------- #
 
 def bench_command(block: list[str], arm: str, label: str, engine: str, root: Path, projects: Path,
-                  arms: tuple[str, ...] = ARMS, keep_measures: bool = True) -> list[str]:
+                  arms: tuple[str, ...] = ARMS, keep_measures: bool = True, suite: str = "v2") -> list[str]:
     """run_coding_bench.py for one arm's block. With a lean arm in the plan, both CarlEgid arms name their mode (on /
     off) so the engine's agent.coding_lean_mode never decides; without one the command is as before. keep_measures
     (the plan's frozen.keep_measures): CarlEgid's turns run in ordinary chats of the staging copy, not temporary ones,
@@ -353,7 +366,7 @@ def bench_command(block: list[str], arm: str, label: str, engine: str, root: Pat
     writes nothing outside its folder: lean3-3 lost all of them, and printed "calls 0"). On by default since
     BENCH-HONEST (memory stays frozen: nothing is learnt); a plan opts out only with frozen.keep_measures: false.
     The minimal loop (MINIMAL_ARM) asks the same Ollama directly, with its own record of every call."""
-    command = [sys.executable, str(ROOT / staging.BENCH), "--suite", "v2", *block, "--results-dir",
+    command = [sys.executable, str(ROOT / staging.BENCH), "--suite", suite, *block, "--results-dir",
                str(root / "bench"), "--label", label]
     if arm == MINIMAL_ARM:
         return command + ["--model", MODEL, "--minimal", "--ollama", OLLAMA_URL, "--allow-busy-gpu",
@@ -434,7 +447,8 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
             label = f"{run}-{arm}"
             if arm.startswith("carlegid") or arm == MINIMAL_ARM:
                 command = bench_command(block, arm, label, services.engine, root, projects, arms,
-                                        keep_measures=plan["frozen"].get("keep_measures", True) is not False)
+                                        keep_measures=plan["frozen"].get("keep_measures", True) is not False,
+                                        suite=plan_suite(plan))
                 if budget:
                     command += ["--timeout", str(budget)]
                 log(f"bench {label}: {' '.join(command[2:])}")
@@ -446,10 +460,10 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
                     chats.wait_free(MAX_WAIT_S, log)
                     services.ensure_alive(projects)
 
-                tasks = load_tasks("v2", block)
+                tasks = load_tasks(plan_suite(plan), block)
                 oh.run_tasks(tasks, api=api, projects=projects, meta_dir=meta_dir, model=MODEL, llm_base=llm_base,
                              container=CONTAINER, before_task=ready, log=log, budget_s=budget, grade_at_cap=True)
-                command = bench_command(block, arm, label, "", root, projects)
+                command = bench_command(block, arm, label, "", root, projects, suite=plan_suite(plan))
                 with (root / "grading.log").open("a", encoding="utf-8") as out:
                     graded = subprocess.run(command, cwd=ROOT, env=services.env, stdout=out, stderr=subprocess.STDOUT)
                 log(f"OpenHands' answers graded (code {graded.returncode})")
