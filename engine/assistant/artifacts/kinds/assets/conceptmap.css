@@ -71,8 +71,10 @@ body { overflow: hidden; }
 .cm-export summary::-webkit-details-marker { display: none; }
 .cm-export summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .cm-menu { position: absolute; right: 0; top: 42px; z-index: 20; display: grid; gap: 4px; padding: 6px; min-width: 12em;
+  width: max-content; max-width: calc(100vw - 24px);
   border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
-.cm-menu button { text-align: left; height: 36px; border-radius: 8px; border: 0; background: transparent; }
+.cm-menu button { display: flex; align-items: center; justify-content: flex-start; text-align: left; min-height: 36px;
+  padding: 4px 12px; white-space: nowrap; border-radius: 8px; border: 0; background: transparent; }
 .cm-menu button:hover, .cm-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .cm-n.cm-hit rect { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 5 3; }
 .cm-n.cm-hit-now rect { stroke-dasharray: none; stroke-width: 4;

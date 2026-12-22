@@ -39,7 +39,8 @@ LABELS = (
     mark("This map has no branches yet."),
     # search and the image (assets/conceptmap_tools.js)
     mark("Find an idea"), mark("{i} of {n}"), mark("No idea matches"), mark("Download"), mark("Download as SVG"),
-    mark("Download as PNG"), mark("The image could not be made"), mark("find"),
+    mark("Download as PNG"), mark("Download as a Markdown outline"), mark("Download as plain text"),
+    mark("The image could not be made"), mark("find"),
     # the owner's editor (assets/conceptmap_edit.js)
     mark("Edit the map"), mark("Add a sub-idea"), mark("Add an idea beside"), mark("Rename"), mark("Delete"),
     mark("Colour"), mark("Automatic colour"), mark("Colour {n}"), mark("New idea"),
@@ -179,7 +180,9 @@ def render_page(source: Source, title: str = "", shared: bool = False) -> str:
              + '<details class="cm-export"><summary data-t-label="Download" data-t-title="Download" aria-label="Download"'
              ' title="Download">⤓</summary><div class="cm-menu">'
              f'<button type="button" data-export="svg">{span("Download as SVG")}</button>'
-             f'<button type="button" data-export="png">{span("Download as PNG")}</button></div></details>')
+             f'<button type="button" data-export="png">{span("Download as PNG")}</button>'
+             f'<button type="button" data-export="md">{span("Download as a Markdown outline")}</button>'
+             f'<button type="button" data-export="txt">{span("Download as plain text")}</button></div></details>')
     keys = (f'<p class="cm-keys" aria-hidden="true">{span("Keys")}: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> '
             f'{span("move around")} · <kbd>Enter</kbd> {span("open / close")} · <kbd>+</kbd><kbd>−</kbd> {span("zoom")} · '
             f'<kbd>0</kbd> {span("fit")} · <kbd>Ctrl</kbd><kbd>F</kbd> {span("find")}</p>'

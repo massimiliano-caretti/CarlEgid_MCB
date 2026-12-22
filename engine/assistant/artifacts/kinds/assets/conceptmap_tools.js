@@ -1,7 +1,8 @@
 // The concept map's tools for every viewer (kinds/conceptmap.py; after assets/conceptmap.js and image_export.js):
 // find an idea (the search box, Ctrl+F: the matches are marked, their folded branches open, Enter / Shift+Enter go
 // to the next / previous one and bring it to the middle, Escape clears) and save the whole map as an image (SVG or
-// PNG: every idea, branches open, in the layout on screen, the light theme's colours written out).
+// PNG: every idea, branches open, in the layout on screen, the light theme's colours written out) or as text (a
+// Markdown outline, plain text with tabs).
 (function () {
   "use strict";
   var kit = window.CarlEgidKit, map = window.CarlEgidMap, Pic = window.CarlEgidImage;
@@ -133,9 +134,27 @@
     return { text: text, width: w, height: h };
   }
   function tell(text) { if (status) status.textContent = text; }
+  // the whole map as text, every branch open: a Markdown outline (the root a heading, each idea a "- " line two
+  // spaces deeper than its parent: a notes app or a mind-mapping program opens it as the same tree) or plain text
+  // (one idea a line, a tab deeper than its parent)
+  function outline(kind) {
+    var lines = [];
+    function line(text) { return String(text || "").replace(/\s+/g, " ").trim(); }
+    (function walk(node, depth) {
+      node.children.forEach(function (child) {
+        lines.push(kind === "md" ? new Array(depth + 1).join("  ") + "- " + line(child.text)
+                                 : new Array(depth + 2).join("\t") + line(child.text));
+        walk(child, depth + 1);
+      });
+    })(data.root, 0);
+    lines.unshift(kind === "md" ? "# " + line(data.root.text) + (lines.length ? "\n" : "") : line(data.root.text));
+    return new Blob([lines.join("\n") + "\n"], { type: (kind === "md" ? "text/markdown" : "text/plain") + ";charset=utf-8" });
+  }
   function save(kind) {
     if (!kit.downloadable()) { tell(kit.t("Download is not available in this preview: open the AppliCE on its own page")); return; }
-    var picture = drawing(), title = data.title || data.root.text || "concept_map";
+    var title = data.title || data.root.text || "concept_map";
+    if (kind === "md" || kind === "txt") { kit.download(Pic.name(title, kind), outline(kind)); return; }
+    var picture = drawing();
     if (kind === "svg") { kit.download(Pic.name(title, "svg"), Pic.svg(picture.text)); return; }
     Pic.png(picture.text, picture.width, picture.height, { scale: 2 }).then(function (blob) {
       kit.download(Pic.name(title, "png"), blob);

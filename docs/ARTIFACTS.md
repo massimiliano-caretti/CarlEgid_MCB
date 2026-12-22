@@ -972,7 +972,9 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              series): it and its sub-ideas take that colour. Every viewer finds ideas (the search box or Ctrl+F: the
              matches are marked, their folded branches open, Enter / Shift+Enter go from one to the next and bring
              it to the middle) and downloads the whole map, every branch open, as SVG or PNG from the page
-             (assets/conceptmap_tools.js, image_export.js). The owner and an editor (the bridge's capabilities role)
+             (assets/conceptmap_tools.js, image_export.js), or as text: a Markdown outline ('# Topic', '- idea' lines
+             two spaces deeper per level, no colours or layout: it reads back as the same tree, and a notes app or a
+             mind-mapping program opens it as one) or plain text (one idea a line, a tab deeper per level). The owner and an editor (the bridge's capabilities role)
              edit it in the page (assets/conceptmap_edit.js with office.js: _vendor/carlegid-conceptmap-edit.<sha>.js,
              named by <script type="text/plain" id="cm-edit-code" data-code>, in an export its text, loaded and run
              only for them, so a reader's page fetches none of it): Tab adds a sub-idea, Enter an idea beside, F2 or a double click renames in place, Delete removes,
