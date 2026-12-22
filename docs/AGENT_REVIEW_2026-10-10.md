@@ -345,15 +345,18 @@ science, health and device agents, one case where it must decline or ask before 
 - WIP electrical / electronics / film / graphics: kvar for 100 kW from cosφ 0.7 to 0.95; LED resistor + colour bands;
   loudness to −14 LUFS measured before and after; WCAG contrast of #777 on #fff; one routing near-miss each.
 
-## 9. Status of the medium and low findings (I181, checked 2026-12-15, LEFT rows re-checked 2026-12-19, again later that day, and on 2026-12-22)
+## 9. Status of the medium and low findings (I181, checked 2026-12-15, LEFT rows re-checked 2026-12-19, again later that day, and twice on 2026-12-22)
 
 Code moved since October (agents under `engine/domains/<area>/<name>/`), so the file:line references above are
 historical. Status words: FIXED <commit> = fixed in this pass; DONE = already fixed before, with where; N/A = the
 code changed so the finding no longer applies; ROUTING / OVERLAP / COST = a trigger, overlap or context-cost item,
-tracked in I178 / I179 / I180; BUILT <commit> = built in the second 2026-12-19 pass or the 2026-12-22 pass (no tool
+tracked in I178 / I179 / I180; BUILT <commit> = built in the second 2026-12-19 pass or the 2026-12-22 passes (no tool
 schema changed); LEFT = still open, with "needs owner: ..." (a download, an account, a device, an installation, a new
 tool / operation in a schema, a policy) or "by design". The 2026-12-22 pass re-checked every LEFT row in the code:
-all still open for the reason given, except the chemistry row's 3D viewer and Bruker NMR spectra, built then.
+all still open for the reason given, except the chemistry row's 3D viewer and Bruker NMR spectra, built then. The
+second 2026-12-22 pass (offline only: no GPU, download, network or new tool / schema change) built the raw Bruker
+fid, Fermi-Dirac / Bose-Einstein statistics and the presence camera provider; every other LEFT row was read again in
+the code and stays open for the reason given (the mechanics row now names the standards the finding lists).
 
 ```text
 CAMERAS
@@ -416,8 +419,12 @@ PRESENCE
  Med tiredness with tone_from_text off .......... N/A the "tired" need is pragmatics' (own switch); tone cues
                                                  stay behind presence.tone_from_text (here_now.py)
  Med layer 1 partial (register_provider) ........ PARTLY: DONE the workout provider (presence/workout.py registers
-                                                 the Garmin live data); LEFT needs owner: which of the camera / home-state /
-                                                 speaker providers (each adds lines to the opt-in turn note)
+                                                 the Garmin live data); BUILT 9c7419305 the camera provider behind
+                                                 presence.camera_watch_note (off by default: here_now._camera_watch names
+                                                 the running watches, end time, motion snapshots, from memory, no camera
+                                                 contacted; test_here_now_camera_watch.py); LEFT needs owner: home-state
+                                                 (no cached state: the turn would contact Home Assistant) and speaker (no
+                                                 identity of a live voice turn without running a speaker model)
  Med routing broad .............................. ROUTING
  Med voice tool CalledProcessError / Timeout .... FIXED caf8ab3aa tone._wav_for clear errors
  Med temp WAV left .............................. DONE tools.py (scratch folder removed in finally)
@@ -433,21 +440,29 @@ MATHEMATICS
                                                  enum lists its operations: the schema tokens grow)
 PHYSICS
  Med overlaps ................................... OVERLAP
- Med dose, PDG, Fermi-Dirac, EM fields .......... PARTLY: DONE EM fields (phys_compute magnetic_field / point_charges),
+ Med dose, PDG, Fermi-Dirac, EM fields .......... DONE EM fields (phys_compute magnetic_field / point_charges),
                                                  PDG (declared online source + particle package), decay; BUILT 625de35e9
                                                  dose inside the decay operation (theory/quantum.py:114 _point_source_dose:
                                                  gamma_constant_uSv_m2_MBq_h, distance_m, shield_mm / hvl_mm; rate and
-                                                 integrated dose, midpoint-sum check; test_physics_compute.py); LEFT needs
-                                                 owner: Fermi-Dirac / Bose-Einstein are new phys_compute operations (the
-                                                 schema enum grows)
+                                                 integrated dose, midpoint-sum check; test_physics_compute.py); BUILT
+                                                 19bcaa5b4 Fermi-Dirac / Bose-Einstein inside blackbody (the photon gas is
+                                                 the mu = 0 Bose gas; theory/quantum_statistics.py: occupations with a
+                                                 second formula each, free-electron E_F and mu(T) Sommerfeld vs the
+                                                 numerical integral, Bose condensation T_c; test_physics_quantum_
+                                                 statistics.py), no schema change
  Med .vtu / .qu triggers without a reader ....... ROUTING (still listed in physics.md)
  Med exponential fit hint ....................... DONE a decay fit on growing data says "use exponential_growth" and names the loose parameters (2026-12-16)
  Low no mp4 / m4a audio path .................... DONE any recording FFmpeg reads is decoded in the sandbox (2026-12-16)
  Low playbook air vs vacuum, sig-figs ........... DONE the Report step says both (2026-12-16)
 MECHANICS
  Med overlaps; missing standards / FEM .......... OVERLAP / DONE ISO 286 fits (fits.py), FEM through gmsh + CalculiX /
-                                                 scikit-fem declared in agent.py (run_python); other standards LEFT needs
-                                                 owner: which standards (none named by the finding)
+                                                 scikit-fem declared in agent.py (run_python); thin-wall vessels DONE
+                                                 (thick_cylinder: thin_wall_hoop, EN 13445 thickness), gears Lewis / Hertz
+                                                 first sizing (gear_pair); the other standards the finding names LEFT
+                                                 needs owner: an ISO 6336 / AGMA rating needs the standards' factor
+                                                 tables; Rankine / refrigeration need steam / refrigerant properties
+                                                 (CoolProp, a new package); GD&T, weld symbols, CMM, HVAC sizing are new
+                                                 mech_compute operations (the schema enum grows)
  Med gear_pair rejects power .................... FIXED ab5fed91a elements.gear_pair(power=, speed=)
  Med buckling "end" vs "ends" ................... DONE main_tools._call lists the accepted names
  Low mech_fit duplicate; materials ~32; playbook length ... COST / LEFT needs owner: the data source of more
@@ -479,11 +494,14 @@ CHEMISTRY
                                                  Bruker TopSpin processed 1D spectra (pdata/N/1r + procs: int32 x
                                                  2^NC_proc or float64, both byte orders, ppm from OFFSET, SW_p, SF, SI;
                                                  nucleus / solvent / title; instruments.read_bruker_1r,
-                                                 test_bruker_1r.py). LEFT needs owner: a real TopSpin folder to confirm
-                                                 the 1r reader (written to the published layout, checked on synthetic
-                                                 folders); Agilent .D / .ch binaries and a raw Bruker fid (sample files:
-                                                 the .ch layouts are undocumented and differ by version; a fid needs
-                                                 phasing, nmrglue would be a new dependency)
+                                                 test_bruker_1r.py). BUILT ec1d9d5cc a raw Bruker 1D fid + acqus
+                                                 (formats/scientific_files/bruker_fid.py, numpy only: GRPDLY removed as a
+                                                 linear phase, LB / SI / SF from pdata/1/procs, automatic zero and first
+                                                 order from the line phases, a magnitude spectrum without GRPDLY;
+                                                 test_bruker_fid.py). LEFT needs owner: a real TopSpin folder to confirm
+                                                 the 1r and fid readers (written to the published layout, checked on
+                                                 synthetic data); Agilent .D / .ch binaries (sample files: the .ch layouts
+                                                 are undocumented and differ by version)
  Med .cif routing; speciation to biology; spettroscopia ... ROUTING / OVERLAP
  Low gibbs check not independent; OSRA hint ..... DONE gibbs checked by Gibbs-Helmholtz (an independent route); OSRA: apt has osra 2.1.3 on Ubuntu (2026-12-16)
  Low hardness scale unnamed ..................... DONE physical.water_hardness names °f and °dH
