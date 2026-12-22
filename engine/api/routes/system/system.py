@@ -120,7 +120,7 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
     # voice feature runs (T57: a profile without it has no speech routes, so no voice to offer)
     voice_on = "voice" in running
     voices = await asyncio.to_thread(services.tts.available_voices) if voice_on else []
-    from engine.api import settings_view                 # UX-1: read here, nothing more at start-up
+    from engine.api import desktop_config, settings_view  # UX-1, DESK-02: read here, nothing more at start-up
     return {
         "version": carlegid_version.current(),           # compared by the interface with the one it was built with
         "access": {
@@ -168,25 +168,13 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
         and bool(getattr(settings.server, "artifacts_port", 0)),
         # RG-10: the chat menu offers "Continue on the phone" (integrations.telegram.continue_on_phone, the owner only)
         "continue_on_phone": access.owner and bool((settings.integrations.get("telegram") or {}).get("continue_on_phone")),
-        # DESK-02: the chat's Desktop chip in the top bar (desktop_agent.enabled), the local owner only
-        "desktop_agent": access.owner and access.local and getattr(getattr(settings, "desktop_agent", None), "enabled", False) is True,
-        # DESK-10: the Desktop voice next to the chip (desktop_agent.voice), its continuous mode and spoken reply
-        "desktop_voice": _desktop_voice(settings) if access.owner and access.local else None,
-        # DESK-14: Settings > Desktop clients (desktop_agent.client_interface inside enabled), the local owner only
-        "desktop_clients": access.owner and access.local and getattr(getattr(settings, "desktop_agent", None), "enabled", False) is True
-        and getattr(settings.desktop_agent, "client_interface", False) is True,
+        # DESK-02 / 10 / 14: the chat's Desktop chip, its voice, Settings > Desktop clients (engine/api/desktop_config.py)
+        **desktop_config.desktop_flags(settings, access.owner and access.local),
         # RG-9: the owner's interface mods (interface.mods): Settings > Mods and the enabled mods read at start
         "mods": access.owner and getattr(settings.interface, "mods", False) is True,
         # UX-1 (engine/api/settings_view.py): the first Settings view of a new browser, the More entries switched off
         "settings_view": settings_view.settings_view(getattr(services, "database", None)), "switched_off": settings_view.switched_off(settings),
     }
-
-
-def _desktop_voice(settings) -> dict | None:
-    section = getattr(settings, "desktop_agent", None)
-    if getattr(section, "enabled", False) is not True or getattr(section, "voice", False) is not True:
-        return None
-    return {"continuous": section.voice_continuous is True, "reply": section.voice_reply is not False}
 
 
 def _artifact_run(settings) -> dict:

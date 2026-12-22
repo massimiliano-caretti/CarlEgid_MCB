@@ -18,9 +18,18 @@ import numpy as np
 import pytest
 
 from tests.unit.tools.desktop.test_desktop_voice import Timed, Voice, measured
+from tests.support.desktop_platform import fake_platform
 from tests.unit.tools.desktop.test_instant_commands import chip, desk_env, say  # noqa: F401  (fixture)
 
 VOICE = Path.home() / "piper-voices" / "it" / "it_IT-paola-medium.onnx"
+
+
+@pytest.fixture(autouse=True)
+def _fixture_desktop():
+    """Live is the speech only: the desktop is the fixture app, so the platform is the confirmed fake one (the module's
+    name ends in _live, so conftest.py keeps the real host, and the owner's Wayland session would refuse Diretta)."""
+    with fake_platform("linux-x11") as host:
+        yield host
 
 
 def _missing() -> str:
