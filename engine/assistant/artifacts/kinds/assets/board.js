@@ -184,81 +184,14 @@
     asker.show(items.map(describe).join("\n"), rect, { selector: selected.join(",").slice(0, 300) });
   }
 
-  // ----- text editing ------------------------------------------------------------------------------------------
-  // `fresh`: the item was just placed and is not in the history yet: left empty it goes away without a trace (no undo
-  // step, no unsaved change); written, the board as it was before it joins the undo list
-  // a shape's label: the editor centred on the shape, as wide as the label's room, as tall as its lines; the drawn
-  // label hidden meanwhile; emptied, the label goes; the shape grows to a label taller than it
-  function editText(item, fresh) {
-    if (isShape(item)) return editLabel(item);
-    var r = svg.getBoundingClientRect(), area = document.createElement("textarea"), pad = item.type === "note" ? 14 : 0;
-    area.className = "board-editor" + (item.type === "note" ? " on-note" : "");
-    area.value = item.text || "";
-    area.style.left = (r.left + root.scrollX + view.x + (item.x + pad) * view.z) + "px";
-    area.style.top = (r.top + root.scrollY + view.y + (item.y + (pad ? 10 : 0)) * view.z) + "px";
-    area.style.width = Math.max(120, (item.w - 2 * pad) * view.z) + "px";
-    area.style.height = Math.max(item.size * 1.6 * view.z, (item.h - (pad ? 20 : 0)) * view.z) + "px";
-    area.style.fontSize = item.size * view.z + "px";
-    area.style.color = item.type === "note" ? "#2a2520" : item.color;
-    writing(item, area, fresh);
-  }
-  function editLabel(item) {
-    var r = svg.getBoundingClientRect(), area = document.createElement("textarea"), room = Draw.labelRoom(item);
-    var size = +item.size || Draw.LABEL_SIZE, shown = nodes[item.id] && nodes[item.id].querySelector(".shape-label");
-    area.className = "board-editor on-shape";
-    area.value = item.text || "";
-    area.style.left = (r.left + root.scrollX + view.x + (room.cx - room.w / 2) * view.z) + "px";
-    area.style.width = room.w * view.z + "px";
-    area.style.fontSize = size * view.z + "px";
-    function centre() {
-      area.style.height = "0px";
-      var tall = Math.max(area.scrollHeight, size * 1.25 * view.z);
-      area.style.height = tall + "px";
-      area.style.top = (r.top + root.scrollY + view.y + room.cy * view.z - tall / 2) + "px";
-    }
-    if (shown) shown.style.visibility = "hidden";
-    area.addEventListener("input", centre);
-    writing(item, area, false, size);
-    centre();
-  }
-  function isShape(item) { return item.type === "rect" || item.type === "ellipse"; }
-  function fitLabel(item) {                         // a shape as tall as its label at least; its arrows follow
-    if (!isShape(item) || !item.text || Draw.labelHeight(item) <= item.h) return;
-    item.h = Draw.labelHeight(item);
-    attachedTo([item.id]).forEach(function (a) { Draw.attach(a, find); });
-  }
-  function writing(item, area, fresh, size) {
-    document.body.appendChild(area);
-    area.focus();
-    area.select();
-    var before = JSON.stringify(fresh ? board.items.filter(function (i) { return i !== item; }) : board.items);
-    function done() {
-      area.remove();
-      var text = area.value.slice(0, 5000);
-      if (isShape(item)) {
-        if (text.trim()) { item.text = text; item.size = size; fitLabel(item); } else { delete item.text; delete item.size; }
-      } else if (!text.trim() && (item.type === "text" || fresh)) {
-        board.items = board.items.filter(function (i) { return i !== item; });
-        selected = selected.filter(find);
-      } else {
-        item.text = text;
-        if (item.type === "note") item.h = Math.max(item.h, Draw.noteHeight(item));    // a note grows to its text
-      }
-      if (JSON.stringify(board.items) !== before) {
-        undo.push(before);
-        if (undo.length > MAX_UNDO) undo.shift();
-        redo = [];
-        nudged = null;
-        changed();
-      } else { render(); buttons(); }
-    }
-    area.addEventListener("blur", done);
-    area.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" || (event.key === "Enter" && (event.ctrlKey || event.metaKey))) { event.preventDefault(); area.blur(); }
-      event.stopPropagation();
-    });
-  }
-
+  // ----- writing on the board (board_write.js) ---------------------------------------------------------------
+  var writer = root.CarlEgidBoardWrite.attach({
+    svg: svg, view: function () { return view; }, node: function (id) { return nodes[id]; }, board: function () { return board; },
+    find: find, attachedTo: attachedTo, changed: changed, render: render, buttons: buttons,
+    prune: function () { selected = selected.filter(find); },
+    remember: function (before) { undo.push(before); if (undo.length > MAX_UNDO) undo.shift(); redo = []; nudged = null; }
+  });
+  var editText = writer.editText, isShape = writer.isShape, fitLabel = writer.fitLabel;
   // ----- pointer -----------------------------------------------------------------------------------------------
   function itemAt(event) {
     var node = event.target.closest && event.target.closest("[data-id]");

@@ -336,7 +336,7 @@ def page_code() -> kind_code.Code:
     """The page-independent part of every whiteboard page (kind_code.py): its scripts and labels and its style sheet;
     the same bytes for every board."""
     script = "\n".join(asset(name) for name in ("office.js", "readable_view.js", "picture_files.js", "board_draw.js",
-                                                 "board_tools.js", "board.js"))
+                                                 "board_tools.js", "board_write.js", "board.js"))
     return kind_code.build("whiteboard", script, asset("office.css") + asset("board.css"), LABELS)
 
 
