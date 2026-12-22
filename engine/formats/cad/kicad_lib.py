@@ -5,7 +5,8 @@ Where the symbols of a new schematic may come from: only places whose definition
   - symbol libraries given by the user (.kicad_sym, e.g. the project's own): nickname = file name without extension,
     so "MyLib:Sensor" or just "Sensor" when only one given library has it;
   - KiCad's own symbol libraries when KiCad is installed (setting cad.kicad_symbols_dir, the KICAD*_SYMBOL_DIR
-    environment variables, the usual install folders): "Device:R" = symbols/Device.kicad_sym, symbol R.
+    environment variables, the usual install folders): "Device:R" = symbols/Device.kicad_sym, symbol R. The KiCad
+    flatpak (KiCad 9+) keeps its symbols in a runtime of their own (org.kicad.KiCad.Library.Symbols), found too.
 
 A name found nowhere is refused with the closest names that do exist: a symbol is never invented, because its pins
 (numbers, positions) are what the connections are drawn to. Derived symbols (`extends`) are flattened as KiCad does
@@ -15,6 +16,7 @@ when it embeds them: the parent's drawing and pins with the child's name and pro
 from __future__ import annotations
 
 import difflib
+import glob
 import os
 import re
 import sys
@@ -25,10 +27,13 @@ from engine.formats.cad.kicad import KicadError, LibSymbol, UNIT_NAME, load, par
 from engine.formats.cad.sexpr import Node, parse, quote
 from engine.formats.common.budget import check_size
 
-KICAD_SYMBOL_ENV = ("KICAD9_SYMBOL_DIR", "KICAD8_SYMBOL_DIR", "KICAD7_SYMBOL_DIR", "KICAD6_SYMBOL_DIR",
-                    "KICAD_SYMBOL_DIR")
+KICAD_SYMBOL_ENV = ("KICAD10_SYMBOL_DIR", "KICAD9_SYMBOL_DIR", "KICAD8_SYMBOL_DIR", "KICAD7_SYMBOL_DIR",
+                    "KICAD6_SYMBOL_DIR", "KICAD_SYMBOL_DIR")
+# Glob patterns allowed ("*" = the flatpak architecture folder): the user's installation first, then the system's
 USUAL_SYMBOL_DIRS = (
     "/usr/share/kicad/symbols", "/usr/local/share/kicad/symbols",
+    "~/.local/share/flatpak/runtime/org.kicad.KiCad.Library.Symbols/*/stable/active/files/symbols",
+    "/var/lib/flatpak/runtime/org.kicad.KiCad.Library.Symbols/*/stable/active/files/symbols",
     "/var/lib/flatpak/app/org.kicad.KiCad/current/active/files/share/kicad/symbols",
     "~/.local/share/flatpak/app/org.kicad.KiCad/current/active/files/share/kicad/symbols",
     "/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols",
@@ -44,7 +49,9 @@ def kicad_symbol_dirs(configured: str = "", auto_detect: bool = True) -> list[Pa
         candidates.append(configured)
     if auto_detect:
         candidates += [os.environ[name] for name in KICAD_SYMBOL_ENV if os.environ.get(name)]
-        candidates += list(USUAL_SYMBOL_DIRS)
+        for pattern in USUAL_SYMBOL_DIRS:
+            expanded = os.path.expanduser(pattern)
+            candidates += sorted(glob.glob(expanded)) if "*" in expanded else [expanded]
         if sys.platform.startswith("win") and os.path.isdir(WINDOWS_ROOT):
             for version in sorted(os.listdir(WINDOWS_ROOT), reverse=True):
                 candidates.append(os.path.join(WINDOWS_ROOT, version, "share", "kicad", "symbols"))
