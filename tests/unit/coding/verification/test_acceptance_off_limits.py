@@ -170,3 +170,15 @@ def test_bug_fixes_and_features_keep_the_note(tmp_path):
         loop = Loop(root)
         assert acceptance_first(loop, request), request
         assert acceptance_given(loop)
+
+
+def test_a_sentence_broken_over_two_lines_is_still_read(tmp_path):
+    """m08: "The tests\n must pass on the current code" pins the tests as one sentence; a blank line still ends it."""
+    root = project(tmp_path)
+    loop = Loop(root)
+    assert not acceptance_first(loop, "Add tests for the Emitter in src/emitter.js. The tests\n must pass on the "
+                                      "current code, do not change it.")
+    assert loop.events[-1] == ("acceptance_skipped", "the new tests must pass on the current code")
+    loop = Loop(root)                   # a blank line between the two halves: two sentences, the note stays
+    assert acceptance_first(loop, "Add to the Emitter in src/emitter.js once(event, fn) and add tests. The tests\n\n"
+                                  "must pass on the current code")

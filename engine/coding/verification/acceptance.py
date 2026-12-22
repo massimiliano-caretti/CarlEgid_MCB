@@ -242,7 +242,9 @@ def tests_off_limits(loop, request_text: str) -> str:
 def behaviour_kept(request_text: str) -> str:
     """Why no new test can fail on the old code by design ("" = it can): the tests are the deliverable and must pass
     on the current code, or a refactor / speed-up must keep the behaviour."""
-    text = str(request_text or "")
+    # One line break inside a sentence is not a sentence end ("The tests\n must pass on the current code", micro
+    # suite m08); a blank line still is
+    text = re.sub(r"(?<!\n)[ \t]*\n(?!\n)[ \t]*", " ", str(request_text or ""))
     if TESTS_PASS_ON_CURRENT.search(text):
         return "the new tests must pass on the current code"
     if REFACTOR_REQUEST.search(text) and BEHAVIOUR_KEPT.search(text):
