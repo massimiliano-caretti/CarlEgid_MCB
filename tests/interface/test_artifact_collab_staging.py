@@ -341,6 +341,8 @@ def test_change_highlight_in_the_viewer(app, people, browser):
     assert status == 200, diff
     context = browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US")
     context.add_init_script(f"""
+      // the interface loads more modules than the default resource-timing buffer (250) keeps
+      try {{ performance.setResourceTimingBufferSize(5000); }} catch (_) {{}}
       try {{
         localStorage.setItem({json.dumps(TOKEN_KEY)}, {json.dumps(owner)});
         localStorage.setItem({json.dumps(PREFERENCES_KEY)}, JSON.stringify({json.dumps(SEEN)}));

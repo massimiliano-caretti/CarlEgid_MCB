@@ -388,9 +388,9 @@ def test_home_page_tabs_tiles_and_menus(app, context):
     page.click(".plus-menu-button")
     page.wait_for_selector(".composer-menu")
     entries = page.eval_on_selector_all(".composer-menu [role='menuitem']", "(nodes) => nodes.map((n) => n.textContent)")
-    assert any(entry.startswith("Artifact") for entry in entries), entries
+    assert any(entry.startswith("AppliCE") for entry in entries), entries     # the owner's name for artifacts
     page.evaluate("""() => [...document.querySelectorAll(".composer-menu [role='menuitem']")]
-      .find((node) => node.textContent.startsWith("Artifact")).click()""")
+      .find((node) => node.textContent.startsWith("AppliCE")).click()""")
     page.wait_for_selector(".artifact-kind-menu")
     kinds = page.eval_on_selector_all(".artifact-kind-menu [role='menuitem']", "(nodes) => nodes.map((n) => n.textContent)")
     for wanted in ("Document", "Spreadsheet", "Presentation", "Whiteboard", "React", "Voice"):
