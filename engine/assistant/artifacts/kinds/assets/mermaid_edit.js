@@ -54,7 +54,9 @@
   }
   function attempt(code) {
     return M.draw(code).then(function (error) {
-      if (cm && cm.state.doc.toString() !== code) return;     // the text moved on: its own drawing is coming
+      var current = !cm || cm.state.doc.toString() === code;
+      if (error === false) { if (current) later(code); return; }   // replaced (a new theme): drawn again after it
+      if (!current) return;                                      // the text moved on: its own drawing is coming
       problem = error ? plain(error, code) : null;
       if (!error) drawn = code;
       show(error);

@@ -10,7 +10,7 @@
 // the serialized SVG is left, base64, in #carlegid-svg-out. Errors are shown in #carlegid-error and thrown again.
 // The owner's source editor (mermaid_edit.js, loaded by edit_boot.js) draws through CarlEgidMermaid.draw(code): a
 // promise of null when the code was drawn (the downloads then take it), else of Mermaid's error, the last good drawing
-// kept; a drawing asked later replaces an earlier one still on its way. refit(): the first view again (a new room).
+// kept; a drawing asked later replaces an earlier one still on its way (that one's promise gives false). refit(): the first view again (a new room).
 (function () {
   "use strict";
   var Kit = window.CarlEgidKit;
@@ -85,7 +85,7 @@
     window.mermaid.initialize(options(false));
     count += 1;
     return window.mermaid.render("carlegid-mermaid-" + count, code).then(function (result) {
-      if (token !== latest) return null;
+      if (token !== latest) return false;
       source.code = code;
       out.textContent = "";
       canvas = document.createElement("div");
@@ -105,7 +105,7 @@
         document.body.appendChild(done);
       }
       return null;
-    }, function (error) { return token === latest ? error || new Error("Mermaid") : null; });
+    }, function (error) { return token === latest ? error || new Error("Mermaid") : false; });
   }
 
   // ----- zoom, pan, fit ------------------------------------------------------------------------------------------
