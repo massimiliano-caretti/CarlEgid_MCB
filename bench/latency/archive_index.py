@@ -59,8 +59,10 @@ def code_chunks(count: int) -> list[str]:
     """~1.5 KB excerpts (whole lines) of the engine's Python files, a fixed stride over the sorted files."""
     files = sorted((ROOT / "engine").rglob("*.py"))
     stride = max(1, len(files) // count)
+    picked = files[::stride]
+    seen = set(picked)
     chunks: list[str] = []
-    for path in files[::stride]:
+    for path in picked + [path for path in files if path not in seen]:   # an empty file is skipped, never short
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
         start = len(lines) // 3
         excerpt, size = [], 0
