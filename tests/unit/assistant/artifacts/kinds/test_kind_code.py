@@ -95,7 +95,9 @@ def test_a_stored_page_printed_alone_gets_its_kind_code_inline(parse_html):
         files = kinds.render(kind, source, "Printed")
         html = files["index.html"].decode("utf-8")
         alone = kind_code.inline_files(html, files)
-        assert "carlegid-texts" in alone and "_vendor/carlegid-" not in alone, kind
+        assert "carlegid-texts" in alone and kind_code.linked(alone) == [], kind
+        # what a page loads only on use (the spreadsheet's editing tools) stays named, not fetched by a print
+        assert "_vendor/carlegid-" not in alone.replace(f'data-tools="{spreadsheet.tools()[0]}"', ""), kind
         assert kind_code.inline_files(html, {}) == html
         if kind == "spreadsheet":                   # the notebook loads its libraries (_vendor/) besides
             assert parse_html(alone).self_contained()

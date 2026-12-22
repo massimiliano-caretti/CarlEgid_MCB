@@ -16,7 +16,7 @@
   var active = Math.min(data.active || 0, data.sheets.length - 1);
   var book = new F.Workbook(data).recalc();
   var sel = { r1: 0, c1: 0, r2: 0, c2: 0 };
-  var editing = null, undo = [], redo = [], clip = null, compiled = null;
+  var editing = null, undo = [], redo = [], clip = null, compiled = null, draftRule = null;
   var $ = function (q) { return document.querySelector(q); };
   var wrap = $(".grid-wrap"), nameBox = $(".name-box"), input = $(".formula-input"), stats = $(".sel-stats");
   var tabs = $(".sheet-tabs"), editor = document.createElement("textarea"), asker = Office.asker(), status = $(".office-status");
@@ -36,7 +36,7 @@
   var view = ctx.view = new root.CarlEgidSheetView(wrap, {
     sheet: sheet, book: function () { return book; }, index: function () { return active; },
     selection: function () { return sel; }, filtered: function () { return ctx.filtered; },
-    rules: function () { return compiled || (compiled = Fmt.rules(sheet(), book, active)); },
+    rules: function () { return compiled || (compiled = Fmt.rules(sheet(), book, active, draftRule)); },
     checkbox: function (r, c) { return ctx.checkbox ? ctx.checkbox(r, c) : false; },
     onResize: function (col, width) { change(function () { (sheet().colWidths = sheet().colWidths || {})[F.colName(col)] = width; }, { props: true }); }
   });
@@ -145,6 +145,13 @@
   }
   function names() { var out = []; forRange(function (row, col, n) { out.push(n); }); return out; }
   ctx.names = names;
+  // a conditional format being written (sheet_cf.js): {index, rule} drawn on the sheet, not kept; null: none
+  ctx.previewRule = function (draft) {
+    if (!draft && !draftRule) return;
+    draftRule = draft;
+    compiled = null;
+    view.drawRows();
+  };
 
   // ----- what is shown -----------------------------------------------------------------------------------------
   function refresh() {
@@ -186,7 +193,7 @@
       tabs.appendChild(tab);
     });
   }
-  function goSheet(index) { if (active !== index) { commit(); active = index; sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; drawAll(); } }
+  function goSheet(index) { if (active !== index) { commit(); draftRule = null; active = index; sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; drawAll(); } }
   ctx.goSheet = goSheet;
   function drawAll() { compiled = null; ctx.hooks.draw.forEach(function (fn) { fn(); }); drawTabs(); view.draw(); refresh(); }
   ctx.drawAll = drawAll;
@@ -483,7 +490,12 @@
     var name = control_.getAttribute("data-act");
     if (control_.tagName === "SELECT" || control_.type === "color") return;
     control_.addEventListener("mousedown", function (event) { event.preventDefault(); });
-    control_.addEventListener("click", function () { if (ctx.actions[name]) ctx.actions[name](control_); if (name !== "save") wrap.focus(); });
+    control_.addEventListener("click", function () {
+      if (ctx.actions[name]) ctx.actions[name](control_);
+      // back to the grid, unless the action opened a panel or a menu that took the focus (keyboard users stay in it)
+      var now = document.activeElement;
+      if (name !== "save" && !(now && now.closest && now.closest(".sh-panel, .sh-pop, .sh-more"))) wrap.focus();
+    });
   });
 
   drawAll();

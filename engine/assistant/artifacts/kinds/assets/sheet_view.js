@@ -19,9 +19,15 @@
                  l: "inset 1.5px 0 0 0 var(--sh-border)", r: "inset -1.5px 0 0 0 var(--sh-border)" };
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  // a fill takes the dark ink when that reads better on it than the light one (WCAG contrast, not a guess)
+  function channel(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+  var INKS = {};
   function light(hex) {
+    if (hex in INKS) return INKS[hex];
     var n = parseInt(String(hex).slice(1), 16);
-    return isNaN(n) || 0.2126 * (n >> 16 & 255) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255) > 150;
+    if (isNaN(n)) return true;
+    var lum = 0.2126 * channel(n >> 16 & 255) + 0.7152 * channel(n >> 8 & 255) + 0.0722 * channel(n & 255);
+    return (INKS[hex] = (lum + 0.05) / 0.0687 >= 0.9308 / (lum + 0.05));     // luminance #28251f 0.0187, #f4f1ea 0.8808
   }
   function el(tag, cls, parent) { var e = document.createElement(tag); e.className = cls; if (parent) parent.appendChild(e); return e; }
   function region(parent, cls) {

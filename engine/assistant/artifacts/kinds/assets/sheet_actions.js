@@ -1,6 +1,6 @@
 // The spreadsheet kind, the toolbar's formatting and structure actions (a part of sheet.js, see CarlEgidSheetParts):
 // bold / italic / underline, alignment, wrap, text and fill colour, borders, number formats and decimals, merge,
-// clear formatting, insert / delete rows and columns, hide / show them, freeze the first row or up to the selection;
+// clear formatting, insert / delete rows and columns, hide / show them;
 // and the toolbar's pressed states (green when on). Sorting is sheet_sort.js.
 (function (root) {
   "use strict";
@@ -145,20 +145,6 @@
         }
       }, { props: true });
     };
-    A.freeze = function () {
-      var s = ctx.sheet();
-      ctx.change(function () { if (s.freeze === 1 && !s.freezeCols) delete s.freeze; else { s.freeze = 1; delete s.freezeCols; } }, { props: true });
-    };
-    // freeze the rows above and the columns left of the selected cell (again: unfreeze)
-    A["freeze-sel"] = function () {
-      var s = ctx.sheet(), r = ctx.range();
-      ctx.change(function () {
-        if (s.freeze === r.r1 && (s.freezeCols || 0) === r.c1 && (r.r1 || r.c1)) { delete s.freeze; delete s.freezeCols; return; }
-        if (r.r1) s.freeze = Math.min(r.r1, 1000); else delete s.freeze;
-        if (r.c1) s.freezeCols = Math.min(r.c1, 100); else delete s.freezeCols;
-      }, { props: true });
-    };
-
     // ----- the toolbar's state -------------------------------------------------------------------------------
     function pressed(act, on) {
       var b = $('[data-act="' + act + '"]');
@@ -172,8 +158,6 @@
       pressed("underline", !!cell.u);
       pressed("wrap", !!cell.wrap);
       ["left", "center", "right"].forEach(function (a) { pressed("align-" + a, cell.align === a); });
-      pressed("freeze", s.freeze === 1 && !s.freezeCols);
-      pressed("freeze-sel", !!(s.freeze || s.freezeCols) && !(s.freeze === 1 && !s.freezeCols));
       pressed("merge", (s.merges || []).some(function (m) { var b = Fmt.box(m); return b && b.r1 === r.r1 && b.c1 === r.c1; }));
       $('[data-act="color"]').value = cell.c || "#28251f";
       $('[data-act="fill"]').value = cell.bg || "#fffefb";

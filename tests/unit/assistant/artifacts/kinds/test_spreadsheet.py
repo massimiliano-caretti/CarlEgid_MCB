@@ -64,7 +64,8 @@ def test_page_is_the_editor_with_a_static_table(parse_html):
     standalone = parse_html(kinds.export("spreadsheet", "html", SOURCE, "Budget 2026").content)
     assert standalone.self_contained()
     code = [script for script in standalone.scripts if not script.startswith("{")]
-    assert len(code) == 1 and "CarlEgidFormula" in code[0] and "CarlEgidSheetView" in code[0]
+    assert len(code) == 2 and "CarlEgidFormula" in code[0] and "CarlEgidSheetView" in code[0]
+    assert "CarlEgidSheetLate" in code[1] and "CarlEgidDemandTexts" in code[1]      # the editing tools, inline too
     assert '"SOMMA":"SUM"' in code[0] and "CarlEgidSheetChart" in code[0] and "carlegid-texts" in code[0]
     assert files["sheet.json"] == SOURCE["sheet.json"].encode()
     assert "eval(" not in code[0] and "new Function" not in code[0]

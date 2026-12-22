@@ -93,9 +93,9 @@ main.sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; posi
   background: var(--of-surface); border: 1px solid var(--of-border); border-radius: 10px; box-shadow: var(--of-shadow);
   font: 13px/1.3 system-ui, sans-serif; color: var(--of-ink); }
 .sh-pop[hidden] { display: none; }
-.sh-menu { max-height: none; }
-.sh-menu hr { border: 0; border-top: 1px solid var(--of-border); margin: 4px 2px; }
-.sh-menu .opt:focus-visible { outline: 2px solid var(--of-accent); outline-offset: -2px; }
+.sh-menu, .frz-menu { max-height: none; }
+.sh-menu hr, .frz-menu hr { border: 0; border-top: 1px solid var(--of-border); margin: 4px 2px; }
+.sh-menu .opt:focus-visible, .frz-menu .opt:focus-visible { outline: 2px solid var(--of-accent); outline-offset: -2px; }
 .sh-pop .opt { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: transparent;
   color: var(--of-ink); padding: 7px 8px; border-radius: 6px; cursor: pointer; font: inherit; }
 .sh-pop .opt:hover, .sh-pop .opt.on { background: var(--of-surface-2); }
@@ -130,12 +130,25 @@ main.sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; posi
 .chart-layer { position: absolute; left: 0; top: 0; z-index: 3; }
 .sh-chart { position: absolute; background: var(--of-surface); border: 1px solid var(--of-border); border-radius: 10px;
   box-shadow: 0 1px 3px rgba(70, 50, 30, .12); cursor: move; overflow: hidden; }
-.sh-chart.on { outline: 2px solid var(--of-accent); }
+.sh-chart.on, .sh-chart:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }
 .sh-chart svg { display: block; width: 100%; height: 100%; }
 .sh-chart .rs { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize;
   background: linear-gradient(135deg, transparent 50%, var(--of-accent) 50%); opacity: .7; }
 .sh-chart text { font-family: system-ui, sans-serif; fill: var(--of-muted); }
 .sh-chart .ttl { fill: var(--of-ink); font-weight: 600; }
+.sh-panel button:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 1px; }
+/* freeze panes (sheet_freeze.js): the bars at the corner, their guide while dragged, the menu's ticks */
+.frz-bar { position: absolute; z-index: 7; background: var(--of-border); border-radius: 3px; touch-action: none; }
+.frz-bar.rows { left: 2px; width: 42px; height: 6px; cursor: row-resize; }
+.frz-bar.cols { top: 2px; height: 22px; width: 6px; cursor: col-resize; }
+.frz-bar.on { background: var(--of-ink-2); opacity: .55; }
+.frz-bar:hover { background: var(--of-accent); opacity: 1; }
+.frz-guide { position: absolute; z-index: 9; pointer-events: none; background: var(--of-accent); }
+.frz-guide.rows { left: 0; height: 3px; }
+.frz-guide.cols { top: 0; width: 3px; }
+.frz-guide[hidden] { display: none; }
+.frz-menu .tick { width: 1em; flex: none; color: var(--of-accent-strong); font-weight: 700; }
+.frz-menu [aria-checked="true"] .tick::before { content: "✓"; }
 
 /* ----- the foot ----- */
 .sheet-foot { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px; border-top: 1px solid var(--of-border-soft);
@@ -152,8 +165,11 @@ main.sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; posi
 table.grid { border-collapse: collapse; font: 13px/1.3 system-ui, sans-serif; }
 table.grid td { border: 1px solid var(--of-border-soft); padding: 4px 6px; }
 @media (max-width: 600px) { .formula-bar .name-box { width: 70px; } .sel-stats { display: none; } .sh-panel { right: 8px; left: 8px; width: auto; } }
-@media print { body { display: block; overflow: visible; } .formula-bar, .sheet-foot, .sel-box, .fill-handle, .sh-panel { display: none; }
-  .grid-wrap { overflow: visible; } }
+@media print { html, body { height: auto; } body { display: block; overflow: visible; }
+  main.sheet { display: block; } .grid-wrap { overflow: visible; flex: none; }
+  .formula-bar, .sheet-foot, .sel-box, .fill-handle, .sh-panel, .sh-pop, .frz-bar, .dd-btn, .sh-chart .rs { display: none !important; }
+  .sheet-canvas, .c, .c .bar, .sh-chart { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sh-chart { box-shadow: none; break-inside: avoid; } }
 /* the phone toolbar (sheet_names.js): the everyday tools in one row, the others in the "More" menu */
 .office-bar [hidden] { display: none !important; }
 .sh-more { position: absolute; right: 8px; z-index: 40; display: grid; grid-template-columns: repeat(5, auto); gap: 4px;

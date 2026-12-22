@@ -6,7 +6,7 @@
 //                                    a formula cell without one shows =TODAY() as a date, =NOW() as date and time
 //   parseInput(text, cell, locale)   the cell a typed text makes (a formula, number, percent, date, time, TRUE, text;
 //                                    "12 €", "$5", "1.234,50" in the locale's separators: a number with its format)
-//   rules(sheet, book, index)        the conditional formats of a sheet compiled once per draw -> {style(r, c, value)}
+//   rules(sheet, book, index, draft) the conditional formats of a sheet compiled once per draw -> {style(r, c, value)}
 //                                    -> null or {color, fill, b, bar: [fraction, colour]}
 (function (root) {
   "use strict";
@@ -216,8 +216,11 @@
     }
     return false;
   }
-  function rules(sheet, book, index) {
-    var compiled = (sheet.cf || []).map(function (rule) { return compile(rule, book, index); }).filter(Boolean);
+  // draft {index, rule}: a rule being written, drawn in place of rule `index` (-1: after the others), not kept
+  function rules(sheet, book, index, draft) {
+    var list = (sheet.cf || []).slice();
+    if (draft && draft.rule) { if (draft.index >= 0 && draft.index < list.length) list[draft.index] = draft.rule; else list.push(draft.rule); }
+    var compiled = list.map(function (rule) { return compile(rule, book, index); }).filter(Boolean);
     return {
       any: compiled.length > 0,
       style: function (r, c, value) {

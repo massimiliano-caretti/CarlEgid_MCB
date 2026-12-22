@@ -1,7 +1,6 @@
-// The spreadsheet kind, the side panels and pop-ups (a part of sheet.js, see CarlEgidSheetParts): conditional
-// formatting rules, data validation (a dropdown list from items or a range, a check box; strict lists refuse other
+// The spreadsheet kind, the side panels and pop-ups (a part of sheet.js, see CarlEgidSheetParts): data validation (a dropdown list from items or a range, a check box; strict lists refuse other
 // values), find & replace, the note of a cell (a corner mark, read by hovering), and the dropdown of a list cell.
-// CarlEgidSheetUI (h, panel, pop) is shared with sheet_filter.js and sheet_chart.js.
+// CarlEgidSheetUI (h, panel, pop) is shared with the other parts (sheet_cf.js, sheet_filter.js, sheet_chart.js...).
 (function (root) {
   "use strict";
   var F = root.CarlEgidFormula, Ops = root.CarlEgidSheetOps, Fmt = root.CarlEgidSheetFormat;
@@ -24,8 +23,13 @@
   [panelEl, popEl].forEach(function (box) {
     box.addEventListener("keydown", function (event) { if (event.key === "Escape") { UI.closePop(); UI.closePanel(); event.stopPropagation(); } });
   });
-  UI.panel = function (title, t, build) {
+  var onClose = null;                              // what the open panel undoes when it closes (a preview)
+  UI.panel = function (title, t, build, closing) {
+    var undo = onClose;
+    onClose = null;
+    if (undo) undo();
     panelEl.textContent = "";
+    onClose = closing || null;
     var close = h("button", { type: "button", "class": "x", "aria-label": t("Close"), text: "✕", on: { click: UI.closePanel } });
     panelEl.appendChild(h("h2", {}, [h("span", { text: title }), close]));
     build(panelEl);
@@ -33,9 +37,19 @@
     var first = panelEl.querySelector("input,select,textarea");
     if (first) first.focus();
   };
-  UI.closePanel = function () { panelEl.hidden = true; panelEl.textContent = ""; };
+  UI.closePanel = function () {
+    var undo = onClose;
+    onClose = null;
+    panelEl.hidden = true;
+    panelEl.textContent = "";
+    if (undo) undo();
+  };
   UI.panelOpen = function () { return !panelEl.hidden; };
-  UI.field = function (label, input) { return h("div", {}, [h("label", { "class": "f", text: label }), input]); };
+  var fields = 0;                                  // a field's label names its input (for= its id)
+  UI.field = function (label, input) {
+    if (!input.id) input.id = "sh-f" + (++fields);
+    return h("div", {}, [h("label", { "class": "f", text: label, "for": input.id }), input]);
+  };
   UI.select = function (options, value) {
     var s = h("select", {});
     options.forEach(function (o) { var opt = h("option", { value: o[0], text: o[1] }); if (o[0] === value) opt.selected = true; s.appendChild(opt); });
@@ -63,16 +77,6 @@
   (root.CarlEgidSheetParts = root.CarlEgidSheetParts || []).push(function (ctx) {
     var t = ctx.t, A = ctx.actions, view = ctx.view;
 
-    // ----- conditional formatting ----------------------------------------------------------------------------
-    var CF = [["gt", t("Greater than")], ["lt", t("Less than")], ["ge", t("At least")], ["le", t("At most")],
-              ["eq", t("Equal to")], ["ne", t("Not equal to")], ["between", t("Between")], ["text", t("Text contains")],
-              ["top", t("Top N")], ["bottom", t("Bottom N")], ["scale", t("Colour scale")], ["bar", t("Data bar")]];
-    function describe(rule) {
-      var name = (CF.filter(function (x) { return x[0] === rule.type; })[0] || [0, rule.type])[1];
-      var what = rule.type === "between" ? rule.value + " – " + rule.value2 : rule.type === "text" ? "“" + rule.text + "”"
-        : rule.type === "top" || rule.type === "bottom" ? String(rule.n) : rule.value !== undefined ? String(rule.value) : "";
-      return rule.range + " · " + name + (what ? " " + what : "");
-    }
     function ruleList(key, describeFn, swatchOf) {
       var list = h("ul", { "class": "list" });
       (ctx.sheet()[key] || []).forEach(function (rule, i) {
@@ -86,41 +90,6 @@
       return list;
     }
     var open = {};
-    open.cf = A.cf = function () {
-      UI.panel(t("Conditional formatting"), t, function (p) {
-        var where = h("input", { value: ctx.label(ctx.range()), spellcheck: "false" }), type = UI.select(CF, "gt");
-        var value = h("input", {}), value2 = h("input", {}), fill = h("input", { type: "color", value: "#fbe3d6" });
-        var color = h("input", { type: "color", value: "#934526" }), useColor = h("input", { type: "checkbox" }), msg = h("div", { "class": "note-msg" });
-        var second = UI.field(t("and"), value2), firstField = UI.field(t("Value"), value);
-        var colours = h("div", { "class": "line" }, [h("span", { text: t("Fill") }), fill, h("label", {}, [useColor, " " + t("Text colour")]), color]);
-        function shape() {
-          var k = type.value;
-          second.hidden = k !== "between";
-          firstField.hidden = k === "scale" || k === "bar";
-          firstField.querySelector("label").textContent = k === "top" || k === "bottom" ? "N" : k === "text" ? t("Text") : t("Value");
-          colours.hidden = k === "scale" || k === "bar";
-        }
-        type.addEventListener("change", shape);
-        var add = h("button", { type: "button", "class": "primary", text: t("Add rule"), on: { click: function () {
-          var box = Fmt.box(where.value.trim().toUpperCase()), k = type.value;
-          if (!box) { msg.textContent = t("Not a range: {range}", { range: where.value }); return; }
-          var rule = { range: ctx.label(box), type: k };
-          if (k === "text") rule.text = value.value;
-          else if (k === "top" || k === "bottom") rule.n = Math.max(1, Math.min(1000, parseInt(value.value, 10) || 10));
-          else if (k === "scale") rule.colors = ["#f8d7c4", "#ae5630"];
-          else if (k === "bar") rule.color = "#d9825b";
-          else { rule.value = UI.value(value.value); if (k === "between") rule.value2 = UI.value(value2.value); }
-          if ((k === "text" && !rule.text) || (rule.value === "" && k !== "text")) { msg.textContent = t("Write a value"); return; }
-          if (k !== "scale" && k !== "bar") { rule.fill = fill.value; if (useColor.checked) rule.color = color.value; }
-          ctx.change(function () { var s = ctx.sheet(); (s.cf = s.cf || []).push(rule); }, { props: true });
-          open.cf();
-        } } });
-        [UI.field(t("Apply to range"), where), UI.field(t("Format cells if"), type), firstField, second, colours,
-         h("div", { "class": "line" }, [add]), msg, ruleList("cf", describe, function (r) { return r.fill || r.color || (r.colors ? r.colors[1] : "#ccc"); })]
-          .forEach(function (x) { p.appendChild(x); });
-        shape();
-      });
-    };
 
     // ----- data validation -----------------------------------------------------------------------------------
     function rulesAt(r, c) {

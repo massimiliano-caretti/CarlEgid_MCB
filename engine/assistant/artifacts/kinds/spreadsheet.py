@@ -8,8 +8,9 @@ CarlEgid's own engine (assets/formula.js: no eval), saved as a new version throu
               (the cleaned workbook; the simple files it was made from are removed: None), the editor's scripts,
               labels and style sheet as the kind's shared files (page_code(), kind_code.py: the same for every sheet)}
   validate    something readable as a workbook; short problems naming the file and line otherwise
-  page        the editor of assets/sheet*.js (docs/ARTIFACTS.md: virtualized grid, formats, conditional formats,
-              validation, filter, notes, charts, find & replace) over the formula engine of assets/formula*.js, the
+  page        the editor of assets/sheet*.js (docs/ARTIFACTS.md: virtualized grid, formats, conditional formats
+              (sheet_cf.js), validation, filter, notes, charts (sheet_chart*.js), freeze panes (sheet_freeze.js), find &
+              replace) over the formula engine of assets/formula*.js, the
               names of other languages handed to it by sheet_formulas.alias_script()
   EXPORTS     xlsx (openpyxl: values, formulas in Excel's names, styles and the sheet's parts: charts, conditional
               formats, frozen panes, the printed page), ods and pdf (LibreOffice from that .xlsx, office.py: it
@@ -25,7 +26,7 @@ from dataclasses import replace
 from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import kind_code, office, sheet_model as model
+from engine.assistant.artifacts.kinds import edit_kit, kind_code, office, sheet_model as model
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.office_icons import button, icon
@@ -39,8 +40,20 @@ STATIC_ROWS, STATIC_COLS = 200, 30
 ENGINE = ("formula.js", "formula_graph.js", "formula_functions.js", "formula_math.js", "formula_text.js",
           "formula_lookup.js", "formula_dates.js")
 SCRIPTS = ("sheet_format.js", "sheet_ops.js", "office.js", "sheet_view.js", "sheet_actions.js", "sheet_panels.js",
-           "sheet_filter.js", "sheet_sort.js", "sheet_keys.js", "sheet_chart.js", "sheet_names.js", "sheet_pivot.js",
-           "sheet.js")
+           "sheet_filter.js", "sheet_sort.js", "sheet_keys.js", "sheet_freeze.js", "sheet_chart_draw.js", "sheet_chart.js",
+           "sheet_tools.js", "sheet_names.js", "sheet_pivot.js", "sheet.js")
+# the tools loaded on their first use (sheet_tools.js, edit_kit.on_demand): the conditional formatting editor and the
+# chart panel, with their own labels and style sheet
+TOOL_SCRIPTS = ("sheet_cf.js", "sheet_chart_panel.js")
+TOOL_LABELS = (
+    mark("Greater than"), mark("Less than"), mark("At least"), mark("At most"), mark("Equal to"), mark("Not equal to"),
+    mark("Between"), mark("Text contains"), mark("Top N"), mark("Bottom N"), mark("Colour scale"), mark("Data bar"),
+    mark("and"), mark("Value"), mark("Text"), mark("Fill"), mark("Add rule"), mark("Write a value"),
+    mark("Format cells if"), mark("Style"), mark("Minimum"), mark("Midpoint"), mark("Maximum"), mark("Colour"),
+    mark("Edit"), mark("Cancel"), mark("Update"), mark("Insert"), mark("Delete chart"), mark("Select at least two cells"),
+    mark("Data range"), mark("Title"), mark("Stacked"), mark("Column chart"), mark("Bar chart"), mark("Line chart"),
+    mark("Pie chart"), mark("Area chart"), mark("Scatter chart"), mark("Series"), mark("Charts on this sheet"),
+)
 # on a phone (under 600 px) the toolbar keeps these in its one row; the others move into its "More" menu
 EVERYDAY = ("undo", "redo", "bold", "italic", "filter", "find", "more")
 FORMATS = (("general", mark("General")), ("number", mark("Number")), ("percent", mark("Percent")),
@@ -51,29 +64,29 @@ BORDERS = (("", mark("Borders")), ("all", mark("All borders")), ("outline", mark
 LABELS = (
     mark("Bold"), mark("Align left"), mark("Align center"), mark("Align right"), mark("More decimals"),
     mark("Fewer decimals"), mark("Insert row"), mark("Delete rows"), mark("Insert column"), mark("Delete columns"),
-    mark("Sort A to Z"), mark("Sort Z to A"), mark("Freeze first row"), mark("Number format"), mark("Add sheet"),
+    mark("Sort A to Z"), mark("Sort Z to A"), mark("Number format"), mark("Add sheet"),
     mark("Delete sheet"), mark("Cell"), mark("Edited in the spreadsheet"), mark("Drag to fill down"), mark("Sheet"),
     mark("Sum {sum} · Average {average} · Count {count}"), mark("Formula"), mark("Cell or range"),
     *(label for _, label in FORMATS), *(label for _, label in BORDERS),
     # the toolbar's other buttons
     mark("Italic"), mark("Underline"), mark("Text colour"), mark("Fill colour"), mark("No fill"), mark("Wrap text"),
     mark("Merge cells"), mark("Clear formatting"), mark("Hide rows"), mark("Hide columns"),
-    mark("Show hidden rows and columns"), mark("Freeze up to the selection"), mark("Filter"),
+    mark("Show hidden rows and columns"), mark("Freeze up to the selection"), mark("Filter"), mark("Freeze"),
     mark("Conditional formatting"), mark("Data validation"), mark("Insert chart"), mark("Note"),
     mark("Find and replace"),
-    # the panels (sheet_panels.js, sheet_filter.js, sheet_chart.js)
-    mark("Close"), mark("Delete"), mark("Greater than"), mark("Less than"), mark("At least"), mark("At most"),
-    mark("Equal to"), mark("Not equal to"), mark("Between"), mark("Text contains"), mark("Top N"), mark("Bottom N"),
-    mark("Colour scale"), mark("Data bar"), mark("and"), mark("Value"), mark("Text"), mark("Fill"), mark("Add rule"),
-    mark("Not a range: {range}"), mark("Write a value"), mark("Apply to range"), mark("Format cells if"),
+    # the panels (sheet_panels.js, sheet_filter.js), the charts (sheet_chart.js) and the tools' loader (sheet_tools.js)
+    mark("Close"), mark("Delete"), mark("Not a range: {range}"), mark("Apply to range"),
     mark("Dropdown list"), mark("Checkbox"), mark("a, b, c or Lists!A1:A5"), mark("Items (comma separated) or a range"),
     mark("Reject other values"), mark("Add"), mark("Write the items"), mark("Kind"), mark("Choose from the list"),
     mark("Not in the list: {value}"), mark("Find"), mark("Replace with"), mark("Match case"), mark("Whole cell"),
     mark("Search in formulas"), mark("Find next"), mark("Replace"), mark("Replace all"), mark("No match"),
     mark("Replaced {count}"), mark("Save note"), mark("Delete note"), mark("Select a table with a header row"),
-    mark("Search"), mark("(empty)"), mark("Apply"), mark("Select all"), mark("Clear"), mark("Bar"), mark("Line"),
-    mark("Pie"), mark("Area"), mark("Scatter"), mark("Chart"), mark("Update"), mark("Insert"), mark("Delete chart"),
-    mark("Select at least two cells"), mark("Data range"), mark("Title"), mark("Stacked"),
+    mark("Search"), mark("(empty)"), mark("Apply"), mark("Select all"), mark("Clear"), mark("Chart"),
+    mark("Arrow keys move the chart, Shift+arrow keys resize it, Enter edits it, Delete removes it"),
+    mark("The editing tools did not load: try again"),
+    # freeze panes (sheet_freeze.js)
+    mark("No rows"), mark("1 row"), mark("2 rows"), mark("Up to row {row}"), mark("No columns"), mark("1 column"),
+    mark("2 columns"), mark("Up to column {col}"), mark("Drag to freeze rows"), mark("Drag to freeze columns"),
     # sorting (sheet_sort.js)
     mark("Sort range"), mark("Sort by"), mark("Then by"), mark("Sort order"), mark("A to Z"), mark("Z to A"),
     mark("Data has a header row"), mark("(none)"), mark("Column {name}"), mark("Sort"), mark("Nothing to sort"),
@@ -144,8 +157,7 @@ def _toolbar() -> str:
         button("sort-asc", "Sort A to Z", "sort-asc") + button("sort-desc", "Sort Z to A", "sort-desc")
         + button("sort-range", "Sort range", "sort-range")
         + button("filter", "Filter", "filter", pressed=False)
-        + button("freeze", "Freeze first row", "freeze", pressed=False)
-        + button("freeze-sel", "Freeze up to the selection", "freeze-sel", pressed=False),
+        + button("freeze", "Freeze", "freeze", extra=' aria-haspopup="menu" aria-expanded="false"'),
         button("cf", "Conditional formatting", "cf") + button("validation", "Data validation", "validation")
         + button("chart", "Insert chart", "chart") + button("note", "Note", "cell-note")
         + button("names", "Named ranges", "tag") + button("pivot", "Pivot table", "pivot")
@@ -159,19 +171,29 @@ def _toolbar() -> str:
 
 
 @cache
+def tools() -> tuple[str, bytes]:
+    """(path, bytes) of the tools a page loads on their first use (sheet_tools.js): the conditional formatting editor
+    and the chart panel, their labels and style sheet."""
+    return edit_kit.on_demand("spreadsheet", "tools", TOOL_SCRIPTS, TOOL_LABELS, ("sheet_tools.css",))
+
+
+@cache
 def page_code() -> kind_code.Code:
     """The page-independent part of every spreadsheet page (kind_code.py): the formula engine and the editor's
-    scripts with the labels in every language, and its style sheet; the same bytes for every page."""
+    scripts with the labels in every language, its style sheet and the tools loaded on their first use; the same
+    bytes for every page."""
     script = "\n".join([asset(ENGINE[0]), alias_script(), *(asset(name) for name in ENGINE[1:]),
                         *(asset(name) for name in SCRIPTS)])
-    return kind_code.build("spreadsheet", script, asset("office.css") + asset("sheet.css"), LABELS)
+    return kind_code.build("spreadsheet", script, asset("office.css") + asset("sheet.css"), LABELS, parts=(tools(),))
 
 
 def render_page(source: Source, title: str = "", standalone: bool = False) -> str:
     """The page; standalone: one self-contained file (the shared script and style sheet inlined)."""
     book = book_of(source)
     name = title.strip() or "Spreadsheet"
-    body = (f'<h1 class="visually-hidden">{escape(name)}</h1>{_toolbar()}<main class="sheet">'
+    later = "" if standalone else f' data-tools="{escape(tools()[0])}"'     # alone: the tools are inline below
+    body = (f'<h1 class="visually-hidden">{escape(name)}</h1>{_toolbar()}'
+            f'<main class="sheet"{later}>'
             '<div class="formula-bar"><input class="name-box" data-t-label="Cell or range" aria-label="Cell or range" '
             'spellcheck="false"><span class="fx" aria-hidden="true">fx</span>'
             '<input class="formula-input" data-t-label="Formula" aria-label="Formula" spellcheck="false"></div>'
@@ -182,7 +204,12 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
     data = json_island(json.dumps(book, ensure_ascii=False, separators=(",", ":")))
     code = page_code()
     html = kind_code.attach(page(name, body, "", "", data), code)
-    return kind_code.inline(html, code) if standalone else html
+    if not standalone:
+        return html
+    late = re.sub(r"</(script)", r"<\\/\1", tools()[1].decode("utf-8"), flags=re.IGNORECASE)
+    html = kind_code.inline(html, code)                        # the tools too: a file opened alone has no _vendor/
+    at = html.rindex("</body>")
+    return html[:at] + "<script>\n" + late + "</script>\n" + html[at:]
 
 
 def render(source: Source, title: str = "") -> Files:
