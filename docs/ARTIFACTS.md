@@ -570,17 +570,36 @@ a respondent's page never loads it.
              undo / redo (a cell edit keeps only its cells), insert / delete / hide rows and columns, column widths,
              number formats (dates and times in the browser's locale through Intl), bold / italic / underline, text
              and fill colour, borders, wrap (the row grows), merged cells, notes (a corner mark, read by hovering),
-             conditional formats (greater / less / between / equal / text contains / top-bottom N / colour scale /
-             data bar), validation (a dropdown list from items or a range, strict or not; a check box), a filter
-             view per column, find & replace, sort, autofill, charts from a range (bar / line / pie / area /
-             scatter, CarlEgid's own SVG, floating at a cell: move, resize, edit), sum / average / count of the
-             selection, named ranges (book "names" {Name: "Sheet1!$A$1:$B$5"}: a new name typed in the name box
-             names the selection, a known one goes to it, a panel lists / adds / deletes them; formulas read them,
-             inserted and deleted rows / columns move them, the .xlsx keeps them as defined names), freeze panes
-             from the cell menu (up to the cell; Unfreeze panes when frozen), a pivot table (rows by one column,
-             optionally across a second, Sum / Count / Average of a third, with totals) written as values to a new
-             sheet; on a phone (under 600 px) the toolbar keeps undo / redo, bold, italic, filter, find and Save in
-             one row and the other tools in its "More" menu; its own formula engine (assets/formula*.js, a parser without eval: + - * / ^ & comparisons,
+             conditional formats (greater / less / between / equal / text contains / top-bottom N / colour scale / data
+             bar; the Conditional formatting panel: six fill-and-text presets of 7:1 and more, three colour scales and
+             four bar colours or one's own, drawn live while written and dropped when the panel closes, each rule
+             listed with a sample, edited in place or deleted; the ink of a filled cell chosen by contrast, 4.5:1 at
+             least in both themes), validation (a dropdown list from items or a range, strict or not; a check box), a
+             filter view per column, find & replace, sort, autofill, charts from a range (column / bar / line / pie /
+             area / scatter, "type": "barh" for horizontal bars, CarlEgid's own SVG drawn again when their cells
+             change, floating at a cell; Insert chart takes the selection, or the table around one cell; a panel picks
+             the type among thumbnails (arrow keys), the series by their headers, a title written from them until one
+             types it, stacking, with a live preview; legends wrap, a pie's legend gives each slice's share, axis
+             labels thin out when they would overlap; a chart is focusable (Tab): arrows move it by a cell,
+             Shift+arrows resize it, Enter edits, Delete removes, and the mouse drags and resizes it), sum / average /
+             count of the selection, named ranges (book "names" {Name: "Sheet1!$A$1:$B$5"}: a new name typed in the
+             name box names the selection, a known one goes to it, a panel lists / adds / deletes them; formulas read
+             them, inserted and deleted rows / columns move them, the .xlsx keeps them as defined names), freeze panes
+             (the toolbar's Freeze menu as Google Sheets' View > Freeze: no / 1 / 2 rows or up to the selected row,
+             no / 1 / 2 columns or up to the selected column, menu items with arrow keys; two bars at the grid's corner
+             dragged down / right to freeze, back to the corner to unfreeze; the cell menu freezes up to the cell), a
+             pivot table (rows by one column, optionally across a second, Sum / Count / Average of a third, with
+             totals) written as values to a new sheet; on a phone (under 600 px) the toolbar keeps undo / redo, bold,
+             italic, filter, find and Save in one row and the other tools in its "More" menu. The conditional
+             formatting panel and the chart panel (assets/sheet_cf.js, sheet_chart_panel.js, sheet_tools.css, their
+             labels) load on their first use from _vendor/carlegid-spreadsheet-tools.<sha>.js (edit_kit.on_demand,
+             named by main.sheet's data-tools; pointing at their buttons starts the download), so a sheet that is only
+             read does not get them; the html export carries them inside (measured 2026-12-22: the shared script
+             419 203 bytes, gzip 110 641, was 408 466 / 108 089 before charts, formats and freeze grew; the tools
+             43 582, gzip 13 533, on first use only; the page's own HTML ~20 KB as before). Printed from the browser
+             the sheet drops its toolbar, keeps the fills and bars, and keeps a chart whole on its page. Its own
+             formula engine
+             (assets/formula*.js, a parser without eval: + - * / ^ & comparisons,
              array constants {1,2;3,4}, operators element by element over ranges, A1 / $A$1 / A1:B5 / Sheet2!A1,
              ~200 function names: math and statistics, the *IFS family, text, logic and information, lookup
              (VLOOKUP HLOOKUP XLOOKUP XMATCH INDEX MATCH OFFSET INDIRECT...), dynamic arrays that spill into the
@@ -591,8 +610,13 @@ a respondent's page never loads it.
              #VALUE! #NAME? #N/A #NUM! #CIRC! #SPILL! #CALC!); a formula keeps its last computed value (v, an array
              its size sp and values sa) for the exports; export .xlsx (openpyxl: formulas in Excel's English names
              with the _xlfn prefixes, a spilled array as an array formula, styles, merges, notes as comments, frozen
-             panes, hidden rows / columns, conditional formats, validation, charts, the filter; read back the same
-             way), .ods / .pdf (LibreOffice from that .xlsx), .csv (the active sheet), .json, .html. A sheet never
+             panes, hidden rows / columns, conditional formats, validation, charts (kinds/sheet_xlsx_charts.py: real
+             Excel charts in the page's colours, horizontal bars, stacked, the chosen series only, legend below,
+             axes shown), the filter, a print layout (fitted to the paper's width, landscape when wide, one page when
+             a little more than one, a page break before a chart that a break would cut, frozen rows / columns
+             repeated on every page); read back the same way), .ods (LibreOffice from that .xlsx; the frozen panes
+             that LibreOffice without a window drops are written back into settings.xml, kinds/sheet_ods.py) / .pdf
+             (LibreOffice from that .xlsx), .csv (the active sheet), .json, .html. A sheet never
              opened in its page (made through the API or by the model) has no computed values yet: its .xlsx carries
              the formulas only (Excel and the page compute them on opening; a reader that does not compute shows
              them empty), while .ods / .pdf get them from LibreOffice (checked on staging, 2026-12-01)
