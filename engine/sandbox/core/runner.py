@@ -137,7 +137,8 @@ async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, 
             answer = await warm_tests.run(plan, command, Path(cwd), timeout_s, extra_env)
             if answer is not None:
                 done, served_warm = (answer[0], answer[1], ""), True
-        code, output, run_id = done or await _run_plain(plan, command, cwd, timeout_s, extra_env, on_output)
+        code, output, run_id = done or await _run_plain(plan, command, cwd, timeout_s, extra_env, on_output,
+                                                        workspace)
     from engine.sandbox.core.run_cards import note_run
     note_run(plan)                                      # the tool card says which sandbox ran it
     seconds = time.monotonic() - started
@@ -168,15 +169,28 @@ async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, 
 
 async def _run_plain(plan: SandboxPlan, command: list[str] | str, cwd: Path, timeout_s: float,
                      extra_env: dict[str, str] | None,
-                     on_output: Callable[[bytes], None] | None) -> tuple[int, str, str]:
-    """The command under the plan's own prefix (bubblewrap, a container of its own, limits): code, output, run id."""
+                     on_output: Callable[[bytes], None] | None,
+                     workspace: Path | None = None) -> tuple[int, str, str]:
+    """
+    The command under the plan's own prefix (bubblewrap, a container of its own, limits): code, output, run id.
+    A Flatpak or AppImage program runs the way bubblewrap allows (packaged.py: Flatpak's own sandbox with the plan's
+    rules, an AppImage unpacked in the run's /tmp).
+    """
     from engine.sandbox.core.process import run_process
 
     if isinstance(command, str):
         wrapped = plan.wrap_shell(command)
         shell = isinstance(wrapped, str)
     else:
-        wrapped, shell = plan.wrap(command), False
+        from engine.sandbox.core.packaged import adapt
+
+        adapted = await asyncio.to_thread(adapt, plan, command, workspace, Path(cwd))
+        if adapted is not None:
+            wrapped, packaged_env = adapted
+            extra_env = {**(extra_env or {}), **packaged_env} if packaged_env else extra_env
+        else:
+            wrapped = plan.wrap(command)
+        shell = False
     run_id = ""
     if plan.container_engine and not shell:
         # Container backend: this run's own carlegid.run label (removed by it after a timeout or a Stop) and the
