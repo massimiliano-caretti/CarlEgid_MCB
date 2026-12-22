@@ -102,3 +102,6 @@ main.document mark { background: rgba(250, 204, 21, .45); color: inherit; border
 @media print { .doc-bar, .doc-pop, .doc-find, .doc-menu, .doc-table-btn, .doc-note { display: none !important; } }
 body:not(.editing) .doc-bar [data-act="download"] { background: var(--of-surface); border: 1px solid var(--of-border);
   box-shadow: var(--of-shadow); border-radius: 999px; width: 34px; justify-content: center; }
+/* where the page is too narrow for the text column and the floating pills side by side (a phone, the AppliCE panel),
+   the text starts below them instead of under them */
+@media (max-width: 64rem) { body:not(.editing) main.document { padding-top: 3.75rem; } }

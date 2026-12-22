@@ -2,7 +2,8 @@
    the outline and the keys at the foot. Colours by branch from the theme's series (--s1..--s8), light and dark. */
 html, body { height: 100%; }
 body { overflow: hidden; }
-.cm { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh; }
+.cm { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr);
+  height: 100vh; height: 100dvh; }  /* one column no wider than the window: a long toolbar scrolls inside it */
 .cm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap;
   padding: 14px 20px 10px; border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 88%, transparent); }
