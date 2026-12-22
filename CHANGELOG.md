@@ -7,6 +7,24 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0779 - 2026-12-22
+
+- Coding, new and off until a GPU trial decides (`agent.candidate_fixes`): when a bug is reproduced and there is time
+  left, CarlEgid asks for two to four different fixes, each with its own hypothesis, tries each one in a separate
+  copy of the project with the reproduction and the related tests, and applies only the one that passes everything
+  with the smallest change. Your project is never touched until a fix is chosen; with too little time it behaves
+  exactly as before. A trial plan is ready (eval/plans/ca0-nbest.yaml); it runs only with the owner's go.
+- The method-ranker pilot (RSN-M2) is ready: 12 new problems in four families (batching, search, ordering, state
+  changes), four ways of hinting a method compared on each, with an exact worst-case length printed by a dry run
+  (`python scripts/eval/reasoning_pilot.py --dry-run`). It runs over several nights, resuming where it stopped, and
+  only with the owner's go.
+- Desktop mode on GNOME (Wayland): CarlEgid's own small GNOME Shell extension can draw the agent's pointer, marks and
+  status bar above every window, letting clicks pass through. It only draws what CarlEgid sends on a private local
+  connection of the same user; it never reads the screen, sends input or uses the network. Without it everything
+  works as before (the marks stay inside CarlEgid's window).
+- Action: to use the overlay above other windows on GNOME, run `python scripts/install/install_gnome_overlay.py`,
+  make sure user extensions are on (the Extensions app), log out and in once, then turn on `desktop_agent.overlay`.
+
 ## G:001.0778 - 2026-12-22
 
 - Coding, from a step-by-step study of the last night trial against OpenHands (docs/research/2026-12-22-beat-openhands-study.md):
