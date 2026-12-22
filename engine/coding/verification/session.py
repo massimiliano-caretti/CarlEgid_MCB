@@ -254,6 +254,7 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         relative = self.relative(path)
         if relative is None:
             return
+        _drop_cached_bytecode(Path(path))
         self.generation += 1
         self.evidence.generation = self.generation
         if relative not in self.changed:
@@ -307,3 +308,16 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
             shutil.rmtree(self.work_dir / "original", ignore_errors=True)
             shutil.rmtree(self.work_dir / "security", ignore_errors=True)
             shutil.rmtree(self.work_dir / "mutation-copy", ignore_errors=True)
+
+
+def _drop_cached_bytecode(path: Path) -> None:
+    """An edited module's cached bytecode (__pycache__/<name>.*.pyc) is removed: Python checks a .pyc against the
+    source's size and its mtime in whole seconds, so an edit of the same size within the same second would run the
+    OLD code in the next test run or app launch. Python writes it again on the next import; nothing else is touched."""
+    if path.suffix != ".py":
+        return
+    try:
+        for cached in (path.parent / "__pycache__").glob(f"{path.stem}.*.pyc"):
+            cached.unlink(missing_ok=True)
+    except OSError:
+        pass
