@@ -712,7 +712,10 @@
   "sys_boot": 65,
   "sys_config": 113,
   "sys_disks": 167,
-  "sys_fix": 615,
+  "sys_fix": {
+   "tokens": 636,
+   "owner_ok": "2026-12-22 owner: the technician's fixes run by sys_fix after his confirmation, schema growth approved explicitly (\"Sì, amplialo ora\"): 615 -> 636"
+  },
   "sys_hardware": 89,
   "sys_logs": 194,
   "sys_network": 134,
