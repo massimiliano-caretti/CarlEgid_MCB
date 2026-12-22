@@ -459,7 +459,12 @@ a respondent's page never loads it.
              for a JSON deck; assets/slides_model.js mirrors the Python writer, tested in node). Text taller than its
              slide gets smaller type, as "shrink text on overflow" does (assets/slides_fit.js: --sl-fit 0.5-1 on the
              section, measured on a copy at a fixed width, carried by the thumbnails, the presentation, print and the
-             pdf / png / html exports; the .pptx writes the smaller size, slides_pptx_build._fitted). Presenting:
+             pdf / png / html exports; the .pptx writes the smaller size, slides_pptx_build._fitted: each paragraph
+             broken into lines word by word at its letters' own widths, kinds/font_metrics.py, a table of Liberation
+             Sans / Noto Serif advance widths that stand in a little wide for Calibri / Georgia, written by
+             scripts/dev/font_metrics.py; lines of 1.22 em, the list indent, the largest size to 0.1 pt that fits;
+             checked by reopening the file with python-pptx and laying it out again with Pillow, test_slides_pptx_
+             fit.py; its text boxes shrink on overflow, normAutofit, when edited in an office program). Presenting:
              arrows, space, PageUp/Down, Home/End, 1-9 (two digits in a deck of 10+), F full screen, N notes,
              P presenter view, Esc, swipe; the presenter view (current, next, notes, timer with pause / reset,
              clock) opens in a second

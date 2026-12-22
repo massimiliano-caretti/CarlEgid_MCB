@@ -14,15 +14,17 @@ from __future__ import annotations
 
 import base64
 import io
+import math
 import re
 
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
-from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
+from engine.assistant.artifacts.kinds import font_metrics
 from engine.assistant.artifacts.kinds.slides_layouts import on_colour
 from engine.assistant.artifacts.kinds.slides_model import Deck, Slide
 from engine.assistant.artifacts.kinds.slides_pptx_objects import draw as draw_objects
@@ -188,27 +190,50 @@ def _bullet(paragraph, kind: str, level: int, colour: str) -> None:
         props.append(props.makeelement(qn("a:buChar"), {"char": "•"}))
 
 
-def _fitted(lines: list[tuple[str, int, str]], width: float, height: float, size: float) -> float:
-    """The font size (points) at which the lines fit the box (inches), never below half of `size`: a rough measure
-    (an average letter of 0.52 em, lines of 1.2 em, .45 em after a paragraph), as the page's own fit
-    (assets/slides_fit.js) does for the screen, so a long text is not cut at the slide's edge in PowerPoint either."""
+def _parts(line: str, font: str, bold: bool) -> list[tuple[str, str]]:
+    """A paragraph's runs as _runs writes them and font_metrics measures them: [(text, face)], strong ones bold."""
+    out = []
+    for part in _RUN.split(_LINK.sub(r"\1", line)):
+        if not part:
+            continue
+        strong = part.startswith(("**", "__")) and len(part) > 4
+        emphasis = not strong and part[0] in "*_" and part[-1] == part[0] and len(part) > 2
+        inner = part[2:-2] if strong else part[1:-1] if emphasis else part
+        out.append((_MARKS.sub("", inner).replace("\\", ""), font_metrics.face(font, bold or strong)))
+    return out
+
+
+def _fitted(lines: list[tuple[str, int, str]], width: float, height: float, size: float, font: str = "Calibri",
+            bold: bool = False) -> float:
+    """The largest font size (points, to 0.1) at which the lines fit the box (inches) as an office program lays them
+    out, never below half of `size`: each paragraph broken into lines word by word at its letters' own widths
+    (font_metrics.py, a little wide for Calibri and Georgia), lines of 1.22 em, .45 em after a paragraph, a list's
+    indent; as the page's own fit (assets/slides_fit.js) does on the screen, so a long text is not cut at the
+    slide's edge in PowerPoint either (and the box shrinks its text on overflow when edited there)."""
+    parts = [(kind, level, _parts(line, font, bold)) for kind, level, line in lines]
+
     def tall(points: float) -> float:
         total = 0.0
-        for kind, level, line in lines:
+        for kind, level, runs in parts:
             room = max(width * 72 - (0.375 * (level + 1) * 72 if kind != "text" else 0), points)
-            per_line = max(1, int(room / (points * .52)))
-            total += -(-max(len(re.sub(r"[*_`]", "", line)), 1) // per_line) * points * 1.2 + points * .45
+            total += len(font_metrics.wrap(runs, room, points)) * points * font_metrics.LINE + points * .45
         return total / 72
-    fitted = size
-    while fitted > size * .5 and tall(fitted) > height:
-        fitted *= .95
-    return max(fitted, size * .5)
+    if tall(size) <= height:
+        return size
+    low, high = size * .5, size
+    if tall(low) > height:
+        return low
+    while high - low > .05:
+        middle = (low + high) / 2
+        low, high = (middle, high) if tall(middle) <= height else (low, middle)
+    return math.floor(low * 10) / 10
 
 
 def _box(page, left: float, top: float, width: float, height: float, anchor=MSO_ANCHOR.TOP):
     shape = page.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
     frame = shape.text_frame
     frame.word_wrap = True
+    frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE      # shrink on overflow, as the page: not a box that grows
     frame.vertical_anchor = anchor
     for side in ("margin_left", "margin_right", "margin_top", "margin_bottom"):
         setattr(frame, side, Emu(0))
@@ -234,7 +259,7 @@ class _Painter:
         size *= SCALE.get(slide.size, 1) * REGION_SCALE.get(own.get("size", 0), 1)
         colour = own.get("color") or colour or self.colours["ink"]
         lines = _blocks(markdown) if lists else [("text", 0, " ".join(markdown.split()))]
-        size = _fitted(lines, box[2], box[3], size)
+        size = _fitted(lines, box[2], box[3], size, self.head if head else self.body, bool(bold))
         first = True
         for kind, level, line in lines:
             paragraph = frame.paragraphs[0] if first else frame.add_paragraph()
@@ -292,6 +317,7 @@ class _Painter:
         shape.left, shape.top, shape.width, shape.height = Inches(left), Inches(top), Inches(width), Inches(height)
         frame = shape.text_frame
         frame.word_wrap, frame.vertical_anchor = True, anchor
+        frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
         for side in ("margin_left", "margin_right", "margin_top", "margin_bottom"):
             setattr(frame, side, Emu(0))
         frame.paragraphs[0].text = ""
