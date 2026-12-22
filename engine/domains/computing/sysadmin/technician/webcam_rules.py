@@ -23,12 +23,13 @@ verify() repeats the check that failed first and the capture: "resolved and veri
 from __future__ import annotations
 
 from engine.domains.computing.sysadmin.technician import actions, probes
+from engine.domains.computing.sysadmin.technician.common import DECISIVE, apt_candidates  # noqa: F401  (shared)
+from engine.domains.computing.sysadmin.technician.common import next_step as _next_step
 from engine.domains.computing.sysadmin.technician.evidence import (
     ABSENT, CONFIRMED, DENIED, DIAGNOSED, NO_FAULT, NOT_RESOLVED, RESOLVED, WAITING, Case, Hypothesis)
 from engine.domains.computing.sysadmin.technician.webcam import Observations
 
 MIPI_PACKAGES = ("libcamera-tools", "gstreamer1.0-libcamera", "pipewire-libcamera")
-DECISIVE = 40                                   # a cause below this score is listed, never acted on
 # the check a cause rests on: the verification repeats it
 FAILED_CHECK = {"not_enumerated": "usb", "driver_not_bound": "nodes", "mipi_pipeline": "nodes",
                 "permission": "access", "busy": "holders", "snap_interface": "snap_camera",
@@ -52,23 +53,6 @@ def diagnose(case: Case, seen: Observations) -> None:
         return
     case.next_step = _next_step(top)
     case.data["failed_check"] = FAILED_CHECK.get(top.cause, "")
-
-
-def _next_step(top: Hypothesis) -> str:
-    action = top.action
-    if not action:
-        return f"{top.title}: {top.tells_apart}" if top.tells_apart else top.title
-    if action.get("needs_root"):
-        return (f"{top.title}. The fix needs administrator rights, so CarlEgid does not run it: give the owner "
-                f"`{action['command']}` (why: {action['effect']}; undo: {action['undo']})"
-                + (f"; after it: {action['after']}" if action.get("after") else "")
-                + "; then ask for the check again")
-    if action.get("via"):
-        return (f"{top.title}. Explain the fix in one sentence, then call {action['via']}: it runs `{action['command']}`"
-                f" only after the owner confirms in its dialog (undo: {action['undo']}); then run the check again")
-    return (f"{top.title}. The owner runs `{action['command']}` himself (no administrator rights; no typed fix of "
-            f"CarlEgid runs it yet; undo: {action['undo']})" + (f"; after it: {action['after']}"
-                                                              if action.get("after") else ""))
 
 
 # --------------------------------------------------------------------------- #
@@ -267,22 +251,8 @@ RULES = (_other_host, _not_enumerated, _driver_not_bound, _mipi, _metadata, _per
 
 
 # --------------------------------------------------------------------------- #
-# Package names of the exact release, and the verification
+# The verification
 # --------------------------------------------------------------------------- #
-
-def apt_candidates(names: tuple[str, ...]) -> list[str]:
-    """The names this release's LOCAL apt index has a candidate for (apt-cache policy: offline, no rights)."""
-    result = probes.run(["apt-cache", "policy", *names], timeout=15)
-    if not result.ok:
-        return []
-    found, current = [], ""
-    for line in result.stdout.splitlines():
-        if line and not line.startswith(" ") and line.endswith(":"):
-            current = line[:-1].strip()
-        elif current and line.strip().startswith("Candidate:") and "(none)" not in line:
-            found.append(current)
-    return [name for name in names if name in found]
-
 
 def verify(case: Case, earlier: dict) -> None:
     """After a fix: the check that failed first and the capture, run again; the outcome says what they show."""

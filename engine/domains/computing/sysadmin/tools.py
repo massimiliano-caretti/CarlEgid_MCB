@@ -86,6 +86,9 @@ class SysDisksTool(_Diagnosis):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.domains.computing.sysadmin import disks
 
+        case = await main_tools.technician_case(self.name, arguments, context)    # DI26: only with the switch on
+        if case is not None:
+            return case
         seconds = arguments.get("seconds") or _settings(context).scan_seconds
         report = await asyncio.to_thread(disks.collect, main_tools.os_name(), str(arguments.get("mode") or "usage"),
                                          str(arguments.get("path") or ""), seconds)
@@ -101,6 +104,9 @@ class SysNetworkTool(_Diagnosis):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.domains.computing.sysadmin import network
 
+        case = await main_tools.technician_case(self.name, arguments, context)    # DI26: only with the switch on
+        if case is not None:
+            return case
         report = await asyncio.to_thread(network.collect, main_tools.os_name(), str(arguments.get("target") or ""),
                                          arguments.get("port"))
         return await _render(report)
@@ -128,12 +134,9 @@ class SysHardwareTool(_Diagnosis):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.domains.computing.sysadmin import hardware
 
-        if _settings(context).technician and main_tools.os_name() == "linux":
-            from engine.domains.computing.sysadmin.technician import entry      # DI26: only with the switch on
-
-            case = await entry.run_case(arguments, context)
-            if case is not None:
-                return case
+        case = await main_tools.technician_case(self.name, arguments, context)    # DI26: only with the switch on
+        if case is not None:
+            return case
         return await _render(await asyncio.to_thread(hardware.collect, main_tools.os_name(),
                                                      str(arguments.get("module") or "")))
 

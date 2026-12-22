@@ -33,10 +33,23 @@ PROFILES: dict[str, dict[str, tuple[str, ...]]] = {
                   "suse": ("pciutils", "usbutils", "kmod", "v4l-utils")},
     "video": {"debian": ("v4l-utils", "libcamera-tools", "ffmpeg"), "fedora": ("v4l-utils", "libcamera-tools"),
               "arch": ("v4l-utils", "libcamera-tools"), "suse": ("v4l-utils", "libcamera-tools")},
-    "audio": {"debian": ("alsa-utils", "pipewire-bin", "wireplumber"), "fedora": ("alsa-utils", "wireplumber"),
-              "arch": ("alsa-utils", "wireplumber"), "suse": ("alsa-utils", "wireplumber")},
-    "network": {"debian": ("iw", "rfkill", "ethtool", "iproute2"), "fedora": ("iw", "ethtool", "iproute"),
-                "arch": ("iw", "ethtool", "iproute2"), "suse": ("iw", "ethtool", "iproute2")},
+    # the sound case: amixer / aplay, pactl, wpctl (pipewire-bin / pipewire-utils: pw-cli, pw-top)
+    "audio": {"debian": ("alsa-utils", "pulseaudio-utils", "pipewire-bin", "wireplumber"),
+              "fedora": ("alsa-utils", "pulseaudio-utils", "pipewire-utils", "wireplumber"),
+              "arch": ("alsa-utils", "libpulse", "pipewire", "wireplumber"),
+              "suse": ("alsa-utils", "pulseaudio-utils", "pipewire-tools", "wireplumber")},
+    # the Wi-Fi case: nmcli, iw, rfkill (util-linux elsewhere), ip, ethtool
+    "network": {"debian": ("network-manager", "iw", "rfkill", "ethtool", "iproute2"),
+                "fedora": ("NetworkManager", "iw", "ethtool", "iproute"),
+                "arch": ("networkmanager", "iw", "ethtool", "iproute2"),
+                "suse": ("NetworkManager", "iw", "ethtool", "iproute2")},
+    # the Bluetooth case: bluetoothd and bluetoothctl
+    "bluetooth": {"debian": ("bluez",), "fedora": ("bluez",), "arch": ("bluez", "bluez-utils"), "suse": ("bluez",)},
+    # firmware the sound, Wi-Fi and Bluetooth cases may need (names differ per release: Debian splits it)
+    "firmware": {"debian": ("linux-firmware", "firmware-sof-signed"), "fedora": ("linux-firmware",
+                                                                                  "alsa-sof-firmware"),
+                 "arch": ("linux-firmware", "sof-firmware"), "suse": ("kernel-firmware-all", "sof-firmware")},
+    # the disk space case needs nothing beyond coreutils / systemd; SMART health for the disk's own state
     "disk": {"debian": ("smartmontools",), "fedora": ("smartmontools",), "arch": ("smartmontools",),
              "suse": ("smartmontools",)},
     "apt-recovery": {"debian": ("apt-offline",)},

@@ -28,13 +28,51 @@ LOCAL_PROGRAMS = frozenset({
     "lsusb", "lspci", "lsmod", "modinfo", "v4l2-ctl", "journalctl", "dmesg", "systemd-detect-virt", "systemctl",
     "dpkg", "dpkg-query", "dpkg-deb", "apt-cache", "apt-get", "snap", "flatpak", "mokutil", "cam", "ffmpeg", "gpgv",
     "fuser", "getfacl", "rpm", "pacman", "zypper", "dnf",
+    # the cases after the webcam (audio, disk space, services, Wi-Fi / Bluetooth): each only in its READ_FORMS
+    "aplay", "amixer", "pactl", "wpctl", "df", "ss", "nmcli", "bluetoothctl",
 })
 # apt-get, dnf, zypper and pacman only in their dry-run / print forms (never a transaction, never a download)
 DRY_FORMS = {"apt-get": ("--print-uris", "-s", "--simulate"), "dnf": ("--assumeno",), "zypper": ("--dry-run",),
              "pacman": ("-Sp", "--print")}
 CHANGING_VERBS = frozenset({"install", "remove", "uninstall", "update", "refresh", "connect", "disconnect",
                             "override", "permission-set", "permission-remove", "download", "repair", "revert"})
-SYSTEMCTL_READS = frozenset({"is-active", "is-enabled", "show", "status"})
+SYSTEMCTL_READS = frozenset({"is-active", "is-enabled", "is-failed", "show", "status", "list-units",
+                             "list-unit-files"})
+# programs allowed only in these read forms: the words that are not options, from the first (a closed list; a
+# changing verb such as `pactl set-sink-mute`, `nmcli radio wifi on` or `amixer sset` is refused)
+READ_FORMS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "aplay": (), "df": (),                                       # options only: aplay -l / -L lists, never plays
+    "amixer": (("scontents",), ("sget",), ("get",), ("info",)),
+    "pactl": (("info",), ("list",), ("get-default-sink",), ("get-default-source",), ("get-sink-mute",),
+              ("get-sink-volume",)),
+    "wpctl": (("status",), ("get-volume",), ("inspect",)),
+    "nmcli": (("general",), ("general", "status"), ("radio",), ("radio", "all"), ("radio", "wifi"),
+              ("device",), ("device", "status"), ("device", "show")),
+    "bluetoothctl": (("show",), ("list",)),
+    "ss": (),
+    "dpkg": (), "dpkg-deb": (),
+}
+# options of those programs that are allowed (the rest are refused: they could change something or read stdin)
+READ_OPTIONS: dict[str, frozenset[str]] = {
+    "aplay": frozenset({"-l", "-L", "--list-devices", "--list-pcms"}),
+    "df": frozenset({"-P", "-T", "-k", "-i", "--output", "-B1", "--portability"}),
+    "amixer": frozenset({"-c", "-D", "-M", "-R"}),
+    "pactl": frozenset({"short", "sinks", "sources", "cards", "sink-inputs", "modules", "clients", "@DEFAULT_SINK@",
+                        "@DEFAULT_SOURCE@"}),
+    "wpctl": frozenset({"@DEFAULT_AUDIO_SINK@", "@DEFAULT_AUDIO_SOURCE@", "@DEFAULT_SINK@"}),
+    "nmcli": frozenset({"-t", "-f", "-g", "--terse", "--fields", "--get-values", "-c", "no", "--colors"}),
+    "bluetoothctl": frozenset({"--timeout"}),
+    "ss": frozenset({"-l", "-t", "-u", "-n", "-p", "-H", "-ltnp", "-lunp", "-ltnpH", "-lunpH", "-ltunpH", "-tulpn",
+                     "--listening", "--tcp", "--udp", "--numeric", "--processes", "--no-header"}),
+    "dpkg": frozenset({"-S", "--search", "-L", "--listfiles", "-l", "--list", "-s", "--status",
+                       "--print-architecture", "--print-foreign-architectures"}),
+    "dpkg-deb": frozenset({"-f", "--field", "-I", "--info", "-c", "--contents"}),
+}
+VALUE_OPTIONS = frozenset({"-c", "-D", "-f", "-g", "--fields", "--get-values", "--timeout", "--colors"})
+# the read forms that name ONE object (a control, a sink, a node id, a device): validated by OBJECT
+OBJECT_FORMS = frozenset({("amixer", "sget"), ("amixer", "get"), ("wpctl", "get-volume"), ("wpctl", "inspect"),
+                          ("pactl", "get-sink-mute"), ("pactl", "get-sink-volume"), ("nmcli", "device", "show")})
+OBJECT = re.compile(r"[A-Za-z0-9@_.:+,' \-]{1,120}")
 CHANGING_OPTIONS = {"journalctl": ("--vacuum", "--rotate", "--flush", "--relinquish", "--setup-keys", "--sync"),
                     "v4l2-ctl": ("--set", "-c", "-s", "-p", "--stream-out", "--stream-to-host", "--stream-from"),
                     "dmesg": ("-C", "-c", "--clear", "--read-clear", "-n", "--console"),
@@ -66,6 +104,10 @@ def refusal(argv: list[str]) -> str:
         return f"{program} {argv[1]} changes the system or goes online"
     if program == "systemctl" and not any(word in SYSTEMCTL_READS for word in argv[1:]):
         return "systemctl only to read a unit's state"
+    if program in READ_FORMS:
+        why = _read_form(program, [str(word) for word in argv[1:]])
+        if why:
+            return why
     if any(str(word).startswith(prefix) for word in argv[1:] for prefix in CHANGING_OPTIONS.get(program, ())):
         return f"{program} with an option that changes something"
     if program in ("v4l2-ctl", "ffmpeg") and _keeps_frames(program, [str(word) for word in argv[1:]]):
@@ -74,6 +116,37 @@ def refusal(argv: list[str]) -> str:
         return ""                                  # a dry run / a printed plan: it never fetches anything
     use = net_argv.command([str(part) for part in argv])
     return f"it goes online ({use.reason})" if use is not None else ""
+
+
+def _read_form(program: str, words: list[str]) -> str:
+    """"" when `program words` is one of its read forms (READ_FORMS / READ_OPTIONS), else why not."""
+    allowed, forms = READ_OPTIONS.get(program, frozenset()), READ_FORMS[program]
+    options = [word.split("=", 1)[0] for word in words if word.startswith("-")]
+    if any(name not in allowed for name in options):
+        return f"{program} with an option outside its read forms ({next(n for n in options if n not in allowed)})"
+    if program in ("dpkg", "dpkg-deb"):
+        return "" if options else f"{program} only to read (-S, -L, -l, -s / -f, -I, -c)"
+    positional: list[str] = []
+    skip_value = False
+    for word in words:
+        if skip_value:                                  # the value of -c / -D / -f / --timeout (a card, fields...)
+            skip_value = False
+        elif word.startswith("-"):
+            skip_value = "=" not in word and word in VALUE_OPTIONS
+        else:
+            positional.append(word)
+    if not forms:                                       # options only: aplay -l, df -P -T -k, ss -ltnpH
+        return "" if not positional and options else f"{program} only with its listing options"
+    for form in sorted(forms, key=len, reverse=True):
+        if tuple(positional[:len(form)]) != form:
+            continue
+        extra = positional[len(form):]
+        if (program, *form) in OBJECT_FORMS:
+            ok = len(extra) <= 1 and all(OBJECT.fullmatch(word) for word in extra)
+        else:
+            ok = all(word in allowed for word in extra)
+        return "" if ok else f"{program} {' '.join(form)} only in its read form"
+    return f"{program} {' '.join(positional[:2]) or '(no command)'} is not one of its read forms"
 
 
 def _keeps_frames(program: str, words: list[str]) -> bool:
@@ -191,6 +264,52 @@ class Fs:
         listed = sorted({group.gr_name for group in grp.getgrall() if name in group.gr_mem}
                         | {_group_name(pwd.getpwuid(os.getuid()).pw_gid)})
         return {"name": name, "groups": now, "listed": listed}
+
+    def owns(self, pid: int) -> bool:
+        """The engine's user owns process `pid` (ending it needs no administrator rights)."""
+        uid = re.search(r"^Uid:\s+(\d+)", self.read(f"/proc/{int(pid)}/status"), re.M)
+        return bool(uid) and int(uid.group(1)) == os.getuid()
+
+    def home(self) -> str:
+        """The engine user's home folder, as an absolute path of the machine."""
+        return pwd.getpwuid(os.getuid()).pw_dir
+
+    # ------------------------------------------------------------------ deleted files still open (disk space)
+    def deleted_open(self, min_bytes: int, limit: int = 12) -> tuple[list[dict], bool]:
+        """Files deleted while a process still holds them open (their space is freed only when it closes them):
+        pid, process, path, size, own; and whether some processes could not be looked at."""
+        found: list[dict] = []
+        hidden = False
+        me = os.getuid()
+        for entry in self.listdir("/proc"):
+            if not entry.isdigit():
+                continue
+            fds = f"/proc/{entry}/fd"
+            try:
+                names = os.listdir(self.path(fds))
+            except PermissionError:
+                hidden = True
+                continue
+            except OSError:
+                continue
+            for fd in names:
+                try:
+                    target = os.readlink(self.path(f"{fds}/{fd}"))
+                    if not target.endswith(" (deleted)") or not target.startswith("/") or target.startswith(
+                            ("/dev/", "/memfd:", "/proc/")):
+                        continue
+                    info = os.stat(self.path(f"{fds}/{fd}"))
+                except OSError:
+                    continue
+                if not stat.S_ISREG(info.st_mode) or info.st_size < min_bytes:
+                    continue
+                status = self.read(f"/proc/{entry}/status")
+                uid = re.search(r"^Uid:\s+(\d+)", status, re.M)
+                found.append({"pid": int(entry), "name": self.read(f"/proc/{entry}/comm") or "?",
+                              "path": target[:-len(" (deleted)")], "size": info.st_size,
+                              "own": bool(uid) and int(uid.group(1)) == me})
+        found.sort(key=lambda item: -item["size"])
+        return found[:limit], hidden
 
     # ------------------------------------------------------------------ who holds a node
     def holders(self, nodes: list[str]) -> tuple[list[Holder], bool]:

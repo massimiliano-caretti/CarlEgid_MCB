@@ -1,10 +1,13 @@
 """
 Where the technician meets the chat, through tools that already exist (no new tool, no schema change):
 
-  run_case()          sys_hardware, in a sysadmin run whose request is a case (routing.case_for), runs the case:
-                      the machine, the checks with their progress in the chat, the minimal capture only with the
-                      owner's consent (the existing permission dialog), the ranked causes, the typed fix, and on a
-                      later check of the same chat the verification. The case is kept (store.py) and audited.
+  run_case()          the diagnosis tool of the case's area (sys_hardware: webcam, sound, Wi-Fi / Bluetooth;
+                      sys_disks: disk space; sys_services: a service; sys_network: Wi-Fi / Bluetooth), in a sysadmin
+                      run whose request is a case (routing.case_for), runs the case: the machine, the checks with
+                      their progress in the chat, the webcam's minimal capture only with the owner's consent (the
+                      existing permission dialog), the ranked causes, the typed fix, and on a later check of the same
+                      chat the verification. The case is kept (store.py) and audited.
+  hint()              sys_overview's one line naming the tool that runs the request's case
   holds_root(...)     sys_fix asks it: while a chat has an open case, a fix that needs administrator rights is never
                       run (not even through pkexec): it is returned as the command for the owner, with why
   note_fix(...)       sys_fix tells it the case's proposed action ran (the next check verifies it)
@@ -30,6 +33,17 @@ T_RANKING = mark("Technician: ranking the likely causes…")
 T_CONSENT = mark("Open the camera {node} for a 5-frame test (nothing is saved)")
 T_CONSENT_WARNING = mark("The webcam turns on for about a second: the frames go straight to /dev/null, no picture is "
                          "kept or shown. Refuse and the diagnosis goes on without this test.")
+T_CHECKS_BY_KIND = {
+    "audio": mark("Technician: checking the sound (cards, driver, sound server, outputs, mute)…"),
+    "disk": mark("Technician: checking the disk space (file systems, what takes the space, safe cleanups)…"),
+    "service": mark("Technician: checking the service (its state, last exit and journal)…"),
+    "wifi": mark("Technician: checking Wi-Fi and Bluetooth (adapters, driver, radio switches, network manager)…"),
+    "bluetooth": mark("Technician: checking Wi-Fi and Bluetooth (adapters, driver, radio switches, network manager)…"),
+}
+# kind -> (observations module, rules module) of the cases after the webcam
+CASE_MODULES = {"audio": ("audio", "audio_rules"), "disk": ("disk", "disk_rules"),
+                "service": ("service", "service_rules"), "wifi": ("radio", "radio_rules"),
+                "bluetooth": ("radio", "radio_rules")}
 MAX_OUTPUT = 16000
 
 
@@ -42,17 +56,29 @@ def request_text(context) -> str:
     return str(getattr(delegation, "request_text", "") or "")
 
 
-async def run_case(arguments: dict, context, fs=None):
-    """The case's ToolResult, or None when the request is not a case (sys_hardware then runs as before)."""
+def hint(context) -> str:
+    """sys_overview's line when the request is a case: the tool that runs it ("" when it is none)."""
+    from engine.domains.computing.sysadmin.technician import routing
+
+    kind = routing.case_for(request_text(context))
+    if not kind:
+        return ""
+    tool = sorted(routing.CASE_TOOLS[kind])[0] if kind not in ("wifi", "bluetooth") else "sys_network"
+    return (f"[technician: this request is a {kind} case: call {tool} (no arguments) for its checks, the ranked "
+            "causes and the typed fix]")
+
+
+async def run_case(arguments: dict, context, fs=None, tool: str = "sys_hardware"):
+    """The case's ToolResult, or None when the request is not a case of `tool` (the tool then runs as before)."""
     from engine.domains.computing.sysadmin.technician import routing
 
     text = request_text(context)
-    kind = routing.case_for(text, str(arguments.get("module") or ""))
-    if not kind:
+    kind = routing.case_for(text, str(arguments.get("module") or ""), tool)
+    if not kind or not routing.takes(tool, arguments):
         return None
     from engine.domains.computing.sysadmin.main_tools import DATA_NOTE
-    from engine.domains.computing.sysadmin.technician import host, probes, store, webcam, webcam_rules
-    from engine.domains.computing.sysadmin.technician.evidence import INCONCLUSIVE, RESOLVED, Case
+    from engine.domains.computing.sysadmin.technician import host, probes, store
+    from engine.domains.computing.sysadmin.technician.evidence import Case
     from engine.tools.framework.base import ToolResult, truncate
 
     services: SettingsView = context.services
@@ -62,6 +88,68 @@ async def run_case(arguments: dict, context, fs=None):
     profile = await asyncio.to_thread(host.profile, None, host._read, str(getattr(context, "client", "") or ""))
     case = Case(kind, target=profile.to_dict(), data={"request": text[:500]})
     earlier = store.load(data_dir, context.conversation_id)
+    if earlier.get("kind") != kind:
+        earlier = {}                               # a chat's case of another kind is not this one's verification
+    if kind == "webcam":
+        await _webcam(case, context, fs, text, earlier)
+    else:
+        await _other(case, context, fs, text, dict(arguments), earlier)
+    _resumed(case, earlier, profile.boot_id)
+    from engine.domains.computing.sysadmin.technician.evidence import RESOLVED
+
+    _keep(data_dir, context.conversation_id, case, earlier, profile.boot_id, bool(case.data.pop("_consent", False)),
+          RESOLVED, store)
+    _audit(context, case)
+    return ToolResult(truncate(case.render() + _kit_line(case) + "\n" + DATA_NOTE, MAX_OUTPUT))
+
+
+async def _other(case, context, fs, text: str, arguments: dict, earlier: dict) -> None:
+    """The cases after the webcam: collect, diagnose and, after a fix, verify (their modules: CASE_MODULES)."""
+    import importlib
+
+    observations, rules = (importlib.import_module(f"engine.domains.computing.sysadmin.technician.{name}")
+                           for name in CASE_MODULES[case.kind])
+    await context.status(msg(T_CHECKS_BY_KIND[case.kind]))
+    seen = await asyncio.to_thread(observations.collect, case, fs, text, arguments, earlier)
+    await context.status(msg(T_RANKING))
+    await asyncio.to_thread(rules.diagnose, case, seen)
+    if earlier.get("cause"):
+        rules.verify(case, earlier)
+
+
+def _resumed(case, earlier: dict, boot_id: str) -> None:
+    """The verification's context: a reboot since the fix was proposed, the fix run earlier in this chat."""
+    if not earlier.get("cause"):
+        return
+    if earlier.get("boot_id") and earlier["boot_id"] != boot_id:
+        case.verification.append("the computer was restarted since the fix was proposed: the checks above are "
+                                 "from after the restart (the fix was not run again)")
+    if earlier.get("applied"):
+        applied = earlier["applied"]
+        case.verification.insert(0, f"fix run earlier in this chat: {applied.get('action')} "
+                                    f"({applied.get('outcome')})")
+
+
+def _kit_line(case) -> str:
+    """The offline kit of this case: the package names of this distribution family and the command that plans the
+    kit for this machine (nothing is downloaded)."""
+    from engine.domains.computing.sysadmin.technician import host, kit, routing
+
+    profiles = list(routing.KIT_PROFILES.get(case.kind, ()))
+    if case.kind == "webcam" or not profiles:
+        return ""
+    family = host.family_of(case.target.get("distro", ""), case.target.get("like") or [])
+    names = list(kit.wanted(profiles, family))
+    return ("\nOffline kit for this case (" + (", ".join(names) or f"no package list for {family}")
+            + "; nothing is downloaded): python scripts/install/technician_kit.py plan "
+            + " ".join(f"--profile {name}" for name in profiles) + " --out <folder>")
+
+
+async def _webcam(case, context, fs, text: str, earlier: dict) -> None:
+    """The first case: the webcam, with the minimal capture only after the owner's consent."""
+    from engine.domains.computing.sysadmin.technician import webcam, webcam_rules
+    from engine.domains.computing.sysadmin.technician.evidence import INCONCLUSIVE
+
     await context.status(msg(T_CHECKS))
     seen = await asyncio.to_thread(webcam.collect, case, fs, text)
     node = next((n["node"] for n in seen.capture_nodes if n.get("access")), "")
@@ -79,16 +167,7 @@ async def run_case(arguments: dict, context, fs=None):
     await asyncio.to_thread(webcam_rules.diagnose, case, seen)
     if earlier.get("cause"):
         webcam_rules.verify(case, earlier)
-        if earlier.get("boot_id") and earlier["boot_id"] != profile.boot_id:
-            case.verification.append("the computer was restarted since the fix was proposed: the checks above are "
-                                     "from after the restart (the fix was not run again)")
-        if earlier.get("applied"):
-            applied = earlier["applied"]
-            case.verification.insert(0, f"fix run earlier in this chat: {applied.get('action')} "
-                                        f"({applied.get('outcome')})")
-    _keep(data_dir, context.conversation_id, case, earlier, profile.boot_id, consent, RESOLVED, store)
-    _audit(context, case)
-    return ToolResult(truncate(case.render() + "\n" + DATA_NOTE, MAX_OUTPUT))
+    case.data["_consent"] = consent
 
 
 async def _ask_capture(context, node: str) -> bool:

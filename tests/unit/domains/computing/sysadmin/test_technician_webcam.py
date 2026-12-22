@@ -270,7 +270,13 @@ def test_a_working_camera_on_this_computer_points_at_the_app(tmp_path, runner):
 def test_the_action_catalogue_is_closed_and_validated():
     assert set(actions.KINDS) == {"end_process", "restart_user_service", "load_kernel_module", "add_user_to_group",
                                   "snap_connect", "flatpak_device_access", "flatpak_portal_camera",
-                                  "install_packages"}
+                                  "install_packages",
+                                  # the cases after the webcam (test_technician_cases.py checks them)
+                                  "unmute_output", "set_volume", "set_default_sink", "alsa_unmute",
+                                  "restart_service", "stop_service", "reset_and_restart", "unmask_service",
+                                  "daemon_reload", "reinstall_package", "clean_package_cache", "vacuum_journal",
+                                  "autoremove_packages", "remove_snap_revision", "rfkill_unblock", "wifi_radio_on",
+                                  "bluetooth_power_on"}
     for kind, params in (("run_command", {"command": "rm -rf /"}), ("load_kernel_module", {"module": "x; reboot"}),
                          ("add_user_to_group", {"user": "owner", "group": "video$(id)"}),
                          ("snap_connect", {"snap": "zoom-client", "plug": "home"}),

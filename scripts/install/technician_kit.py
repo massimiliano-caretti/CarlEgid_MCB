@@ -15,7 +15,8 @@ Nothing is ever downloaded or installed by this command.
 
 Refreshing a kit: run plan again after `sudo apt update` on the target (the index the hashes come from), fetch the new
 list, import it: the previous kit is replaced only when the new one is complete and verified. Whole archives are
-never downloaded or redistributed by default. Profiles: diagnosis, video, audio, network, disk, apt-recovery.
+never downloaded or redistributed by default. Profiles: diagnosis, video, audio, network, bluetooth,
+firmware, disk, apt-recovery (the profiles of each case: technician/routing.py KIT_PROFILES).
 """
 
 from __future__ import annotations
@@ -107,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     plan = sub.add_parser("plan", help="the manifest of this target (nothing fetched)")
-    plan.add_argument("--profile", action="append", help="diagnosis, video, audio, network, disk, apt-recovery")
+    plan.add_argument("--profile", action="append", help="diagnosis, video, audio, network, bluetooth, firmware, disk, apt-recovery")
     plan.add_argument("--out", required=True)
     plan.set_defaults(run=cmd_plan)
     for name, run in (("verify", cmd_verify), ("import", cmd_import)):

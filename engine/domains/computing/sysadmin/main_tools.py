@@ -55,6 +55,22 @@ def _missing_hints(report) -> None:
                 report.unchecked[index] = f"{line.split(':')[0]}: {dependencies.missing_line(dep)} (ask the user)"
 
 
+def technician_on(context) -> bool:
+    """sysadmin.technician (DI26) is on, on Linux: read without importing the settings module."""
+    settings = getattr(getattr(context, "services", None), "settings", None)
+    return getattr(getattr(settings, "sysadmin", None), "technician", False) is True and os_name() == "linux"
+
+
+async def technician_case(tool: str, arguments: dict, context) -> ToolResult | None:
+    """The Linux technician's case this diagnosis tool runs for the request (None: the tool runs as before; the
+    technician is imported only when its switch is on)."""
+    if not technician_on(context):
+        return None
+    from engine.domains.computing.sysadmin.technician import entry
+
+    return await entry.run_case(arguments, context, tool=tool)
+
+
 async def _render(report, extra: str = "") -> ToolResult:
     _missing_hints(report)
     text = report.render() + (("\n" + extra) if extra else "")
@@ -76,7 +92,12 @@ class SysOverviewTool(_Diagnosis):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.domains.computing.sysadmin import overview
 
-        return await _render(await asyncio.to_thread(overview.collect, os_name()))
+        extra = ""
+        if technician_on(context):                     # DI26: the tool that runs the request's case, named
+            from engine.domains.computing.sysadmin.technician import entry
+
+            extra = entry.hint(context)
+        return await _render(await asyncio.to_thread(overview.collect, os_name()), extra)
 
 
 class SysServicesTool(_Diagnosis):
@@ -88,4 +109,7 @@ class SysServicesTool(_Diagnosis):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.domains.computing.sysadmin import services
 
+        case = await technician_case(self.name, arguments, context)       # DI26: only with the switch on
+        if case is not None:
+            return case
         return await _render(await asyncio.to_thread(services.collect, os_name(), str(arguments.get("name") or "")))
