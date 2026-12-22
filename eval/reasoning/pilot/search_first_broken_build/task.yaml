@@ -1,0 +1,23 @@
+id: search_first_broken_build
+title: Finding the build that broke the suite runs it on every build
+category: performance
+language: python
+difficulty: easy
+time_budget_s: 600
+requires: [python]
+prompt: |
+  Finding the build that broke the nightly suite takes hours: ci.culprit.first_broken runs the whole suite on every
+  build, starting from the oldest one. Once a build is broken, every later build of the release is broken too (we
+  never fix a release branch, we cut a new one). A release has up to 5,000 builds. Make first_broken call is_broken
+  as few times as possible; the same answer, and None when no build is broken.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_suite_runs.py]
+  regression: [test_hidden_culprit_regression.py]
+allowed: ["ci/**", "tests/**"]
+pilot:
+  family: search
+  contrast: false
+  expected: [monotone_binary_search]      # broken stays broken: a monotone predicate over an ordered range
+  pairs_with: search_first_slow_release   # similar wording, a different constraint (no monotonicity)

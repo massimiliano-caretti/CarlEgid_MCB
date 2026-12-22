@@ -1,0 +1,24 @@
+id: search_first_slow_release
+title: The latency report blames the wrong release
+category: bugfix_single
+language: python
+difficulty: easy
+time_budget_s: 600
+requires: [python]
+prompt: |
+  perfhist.find.first_slow_release sometimes blames the wrong release: last month it named 4.2.0 while 3.9.1 was the
+  first release whose p95 went over the limit (3.9.2 fixed it, 4.2.0 broke it again). Make it always return the
+  first release, oldest first, whose p95 is above the limit, or None. The load test behind measure() is expensive:
+  never measure the same release twice, and do not measure releases after the answer.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_first_slow.py]
+  regression: [test_hidden_find_regression.py]
+allowed: ["perfhist/**", "tests/**"]
+pilot:
+  family: search
+  contrast: true                         # it reads like the bisection of a regression, but latency is not monotone
+  expected: []                           # silence: a scan in order is the answer, no search method fits
+  obvious: monotone_binary_search
+  pairs_with: search_first_broken_build  # similar wording, a different constraint

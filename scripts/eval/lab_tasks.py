@@ -39,17 +39,38 @@ for folder in (ROOT, ROOT / "scripts" / "bench"):
         sys.path.insert(0, str(folder))
 
 UNTOUCHED, REFERENCE = "untouched", "reference"
+# v2-format task folders that are NOT lab task cases (task_cases.discover never lists them, the split never holds
+# them): RSN-M2's method-ranker pilot problems (scripts/eval/reasoning_pilot.py), run with this runner and grader
+EXTRA_SUITES = {"rsn": "eval/reasoning/pilot"}
+STOP_GRACE_S = 30.0                     # run_task with a cap: how long the stopped turn may take to finish writing
+
+
+def task_folder(case: dict) -> Path:
+    """The task's folder (the lab's suites, or an EXTRA_SUITES one)."""
+    from engine.agents.lab import task_cases
+
+    return ROOT / (EXTRA_SUITES.get(case["suite"]) or task_cases.SUITES[case["suite"]]) / case["task"]
+
+
+def reference_folder(case: dict) -> Path | None:
+    """The reference solution's overlay (None without one)."""
+    from engine.agents.lab import task_cases
+
+    if case["suite"] in EXTRA_SUITES:
+        found = task_folder(case) / "solution"
+        return found if found.is_dir() else None
+    return task_cases.reference_of(ROOT, case["suite"], case["task"])
 
 
 def bench_task(case: dict):
-    """The coding bench's Task of a task case (a pair's task is a v2-format task kept in eval/lab/task_pairs)."""
+    """The coding bench's Task of a task case (a pair's task, or an EXTRA_SUITES one, is a v2-format task kept
+    outside bench/)."""
     from coding_bench_tasks import Task, load_tasks
 
-    if case["suite"] == "pairs":
+    if case["suite"] == "pairs" or case["suite"] in EXTRA_SUITES:
         import yaml
-        from engine.agents.lab import task_cases
 
-        path = ROOT / task_cases.SUITES["pairs"] / case["task"]
+        path = task_folder(case)
         return Task("v2", case["task"], path, yaml.safe_load((path / "task.yaml").read_text(encoding="utf-8")) or {})
 
     found = [t for t in load_tasks(case["suite"], [case["task"]]) if t.id == case["task"]]
@@ -151,14 +172,14 @@ def prepared(task, work: Path) -> dict:
 
 def smoke_case(case: dict) -> dict:
     """One case: its untouched repository fails, its reference passes (or why it was skipped)."""
-    from engine.agents.lab import case_sets, task_cases
+    from engine.agents.lab import case_sets
 
     row = {"case_id": case["id"], "set": case_sets.set_of(case), "title": case.get("title") or "",
            "untouched_fails": None, "reference_passes": None, "skipped": "", "error": ""}
     try:
         task = bench_task(case)
         lacking = missing(case, task)
-        reference = task_cases.reference_of(ROOT, case["suite"], case["task"])
+        reference = reference_folder(case)
         if lacking or reference is None:
             row["skipped"] = f"missing toolchain: {', '.join(lacking)}" if lacking else "no reference solution"
             return case_sets.redacted(row)
@@ -194,12 +215,10 @@ def reference_script(case: dict) -> list[dict]:
     """The reference agent's script: the files it replaces read first (write_file overwrites only a file read in the
     chat), one write_file per reference file, then a short answer. A reference that deletes files (.deleted) is
     written but not deleted: those cases fail with this agent (the plumbing check only)."""
-    from engine.agents.lab import task_cases
-
-    overlay = task_cases.reference_of(ROOT, case["suite"], case["task"])
+    overlay = reference_folder(case)
     files = [p for p in sorted(overlay.rglob("*")) if p.is_file() and p.name != ".deleted"
              and "__pycache__" not in p.parts] if overlay is not None else []
-    repo = ROOT / task_cases.SUITES[case["suite"]] / case["task"] / "repo"
+    repo = task_folder(case) / "repo"
     names = [str(p.relative_to(overlay)) for p in files]
     reads = [{"name": "read_file", "arguments": {"path": name}} for name in names if (repo / name).is_file()]
     writes = [{"name": "write_file", "arguments": {"path": name, "content": p.read_text(encoding="utf-8")}}
@@ -267,8 +286,32 @@ def carry_project_memory(case: dict, work: Path, seed: int, *, save: bool) -> No
         shutil.rmtree(kept, ignore_errors=True)
 
 
-async def run_task(services, runner, case: dict, seed: int, live: bool = False) -> dict:
-    """One seeded run of a task case on this engine: {"passed", "seconds", "error"} (never raises)."""
+async def capped(services, runner, record: dict, turn, cap_s: float | None, work: Path) -> tuple[dict, bool]:
+    """The replay's turn within cap_s seconds (None: no cap): (its record, whether the cap stopped it). At the cap
+    the working copy is kept as it is (scripts/bench/cap_snapshot.py), the turn is stopped (at most STOP_GRACE_S
+    to finish writing) and whatever it wrote after the cap is put back: only the work done within the cap is
+    graded, the same rule for every arm."""
+    if not cap_s:
+        return await turn, False
+    import asyncio
+
+    from cap_snapshot import CapSnapshot
+
+    try:
+        return await asyncio.wait_for(turn, cap_s), False
+    except (TimeoutError, asyncio.TimeoutError):
+        snapshot = CapSnapshot(work, work.parent / f".cap-{work.name}")
+        snapshot.take()
+        await runner.stop_and_wait(record["conversation_id"], STOP_GRACE_S)
+        after_cap = snapshot.restore()
+        errors = [*(record.get("errors") or []), f"stopped at the {cap_s:g} s cap"
+                  + (f" ({len(after_cap)} file(s) written after it put back)" if after_cap else "")]
+        return {**record, "errors": errors}, True
+
+
+async def run_task(services, runner, case: dict, seed: int, live: bool = False, cap_s: float | None = None) -> dict:
+    """One seeded run of a task case on this engine: {"passed", "seconds", "error", "capped"} (never raises). With
+    cap_s the turn is stopped at that many seconds and graded as it was then (capped())."""
     from engine.agents.lab import scripted as sc
     from engine.agents.replay.permission_policy import SAME_AS_ORIGINAL
     from engine.agents.replay.replay_run import ReplayOptions, finish, prepare
@@ -293,11 +336,13 @@ async def run_task(services, runner, case: dict, seed: int, live: bool = False) 
             record, request = prepare(services, runner, ReplaySource.from_dict(source), {}, options,
                                       case_id=case["id"], user_id=None)
             services.permissions.set_full_access(record["conversation_id"], True)     # the temporary copy only
-            record = await finish(services, runner, record, request, ReplaySource.from_dict(source), options, None)
+            record, stopped = await capped(services, runner, record, finish(
+                services, runner, record, request, ReplaySource.from_dict(source), options, None), cap_s, work)
             result = grade(case, task, work, before)
             carry_project_memory(case, work, seed, save=True)
             seconds = round(time.monotonic() - started, 2)
             return {"passed": result["passed"], "seconds": seconds, "error": "; ".join(record.get("errors") or [])[:300],
+                    "capped": stopped,
                     "record": run_record(services, case, seed, record, result["passed"], seconds, live)}
         except Exception as exc:
             return {"passed": False, "seconds": round(time.monotonic() - started, 2),

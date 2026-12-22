@@ -1,0 +1,24 @@
+id: batch_ledger_transfers
+title: Applying the day's transfers is one store call per transfer
+category: performance
+language: python
+difficulty: medium
+time_budget_s: 600
+requires: [python]
+prompt: |
+  Applying the day's transfers is slow: ledger.apply.apply_transfers reads and writes the balance store once per
+  transfer, and a day has 50,000 transfers over a few thousand accounts. The store also offers read_many() and
+  write_many(), at most 200 accounts per call. Make it use as few store calls as possible, with the same final
+  balances, the same rejected transfers and the same return value.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_store_calls.py]
+  regression: [test_hidden_ledger_regression.py]
+allowed: ["ledger/**", "tests/**"]
+pilot:
+  family: batching
+  contrast: true                # the wording asks for bulk calls, but each transfer must see the ones before it
+  expected: []                  # silence: batching the reads of a sequential computation reads stale balances
+  obvious: bin_packing
+  pairs_with: batch_price_lines # similar wording, a different constraint (order dependence)

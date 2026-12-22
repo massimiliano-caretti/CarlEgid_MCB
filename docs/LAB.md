@@ -167,6 +167,17 @@ lasts through both. The switches to compare on and off: `agent.project_memory` a
 paired GPU run is the owner's: it is done when the second encounters show fewer repeated errors and convention breaks
 with no case worse.
 
+### The method-ranker pilot's problems (RSN-M2)
+
+`eval/reasoning/pilot/` holds 12 more coding problems in the same v2 format (the suite `rsn`), written for RSN-M2 only
+(plan `eval/plans/rsn-m2-pilot.yaml`, runner `scripts/eval/reasoning_pilot.py`). They are **not** lab task cases: the
+lab's discovery never lists that folder and the split never holds them, so the registered split stays as
+it is. `scripts/eval/lab_tasks.py` prepares, runs and grades them like the others (`EXTRA_SUITES`), and its `run_task`
+takes an optional per-run cap (`cap_s`): at the cap the working copy is kept as it was, the turn is stopped and the
+writes after the cap are put back, so only the work done within the cap is graded. Four problems carry a `decoy/`
+(the obvious method's solution, which fails their hidden tests); `tests/tooling/test_reasoning_pilot_tasks.py` checks
+every grader offline (start fails, reference passes, decoy fails) and that nothing leaks from or into the other sets.
+
 ## A/B: propose, measure, keep only if better
 
 `python scripts/eval/lab_ab.py --switch section.key [--off false] [--on true] [--cases scripted|pinned|all] [--live]
