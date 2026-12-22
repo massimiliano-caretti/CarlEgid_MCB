@@ -7,6 +7,30 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0778 - 2026-12-22
+
+- Coding, from a step-by-step study of the last night trial against OpenHands (docs/research/2026-12-22-beat-openhands-study.md):
+  - an error the request names as the new behaviour ("raise RangeError when...") is now read as a feature to build,
+    not as a bug to reproduce first;
+  - a run that confirms the bug now counts as progress, so CarlEgid no longer steps back just after finding the cause;
+  - the words after "prints" are no longer taken for an expected output unless they look like a value.
+  - New, off until a GPU trial decides: `agent.kept_behaviour_check` probes a speed-up or refactor with inputs that
+    have the fields the code reads, so a change of behaviour is found before claiming done.
+  - A rematch plan against OpenHands is ready (eval/plans/ca0-rematch.yaml, at most 4.3 hours on the GPU); it only
+    runs with the owner's go.
+- The Linux technician (sysadmin.technician) can now apply its fixes itself after your confirmation: the audio
+  output, unmuting, Wi-Fi and Bluetooth (unblock, switch on), restarting, resetting or unmasking a service, and the
+  disk cleanups (the space freed is measured and shown first). The ones that need the administrator go through the
+  system's own password dialog after CarlEgid's confirmation card; each fix keeps its undo when one exists, and the
+  same check runs again afterwards. Fixes it cannot run stay as commands for you to copy.
+- The live checks page (#/live-checks) has seven new short checks: Desktop mode (Guide and Simulation, stopping it,
+  voice, the overlay), the Linux technician (the camera, a confirmed fix and its undo) and CodiCEBook (Python, Julia
+  and R with charts).
+- SWE-bench grading fixed: the working copy is imported without being installed, data files are no longer taken for
+  test modules, and Django tests named by their docstring are found. The 20-task Django subset was checked with the
+  official solutions: 19 of 20 pass (the last one is counted apart).
+- Action: for the SWE-bench subset only, four small Python environments are needed (docs/BENCH_OPENHANDS.md, section 8).
+
 ## G:001.0777 - 2026-12-22
 
 - CarlEgid now reopens the electronic schematics it makes in the real KiCad, installed as a Flatpak (the symbol
