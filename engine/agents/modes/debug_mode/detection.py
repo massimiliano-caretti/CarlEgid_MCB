@@ -60,6 +60,24 @@ ERROR_NAME = re.compile(r"\b[A-Z]\w*(Error|Exception)\b|\bassert(ion)?\w* fail",
 FEATURE_PHRASES = re.compile(r"\b(add|aggiungi|implement\w*)\b.{0,30}\b(error handling|gestione (degli )?errori|"
                              r"exception handling)\b|\b(add|write|aggiungi|scrivi)\b.{0,20}\btests?\b.{0,10}\b(that|which|che)\b.{0,30}",
                              re.IGNORECASE)
+# An error named as the NEW behaviour a change asks for is part of the specification, not a symptom (night trial
+# 2026-12-20: "anything else raises ValueError", "altre valute -> RangeError" and "tutti i messaggi di errore" turned
+# on the debugging protocol and the reproduction-test-first note for a feature change and a test-writing request; the
+# model wrote a failing "reproduction" for a feature, then ran out of time). Removed before the bug words are read
+# (multilingual user-input data: English and Italian, keep both when editing)
+_ERROR_WORD = r"`?[\w.]*(?:Error|Exception)\b`?"
+SPEC_ERRORS = re.compile(
+    rf"(?:->|=>|→)\s*(?:an?\s+|un[ao']?\s*)?{_ERROR_WORD}|"
+    rf"\b(?:must|should|shall|has to|have to|needs? to|deve|devono|dovrebbe|dovrebbero|dovr[àa]|dovranno)\s+"
+    rf"(?:also\s+|anche\s+|still\s+|ancora\s+)?(?:raise|throw|reject|sollevare|lanciare|generare|rifiutare)\w*\s+"
+    rf"(?:an?\s+|un[ao']?\s*|the\s+|l[ao']\s*)?{_ERROR_WORD}|"
+    rf"\b(?:anything|everything|any other|other|others|otherwise|else|altrimenti|altr[aeio]|qualsiasi altr\w*|"
+    rf"ogni altr\w*|invalid\w*|non valid\w*)\b[^.;\n]{{0,40}}?\b(?:raises?|throws?|solleva|lancia|d[àa])\s+"
+    rf"(?:an?\s+|un[ao']?\s*)?{_ERROR_WORD}|"
+    r"\b(?:(?:all|every|each|the)\s+(?:the\s+)?(?:error|exception)\s+(?:messages?|cases?)|error messages?|"
+    r"(?:tutti\s+)?(?:i\s+)?messaggi\s+(?:di\s+)?error\w*|(?:tutti\s+)?(?:i\s+)?casi\s+di\s+error\w*|"
+    r"ogni\s+(?:caso\s+di\s+)?error\w*|every\s+error\s+case)\b",
+    re.IGNORECASE)
 
 
 def is_bug_task(text: str) -> bool:
@@ -68,7 +86,7 @@ def is_bug_task(text: str) -> bool:
         return False
     if TRACEBACK.search(text) and ("Traceback" in text or ERROR_NAME.search(text)):
         return True
-    cleaned = FEATURE_PHRASES.sub("", text)
+    cleaned = SPEC_ERRORS.sub(" ", FEATURE_PHRASES.sub("", text))
     return bool(BUG_WORDS.search(cleaned) or FAILING_TEST.search(cleaned) or (ERROR_NAME.search(cleaned) and re.search(
         r"\b(fix|why|perch[eé]|correggi|sistema|debug)\b", cleaned, re.IGNORECASE))
         or reports_wrong_value(cleaned))            # "returns 190, it should be 180" (wrong_value.py)

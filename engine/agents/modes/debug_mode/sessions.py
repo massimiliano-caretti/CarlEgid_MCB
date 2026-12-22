@@ -11,8 +11,8 @@ from engine.agents.modes.edits import changed_paths, is_file_change
 from engine.coding.analysis.failing_test_reproduced import is_probe_file
 
 from engine.agents.modes.debug_mode.detection import (
-    ACTIVITY_PHASE, HYPOTHESIZE, INSTRUMENT, MAX_TRACKED_CHATS, REGISTRY_ATTRIBUTE, RUN_TOOLS, STAGES, TEST_FILE,
-    TODO_PREFIX, edit_added_lines, is_bug_task, logger, unified_diff,
+    ACTIVITY_PHASE, HYPOTHESIZE, INSTRUMENT, MAX_TRACKED_CHATS, REGISTRY_ATTRIBUTE, REPRODUCE, RUN_TOOLS, STAGES,
+    TEST_FILE, TODO_PREFIX, edit_added_lines, is_bug_task, logger, unified_diff,
 )
 from engine.agents.modes.debug_mode.protocol import DebugProtocol, PROTOCOL_NOTE
 
@@ -164,6 +164,7 @@ def observe(loop, call: dict, result) -> None:
         return
     try:
         protocol, name = session.protocol, call["name"]
+        reproducing = protocol.stage == REPRODUCE
         notes: list[str] = []
         invalid_reproduction = False
         if protocol.repro is not None:                    # reproduction test first (engine/coding/analysis/reproduction.py)
@@ -188,6 +189,11 @@ def observe(loop, call: dict, result) -> None:
                 probe = is_probe_file(loop, path, created, bool(TEST_FILE.search(str(path))))
                 notes += protocol.observe_edit(_display(loop, path), edit_added_lines(name, arguments, result),
                                                scratch=probe or _is_scratch(session, path))
+        if reproducing and protocol.stage != REPRODUCE:
+            # the run the protocol asked for showed the failure: progress, though the call "failed" (night trial
+            # 2026-12-20, v2/03: the red reproduction counted towards the stuck limit and brought the step-back note
+            # one step early, right after the probe that showed the cause)
+            loop._step_progress = True
         for note in notes:
             loop.add_note(note)
         due = _after_change(session) or session.card_due

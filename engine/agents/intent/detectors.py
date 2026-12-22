@@ -325,6 +325,11 @@ _EXPECT = (r"\s*,?\s*(?:and\s+)?(?:it\s+|that\s+it\s+)?(?:should|must|has to|wil
            r"devuelve|muestra|ausgeben|gibt|imprimir|retorn(?:a|ar)|mostrar)\s*:?\s*"
            r"(`[^`\n]+`|\"[^\"\n]+\"|'[^'\n]+'|[^\s,.;]+(?:\.\d+)?)")
 EXPECTED_AFTER = re.compile(_EXPECT, re.IGNORECASE)
+# An unquoted expected output is a value only when it looks like one: a number, an ALL-CAPS word (OK, PASSED), a
+# literal, or a token with symbols (key=value, [], 3/4). A plain word is prose: "prints the right totals" is not
+# "prints `the`" (night trial 2026-12-20, v2/02: the final gate failed a correct fix on that and started a review
+# round, about 80 s and two strategy resets after the tests were green)
+UNQUOTED_VALUE = re.compile(r".*\d.*|[A-Z][A-Z_]+|(?i:true|false|none|null|nil|ok|yes|no)|.*[^\w\s].*")
 
 
 def _strip_quotes(text: str) -> str:
@@ -357,8 +362,9 @@ def commands_of(text: str) -> tuple[list[str], dict[str, str]]:
             commands.append(command)
         after = EXPECTED_AFTER.match(prose[match.end():match.end() + 120])
         if after and command not in expected:
-            value = _strip_quotes(after.group(1)).rstrip(".")
-            if value:
+            raw = after.group(1)
+            value = _strip_quotes(raw).rstrip(".")
+            if value and (raw[:1] in "`\"'" or UNQUOTED_VALUE.fullmatch(value)):
                 expected[command] = value[:120]
     commands = commands[:MAX_COMMANDS]
     return commands, {command: value for command, value in expected.items() if command in commands}

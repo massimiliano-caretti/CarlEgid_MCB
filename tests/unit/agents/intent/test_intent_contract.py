@@ -138,6 +138,12 @@ def test_quoted_commands_and_expected_output():
     assert commands == ["make test"]
     assert D.commands_of("Rename `foo` to `bar` in utils.py") == ([], {})      # code names, not commands
     assert D.commands_of("No commands here") == ([], {})
+    # prose after "prints" is not an expected output (night trial 2026-12-20, v2/02: "prints `the`")
+    assert D.commands_of("Fix it, then make sure `python -m report sample.csv` prints the right totals.") == (
+        ["python -m report sample.csv"], {})
+    assert D.commands_of("`./run.sh` prints PASSED") == (["./run.sh"], {"./run.sh": "PASSED"})
+    assert D.commands_of("`node cli.js` prints hello-world") == (["node cli.js"], {"node cli.js": "hello-world"})
+    assert D.commands_of("`python app.py` should print True") == (["python app.py"], {"python app.py": "True"})
 
 
 def test_examples():
