@@ -219,6 +219,8 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     if getattr(desktop, "enabled", False) is True and getattr(desktop, "streaming_planner", False) is True:
         from engine.tools.desktop.plan_turn import owner_request   # DESK-11: only the owner's own turn runs a plan
         turn.loop.desk_owner_turn = owner_request(request)
+    if turn.desk_turn is not None:                   # a desktop request: its steps' note, the other tools withheld
+        turn.desk_turn.attach(turn.loop, services)
     # scripts for the notebook, result checks (domain_checks.py)
     turn.loop.domain_turn = turn.domain_turn
     turn.loop.self_note_facts = turn.self_note               # the self note as built (nothing reads it now)

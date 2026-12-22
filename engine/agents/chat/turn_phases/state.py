@@ -81,6 +81,7 @@ class TurnState:
     program_origin: str = ""                 # the request the program task began with (coding/turn/program_task.py)
     lean: bool = False
     lean_mode: bool = False                            # agent.coding_lean_mode (agents/loop/lean_mode.py)
+    desk_turn: Any = None                              # a desktop request's steps (tools/desktop/desk_turn.py)
 
     # tool selection: the turn's tools and the independent lookups that ran with them
     tools: "list[Tool]" = field(default_factory=list)

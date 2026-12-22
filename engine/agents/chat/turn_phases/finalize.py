@@ -68,6 +68,8 @@ async def finalize(runner: "ChatRunner", turn: TurnState) -> None:
     if not turn.plan_turn:                                # news: told with the headlines' own words only
         from engine.agents.chat import faithful_answer
         turn.final_text = await faithful_answer.after_answer(services, turn)
+    if turn.desk_turn is not None:                        # a desktop request: the steps done at once come first
+        turn.final_text = await turn.desk_turn.finish(services, turn)
     strategy_budget.finish_turn(loop, turn.coding_task)         # the turn's measured profile (before the extras)
     await asyncio.to_thread(tool_telemetry.flush, services)  # the turn's tool-call counts reach the file (fsync: off
     #                                                          the loop, 10-13 ms measured 2026-10-28)

@@ -2,7 +2,8 @@
 DESK-09: instant desktop commands, without a model. In a chat with the Desktop chip on, a message that names ONE
 desktop command in Italian or English ("scorri in basso", "nuova scheda", "premi ctrl+t", "scrivi la frase ...",
 "apri la calcolatrice") runs at once as one step of the chat's desktop session, and the turn answers with one short
-line: no model call, no model load, no turn slot. Anything else, or anything not sure, goes to the model as before.
+line: no model call, no model load, no turn slot. A message of several desktop steps is desk_turn.py's (the steps it
+can do alone run here too, the rest go to the model in order); anything else, or anything not sure, goes to the model.
 
 Imported by the chat turn's prepare phase only while desktop_agent.enabled is on (off: nothing of it is imported,
 the turn is byte-identical); never at start-up. desktop_agent.instant_commands (true) switches it off alone.
@@ -144,10 +145,12 @@ def what_opens(command: grammar.Command) -> tuple[str, str] | None:
         if path:
             found.append(("open_folder", path))
     if command.open_as in ("app", ""):
-        from engine.tools.desktop import actions
+        from engine.tools.desktop import actions, app_lookup
 
         if actions.desktop_entry(command.target, command.lang):
             found.append(("open_app", command.target))
+        elif full := app_lookup.named(command.target, command.lang):     # "Firefox": "Firefox Web Browser"
+            found.append(("open_app", full))
     return found[0] if len(found) == 1 else None
 
 
@@ -160,18 +163,13 @@ def forget(chat_id: str) -> None:
 
 
 async def answer(runner, turn) -> bool:
-    """True when this turn was an instant desktop command, done and answered here (no model call); False: the turn
-    goes on as before, nothing was recorded nor sent."""
+    """True when this turn was answered here (one instant command, or every step of a desktop request: desk_turn.py),
+    no model call; False: the turn goes on to the model (a desktop request's steps left to it: turn.desk_turn)."""
     services, request, chat = turn.services, turn.request, turn.conversation_id
-    if not switched_on(services.settings):
+    if getattr(getattr(services.settings, "desktop_agent", None), "enabled", False) is not True:
         return False
     chat_store.bind(services.settings)
     if not chat_store.on(chat) or not plain_owner_request(request):
-        return False
-    began = time.monotonic()
-    command = grammar.parse(request.message)
-    parse_ms = (time.monotonic() - began) * 1000
-    if command is None:
         return False
     context = _context(turn)
     from engine.tools.desktop import chat_desktop
@@ -179,15 +177,33 @@ async def answer(runner, turn) -> bool:
 
     if chat_desktop.requester_origin(context) != desk.LOCAL_OWNER:
         return False                                   # the model's own desktop tools refuse it, as before
+    began = time.monotonic()
+    command = grammar.parse(request.message) if switched_on(services.settings) else None
+    parse_ms = (time.monotonic() - began) * 1000
+    ready = await resolved(command, chat) if command is not None else None
+    if ready is not None:
+        return await _run(runner, turn, context, ready[0], ready[1], parse_ms)
+    from engine.tools.desktop import desk_turn            # a desktop request of several steps, or one for the model
+    return await desk_turn.prepare(runner, turn, context, instant=switched_on(services.settings))
+
+
+async def resolved(command: grammar.Command, chat: str) -> tuple[grammar.Command, tuple[str, str] | None] | None:
+    """The command for this moment and what it opens, or None: not sure (the model's)."""
     app = await asyncio.to_thread(focused_app) if command.browser_only or command.kind == "repeat" else ""
     last, last_at = _LAST.get(chat, (None, 0.0))
     command = grammar.resolve(command, grammar.Moment(app=app, last=last, last_at=last_at, now=time.monotonic()))
     if command is None:
-        return False
+        return None
     opened = await asyncio.to_thread(what_opens, command) if command.kind == "open" else None
     if command.kind == "open" and opened is None:
-        return False
-    return await _run(runner, turn, context, command, opened, parse_ms)
+        return None
+    return command, opened
+
+
+def remember(chat: str, command: grammar.Command, result) -> None:
+    """The chat's last instant command, for "ancora" (only when it went through)."""
+    if result.status in ("done", "guided", "simulated"):
+        _LAST[chat] = (command, time.monotonic())
 
 
 async def _run(runner, turn, context, command: grammar.Command, opened, parse_ms: float) -> bool:
@@ -199,8 +215,7 @@ async def _run(runner, turn, context, command: grammar.Command, opened, parse_ms
     await turn.emit(stream_events.history(services.conversations.list_messages(chat), full=False))
     result = await instant_steps.run(command, opened, context, request.message)
     ended = time.monotonic()
-    if result.status in ("done", "guided", "simulated"):
-        _LAST[chat] = (command, ended)
+    remember(chat, command, result)
     timing = {"kind": command.kind, "mode": result.mode, "status": result.status, "parse_ms": round(parse_ms, 3),
               "to_action_ms": round((result.action_at - turn.started_clock) * 1000, 3) if result.action_at else None,
               "action_ms": round((ended - result.action_at) * 1000, 3) if result.action_at else None,

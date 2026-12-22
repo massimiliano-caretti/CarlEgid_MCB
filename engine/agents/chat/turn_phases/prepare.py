@@ -136,7 +136,8 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
             turn.recorder.decision("route_signal", signal, signal=signal, previous_reason=routing_part["previous_reason"],
                                    previous_model=routing_part["previous_model"])
     # Complex task: from the difficulty decision and the router's reason, never from the model's identity
-    turn.complex_task = turn_classes.complex_task_of(turn.fast, turn.deep, routing_part, turn.effort_decision)
+    turn.complex_task = turn_classes.complex_task_of(turn.fast, turn.deep, routing_part, turn.effort_decision) \
+        and turn.desk_turn is None                     # a desktop request: its steps, no plan-and-review procedure
     turn.classification = turn_classes.begin(request.effort, turn.effort_decision, routing_part, turn.complex_task)
     if routing_note:
         await emit(stream_events.status(routing_note))
@@ -289,7 +290,8 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
         if turn.model.has_tools else None
     turn.conversation_turn = turn.turn_kind is not None and turn.turn_kind.kind == conversation_detection.CONVERSATION
     turn.coding_task = turn_classes.coding_of(
-        turn.turn_kind, turn.user_text, turn.project_root is not None, turn.model.has_tools, keyword_rules=is_coding_request)
+        turn.turn_kind, turn.user_text, turn.project_root is not None, turn.model.has_tools, keyword_rules=is_coding_request) \
+        and turn.desk_turn is None                     # a desktop request is never a coding task (desk_turn.py)
     # Made by writing a program, in any chat (engine/coding/turn/program_request.py): not coding mode; the thinking,
     # the plain-talk rules, the history and the visual check follow it, each behind its own switch
     turn.program_request = turn.coding_task or (turn.model.has_tools and is_program_request(turn.user_text))

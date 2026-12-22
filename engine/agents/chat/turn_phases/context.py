@@ -196,7 +196,8 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     # Specialised instructions: the pack relevant to the request enters the context of the turn automatically
     turn.packs = services.instruction_packs
     # Packs, playbooks and agent offers share one gate (a model with tools), whatever the effort
-    turn.matched_packs = turn.packs.match(turn.user_text) if turn.packs and turn.model.has_tools else []
+    turn.matched_packs = turn.packs.match(turn.user_text) \
+        if turn.packs and turn.model.has_tools and turn.desk_turn is None else []    # a desktop request: none
     if turn.language_pack is not None and turn.model.has_tools:
         # The language pack's guide (config/instruction_packs/languages): only in its projects, by keyword
         from engine.coding.language_packs.guides import with_guide

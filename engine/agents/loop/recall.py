@@ -41,7 +41,8 @@ class RecallMixin:
         there is to recall) the likelier the tool was hidden (a decisions record after the summary hid it on 8k).
         """
         from engine.agents.virtual_context import RECALL_TOOL, RECALL_TOOL_MAX_SHARE
-        if RECALL_TOOL in self._tools or not self._config.model.has_tools or self._virtual_context() is None:
+        if RECALL_TOOL in self._tools or not self._config.model.has_tools or self._virtual_context() is None \
+                or RECALL_TOOL in getattr(self, "withheld_tools", ()):     # a desktop request: desk_turn.py
             return
         if self._config.lean:
             # a lean coding turn offers LEAN_TOOLS only (harness_profile): the code is read again with read_file

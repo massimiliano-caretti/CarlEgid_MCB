@@ -115,6 +115,9 @@ def strict_refusal(tool, call: dict, checked: ArgumentCheck | None = None) -> To
 
 def argument_refusal(loop, tool, call: dict) -> ToolResult | None:
     """The invalid_input refusal of a call whose arguments violate the tool's schema (strict mode); None = it runs."""
+    if getattr(loop, "desk_owner_turn", False) is True and "```desk" in str(call.get("arguments")):
+        from engine.tools.desktop.desk_turn import BLOCK_IN_TOOL     # DESK-11's plan runs only as the reply's text
+        return ToolResult.failure(BLOCK_IN_TOOL, ERROR_INVALID_INPUT)
     if not strict_validation(loop):
         return None
     verdicts = loop.__dict__.get("_argument_verdicts") or {}

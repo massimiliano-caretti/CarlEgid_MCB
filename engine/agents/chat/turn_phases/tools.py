@@ -282,7 +282,7 @@ async def select_tools(runner: "ChatRunner", turn: TurnState) -> None:
     # Agents offered on demand (domain agents; custom agents with agent.custom_agents_delegate: on_demand): only
     # when the request matches, fixed for the turn; no match = tools and prompt unchanged (agents/on_demand.py)
     turn.on_demand_note = ""
-    if turn.model.has_tools and request.fixed_tools is None and not turn.plan_turn:
+    if turn.model.has_tools and request.fixed_tools is None and not turn.plan_turn and turn.desk_turn is None:
         from engine.agents.chat.turn_phases.prepare import _timed
         turn.tools, turn.on_demand_note = await _timed(turn, "agent_offers", on_demand.for_turn(
             services, request, conversation_id, turn.user_text, turn.tools, turn.project_root, turn.agent_def,
@@ -299,6 +299,8 @@ async def select_tools(runner: "ChatRunner", turn: TurnState) -> None:
     turn.tools = chat_mcp.with_chat_tools(services, turn.tools, conversation_id, add=bool(
         request.mcp_servers and turn.model.has_tools and request.fixed_tools is None and not turn.plan_turn
         and not turn.read_only_request and not turn.project_read_only))
+    if turn.desk_turn is not None:                   # a desktop request: the desktop tools only (desk_turn.py)
+        turn.tools = turn.desk_turn.scoped(services, turn)
     # The user's whole-tool deny rules (engine/security/permissions/rule_sources.py): the model never sees those tools
     turn.tools = without_denied_tools(services, turn.tool_context, turn.tools)
     turn.tools = project_mcp.scoped_tools(turn.tools, turn.project_root)    # another project's .mcp.json servers: out

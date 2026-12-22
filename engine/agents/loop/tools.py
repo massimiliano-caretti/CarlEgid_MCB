@@ -590,7 +590,7 @@ COMPUTE_HINT = (" It is not installed in this profile: for a calculation use the
 
 def _compute_hint(loop: object, name: str, known_tool: object) -> str:
     if name in getattr(loop, "withheld_tools", ()):       # an artifact turn (assistant/artifacts/turn_intent.py)
-        return "; this turn makes an ARTIFACT: call artifact_publish(kind, title, content)"
+        return getattr(loop, "withheld_hint", "") or "; this turn makes an ARTIFACT: call artifact_publish(kind, title, content)"
     if name not in CODE_RUNNERS or known_tool is not None or loop._services.tools.get("math") is None:
         return ""
     return COMPUTE_HINT.format(enable="" if "math" in loop._tools else '; enable it first: find_tools "math"')

@@ -89,14 +89,13 @@ player's instant answer) only while `desktop_agent.enabled` is on.
 | tabs, find, back / forward / reload | "nuova scheda", "chiudi la scheda", "scheda successiva", "vai alla scheda 3", "riapri la scheda chiusa", "cerca nella pagina", "torna indietro", "torna avanti", "ricarica la pagina" | their keys, ONLY when the focused program is a known browser (else: the model) |
 | zoom | "zoom avanti", "rimpicciolisci", "ripristina lo zoom", "zoom in" | ctrl+plus / ctrl+minus / ctrl+0, in any program |
 | click at the pointer | "clicca", "clicca qui", "doppio clic", "clic destro", "right click" | the button where the pointer is |
-| open | "apri la calcolatrice", "avvia il terminale", "apri la cartella Documenti", "vai su github.com", "open youtube.com" | the app, folder or site, only when exactly ONE exists (an app by its name in the language used; a folder by its XDG name, a path, or, after "cartella", one folder of the home) |
+| open | "apri la calcolatrice", "avvia il terminale", "apri la cartella Documenti", "vai su github.com", "open youtube.com" | the app, folder or site, only when exactly ONE exists (an app by its name in the language used, or by one whole word of its name that only one app has: "firefox" opens "Firefox Web Browser"; a folder by its XDG name, a path, or, after "cartella", one folder of the home) |
 | dictation | "scrivi la frase scorri in basso", "scrivi: ...", "scrivi 'ciao'", "digita 1234", "type hello" | ONLY the text, whatever words it holds |
 
 Never a command (the model's turn, as before): "scrivi una mail a Mario" (no dictation marker: it asks to compose),
 "scrivi il testo della lettera", quoted words outside a dictation ("cosa fa \"scorri in basso\"?"), negations ("non
 scorrere", "don't press enter", "mai", "senza": nothing is done), questions without a polite opener ("scorri in
-basso?"; "puoi scorrere in basso?" is a request), two commands ("scorri in basso e poi clicca su Salva"), words left
-over, a key that is not one combination, "avanti" and "vai avanti" (also "go on"), "ingrandisci" (also "maximise"),
+basso?"; "puoi scorrere in basso?" is a request), words left over, a key that is not one combination, "avanti" and "vai avanti" (also "go on"), "ingrandisci" (also "maximise"),
 "aggiorna" (also "update"), "clicca su Salva" (finding the button is the model's work), a repeat older than 15 s or
 of a typing, an app or folder that does not exist or exists twice. The table of 141 utterances is
 `tests/unit/tools/desktop/test_instant_grammar.py`.
@@ -136,6 +135,41 @@ first command of a chat also opens the desktop session: 11-23 ms to the input. W
 private Xvfb, `test_instant_commands_live.py`, the real reader and input programs) from the words to the input:
 scroll 27 ms, keys 69 ms, a click after the trusted card 58 ms, a dictation 142 ms (the first step, the helper
 starting). Every instant command writes its timings in the session journal (`instant_command`).
+
+## A desktop request of several steps (DESK-TURN)
+
+Live 2026-12-22 (qwen3.5:4b, Guida): "Apri Brawler. Apri Firefox. Clicca sul Bottone Web. Apri Progetti." went whole
+to the model with every tool (files, git, forge, browser, working memory), the complex-task procedure and an
+instruction pack: it wrote its ```desk block into a file, gave an empty answer, was asked again and answered with one
+step of four, six minutes, nothing done. Now (`engine/tools/desktop/desk_turn.py`, `app_lookup.py`, called by
+`instant.py` when the message is not one instant command):
+
+- **Steps, in order.** The message is split at sentence ends (". ", "! ", "; ", a new line) and at "poi" / "then"; a
+  dictation keeps the rest of the message, quoted text is never split. It is a desktop request only when EVERY step is
+  a short desktop action (at most 8 words): an instant command, or a desktop verb in the imperative (apri, clicca,
+  premi, scorri, vai, chiudi, seleziona, trascina... / open, click, press, scroll, go, close, select, drag...); never a
+  question or a negation. "avvia" / "esegui" count only as an instant command (an app that exists). Anything else is
+  an ordinary turn, as before.
+- **What CarlEgid does alone, first.** The leading steps that are instant commands run at once, in order, each one as
+  an instant command (same session, mode, gate, cards, Stop). "Apri X" with no app X and one installed name close to it
+  is answered "Non fatto: nessuna app installata si chiama “X”. Intendevi Y?", never opened. From the first step that
+  needs the model, that step and every later one go to the model in order (a later instant step would otherwise run
+  before it). A step that does not go through (stopped, refused, not confirmed, a private program) ends the list: the
+  rest is named as not done and nothing goes to the model. All of them handled: one answer, no model call.
+- **The model's turn.** Only the desktop tools (`take_screenshot`, `mouse_click`, `keyboard_type`, `keyboard_key`,
+  `open_path`, among those the turn may have: deny rules, a project's toolbox and a read-only turn still apply), every
+  other tool withheld also when called by name, no complex-task procedure (no working-memory plan, no reviewer), no
+  instruction pack, no agent offers. A note tells it what CarlEgid already did and its own steps, numbered, in order
+  (with the streaming planner: as ONE ```desk block in the reply). An empty final answer names the steps not done
+  instead of a second round. The lines done at once open the final answer.
+- **A ```desk block is never a file.** With the streaming planner on, a ```desk block inside any tool call's arguments
+  (a file, a note, a typing) is refused: the plan runs only as the reply's text (`argument_check.py`).
+
+No model-facing schema changed. Measured on the live turn's tool list: 25 tools, 16 854 characters of schemas (about
+5 600 tokens at the code's 3 characters a token) became 5 tools, 1 974 characters (about 660 tokens) per request. The
+replay is `tests/unit/tools/desktop/test_desk_turn.py` (the fake desktop platform, a scripted model): the four steps in
+order, ONE model call writes the two steps left, in order, then DESK-11's answer after the plan's checked result; zero
+calls to a non-desktop tool.
 
 ## The streaming planner (DESK-11)
 
