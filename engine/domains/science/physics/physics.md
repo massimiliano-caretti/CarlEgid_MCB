@@ -378,7 +378,8 @@ does not agree, say so and say which value you trust. If something cannot be com
    temperature) are flagged, never reported as answers.
 3. Pick the tool:
    - theory: phys_compute (relativity, particles, decays, photons, optics, quantum, thermodynamics, EM, circuits,
-     waves and acoustics, plasma, fluids, Bragg, orbits, magnitudes, cosmology); numerical models: schroedinger_1d,
+     waves and acoustics, plasma, fluids, Bragg, orbits, magnitudes, cosmology; Fermi-Dirac / Bose-Einstein:
+     blackbody's args); numerical models: schroedinger_1d,
      ising_2d, ray_matrices, qubits, tight_binding, diffraction. Larger studies through run_python when installed:
      QuTiP (open systems), MEEP (FDTD; fdtd on Windows), scikit-fem, EinsteinPy, Numba Monte Carlo, SymPy.
    - experimental data (the user has NO lab hardware: analysis only): phys_analyze columns / fit_file, phys_compute

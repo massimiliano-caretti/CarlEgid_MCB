@@ -187,7 +187,10 @@ COMPUTE_HINTS = {      # phys_compute: argument hints of some operations (the ot
     "qubits": 'count, circuit: [{gate: H|X|Y|Z|S|T|RX|RY|RZ|CNOT|CZ|SWAP, target, control, theta}]',
     "ideal_gas_process": 'kind: isothermal|adiabatic|isochoric|isobaric, moles, T1_K, V1, V2 | T2_K, gamma',
     "carnot": 'T_hot_K, T_cold_K, heat_in_J',
-    "blackbody": 'temperature_K, wavelength_nm, area_m2',
+    "blackbody": (
+        'temperature_K, wavelength_nm, area_m2; quantum statistics at temperature_K instead: energy_eV + mu_eV '
+        '(Fermi-Dirac / Bose-Einstein / Boltzmann occupations), electron_density_m3 (Fermi energy, mu(T)), '
+        'boson_density_m3 + mass_u (Bose condensation temperature)'),
     "ising_2d": 'size, temperature, field, sweeps',
     "point_charges": 'charges: [{q, x, y, z}], point',
     "circuit": 'kind: rc|rl|rlc, R_ohm, L_H, C_F, frequency_Hz',

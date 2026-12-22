@@ -66,9 +66,23 @@ def carnot(T_hot_K: float, T_cold_K: float, heat_in_J: float | None = None) -> d
 
 
 def blackbody(temperature_K: float, wavelength_nm: float | None = None, area_m2: float | None = None,
-              emissivity: float = 1.0) -> dict:
-    """Black body: Wien peak, total exitance (Stefan-Boltzmann, checked by integrating Planck's law), radiance."""
+              emissivity: float = 1.0, energy_eV: float | None = None, mu_eV: float = 0.0,
+              electron_density_m3: float | None = None, boson_density_m3: float | None = None,
+              mass_u: float | None = None) -> dict:
+    """
+    Black body: Wien peak, total exitance (Stefan-Boltzmann, checked by integrating Planck's law), radiance. The
+    photon gas is the Bose-Einstein gas with mu = 0: with energy_eV (+ mu_eV), electron_density_m3 or
+    boson_density_m3 + mass_u the quantum statistics at temperature_K instead (quantum_statistics.py: Fermi-Dirac /
+    Bose-Einstein / Boltzmann occupations, the free-electron Fermi energy and mu(T), the Bose condensation
+    temperature).
+    """
     T = float(temperature_K)
+    if T <= 0:
+        raise PhysicsError("temperature_K must be positive (kelvin)")
+    if energy_eV is not None or electron_density_m3 is not None or boson_density_m3 is not None:
+        from engine.domains.science.physics.theory.quantum_statistics import statistics
+
+        return _out(**statistics(T, energy_eV, mu_eV, electron_density_m3, boson_density_m3, mass_u))
     exitance = float(emissivity) * SIGMA_SB * T ** 4
     peak = B_WIEN / T
     x = np.linspace(1e-4, 60.0, 400_001)                      # x = hc / (lambda k T)
