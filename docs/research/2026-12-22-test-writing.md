@@ -402,3 +402,27 @@ different objects (four seats for one person), behaviour that only shows in a se
 then renew, then return late), mutants in money rounding modes and in tie-break orders that the normal samples do
 not reach, and Callable parameters (no function is generated). The held-out set is measured once, by someone
 else, now that version 2 is frozen.
+
+## Held-out check of version 2 (2026-12-22, night, measured once)
+
+Version 2 (general inputs, dc9af1e49) was frozen before this run and the held-out code was never opened while it was
+written. Caveat: its development fixtures share their TOPICS with the titles in the table above (parking fees, seat
+holds, league table, kanban, colour helpers, shipping), so this number may flatter the lever on other kinds of code.
+Same command as before, run once, no cache written into the sets.
+
+| task | calls before -> v2 | hidden mutants told apart (shown) before -> v2 |
+|---|---|---|
+| w01 parking fees | 8 -> 30 | 2/10 -> 7/10 |
+| w02 tool loans | 0 -> 165 | 0/12 -> 1/12 |
+| w03 league table | 0 -> 39 | 0/11 -> 4/11 |
+| w04 thermostat program | 0 -> 19 | 0/12 -> 0/12 |
+| w05 seat holds | 0 -> 76 | 0/11 -> 3/11 |
+| w06 colour helpers | 26 -> 42 | 3/11 -> 4/11 |
+| w07 kanban board | 29 -> 51 | 2/12 -> 12/12 |
+| w08 dispatch workdays | 32 -> 54 | 6/12 -> 6/12 |
+| u10 shipping rates | 22 -> 34 | 0/11 -> 8/11 |
+
+37 of 91 on the new set (41%, was 14%), 45 of 102 with u10 (44%, was 13%). Every task now gets calls, but only one
+task (w07) reaches the 0.8 kill ratio the grading asks for. What is still missed: limits that need several objects,
+behaviour across several methods in a row, calendar rules (weekends, holidays), rounding and tie-break orders.
+`agent.test_evidence` stays OFF; the set is now spent for tuning and the next version needs a fresh held-out set.
