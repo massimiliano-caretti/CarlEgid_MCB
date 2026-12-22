@@ -38,8 +38,13 @@ def classify(test_id: str, baseline: dict[str, Any] | None, new_tests: set[str],
     return UNKNOWN
 
 
-def new_test_finding(test_ids: list[str], details: str, phase: str, sources_changed: bool) -> F.Finding:
-    """The finding for the turn's own tests that fail: acceptance pending before any source edit, else not yet green."""
+def new_test_finding(test_ids: list[str], details: str, phase: str, sources_changed: bool,
+                     pins_current: bool = False) -> F.Finding:
+    """The finding for the turn's own tests that fail: acceptance pending before any source edit, else not yet green.
+    pins_current (agent.test_evidence, a request whose tests must pass on the current code): no source will change,
+    so a failing new test is a wrong expectation - not yet green, with the advice to fix the test."""
+    if pins_current:
+        return F.not_yet_green(test_ids, details, final=phase == "final", advice=F.PINS_CURRENT_ADVICE)
     if not sources_changed:
         return F.acceptance_pending(test_ids, details)
     return F.not_yet_green(test_ids, details, final=phase == "final")

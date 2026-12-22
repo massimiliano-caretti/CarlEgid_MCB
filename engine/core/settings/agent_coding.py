@@ -342,6 +342,13 @@ class CodingReviewSettings:
     # for; night trial v2/03 CALL 11); the probe counter's nudge and cap, the repeated-call note and the persistent-error
     # trigger still decide, and 4 such steps per turn at most. off (until a GPU run) | auto (small models) | on
     debug_stuck_handoff: str = "off"
+    # test_evidence (engine/coding/assist/test_evidence/, docs/research/2026-12-22-test-writing.md): a test-writing
+    # request gets one note before step 1 - for "the tests must pass on the current code", what the named Python /
+    # JavaScript code returns and raises on generated inputs (run in the sandbox, no model call), plus the runner, its
+    # assertions, the import line and batches of 8 tests - and run_tests keeps node's expected / actual values.
+    # off (until a GPU run) | auto (small models) | on; test_evidence_max_s caps the sandboxed run
+    test_evidence: str = "off"
+    test_evidence_max_s: float = 8.0
     # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
     # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
     # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,

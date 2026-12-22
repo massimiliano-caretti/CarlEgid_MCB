@@ -362,6 +362,8 @@ class PromptMixin:
         output = await failing_test_prefetch.prepare(self, request_text)   # agent.failing_test_prefetch: on (else "")
         await localize_turn(self, request_text,                  # bug / feature: where to start (+ reproduction test)
                             extra_texts=[output] if output else None)
+        from engine.coding.assist import test_evidence           # agent.test_evidence (off): what the code returns
+        await test_evidence.prepare(self, request_text)
 
     async def _extract_requirements(self, request_text: str, ask, plan: bool) -> None:
         """
@@ -401,6 +403,8 @@ class PromptMixin:
         self._request_text = self._request_text or request_text or ""
         output = await failing_test_prefetch.prepare(self, request_text, lean=True)
         await localize_turn(self, request_text, model_picks=False, spec=False, extra_texts=[output] if output else None)
+        from engine.coding.assist import test_evidence           # agent.test_evidence (off): what the code returns
+        await test_evidence.prepare(self, request_text)
 
     def intent_enabled(self) -> bool:
         """agent.intent_contract (default on); off = the requirements checklist exactly as before."""

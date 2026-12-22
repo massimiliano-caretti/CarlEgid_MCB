@@ -250,6 +250,19 @@ def behaviour_kept(request_text: str) -> str:
     return ""
 
 
+def evidence_pins(loop, request_text: str) -> str:
+    """agent.test_evidence (off by default): the tests must pass on the current code, read on the request with its
+    line breaks joined ("The tests\n must pass on the current code" got the note: micro suite m08)."""
+    try:
+        from engine.coding.assist import test_evidence
+        if test_evidence.mode_on(loop._services.settings, getattr(loop._config, "model", None)) and \
+                test_evidence.pins_current(request_text):
+            return "the new tests must pass on the current code"
+    except Exception as exc:                                  # a help: the note stays as before
+        logger.debug("Test evidence not read: %s", exc)
+    return ""
+
+
 # --------------------------------------------------------------------------- #
 # Glue
 # --------------------------------------------------------------------------- #
@@ -277,7 +290,7 @@ def acceptance_first(loop, request_text: str) -> bool:
     text = str(request_text or "")
     if not (BUG_REQUEST.search(text) or FEATURE_REQUEST.search(text)):
         return False
-    off_limits = tests_off_limits(loop, text) or behaviour_kept(text)
+    off_limits = tests_off_limits(loop, text) or behaviour_kept(text) or evidence_pins(loop, text)
     if off_limits:                                            # no test to write: the existing ones are the criterion
         trace = getattr(loop, "_trace", None)
         if trace is not None:

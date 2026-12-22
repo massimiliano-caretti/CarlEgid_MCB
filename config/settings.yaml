@@ -843,6 +843,10 @@ agent:
                                        # step whose only lack of progress is a probe that ran is not counted as stuck: the
                                        # probe counter (nudge, cap) and the repeat checks decide, 4 such steps a turn at most.
                                        # off until a GPU trial | auto | on
+  test_evidence: "off"                 # evidence-first test writing: the named code's observed results (sandbox run, no
+                                       # model call), the runner kit, legible node failures. off until a GPU trial |
+                                       # auto (small models) | on
+  test_evidence_max_s: 8               # seconds for the sandboxed observation run
   coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,
                                        # editor, finish) and a short static method, every deterministic guard kept, a stuck
                                        # watch: off | auto (size class small) | on. Off until the paired A/B lean vs full

@@ -113,7 +113,7 @@ class RunTestsTool(Tool):
             result = self._adapter_result(plan, target, root, code, output, elapsed, context)
         else:
             summary = summarize_junit(junit_file, root) if plan.junit_file \
-                else _parsed_summary(plan.framework, code, output, root)
+                else _parsed_summary(plan.framework, code, output, root, _legible(services, context))
             if summary is None or (plan.junit_file and code not in (0, 1)
                                    and summary.passed + summary.failed + summary.errors == 0):
                 summary = summarize_output(plan.framework, code, output)
@@ -179,11 +179,22 @@ def _outside_stamp(root: Path, target: str) -> int:
         return 0
 
 
-def _parsed_summary(framework: str, code: int, output: str, root: Path) -> TestSummary | None:
+def _legible(services: SettingsView, context: ToolContext) -> bool:
+    """agent.test_evidence (off by default) for the turn's model: node's expected / actual values in the summary."""
+    from engine.coding.assist.test_evidence import legible_failures
+    return legible_failures(services, str(getattr(context, "model_name", "") or ""))
+
+
+def _parsed_summary(framework: str, code: int, output: str, root: Path, legible: bool = False) -> TestSummary | None:
     """
     Go and cargo: the summary from the same per-test parser as the evidence record. The generic text one read "FAILED.
-    3 passed" as 3 failed and kept only lines with FAIL or Error, so `want` and left/right were lost. None: other runners.
+    3 passed" as 3 failed and kept only lines with FAIL or Error, so `want` and left/right were lost. With legible
+    (agent.test_evidence) node / npm TAP output too, its expected / actual kept (test_evidence/failures.py). None: other
+    runners.
     """
+    if legible and framework in ("node", "npm"):
+        from engine.coding.assist.test_evidence.failures import tap_summary
+        return tap_summary(framework, code, output, root)
     if framework not in ("go", "cargo"):
         return None
     from engine.coding.verification.frameworks import tool_outcome

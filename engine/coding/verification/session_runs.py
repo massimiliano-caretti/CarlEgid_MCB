@@ -322,7 +322,7 @@ class RunsMixin:
             report.findings.append(F.regression(regressions, details, confirmed=confirmed))
         if own_tests:                                   # the tests written in this turn (classification.py)
             report.findings.append(C.new_test_finding(own_tests, self._classified_details(own_tests), phase,
-                                                      bool(changes.sources)))
+                                                      bool(changes.sources), getattr(self, "tests_pin_current", False)))
         if pre:
             report.findings.append(F.pre_existing(pre))
         if flaky:

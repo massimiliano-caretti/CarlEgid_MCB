@@ -83,6 +83,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.debug_stuck_handoff", "elsewhere", "the stuck decision of a debugging investigation handed to the "
                 "probe counter (study 2026-12-22 item 7, witness v2/03) is judged by a paired coding run against the "
                 "rematch's CarlEgid arm (eval/plans/ca0-rematch.yaml), not by the screens"),
+    NotTrialled("agent.test_evidence", "elsewhere", "evidence-first test writing (the named code's observed results, "
+                "the runner kit, legible node failures) is judged by eval/plans/ca0-testwrite.yaml against the rematch's "
+                "CarlEgid arm, not by the screens"),
     NotTrialled("lab.learned_localization", "elsewhere", "LAB-4's ranking learned from the user's own verified fixes "
                 "of a project: a fresh copy has no fixes, so a screen would compare two identical rankings; judged per "
                 "project on its held-out fixes (learned.measure) and by the lab's A/B (TODO EV-AB: LAB-1 ab.py on the "

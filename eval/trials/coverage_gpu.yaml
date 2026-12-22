@@ -27,6 +27,7 @@ agent.debug_experiment_gate: screens-code
 agent.debug_stuck_handoff: screens-code
 agent.decode_diet: screens-code
 agent.stable_prefix: screens-code
+agent.test_evidence: screens-code
 agent.delegation_resume: screens-code
 agent.delegation_rewrite_retry: screens-code
 agent.delegation_step_thinking: screens-code

@@ -140,12 +140,17 @@ def acceptance_pending(test_ids: list[str], details: str = "") -> Finding:
                    "implement until they pass (do not weaken their expectations to match the current code).\n" + details)
 
 
-def not_yet_green(test_ids: list[str], details: str = "", final: bool = False) -> Finding:
+PINS_CURRENT_ADVICE = ("These tests must pass on the CURRENT code, which is the reference and must not change: each "
+                       "failure is a wrong expectation in the test. Change the test to the value the run shows "
+                       "(actual), or drop the case; never change the code.\n")
+
+
+def not_yet_green(test_ids: list[str], details: str = "", final: bool = False, advice: str = "") -> Finding:
     """New tests still failing after a source edit: blocking only at the final check (final=True)."""
-    advice = ("Your new tests still fail after your changes: they must pass before you finish. Fix the code (or the "
-              "tests, only if their expectations are wrong).\n" if final else
-              "Your new tests still fail after your edits so far: keep implementing until they pass (they must be "
-              "green before you finish).\n")
+    advice = advice or ("Your new tests still fail after your changes: they must pass before you finish. Fix the code "
+                        "(or the tests, only if their expectations are wrong).\n" if final else
+                        "Your new tests still fail after your edits so far: keep implementing until they pass (they "
+                        "must be green before you finish).\n")
     return Finding(NOT_YET_GREEN, msg("{count} new test(s) do not pass yet", count=len(test_ids)), list(test_ids), [],
                    advice + details, severity="error" if final else "warning", block=final)
 
