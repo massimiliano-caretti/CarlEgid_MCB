@@ -1,6 +1,7 @@
 // The spreadsheet kind, the editor: selection (mouse, keyboard, shift), editing in the cell or the formula bar,
 // copy / cut / paste of ranges as TSV, undo / redo, autofill by the fill handle, sheet tabs, the sum / average /
-// count of the selection, "Ask CarlEgid" over a range, Save (Ctrl+S) as a new version. The toolbar's other actions,
+// count of the selection, "Ask CarlEgid" over a range, Save (Ctrl+S) as a new version; a click (or a drag) on the
+// grid while a formula is written puts the cell's reference (the range) in it. The toolbar's other actions,
 // the panels, the filter and the charts are parts (sheet_actions.js, sheet_panels.js, sheet_filter.js,
 // sheet_chart.js) that register on CarlEgidSheetParts and get this editor's context (ctx below).
 // An edit of cells recomputes only the formulas that read them (formula_graph.js) and redraws only the cells in
@@ -200,6 +201,7 @@
   function startEdit(text, fromBar) {
     var name = F.cellName(sel.r1, sel.c1), cell = sheet().cells[name];
     editing = { row: sel.r1, col: sel.c1 };
+    pointing = null;
     var value = text !== undefined ? text : cell ? (cell.f || (cell.v === undefined ? "" : rawText(cell))) : "";
     input.value = value;
     if (fromBar) return;
@@ -251,7 +253,23 @@
     else if (event.key === "Escape") { event.preventDefault(); cancel(); }
     event.stopPropagation();
   });
-  editor.addEventListener("input", function () { input.value = editor.value; });
+  editor.addEventListener("input", function () { pointing = null; input.value = editor.value; });
+
+  // ----- pointing at cells while a formula is written (as in Google Sheets and Excel): after "=", an operator, "(",
+  // "," or ";" a click puts the cell's reference in the formula and a drag its range; a second click replaces it
+  var pointing = null;                                // {start, end, row, col}: the reference the last click put in
+  function canPoint() {
+    if (!editing || editor.hidden || editor.value.charAt(0) !== "=" || editor.selectionStart !== editor.selectionEnd) return false;
+    var at = editor.selectionStart;
+    return (pointing && pointing.end === at) || /[=+\-*\/^(,;:&<>]\s*$/.test(editor.value.slice(0, at));
+  }
+  function point(row, col, toRow, toCol) {
+    var a = F.cellName(Math.min(row, toRow), Math.min(col, toCol)), b = F.cellName(Math.max(row, toRow), Math.max(col, toCol));
+    var ref = a === b ? a : a + ":" + b, at = editor.selectionStart, start = pointing && pointing.end === at ? pointing.start : at;
+    editor.setRangeText(ref, start, at, "end");
+    pointing = { start: start, end: start + ref.length, row: row, col: col, dragging: Boolean(pointing && pointing.dragging) };
+    input.value = editor.value;
+  }
   input.addEventListener("focus", function () { if (!editing) startEdit(undefined, true); });
   input.addEventListener("input", function () { if (!editor.hidden) editor.value = input.value; });
   input.addEventListener("keydown", function (event) {
@@ -365,8 +383,15 @@
     if (event.target === view.handle) { event.preventDefault(); filling = range(); return; }
     var unhide = event.target.closest("[data-unhide-row],[data-unhide-col]");
     if (unhide && ctx.actions.unhideAt) { event.preventDefault(); ctx.actions.unhideAt(unhide); return; }
-    if (editing) commit();
     var at = view.cellAt(event.clientX, event.clientY);
+    if (!at.rowHead && !at.colHead && canPoint()) {
+      event.preventDefault();
+      point(at.row, at.col, at.row, at.col);
+      pointing.dragging = true;
+      editor.focus();
+      return;
+    }
+    if (editing) commit();
     if (at.colHead && at.rowHead) { select(0, 0, view.dims.rows - 1, view.dims.cols - 1, false); wrap.focus(); return; }
     if (at.colHead) { select(0, event.shiftKey ? sel.c1 : at.col, view.dims.rows - 1, at.col, false); wrap.focus(); return; }
     if (at.rowHead) { select(event.shiftKey ? sel.r1 : at.row, 0, at.row, view.dims.cols - 1, false); wrap.focus(); return; }
@@ -375,12 +400,18 @@
     wrap.focus();
   });
   document.addEventListener("pointermove", function (event) {
+    if (pointing && pointing.dragging) {
+      var to = view.cellAt(event.clientX, event.clientY);
+      if (!to.rowHead && !to.colHead) point(pointing.row, pointing.col, to.row, to.col);
+      return;
+    }
     if (!dragging && !filling) return;
     var at = view.cellAt(event.clientX, event.clientY);
     if (filling) { view.showFill(filling.r1, filling.c1, Math.max(at.row, filling.r2), filling.c2); return; }
     if (at.row !== sel.r2 || at.col !== sel.c2) select(sel.r1, sel.c1, at.row, at.col, false);
   });
   document.addEventListener("pointerup", function (event) {
+    if (pointing && pointing.dragging) { pointing.dragging = false; return; }
     if (filling) {
       var source = filling, to = view.cellAt(event.clientX, event.clientY).row, list = [];
       filling = null;

@@ -545,7 +545,9 @@ a respondent's page never loads it.
              colWidths, freeze, freezeCols, merges, hiddenRows, hiddenCols, rowHeights, cf, validation, charts,
              filter}], active}; kinds/sheet_model.py + sheet_extras.py) or a .csv, edited in the page: a grid of
              CarlEgid's own that draws only the cells in sight (rows and columns; frozen rows / columns any number,
-             held by position: sticky), sheet tabs, selection, keyboard, formula bar, copy / paste of ranges as TSV,
+             held by position: sticky), sheet tabs, selection, keyboard, formula bar (a formula written by pointing:
+             after "=", an operator, "(" or "," a click on a cell puts its reference, a drag its range, a second
+             click replaces it), copy / paste of ranges as TSV,
              undo / redo (a cell edit keeps only its cells), insert / delete / hide rows and columns, column widths,
              number formats (dates and times in the browser's locale through Intl), bold / italic / underline, text
              and fill colour, borders, wrap (the row grows), merged cells, notes (a corner mark, read by hovering),
