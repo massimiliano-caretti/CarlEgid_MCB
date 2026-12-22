@@ -70,7 +70,7 @@ main.dashboard header p { margin: 0 0 1rem; }
 .chart-note::before { content: "\24D8\00A0"; }
 .chart-source { margin-top: .35rem; font-size: .8em; color: var(--muted); }
 .chart-source summary { cursor: pointer; }
-.chart-source code { display: block; margin-top: .25rem; white-space: pre-wrap; word-break: break-word; }
+.chart-source code { color: var(--ink-2); display: block; margin-top: .25rem; white-space: pre-wrap; word-break: break-word; }
 .dash-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
   margin: 0 0 1rem; }
 .dash-filters, .dash-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

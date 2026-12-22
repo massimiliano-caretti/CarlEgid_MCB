@@ -108,7 +108,7 @@
   function hue(id) {
     var h = 0;
     for (var i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) % 360;
-    return "hsl(" + h + ", 42%, 46%)";
+    return "hsl(" + h + ", 42%, 32%)";               // white letters at 4.5:1 or more on every hue
   }
   function avatar(v) {
     var a = make("span", "vs-avatar" + (v && v.engine === "cloned" ? " cloned" : ""),

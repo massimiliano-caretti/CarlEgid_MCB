@@ -11,7 +11,7 @@
   background: color-mix(in srgb, var(--s7) 8%, var(--surface)); color: var(--ink-2); font-size: .92em; line-height: 1.45; }
 .as-ai strong { color: var(--ink); margin-right: .3em; }
 .as-ai-icon { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
-  background: var(--s7); color: #fff; font-weight: 700; font-size: .8em; letter-spacing: .04em; }
+  background: var(--s7); color: var(--bg); font-weight: 700; font-size: .8em; letter-spacing: .04em; }
 
 .as-player { position: sticky; top: 0; z-index: 5; margin: 0 -10px 22px; padding: 12px 10px;
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px);
