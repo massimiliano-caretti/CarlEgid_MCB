@@ -146,6 +146,38 @@ keeps the two arms at equal conditions:
 `python scripts/bench/coding_vs_openhands.py --plan PLAN --dry-run` prints the blocks, the cap, the context and the
 longest the run can take, and starts nothing.
 
+### Reusing an arm, and several CarlEgid arms in one night
+
+GPU nights are the bottleneck (5 h a run), and an ablation of the rematch re-ran an OpenHands arm identical to the
+rematch's. Two options make those nights cheaper without hiding anything:
+
+- **Several CarlEgid arms.** `frozen.carlegid_arms` gives each condition `carlegid_<name>` its own settings on top of
+  `frozen.carlegid_sets`; before an arm's block the staging copy is started again with that arm's settings (a fresh
+  copy, 60 s counted in the length). `stopping.blocks` (optional) alternates the arms per block where the plan has no
+  look, so a plan with one look never stops early.
+- **Reused arms** (`scripts/bench/coding_vs_openhands_reuse.py`). Every run records, per arm, its identity: the suite,
+  the task ids in order and each task folder's digest, each task's cap, the starting context, the model and its
+  digest, grading at the cap, a digest of the grading files and of the arm's driver files; for OpenHands the image id
+  and tag, the tool name, the pause wait, the container's settings and the frozen setup; for CarlEgid the commit
+  (clean), every staging setting, the harness profile, the lean switch, the extra models and a digest of the live
+  local settings; and, at the start, Ollama's version and the machine's fingerprint. A plan's `reuse_arms`
+  (`{arm: source plan}`) or `--reuse ARM=RECORD` (the private record `data/results/<plan>/<run>.json` of the run that
+  measured it) takes that arm's per-task rows from the record instead of running it, ONLY when every field matches:
+  any difference refuses the run and names each differing field (a run with fewer tasks, `--max-tasks`, reuses the
+  first rows of the same order). A CarlEgid arm is never reused across different settings or commits; a record from
+  before this existed, or one whose arm was itself reused, is refused. The reused arm is recorded with its source
+  (plan, run, date, commit, the record's digest) and the statement "not paired in time" (`reused_arms`,
+  `_run.paired_in_time` lists the arms that ran); McNemar and the other paired numbers still pair it by task. The
+  private record keeps each row's final message, so the reused arm's claims are read again with the same extractor.
+  `--live ARM` runs an arm the plan reuses; the dry run leaves reused arms out of the length, checks a given record
+  (Ollama's version and the machine are checked at the start) and, when the run does not fit, prints how many tasks do.
+
+`eval/plans/ca0-ablations.yaml` uses both: agent.candidate_fixes and agent.decode_diet as two CarlEgid arms of one
+night (4.5 h at the very most), against the rematch's CarlEgid and OpenHands arms reused from its recorded run, from a
+clean clone of the same commit. All four arms live would take 8.8 h at the most and with only OpenHands reused 6.8 h
+(13 tasks fit), so the rematch's CarlEgid arm is reused too. The second opinion stays its own plan (ca0-second): it
+adds a second model and its RAM.
+
 ## 7. The release gate
 
 `scripts/release/release_gate.sh <label> [baseline] [min-pass-rate]` runs the whole suite three times (variance), compares

@@ -13,7 +13,9 @@ BENCH-HONEST (TODO 1.0 item 6): the coding comparison measures every arm the sam
   - ca0-nbest (CODE-NBEST): the rematch plus agent.candidate_fixes, the rematch itself unchanged;
   - ca0-second (CODE-SECOND): the rematch plus agent.second_opinion and its model, whose digest is frozen
     (frozen.extra_models), checked at the start and recorded; the rematch itself unchanged;
-  - ca0-diet (CODE-SPEED): the rematch plus agent.decode_diet, the rematch itself unchanged.
+  - ca0-diet (CODE-SPEED): the rematch plus agent.decode_diet, the rematch itself unchanged;
+  - ca0-ablations: nbest's and diet's settings as two CarlEgid arms of one night, the rematch's OpenHands and CarlEgid
+    arms reused from its recorded run (4.5 h at most; with the CarlEgid arm run live only 13 tasks fit).
 """
 
 from __future__ import annotations
@@ -242,6 +244,35 @@ def test_the_second_opinion_plan_is_the_rematch_plus_its_setting_and_a_frozen_se
         except ValueError:
             continue
         raise AssertionError(f"accepted {bad!r}")
+
+
+def test_the_ablations_plan_is_nbest_and_diet_in_one_night_against_the_rematchs_arms():
+    plan, rematch = plans.load("ca0-ablations"), plans.load("ca0-rematch")
+    assert plans.problems(plan, "ca0-ablations") == [] and campaign.plan_problems(plan) == []
+    assert campaign.plan_arms(plan) == ("carlegid_nbest", "carlegid_diet", "carlegid", "openhands")
+    assert campaign.primary_pair(plan) == ("carlegid_nbest", "carlegid")
+    assert plan["stopping"]["task_order"] == rematch["stopping"]["task_order"] and plan["sets"] == rematch["sets"]
+    assert plan["stopping"]["looks"] == [19] and campaign.block_sizes(plan) == [12, 19]      # no early stop
+    sets = campaign.plan_arm_sets(plan)
+    assert sets["carlegid"] == campaign.plan_sets(rematch)
+    assert sets["carlegid_nbest"] == campaign.plan_sets(plans.load("ca0-nbest"))
+    assert sets["carlegid_diet"] == campaign.plan_sets(plans.load("ca0-diet"))
+    other = ("carlegid_arms", "carlegid_setup", "budget", "grading")          # texts: "every arm" for "both"
+    assert {k: v for k, v in plan["frozen"].items() if k not in other} == \
+        {k: v for k, v in rematch["frozen"].items() if k not in other}
+    assert campaign.plan_reuse(plan) == {"openhands": "ca0-rematch", "carlegid": "ca0-rematch"}
+    assert campaign.plan_extra_models(plan) == {}                     # the second opinion stays its own plan
+    found = campaign.estimate(plan)
+    assert found["live_arms"] == ["carlegid_nbest", "carlegid_diet"] and found["restarts"] == 2
+    assert found["longest_s"] == 240 + 19 * 2 * 300 + 19 * 2 * 120 + 2 * 60 <= campaign.OWNER_LIMIT_S
+    text = campaign.format_estimate(found)
+    assert "the very longest run fits" in text and "arm openhands: NOT RUN" in text and "not paired in time" in text
+    assert "(not a look: the run does not stop here)" in text
+    live = campaign.estimate(plan, reused=("openhands",))               # the CarlEgid arm refused: run live
+    assert live["longest_s"] > campaign.OWNER_LIMIT_S and campaign.fitting_tasks(plan, reused=("openhands",)) == 13
+    every = campaign.estimate(plan, reused=())
+    assert every["caps_only_s"] == 19 * 4 * 300 and campaign.fitting_tasks(plan, reused=()) == 10
+    assert campaign.restarts(campaign.first_tasks(plan, 12), ("carlegid_nbest", "carlegid_diet")) == [1]
 
 
 def test_the_staging_copy_gets_the_plans_settings(tmp_path, monkeypatch):
