@@ -7,6 +7,38 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0773 - 2026-12-22
+
+- Long chats open faster in the browser (PERF-7): the last screen of messages is drawn first, the older turns arrive
+  in small slices between which the page keeps answering the keyboard and the mouse, and the buttons and code colours
+  of the oldest turns are prepared when they come near the view (the text is always there, so the browser's find and
+  copy work at once). Measured on a 1,000-message chat: the page used to freeze 7 times while the older turns arrived
+  (about 0.6 s in total), now 1-2 times (0.07-0.13 s); 3,000 messages: from 20 freezes (1.6 s) to 2 (0.12 s); 26%
+  fewer page elements; what you are reading moves by less than 1 pixel. Two small wastes found by the profile are
+  gone too (a date formatter and the icons were rebuilt for every message). The chat bar is unchanged.
+- Faster first scan of a code project (PERF-5c): above 300 files the files are read by up to 4 helper processes at a
+  low priority (never more than half the processor cores), with exactly the same result as before, checked table by
+  table: CarlEgid's own engine (4,731 files) 13.6 s -> 6.9 s, the same memory. The helpers stop with CarlEgid and
+  never outlive it; if one cannot start or fails, the scan goes on one file at a time with the same result. Setting:
+  agent.repo_index_scan_workers (-1 automatic, 0 one at a time).
+- Desktop mode: notes per program, your instructions and limits (DESK-13). A new Notes button next to the Desktop chip
+  holds your general instructions for the desktop agent and a note for each program ("in the mail app the send button
+  is at the top right"); a program's note reaches the model only when that program is the target. No note can change
+  a confirmation, a permission, the mode or the Stop: such a note is refused. The model may propose a note, kept only
+  when you save its card (desktop_agent.note_proposals). A chat's desktop work now stops by itself after 60 minutes,
+  200 steps or 2 million model tokens since the chip was switched on (desktop_agent.limit_minutes, limit_steps,
+  limit_tokens; 0 = no limit). An optional count of the kinds of step done per program (never text or images) is off
+  (desktop_agent.habit_memory). Change: the screen images the desktop agent takes are now deleted as soon as the
+  vision model has read them, instead of staying on disk.
+- The desktop agent can check what the coding agent built (DESK-16, off: desktop_agent.visual_handoff). In a coding
+  task on a project whose CarlEgid.md declares its window (verification: visual:), once the tests pass the desktop
+  agent looks at that window in Simulation or In background mode, read only and never Diretta, and every visual defect
+  it finds keeps the task open. The coding side never touches the mouse or keyboard and the desktop side never runs
+  commands or writes files. The check itself takes about 19 ms per window image.
+- Fixed: when the coding agent changed a Python file without changing its length, within the same second, the next
+  test run or app launch could still run the old code (Python's cached bytecode looked current). The cached copy of
+  an edited file is now removed when the edit is recorded; Python writes it again on the next import.
+
 ## G:001.0772 - 2026-12-22
 
 - Desktop mode, the voice (DESK-10, built, OFF: desktop_agent.voice): a microphone button next to the Desktop chip
