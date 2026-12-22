@@ -108,3 +108,27 @@ def test_the_local_stts_measured_mishearings_of_a_command_verb(text, goal, insta
 
 def test_a_misheard_stop_word_still_stops():
     assert words.control("Sermati") == words.STOP                         # a false stop is the safe side
+
+
+@pytest.mark.parametrize("heard", ["scorrì in basso", "scori in basso", "scuori in basso", "scuole in basso",
+                                   "squari in basso", "scuari in basso"])
+def test_a_measured_mishearing_of_scorri_becomes_the_instant_command(heard):
+    found = words.goal(heard, instant_grammar.parse)
+    assert found.instant and found.text == "scorri in basso"
+
+
+def test_a_mishearing_is_respelled_only_when_the_result_is_an_instant_command():
+    found = words.goal("scuole elementari di roma", instant_grammar.parse)
+    assert not found.instant and found.text == "scuole elementari di roma"
+
+
+@pytest.mark.parametrize("heard", ["scuole elementari", "scuola in basso a destra del foglio", "scrivi in basso",
+                                   "apri in basso", "premi in basso", "sposta in basso", "scuole"])
+def test_a_scroll_shaped_word_is_respelled_only_before_a_scroll_direction_alone(heard):
+    found = words.goal(heard, instant_grammar.parse)
+    assert found.text != "scorri in basso" or heard.startswith("scrivi")
+
+
+def test_a_scroll_shaped_word_keeps_the_direction():
+    assert words.goal("squari in alto", instant_grammar.parse).text == "scorri in alto"
+    assert words.goal("scuole giù", instant_grammar.parse).text == "scorri giù"

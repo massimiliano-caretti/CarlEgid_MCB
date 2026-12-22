@@ -49,7 +49,11 @@ CORRECTION = re.compile(r"(?:^|[\s,;.…!?-])(?:no,?\s+anzi|anzi|cioè no|cioe n
 # The local speech-to-text's measured mishearings of an instant command's first word (faster-whisper "small" on the
 # CPU, Piper's Italian voices, scripts/bench/desktop_voice_bench.py): respelled only when the respelled utterance IS
 # an instant command (otherwise the model reads the words as heard)
-HEARD_AS = {"scorrì": "scorri", "scorre": "scorri", "scori": "scorri", "scuori": "scorri", "scuari": "scorri"}
+HEARD_AS = {"scorrì": "scorri", "scorre": "scorri", "scori": "scorri", "scuori": "scorri", "scuari": "scorri",
+            "scuole": "scorri"}
+# A first word shaped like "scorri" (4-8 letters, starting with s, at least this similar) before a scroll direction
+# alone is read as "scorri" (_heard_as_scroll): measured mishearings "scuole", "squari", "scuari", "scuori", "scori"
+SCROLL_WORD_MIN, SCROLL_WORD_MAX, SCROLL_LIKENESS = 4, 8, 0.5
 ECHO_SHARE = 0.7                       # this share of the transcript's words, in order, in what the voice said: echo
 ECHO_MIN_WORDS = 2
 
@@ -140,11 +144,31 @@ def goal(text: str, parse=None) -> Goal:
     else the whole utterance for the model (it needs the old words to read "quello di ieri")."""
     found = _goal(text, parse)
     first, _space, rest = " ".join(str(text or "").split()).partition(" ")
-    respelled = HEARD_AS.get(normalise(first))
-    if found.instant or parse is None or not respelled:
+    if found.instant or parse is None:
+        return found
+    respelled = HEARD_AS.get(normalise(first)) or _heard_as_scroll(first, rest, parse)
+    if not respelled:
         return found
     again = _goal(f"{respelled} {rest}".strip(), parse)
     return again if again.instant else found
+
+
+def _heard_as_scroll(first: str, rest: str, parse) -> str:
+    """ "scorri" when the first word sounds like it and everything after it is a scroll direction alone ("squari in
+    basso" -> "scorri in basso"): the recogniser's mishearings of "scorri" vary run by run, so they are matched by
+    shape, not listed. Scrolling only (harmless and undone by the opposite command); the respelled words must parse
+    as a scroll and the heard ones as nothing."""
+    word = normalise(first)
+    if not rest or not (SCROLL_WORD_MIN <= len(word) <= SCROLL_WORD_MAX) or not word.startswith("s"):
+        return ""
+    from difflib import SequenceMatcher
+
+    if SequenceMatcher(None, word, "scorri").ratio() < SCROLL_LIKENESS:
+        return ""
+    scroll = parse(f"scorri {rest}")
+    if getattr(scroll, "kind", "") != "scroll" or parse(f"{word} {rest}") is not None:
+        return ""
+    return "scorri"
 
 
 def _goal(text: str, parse=None) -> Goal:
