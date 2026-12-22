@@ -7,6 +7,24 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0772 - 2026-12-22
+
+- Desktop mode, the voice (DESK-10, built, OFF: desktop_agent.voice): a microphone button next to the Desktop chip
+  (hold to talk, or click to start and click to stop), the words appear while you speak, and nothing on the desktop
+  happens before the sentence ends. Talking while CarlEgid acts or speaks pauses it at once (measured: no new step
+  0.12 ms after the press; an input already started is finished, never cut in half); "fermati" / "stop" stops,
+  "continua" resumes, "aspetta" keeps it paused, a cough or CarlEgid's own voice does nothing. Changing your mind
+  mid-way ("apri il documento... anzi quello di ieri") drops every step of the old plan before the new one starts.
+  Short commands such as "scorri in basso" run without the model, also when the recogniser mishears the first word
+  ("scuole in basso", "squari in alto": a word shaped like "scorri" followed only by a direction is read as a scroll;
+  scrolling only, which the opposite command undoes).
+  The answer can be read aloud while it is written, with a mute button. Speech is recognised on this computer only,
+  with the speech model CarlEgid already uses; the microphone is reachable by the local owner only. Measured on the
+  CPU: about 43 ms from the end of the sentence to the action with a simulated recogniser; with the real recogniser
+  on a busy computer 2.4-3.3 s, almost all of it the recogniser itself. A continuous listening mode exists too
+  (desktop_agent.voice_continuous, OFF). Both wait for a live check with a real microphone before they are switched
+  on; with the switch off nothing of the voice is loaded.
+
 ## G:001.0771 - 2026-12-21
 
 - Desktop mode, instant commands without a model (DESK-09): in a chat with the Desktop chip on, short commands in
