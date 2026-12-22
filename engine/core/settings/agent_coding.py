@@ -289,6 +289,16 @@ class CodingReviewSettings:
     # keys the code reads, with colliding fields, and a behaviour change old -> new blocks the final answer like a crash
     # (night trial v2/15: a dedup rewrite that doubled pairs was delivered as done). off (until a GPU trial) | auto | on
     kept_behaviour_check: str = "off"
+    # candidate_fixes (engine/coding/strategies/candidate_fixes.py, TODO CODE-NBEST): at a bug turn's first failing
+    # reproduction, when the time left fits at least two, 2-4 diverse candidate fixes of the localized code, each run in
+    # an isolated copy against the reproduction and the related tests; the passing one with the smallest diff is applied
+    # through the loop's edit_file. No model call when only one fits. off (until a GPU run) | auto (small models) | on.
+    # candidate_fixes_max: candidates at most (2-4); candidate_fixes_time_share: of the seconds left; candidate_fixes_max_s:
+    # the slice's ceiling (also the slice of a turn with no deadline)
+    candidate_fixes: str = "off"
+    candidate_fixes_max: int = 3
+    candidate_fixes_time_share: float = 0.5
+    candidate_fixes_max_s: float = 240.0
     # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
     # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
     # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,

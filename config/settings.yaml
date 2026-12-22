@@ -808,6 +808,13 @@ agent:
   kept_behaviour_check: "off"          # coding: a request that keeps the results ("same results / order / errors"): the
                                        # end-of-turn probes add records with colliding fields and an old -> new change
                                        # blocks the answer (night trial v2/15). off until a GPU trial | auto | on
+  candidate_fixes: "off"               # coding (CODE-NBEST): at a bug turn's first failing reproduction, 2-4 diverse
+                                       # candidate fixes checked in isolated copies, the passing one with the smallest
+                                       # diff applied; no model call when only one fits the time. off until a GPU trial |
+                                       # auto | on
+  candidate_fixes_max: 3               # candidates at most (2-4)
+  candidate_fixes_time_share: 0.5      # of the seconds left of the turn; the rest stays the loop's
+  candidate_fixes_max_s: 240           # the candidates' time slice at most (also without a deadline)
   coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,
                                        # editor, finish) and a short static method, every deterministic guard kept, a stuck
                                        # watch: off | auto (size class small) | on. Off until the paired A/B lean vs full

@@ -65,6 +65,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.kept_behaviour_check", "elsewhere", "the colliding-records probe of a speed-up or refactor "
                 "that keeps the results (study 2026-12-22, v2/15) is judged by the paired rematch "
                 "eval/plans/ca0-rematch.yaml, not by the screens"),
+    NotTrialled("agent.candidate_fixes", "elsewhere", "several candidate fixes chosen by tests at a bug turn's first "
+                "failing reproduction (TODO CODE-NBEST) is judged by eval/plans/ca0-nbest.yaml against the rematch's "
+                "CarlEgid arm, not by the screens"),
     NotTrialled("lab.learned_localization", "elsewhere", "LAB-4's ranking learned from the user's own verified fixes "
                 "of a project: a fresh copy has no fixes, so a screen would compare two identical rankings; judged per "
                 "project on its held-out fixes (learned.measure) and by the lab's A/B (TODO EV-AB: LAB-1 ab.py on the "

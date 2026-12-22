@@ -16,6 +16,7 @@ agent.ask_user_previews: screens-chat
 agent.best_of_n: screens-code
 agent.blueprints: screens-code
 agent.bug_reproducer_first: screens-code
+agent.candidate_fixes: screens-code
 agent.code_mode: screens-code
 agent.code_mode_programs: screens-code
 agent.coding_lean_mode: lean-mode
