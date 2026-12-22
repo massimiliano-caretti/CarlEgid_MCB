@@ -4,7 +4,8 @@
 // the shape, or Enter: centred, wrapped to the shape, moved and resized with it), picture, eraser, select / move / resize (a box around the
 // selection with a corner handle; Shift+click adds or removes one, a drag on empty space selects by area), arrows
 // nudge the selection (Shift: 10 px; a run of presses is one undo step), stroke and fill colours and stroke width,
-// copy / cut / paste / duplicate (board_tools.js), undo / redo, zoom to fit and to 100%, "Ask CarlEgid" over the
+// copy / cut / paste / duplicate (board_tools.js), align, distribute, group, order (board_arrange.js; a click on a
+// grouped item selects its group), undo / redo, zoom to fit and to 100%, "Ask CarlEgid" over the
 // selection, Save (Ctrl+S) as a new version. A drag redraws only what moves. Texts go in as textContent only. Needs
 // office.js and board_draw.js first.
 (function (root) {
@@ -118,6 +119,7 @@
     $('[data-act="redo"]').disabled = !redo.length;
     ["delete", "front", "copy", "duplicate"].forEach(function (act) { $('[data-act="' + act + '"]').disabled = !selected.length; });
     if (tools) tools.update();
+    if (arrange) arrange.update();
   }
   function setTool(name) {
     tool = name;
@@ -189,8 +191,9 @@
     svg: svg, view: function () { return view; }, node: function (id) { return nodes[id]; }, board: function () { return board; },
     find: find, attachedTo: attachedTo, changed: changed, render: render, buttons: buttons,
     prune: function () { selected = selected.filter(find); },
-    remember: function (before) { undo.push(before); if (undo.length > MAX_UNDO) undo.shift(); redo = []; nudged = null; }
+    remember: commit
   });
+  function commit(before) { undo.push(before); if (undo.length > MAX_UNDO) undo.shift(); redo = []; nudged = null; }
   var editText = writer.editText, isShape = writer.isShape, fitLabel = writer.fitLabel;
   // ----- pointer -----------------------------------------------------------------------------------------------
   function itemAt(event) {
@@ -234,6 +237,7 @@
     var p = toWorld(event.clientX, event.clientY), colour = colourInput.value, width = +widthInput.value;
     asker.hide();
     if (tools) tools.close();
+    if (arrange) arrange.close();
     if (event.button === 1 || space) { action = { kind: "pan", sx: event.clientX, sy: event.clientY, vx: view.x, vy: view.y }; return; }
     if (tool === "select") {
       if (event.target.getAttribute("data-handle")) {
@@ -244,8 +248,9 @@
       }
       var hit = itemAt(event);
       if (hit) {
-        if (event.shiftKey) { select(selected.indexOf(hit.id) >= 0 ? selected.filter(function (i) { return i !== hit.id; }) : selected.concat(hit.id)); }
-        else if (selected.indexOf(hit.id) < 0) select([hit.id]);
+        var whole = arrange.members(hit.id);
+        if (event.shiftKey) { select(selected.indexOf(hit.id) >= 0 ? selected.filter(function (i) { return whole.indexOf(i) < 0; }) : selected.concat(whole)); }
+        else if (selected.indexOf(hit.id) < 0) select(whole);
         remember();
         var moving = selected.map(find).filter(Boolean);
         action = { kind: "move", p: p, items: moving, start: JSON.parse(JSON.stringify(moving)), box: moving.length ? union(moving.map(boxOf)) : null, arrows: attachedTo(selected), moved: false };
@@ -367,7 +372,7 @@
       return;
     }
     if (done.kind === "resize") { done.items.forEach(fitLabel); changed(); offer(); return; }
-    if (done.kind === "marquee") { marks(); buttons(); offer(); return; }
+    if (done.kind === "marquee") { selected = arrange.withGroups(selected); marks(); buttons(); offer(); return; }
     var item = done.item, box = boxOf(item);
     if (item.type !== "pen" && box.w < 3 && box.h < 3) {           // a click, not a drag: a default size
       if (item.points) item.points[1] = [item.points[0][0] + 160, item.points[0][1]];
@@ -449,6 +454,19 @@
     restyle: restyle
   });
 
+  var arrange = null;
+  arrange = root.CarlEgidBoardArrange.attach({
+    board: function () { return board; }, selected: function () { return selected.slice(); }, find: find,
+    select: select, commit: commit, changed: changed, t: t, say: function (text) { $(".office-status").textContent = text; },
+    closeOthers: function () { tools.close(); },
+    settle: function (ids) {                        // arrows that moved or whose shapes moved: on their shapes again
+      var set = {};
+      loosen(ids);
+      ids.forEach(function (id) { set[id] = true; });
+      board.items.forEach(function (a) { if ((a.from || a.to) && (set[a.id] || set[a.from] || set[a.to])) Draw.attach(a, find); });
+    }
+  });
+
   // ----- toolbar and keys --------------------------------------------------------------------------------------
   document.querySelectorAll("[data-act]").forEach(function (button) {
     if (button.tagName !== "BUTTON") return;
@@ -489,7 +507,7 @@
     if (ctrl && key === "a") { event.preventDefault(); setTool("select"); select(board.items.map(function (i) { return i.id; })); return; }
     if (ctrl && key === "d") { event.preventDefault(); tools.duplicate(); return; }
     if (ctrl && (key === "=" || key === "+" || key === "-")) { event.preventDefault(); zoomCentre(key === "-" ? 0.8 : 1.25); return; }
-    if (tools.keydown(event)) return;
+    if (arrange.keydown(event) || tools.keydown(event)) return;
     if (ctrl || event.altKey) return;
     if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); removeSelected(); return; }
     if (event.key === "Escape") { tools.close(); select([]); setTool("select"); return; }

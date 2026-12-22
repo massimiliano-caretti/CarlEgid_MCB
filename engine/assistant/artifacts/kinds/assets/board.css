@@ -62,3 +62,11 @@ main.board.dropping { outline: 3px dashed var(--of-accent); outline-offset: -8px
 .board-help kbd { font: 12px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--of-border);
   background: var(--of-surface-2); color: var(--of-ink); }
 @media print { body { display: block; overflow: visible; } main.board { background: none; } }
+/* the Arrange panel (board_arrange.js) */
+.board-arrange { width: max-content; }
+.board-arrange .arrange-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.board-arrange button { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 8px; border: 1px solid var(--of-border); background: var(--of-surface); color: var(--of-ink); cursor: pointer; }
+.board-arrange button:hover:not(:disabled) { background: var(--of-surface-2); border-color: var(--of-accent); }
+.board-arrange button:disabled { opacity: .4; cursor: default; }
+.board-arrange button:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 2px; }

@@ -658,6 +658,14 @@ a respondent's page never loads it.
              taller (its arrows follow), is one undo step, and is drawn by the svg / png / pdf exports; board.txt's
              "box:" / "circle:" lines give the shape its label (smaller letters down to 15, then a taller shape), the
              turn note's view reads it and a rename changes it (a board made before keeps its text items inside).
+             Arrange, as in Excalidraw (assets/board_arrange.js; the toolbar's Arrange panel, keyboard reachable, and
+             keys): align left / centre / right / top / middle / bottom (Ctrl+Shift+arrows) and distribute
+             horizontally / vertically (equal gaps, the outer two stay) a selection, a group moving as one; group
+             (Ctrl+G: "group" on each item, a group of one dropped; a click on one item selects its group and a drag
+             moves it whole; a copy or a duplicate is a group of its own) and ungroup (Ctrl+Shift+G); bring forward /
+             send backward one step (Ctrl+] / Ctrl+[) and to the front / the back (Ctrl+Shift+] / [). Each is one undo
+             step and the arrows attached to what moved follow it; the .svg export keeps a group's items in one
+             <g data-group> (a drawing program keeps them together). Writing on the board is assets/board_write.js.
              Export .svg (made from board.json, pictures carried inside), .png (CarlEgid's rasterizer), .pdf (the
              drawing printed at its size), .json, .html (pictures carried inside)
 The office kinds (document, spreadsheet, whiteboard, slides) share assets/office.js: Save (and Ctrl+S) publishes a

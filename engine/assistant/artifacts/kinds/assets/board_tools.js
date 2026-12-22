@@ -26,9 +26,10 @@
       var items = picked();
       return items.length ? JSON.stringify({ type: MARK, items: JSON.parse(JSON.stringify(items)) }) : "";
     }
-    // the items given new ids, moved by (dx, dy); an end attached to an item not among them comes free
+    // the items given new ids (a copied group a new group), moved by (dx, dy); an end attached to an item not among
+    // them comes free
     function cloned(items, dx, dy) {
-      var ids = {};
+      var ids = {}, groups = {};
       items.forEach(function (item) { ids[item.id] = api.nextId(); });
       return items.map(function (item) {
         var copy = JSON.parse(JSON.stringify(item));
@@ -36,6 +37,7 @@
         if (copy.points) copy.points = copy.points.map(function (p) { return [p[0] + dx, p[1] + dy]; });
         else { copy.x += dx; copy.y += dy; }
         ["from", "to"].forEach(function (end) { if (copy[end]) { if (ids[copy[end]]) copy[end] = ids[copy[end]]; else delete copy[end]; } });
+        if (copy.group) copy.group = groups[copy.group] = groups[copy.group] || "g" + api.nextId();     // a group of its own
         return copy;
       });
     }
