@@ -1828,3 +1828,152 @@ items:
     en: Sizes arrive item by item; models are shown but never freeable; everything moved can be restored from the Trash.
     it: Le dimensioni arrivano voce per voce; i modelli sono mostrati ma mai liberabili; tutto ciò che si sposta si può
       ripristinare dal Cestino.
+- id: DESK.guide
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - feature_desktop
+  title:
+    en: Desktop mode in Guide and Simulation
+    it: Modalità Desktop in Guida e Simulazione
+  steps:
+    en:
+    - Turn on the Desktop chip next to the chat and pick Guide.
+    - 'Ask: "open the Files app and show me the Downloads folder".'
+    - Switch to Simulation and ask the same thing again.
+    it:
+    - Accendi il chip Desktop accanto alla chat e scegli Guida.
+    - 'Chiedi: "apri l''app File e mostrami la cartella Scaricati".'
+    - Passa a Simulazione e chiedi di nuovo la stessa cosa.
+  expected:
+    en: Guide only tells you each step and sends nothing; Simulation shows each planned action with the safety check's
+      verdict and sends nothing; the chip turns off with one click.
+    it: Guida ti dice solo i passi e non invia nulla; Simulazione mostra ogni azione prevista con il giudizio del controllo
+      di sicurezza e non invia nulla; il chip si spegne con un clic.
+- id: DESK.stop
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - feature_desktop
+  title:
+    en: Desktop mode stops at once
+    it: La Modalità Desktop si ferma subito
+  steps:
+    en:
+    - With the Desktop chip on, ask for a task of several steps (e.g. "open the text editor and write a shopping list").
+    - While it works, press Esc twice.
+    - Start it again and this time say or type "stop".
+    it:
+    - Con il chip Desktop acceso, chiedi un compito di più passi (es. "apri l'editor di testo e scrivi la lista della spesa").
+    - Mentre lavora, premi Esc due volte.
+    - Fallo ripartire e questa volta di' o scrivi "stop".
+  expected:
+    en: Both times it stops before the next action, says where it stopped and does nothing else.
+    it: Entrambe le volte si ferma prima dell'azione successiva, dice dove si è fermato e non fa altro.
+- id: DESK.voice
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - feature_desktop
+  - microphone
+  - speech_models
+  title:
+    en: Desktop mode by voice
+    it: Modalità Desktop con la voce
+  steps:
+    en:
+    - With the Desktop chip on, press the voice button next to it and say a short task (e.g. "what windows are open?").
+    - While it answers, start speaking again.
+    it:
+    - Con il chip Desktop acceso, premi il pulsante della voce accanto e di' un compito breve (es. "quali finestre sono
+      aperte?").
+    - Mentre risponde, ricomincia a parlare.
+  expected:
+    en: It understands the request, answers, and stops talking when you interrupt it.
+    it: Capisce la richiesta, risponde, e smette di parlare quando lo interrompi.
+- id: DESK.overlay
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - feature_desktop
+  title:
+    en: Desktop mode shows what it is about to do
+    it: La Modalità Desktop mostra cosa sta per fare
+  steps:
+    en:
+    - With the Desktop chip on in Simulation, ask it to click a visible button of another app.
+    - Look at the screen preview in the CarlEgid window.
+    it:
+    - Con il chip Desktop acceso in Simulazione, chiedigli di cliccare un pulsante visibile di un'altra app.
+    - Guarda l'anteprima dello schermo nella finestra di CarlEgid.
+  expected:
+    en: A bar and a pointer mark the element it would click, on the right button; nothing is clicked.
+    it: Una barra e un puntatore segnano l'elemento che cliccherebbe, sul pulsante giusto; non viene cliccato nulla.
+- id: DI26.camera
+  area: settings
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - camera
+  title:
+    en: The Linux technician checks the camera
+    it: Il tecnico Linux controlla la videocamera
+  steps:
+    en:
+    - 'Ask: "my webcam does not work, can you check it?".'
+    - Read the causes it lists and the evidence for each.
+    it:
+    - 'Chiedi: "la webcam non funziona, puoi controllarla?".'
+    - Leggi le cause che elenca e le prove di ciascuna.
+  expected:
+    en: It runs read-only checks, lists the likely causes in order with the evidence, and changes nothing on its own.
+    it: Esegue controlli in sola lettura, elenca le cause probabili in ordine con le prove, e non cambia nulla da solo.
+- id: DI26.fix
+  area: settings
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: The Linux technician applies a fix only after you confirm
+    it: Il tecnico Linux applica una correzione solo dopo la tua conferma
+  steps:
+    en:
+    - 'Ask: "the sound does not come out of the speakers, can you check?" (or a full disk, or Wi-Fi off).'
+    - When it proposes a fix, read what it will change, then refuse once.
+    - Ask again and this time confirm; then ask it to undo the change.
+    it:
+    - 'Chiedi: "l''audio non esce dalle casse, puoi controllare?" (oppure il disco pieno, o il Wi-Fi spento).'
+    - Quando propone una correzione, leggi cosa cambierà, poi rifiuta una volta.
+    - Chiedi di nuovo e questa volta conferma; poi chiedigli di annullare la modifica.
+  expected:
+    en: Refused, nothing changes; confirmed, only the shown change is made; the undo brings back the state before. It
+      never asks for the administrator password.
+    it: Se rifiuti non cambia nulla; se confermi fa solo la modifica mostrata; l'annullamento riporta lo stato di prima.
+      Non chiede mai la password di amministratore.
+- id: NB.kernels
+  area: applice
+  route: '#/artifacts'
+  needs: []
+  title:
+    en: CodiCEBook runs Python, Julia and R with charts
+    it: CodiCEBook esegue Python, Julia e R con i grafici
+  steps:
+    en:
+    - Create a new CodiCEBook and turn on its kernel with the button inside the notebook.
+    - In a Python cell draw a chart with matplotlib (plt.show()); add a cell with a slider (ipywidgets).
+    - Switch the notebook to Julia, then to R, and run a cell that draws a chart.
+    - Save it the first time and give it a name; turn the kernel off with the same button.
+    it:
+    - Crea un nuovo CodiCEBook e accendi il suo kernel con il pulsante dentro il quaderno.
+    - In una cella Python disegna un grafico con matplotlib (plt.show()); aggiungi una cella con un cursore (ipywidgets).
+    - Passa il quaderno a Julia, poi a R, ed esegui una cella che disegna un grafico.
+    - Salvalo la prima volta dandogli un nome; spegni il kernel con lo stesso pulsante.
+  expected:
+    en: Each language runs and shows its chart inside the notebook; the slider changes the chart live; the first save
+      asks for a name; with the kernel off no Python, Julia or R process is left running.
+    it: Ogni linguaggio gira e mostra il suo grafico dentro il quaderno; il cursore cambia il grafico dal vivo; il primo
+      salvataggio chiede il nome; a kernel spento non resta acceso nessun processo Python, Julia o R.
