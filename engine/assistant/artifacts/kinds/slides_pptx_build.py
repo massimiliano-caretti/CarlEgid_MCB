@@ -188,6 +188,23 @@ def _bullet(paragraph, kind: str, level: int, colour: str) -> None:
         props.append(props.makeelement(qn("a:buChar"), {"char": "•"}))
 
 
+def _fitted(lines: list[tuple[str, int, str]], width: float, height: float, size: float) -> float:
+    """The font size (points) at which the lines fit the box (inches), never below half of `size`: a rough measure
+    (an average letter of 0.52 em, lines of 1.2 em, .45 em after a paragraph), as the page's own fit
+    (assets/slides_fit.js) does for the screen, so a long text is not cut at the slide's edge in PowerPoint either."""
+    def tall(points: float) -> float:
+        total = 0.0
+        for kind, level, line in lines:
+            room = max(width * 72 - (0.375 * (level + 1) * 72 if kind != "text" else 0), points)
+            per_line = max(1, int(room / (points * .52)))
+            total += -(-max(len(re.sub(r"[*_`]", "", line)), 1) // per_line) * points * 1.2 + points * .45
+        return total / 72
+    fitted = size
+    while fitted > size * .5 and tall(fitted) > height:
+        fitted *= .95
+    return max(fitted, size * .5)
+
+
 def _box(page, left: float, top: float, width: float, height: float, anchor=MSO_ANCHOR.TOP):
     shape = page.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
     frame = shape.text_frame
@@ -216,8 +233,10 @@ class _Painter:
         own = slide.styles.get(getattr(markdown, "region", ""), {})
         size *= SCALE.get(slide.size, 1) * REGION_SCALE.get(own.get("size", 0), 1)
         colour = own.get("color") or colour or self.colours["ink"]
+        lines = _blocks(markdown) if lists else [("text", 0, " ".join(markdown.split()))]
+        size = _fitted(lines, box[2], box[3], size)
         first = True
-        for kind, level, line in (_blocks(markdown) if lists else [("text", 0, " ".join(markdown.split()))]):
+        for kind, level, line in lines:
             paragraph = frame.paragraphs[0] if first else frame.add_paragraph()
             first = False
             paragraph.alignment = ALIGN.get(slide.align, PP_ALIGN.LEFT)

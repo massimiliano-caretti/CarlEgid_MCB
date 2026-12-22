@@ -12,7 +12,8 @@
 .sl-r[data-rsize="2"] { zoom: 1.32; } .sl-r[data-rsize="3"] { zoom: 1.52; }      /* a text box's own size */
 .slide .notes { display: none; }
 .slide-inner { position: absolute; inset: 0; padding: 6cqw 7cqw; display: grid; gap: 2cqw; align-content: center;
-  grid-template-columns: minmax(0, 1fr); font-size: calc(2.45cqw * var(--sl-scale)); line-height: 1.38;
+  grid-template-columns: minmax(0, 1fr); font-size: calc(2.45cqw * var(--sl-scale) * var(--sl-fit, 1));
+  line-height: 1.38;
   overflow: hidden; text-align: left; }
 .slide[data-align="center"] .slide-inner { text-align: center; justify-items: center; }
 .slide[data-align="right"] .slide-inner { text-align: right; justify-items: end; }

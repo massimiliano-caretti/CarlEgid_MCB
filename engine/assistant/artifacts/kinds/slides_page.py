@@ -8,7 +8,8 @@ view; and the same deck without the editor for the html / pdf / png exports.
   OBJECT_SCRIPTS, OBJECT_STYLES, OBJECT_LABELS   the charts and shapes tools, loaded only for the owner or an editor
 The page's scripts: office.js (save, Ask CarlEgid, newer version), md_convert.js (the edited regions back to
 Markdown), slides_model.js (a slide's markup, slides.md / slides.json written back), slides_editor.js,
-slides_show.js (presentation, presenter view); the export page carries slides_show.js only. The tools for charts and
+slides_show.js (presentation, presenter view), slides_fit.js (a slide's text made smaller when it is taller than the
+slide); the export page carries slides_show.js and slides_fit.js only. The tools for charts and
 shapes (insert, move, resize, the data grid: slides_objects.js, slides_chart_grid.js, slides_objects_edit.js) are not
 in the page: edit_kit's boot loads them after the page, for the owner or an editor only (`marker`, slides.render); a
 reader's page shows the charts and shapes the engine drew (slides_draw.py).
@@ -28,7 +29,8 @@ from engine.assistant.artifacts.kinds.slides_model import INLINE, LAYOUTS, THEME
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
 
-EDITOR_SCRIPTS = ("office.js", "md_convert.js", "slides_model.js", "slides_show.js", "slides_editor.js", "slides_tools.js")
+EDITOR_SCRIPTS = ("office.js", "md_convert.js", "slides_model.js", "slides_show.js", "slides_fit.js", "slides_editor.js",
+                  "slides_tools.js")
 OBJECT_SCRIPTS = ("slides_objects.js", "slides_chart_grid.js", "slides_objects_edit.js")
 OBJECT_STYLES = ("slides_objects_edit.css",)
 OBJECT_LABELS = (
@@ -210,7 +212,8 @@ def render_page(deck: Deck, title: str, images: tuple[str, ...] = (), editor: bo
                    + "</div>")
         root = f'<div class="sl-root sl-theme-{deck.theme} sl-export"{attribute}>{present}{deck_html}{_show()}</div>'
         return page(title, root + island(LABELS, common=False), css,
-                    asset("office.js") + "\n" + asset("slides_show.js") + "\nwindow.CarlEgidSlideShow.standalone();")
+                    asset("office.js") + "\n" + asset("slides_show.js") + "\n" + asset("slides_fit.js")
+                    + "\nwindow.CarlEgidSlideShow.standalone();")
     root = (f'<div class="sl-root sl-theme-{deck.theme}"{attribute}>{_toolbar(deck)}{_workspace()}{deck_html}'
             f'{_show()}</div>')
     data = json_island(json.dumps(page_data(deck, images), ensure_ascii=False))
