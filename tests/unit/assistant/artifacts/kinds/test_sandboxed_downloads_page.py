@@ -89,11 +89,13 @@ def test_the_mermaid_page_downloads_a_portable_svg_and_a_png_and_zooms(tmp_path)
             frame.locator('[data-action="zoom-in"]').click()
             assert level.inner_text() == "156%"
             box = frame.locator("#diagram").bounding_box()
+            before = frame.locator("#diagram svg").bounding_box()
             page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 100)
             page.mouse.down()
             page.mouse.move(box["x"] + box["width"] / 2 + 80, box["y"] + 140, steps=4)
             page.mouse.up()
-            assert "translate(80px, 40px)" in frame.locator("#diagram svg").get_attribute("style")
+            after = frame.locator("#diagram svg").bounding_box()               # the drawing moved with the pointer
+            assert (round(after["x"] - before["x"]), round(after["y"] - before["y"])) == (80, 40)
             frame.locator('[data-action="fit"]').click()
             assert level.inner_text() == "100%"
             drawing = frame.locator("#diagram svg").bounding_box()

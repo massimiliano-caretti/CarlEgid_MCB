@@ -14,7 +14,7 @@
   var data;
   try { data = JSON.parse(island.textContent || "{}"); } catch (error) { return; }
   if (!data || !data.root) return;
-  var NS = "http://www.w3.org/2000/svg", PALETTE = 8, MIN_K = 0.08, MAX_K = 4, READABLE = 0.6, NARROW = 560;
+  var NS = "http://www.w3.org/2000/svg", PALETTE = 8, MIN_K = 0.08, MAX_K = 4, NARROW = 560;
   var stage = shell.querySelector(".cm-stage"), svg = stage.querySelector("svg"), live = shell.querySelector(".cm-live");
   var tools = shell.querySelector(".cm-tools");
   // a map left to the kind's choice reads better as a tree on a phone
@@ -160,21 +160,19 @@
     viewport.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.k + ")";
   }
   function size() { var box = stage.getBoundingClientRect(); return { w: box.width || 800, h: box.height || 500 }; }
-  // The whole map in view, with a small margin. The first, automatic view of a map that would shrink below a
-  // readable size (a phone) fits one side instead and starts at its top (a tall map) or its left (a wide one): the
-  // rest is a drag away. Asked for (`whole`: the Fit button, the key 0), every idea is in view, however small.
+  // The first, automatic view follows assets/readable_view.js: the whole map when its ideas can be read so, else the
+  // ideas at a readable size around the root (the rest a drag away). Asked for (`whole`: the Fit button, the key 0),
+  // every idea is in view, however small.
   function fit(animate, whole) {
     if (!placed) return;
-    var box = placed.box, room = size(), margin = 12;
-    var k = Math.max(MIN_K, Math.min(1.4, Math.min((room.w - 2 * margin) / box[2], (room.h - 2 * margin) / box[3])));
-    var x = room.w / 2 - (box[0] + box[2] / 2) * k, y = room.h / 2 - (box[1] + box[3] / 2) * k;
-    if (k < READABLE && !whole) {
-      var tall = box[3] / room.h > box[2] / room.w;
-      k = Math.max(k, Math.min(READABLE, tall ? room.w / box[2] : room.h / box[3]));
-      x = tall ? room.w / 2 - (box[0] + box[2] / 2) * k : 8 - box[0] * k;
-      y = tall ? 8 - box[1] * k : room.h / 2 - (box[1] + box[3] / 2) * k;
-    }
-    view = { k: k, x: x, y: y };
+    var box = placed.box, root = byId["0"];
+    var text = window.CarlEgidReadableView.mainText(placed.nodes.map(function (item) {
+      return { size: item.font, chars: (item.lines || []).join("").length };
+    }));
+    var made = window.CarlEgidReadableView.view({ x: box[0], y: box[1], w: box[2], h: box[3] }, size(), {
+      text: text, pad: 12, min: MIN_K, max: 1.4, limit: MAX_K, whole: whole,
+      anchor: root ? { x: root.x, y: root.y } : null });
+    view = { k: made.z, x: made.x, y: made.y };
     apply(animate);
   }
   function zoom(factor, cx, cy, animate) {

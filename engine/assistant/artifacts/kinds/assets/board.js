@@ -438,14 +438,25 @@
     marks();
   }
   function zoomCentre(factor) { var r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, factor); }
-  function fit() {
+  var fitted = null;
+  // the first view by readable_view.js: the whole board when its text can be read so, else the text at a readable
+  // size from the top-left; `whole` (the Fit button, Shift+1): every item in view, however small
+  function fit(whole) {
     var r = svg.getBoundingClientRect();
     if (!board.items.length) { view = { x: r.width / 2 - 400, y: r.height / 2 - 250, z: 1 }; place(); return; }
-    var b = union(board.items.map(boxOf)), pad = 60;
-    var z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min((r.width - 2 * pad) / (b.w || 1), (r.height - 2 * pad) / (b.h || 1), 2)));
-    view = { z: z, x: r.width / 2 - (b.x + b.w / 2) * z, y: r.height / 2 - (b.y + b.h / 2) * z };
+    var b = union(board.items.map(boxOf)), Readable = root.CarlEgidReadableView;
+    var text = Readable.mainText(board.items.map(function (i) {
+      return { size: i.type === "text" || i.type === "note" ? i.size : 0, chars: String(i.text || "").length };
+    }));
+    var made = Readable.view(b, { w: r.width, h: r.height }, { text: text, pad: 60, min: MIN_ZOOM, max: 2, limit: MAX_ZOOM, whole: whole });
+    view = { z: made.z, x: made.x, y: made.y };
+    fitted = { z: made.z, x: made.x, y: made.y, whole: whole };
     place();
     marks();
+  }
+  // a new size of the frame fits again a view nobody moved since its fit
+  function resized() {
+    if (fitted && view.z === fitted.z && view.x === fitted.x && view.y === fitted.y) fit(fitted.whole); else place();
   }
   function centre() { var r = svg.getBoundingClientRect(); return toWorld(r.left + r.width / 2, r.top + r.height / 2); }
 
@@ -476,7 +487,7 @@
         changed();
       } else if (act === "zoom-in" || act === "zoom-out") zoomCentre(act === "zoom-in" ? 1.25 : 0.8);
       else if (act === "zoom-reset") zoomCentre(1 / view.z);
-      else if (act === "fit") fit();
+      else if (act === "fit") fit(true);
     });
   });
   function restyle(apply) {
@@ -509,14 +520,14 @@
       nudge(MOVES[event.key][0] * step, MOVES[event.key][1] * step);
       return;
     }
-    if (event.shiftKey && event.code === "Digit1") { fit(); return; }
+    if (event.shiftKey && event.code === "Digit1") { fit(true); return; }
     if (event.shiftKey && event.code === "Digit0") { zoomCentre(1 / view.z); return; }
     if (key === "+" || key === "=") { zoomCentre(1.25); return; }
     if (key === "-" || key === "_") { zoomCentre(0.8); return; }
     if (SHORTCUTS[key]) setTool(SHORTCUTS[key]);
   });
   document.addEventListener("keyup", function (event) { if (event.key === " ") { space = false; stage.classList.remove("panning"); } });
-  root.addEventListener("resize", place);
+  root.addEventListener("resize", resized);
 
   setTool("select");
   render();

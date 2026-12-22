@@ -372,7 +372,7 @@
     else if (tool === "zoom-in") view.zoom(1.25);
     else if (tool === "zoom-out") view.zoom(0.8);
     else if (tool === "zoom-reset") view.reset();
-    else if (tool === "fit") view.fit();
+    else if (tool === "fit") view.fit(true);
     else if (tool === "rect" || tool === "ellipse" || tool === "line" || tool === "text") add(tool);
   });
   fillInput.addEventListener("input", function () {
@@ -402,8 +402,8 @@
     if (ctrl) return;
     if (!event.altKey && (key === "+" || key === "=")) { view.zoom(1.25); return; }
     if (!event.altKey && (key === "-" || key === "_")) { view.zoom(0.8); return; }
-    if (!event.altKey && event.code === "Digit0") { if (event.shiftKey) view.reset(); else view.fit(); return; }
-    if (!event.altKey && event.shiftKey && event.code === "Digit1") { view.fit(); return; }
+    if (!event.altKey && event.code === "Digit0") { if (event.shiftKey) view.reset(); else view.fit(true); return; }
+    if (!event.altKey && event.shiftKey && event.code === "Digit1") { view.fit(true); return; }
     if (event.key === "Escape") { choose([]); return; }
     var list = shapes();
     if (!list.length) return;

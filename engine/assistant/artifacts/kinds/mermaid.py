@@ -1,8 +1,9 @@
 """
 The mermaid kind: diagram.mmd (Mermaid text: flowchart, sequence, class, state, ER, gantt, pie...) drawn in the page
 by the vendored Mermaid (vendored.py, securityLevel strict), light / dark, with zoom (buttons, Ctrl+wheel, + - 0),
-pan (drag) and fit, and SVG / PNG downloads of the portable drawing (light colours, labels as SVG text: the same
-drawing as the svg export, which Inkscape and office programs draw as it is).
+pan (drag, the wheel) and fit (the first view readable: assets/readable_view.js), and SVG / PNG downloads of the
+portable drawing (light colours, labels as SVG text: the same drawing as the svg export, which Inkscape and office
+programs draw as it is).
 
   render      {"index.html": the page, "diagram.mmd" kept, "_vendor/mermaid.min.js"}
   validate    diagram.mmd present and not empty, within the size limit (the syntax is Mermaid's: errors are shown in
@@ -37,10 +38,11 @@ LABELS = (mark("Zoom in"), mark("Zoom out"), mark("Zoom to fit"), mark("Download
           mark("Download the diagram as PNG"), NO_DOWNLOAD)
 MERMAID_CSS = """main.diagram { max-width: 100%; padding: 3.2rem 16px 2rem; display: flex; flex-direction: column;
   align-items: center; gap: 1rem; }
-#diagram { width: 100%; height: calc(100vh - 6rem); min-height: 12rem; display: flex; justify-content: center;
-  align-items: flex-start; overflow: hidden; touch-action: none; cursor: grab; }
+#diagram { position: relative; width: 100%; height: calc(100vh - 6rem); min-height: 12rem; overflow: hidden;
+  touch-action: none; cursor: grab; }
 #diagram.dragging { cursor: grabbing; }
-#diagram svg { max-width: 100%; max-height: 100%; height: auto; transform-origin: 50% 0; }
+.diagram-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.diagram-canvas svg { display: block; width: 100%; height: 100%; max-width: none !important; }
 .diagram-tools { position: fixed; top: 10px; right: 12px; display: flex; gap: 4px; align-items: center; z-index: 2; }
 .diagram-tools button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.2rem;
   padding: .3rem .55rem; }
@@ -54,7 +56,9 @@ MERMAID_CSS = """main.diagram { max-width: 100%; padding: 3.2rem 16px 2rem; disp
 .carlegid-error[hidden] { display: none; }
 .carlegid-error strong { color: var(--s8); }
 @media print { .diagram-tools, .diagram-note { display: none; } main.diagram { padding: 0; }
-  #diagram { height: auto; overflow: visible; } #diagram svg { transform: none !important; } }
+  #diagram { height: auto; overflow: visible; }
+  .diagram-canvas { position: static; transform: none !important; width: auto !important; height: auto !important; }
+  .diagram-canvas svg { max-width: 100% !important; height: auto; } }
 """
 _SVG_OUT = re.compile(r'id="carlegid-svg-out"[^>]*data-svg="([A-Za-z0-9+/=]+)"|data-svg="([A-Za-z0-9+/=]+)"[^>]*'
                       r'id="carlegid-svg-out"')
@@ -80,7 +84,7 @@ def render_page(source: Source, title: str = "", for_export: bool = False) -> st
             '<div id="diagram" role="img" aria-label="Diagram"></div>\n'
             '<pre id="carlegid-error" class="carlegid-error" role="alert" hidden></pre>\n</main>\n'
             + island(LABELS, common=False) + vendored.script_tags("mermaid"))
-    script = asset("applice_kit.js") + "\n" + asset("mermaid.js")
+    script = asset("applice_kit.js") + "\n" + asset("readable_view.js") + "\n" + asset("mermaid.js")
     return page(title.strip() or "Diagram", body, MERMAID_CSS, script, data)
 
 

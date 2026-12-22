@@ -166,8 +166,8 @@ def render_page(source: Source, title: str = "") -> str:
             f'<p class="pm-status" role="status"></p><p class="pm-live" aria-live="polite"></p></footer></div>'
             f'<script type="application/json" id="pm-data">{json_island(payload)}</script>'
             + island(LABELS, common=False))
-    script = "\n".join(asset(name) for name in ("applice_kit.js", "projectmap_layout.js", "projectmap.js",
-                                                  "image_export.js", "projectmap_export.js"))
+    script = "\n".join(asset(name) for name in ("applice_kit.js", "readable_view.js", "projectmap_layout.js",
+                                                  "projectmap.js", "image_export.js", "projectmap_export.js"))
     return page(name, body, asset("projectmap.css"), script)
 
 

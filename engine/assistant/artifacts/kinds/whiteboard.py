@@ -308,7 +308,8 @@ def render_page(source: Source, title: str = "", carry: bool = False) -> str:
             f'<main class="board bg-{board["background"]}" tabindex="0">{board_svg(board, "board-static")}</main>'
             + island(LABELS))
     data = json_island(json.dumps(board, ensure_ascii=False, separators=(",", ":")))
-    script = "\n".join(asset(name) for name in ("office.js", "picture_files.js", "board_draw.js", "board_tools.js", "board.js"))
+    script = "\n".join(asset(name) for name in ("office.js", "readable_view.js", "picture_files.js", "board_draw.js",
+                                                 "board_tools.js", "board.js"))
     return page(name, body, asset("office.css") + asset("board.css"), script, data)
 
 

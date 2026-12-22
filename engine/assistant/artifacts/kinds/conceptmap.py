@@ -195,8 +195,8 @@ def render_page(source: Source, title: str = "") -> str:
             f'<script type="application/json" id="cm-data">{json_island(payload)}</script>'
             f'<script type="text/plain" id="cm-edit-code">{_editor_code()}</script>'
             + island(LABELS))
-    script = "\n".join(asset(name) for name in ("applice_kit.js", "conceptmap_layout.js", "conceptmap.js",
-                                                 "image_export.js", "conceptmap_tools.js"))
+    script = "\n".join(asset(name) for name in ("applice_kit.js", "readable_view.js", "conceptmap_layout.js",
+                                                 "conceptmap.js", "image_export.js", "conceptmap_tools.js"))
     return page(name, body, asset("conceptmap.css"), script)
 
 

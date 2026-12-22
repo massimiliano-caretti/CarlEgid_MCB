@@ -2,7 +2,7 @@
 // toolbar's buttons, the keys + - 0) and pan (the wheel, Space+drag, the middle button, two fingers). The canvas sits
 // on a pasteboard; the view is the SVG's viewBox, so design.js keeps reading points with getScreenCTM.
 //
-//   CarlEgidDesignView.attach(svg, design, hooks{cancel(), changed()}) -> {apply(), fit(), reset(), zoom(factor),
+//   CarlEgidDesignView.attach(svg, design, hooks{cancel(), changed()}) -> {apply(), fit(whole), reset(), zoom(factor),
 //                                                    scale(), busy(), panning()}
 //   scale()   screen px per design unit (handles and outlines are drawn at a steady size with it)
 //   busy()    two fingers are on the canvas (design.js drops its own drag meanwhile)
@@ -11,7 +11,7 @@
   var MIN = 0.05, MAX = 16, MARGIN = 0.92;
 
   function attach(svg, design, hooks) {
-    var view = { x: 0, y: 0, z: 1 }, space = false, pan = null, touches = {}, pinch = null, fitted = true;
+    var view = { x: 0, y: 0, z: 1 }, space = false, pan = null, touches = {}, pinch = null, fitted = "first";
     var level = document.querySelector(".design-bar .zoom-level");
 
     function size() { return { w: svg.clientWidth || 1, h: svg.clientHeight || 1 }; }
@@ -21,10 +21,17 @@
       if (level) level.textContent = Math.round(view.z * 100) + "%";
       hooks.changed();
     }
-    function fit() {
-      var s = size(), z = Math.max(MIN, Math.min(MAX, Math.min(s.w / design.width, s.h / design.height) * MARGIN));
-      view = { z: z, x: design.width / 2 - s.w / z / 2, y: design.height / 2 - s.h / z / 2 };
-      fitted = true;
+    // the first view by readable_view.js: the whole canvas when its text can be read so, else the text at a readable
+    // size from the canvas's top-left corner; `whole` (the Fit button, the key 0): the whole canvas, however small
+    function fit(whole) {
+      var s = size(), Readable = root.CarlEgidReadableView;
+      var text = Readable.mainText(design.shapes.map(function (shape) {
+        return { size: shape.type === "text" ? shape.size : 0, chars: String(shape.text || "").length };
+      }));
+      var made = Readable.view({ x: 0, y: 0, w: design.width, h: design.height }, s, {
+        text: text, pad: Math.min(s.w, s.h) * (1 - MARGIN) / 2, min: MIN, max: MAX, limit: MAX, whole: whole });
+      view = { z: made.z, x: -made.x / made.z, y: -made.y / made.z };
+      fitted = whole ? "whole" : "first";
       apply();
     }
     // the factor about a point of the screen (the centre when none): that point stays where it is
@@ -103,7 +110,7 @@
       event.preventDefault();
     });
     document.addEventListener("keyup", function (event) { if (event.key === " ") { space = false; svg.classList.remove("pan-ready"); } });
-    root.addEventListener("resize", function () { if (fitted) fit(); else apply(); });
+    root.addEventListener("resize", function () { if (fitted) fit(fitted === "whole"); else apply(); });
     // a print shows the whole canvas, as the static page does
     root.addEventListener("beforeprint", function () { svg.setAttribute("viewBox", "0 0 " + design.width + " " + design.height); });
     root.addEventListener("afterprint", apply);

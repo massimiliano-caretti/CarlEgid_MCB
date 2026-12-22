@@ -1,6 +1,9 @@
 // The mermaid kind: the diagram text (JSON island carlegid-source: {code, export}) drawn by the vendored Mermaid
 // (securityLevel strict), light or dark as the page is, drawn again when the colour scheme changes. Zoom (the
-// buttons, Ctrl+wheel, the keys + - 0), pan (drag) and fit. "SVG" and "PNG" download the PORTABLE drawing: drawn
+// buttons, Ctrl+wheel, the keys + - 0), pan (drag, the wheel) and fit. The drawing keeps its natural size inside
+// div.diagram-canvas, the one part that moves and scales; the first view (readable_view.js) shows it whole when its
+// labels can be read so, else at its natural size capped to the width, from its first node; "Zoom to fit" (or 0) shows it
+// whole. "SVG" and "PNG" download the PORTABLE drawing: drawn
 // again in the light theme with plain SVG text labels (no foreignObject, which Inkscape and office programs do not
 // draw), the same drawing as the server's svg export; the PNG on white, at twice the size. Where the frame's sandbox
 // starts no download (applice_kit.js downloadable), the page says so. In export mode (the server's headless export)
@@ -16,7 +19,7 @@
   var level = document.querySelector(".zoom-level");
   var scheme = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   var FONT = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif", MIN_ZOOM = 0.2, MAX_ZOOM = 8, PNG_SCALE = 2;
-  var count = 0, view = { x: 0, y: 0, z: 1 }, drag = null;
+  var count = 0, view = { x: 0, y: 0, z: 1 }, drag = null, canvas = null, natural = null, fitted = "first";
   var plain = Boolean(source["export"]);
 
   function dark() {
@@ -46,14 +49,46 @@
     return svg ? new XMLSerializer().serializeToString(svg) : "";
   }
 
+  // the drawing's natural size (its viewBox, as Mermaid sizes it) and the size of most of its labels
+  function measure(svg) {
+    var parts = String((svg && svg.getAttribute("viewBox")) || "").split(/[\s,]+/).map(Number);
+    var size = parts.length === 4 && parts[2] > 0 && parts[3] > 0 ? { w: parts[2], h: parts[3] } : null;
+    if (!size && svg) { var rect = svg.getBoundingClientRect(); size = { w: rect.width || 800, h: rect.height || 600 }; }
+    var labels = svg ? svg.querySelectorAll(".nodeLabel, .edgeLabel, .messageText, .actor, text") : [];
+    var sizes = [];
+    for (var i = 0; i < labels.length && i < 200; i++) {
+      var words = (labels[i].textContent || "").trim().length;
+      if (words) sizes.push({ size: parseFloat(getComputedStyle(labels[i]).fontSize) || 16, chars: words });
+    }
+    return { w: size ? size.w : 800, h: size ? size.h : 600, text: window.CarlEgidReadableView.mainText(sizes) || 16 };
+  }
+
+  // the centre of the first node Mermaid drew (a flowchart's start), in the drawing's natural px; null when none
+  function start(svg) {
+    var node = svg && svg.querySelector("g.node, g.actor, .task");
+    if (!node) return null;
+    var whole = svg.getBoundingClientRect(), part = node.getBoundingClientRect();
+    if (!whole.width || !part.width) return null;
+    var scale = natural.w / whole.width;
+    return { x: (part.left + part.width / 2 - whole.left) * scale, y: (part.top + part.height / 2 - whole.top) * scale };
+  }
+
   function render() {
     if (!window.mermaid) { report(new Error("Mermaid did not load (_vendor/mermaid.min.js missing)")); return; }
     window.mermaid.initialize(options(false));
     count += 1;
     window.mermaid.render("carlegid-mermaid-" + count, source.code || "").then(function (result) {
-      out.innerHTML = result.svg;
+      out.textContent = "";
+      canvas = document.createElement("div");
+      canvas.className = "diagram-canvas";
+      canvas.innerHTML = result.svg;
+      out.appendChild(canvas);
       box.hidden = true;
-      place();
+      natural = measure(canvas.querySelector("svg"));
+      canvas.style.width = natural.w + "px";
+      canvas.style.height = natural.h + "px";
+      natural.start = start(canvas.querySelector("svg"));
+      if (fitted) fit(fitted === "whole"); else place();
       if (plain) {
         var done = document.createElement("div");
         done.id = "carlegid-svg-out";
@@ -65,22 +100,36 @@
 
   // ----- zoom, pan, fit ------------------------------------------------------------------------------------------
   function place() {
-    var svg = out.querySelector("svg");
-    if (svg) svg.style.transform = "translate(" + view.x + "px, " + view.y + "px) scale(" + view.z + ")";
+    if (canvas) canvas.style.transform = "translate(" + view.x + "px, " + view.y + "px) scale(" + view.z + ")";
     if (level) level.textContent = Math.round(view.z * 100) + "%";
   }
   function zoom(factor) {
-    var z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.z * factor));
-    view.x *= z / view.z;
-    view.y *= z / view.z;
+    var z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.z * factor)), cx = out.clientWidth / 2, cy = out.clientHeight / 2;
+    view.x = cx - (cx - view.x) * z / view.z;
+    view.y = cy - (cy - view.y) * z / view.z;
     view.z = z;
+    fitted = null;
     place();
   }
-  function fit() { view = { x: 0, y: 0, z: 1 }; place(); }   // the whole drawing: max-width and max-height 100%
+  // `whole` false: the first view (assets/readable_view.js), the labels readable; true: the whole drawing
+  function fit(whole) {
+    if (!natural) return;
+    var made = window.CarlEgidReadableView.view({ x: 0, y: 0, w: natural.w, h: natural.h },
+      { w: out.clientWidth || 800, h: out.clientHeight || 600 },
+      { text: natural.text, pad: 8, min: MIN_ZOOM, max: 1, limit: MAX_ZOOM, whole: whole, anchor: natural.start });
+    view = { x: made.x, y: made.y, z: made.z };
+    view.y = Math.min(view.y, 8);                              // a drawing shorter than the area starts at its top
+    fitted = whole ? "whole" : "first";
+    place();
+  }
   out.addEventListener("wheel", function (event) {
-    if (!(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    zoom(Math.exp(-event.deltaY * 0.0025));
+    if (event.ctrlKey || event.metaKey) { zoom(Math.exp(-event.deltaY * 0.0025)); return; }
+    var unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? out.clientHeight : 1;
+    view.x -= (event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX) * unit;
+    view.y -= (event.shiftKey && !event.deltaX ? 0 : event.deltaY) * unit;
+    fitted = null;
+    place();
   }, { passive: false });
   out.addEventListener("pointerdown", function (event) {
     if (event.button !== 0) return;
@@ -92,6 +141,7 @@
     if (!drag) return;
     view.x = drag.x + event.clientX - drag.sx;
     view.y = drag.y + event.clientY - drag.sy;
+    fitted = null;
     place();
   });
   function stop() { drag = null; out.classList.remove("dragging"); }
@@ -102,7 +152,7 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "+" || event.key === "=") zoom(1.25);
     else if (event.key === "-" || event.key === "_") zoom(0.8);
-    else if (event.key === "0") fit();
+    else if (event.key === "0") fit(true);
   });
 
   // ----- downloads -----------------------------------------------------------------------------------------------
@@ -155,10 +205,11 @@
     var action = button && button.getAttribute("data-action");
     if (action === "zoom-in") zoom(1.25);
     else if (action === "zoom-out") zoom(0.8);
-    else if (action === "fit") fit();
+    else if (action === "fit") fit(true);
     else if (action === "svg" || action === "png") save(action);
   });
   if (scheme && scheme.addEventListener && !plain) scheme.addEventListener("change", render);
   if (!plain) window.addEventListener("carlegid-theme", render);   // the interface's theme changed (bridge.py)
+  window.addEventListener("resize", function () { if (fitted) fit(fitted === "whole"); });
   render();
 })();

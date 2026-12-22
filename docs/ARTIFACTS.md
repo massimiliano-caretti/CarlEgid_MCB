@@ -856,6 +856,12 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              viewer's language for numbers and dates, reduced motion, one save at a time, announcements for screen
              readers); each has a lenient one-line-per-element source the local model writes reliably, read by a
              *_text.py module that is tested with sloppy input (bullets, extra spaces, missing parts, Italian words).
+             Readable first view (2026-12-22): the concept map, project map, whiteboard, design and mermaid kinds
+             open through one rule, assets/readable_view.js: the whole drawing when its main text (the size most
+             characters are set in) is then >= 13 CSS px on screen, else the text at a readable size (at most the
+             natural one, unless only the width needs more), the whole width when it fits that way, else the part
+             around the start (the root idea, the first file, Mermaid's first node, the top-left corner); "Zoom to
+             fit" still shows every part, however small (tests/unit/.../test_readable_first_view_page.py).
   conceptmap ("Mappa concettuale", kinds/conceptmap.py + conceptmap_text.py + conceptmap_layout.py) an idea tree.
              conceptmap.md: '# Topic', then '- branch' lines nested by indentation ('*', numbers, no bullet, '##'
              headings forgiven; 'layout: radial | tree' optional). The layout is computed in Python and, the same to

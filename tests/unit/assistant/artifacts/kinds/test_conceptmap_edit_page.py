@@ -57,6 +57,7 @@ def test_the_owner_edits_the_map_with_keys_and_saves_its_source(index):
         try:
             page, errors = _page(chrome, index)
             page.wait_for_selector(".cm-edit")
+            page.locator(".cm-fit").click()                          # the whole map in view: every idea at hand
             _click_node(page, "Precipitation")
             page.keyboard.press("Tab")                               # a sub-idea, renamed at once
             page.wait_for_selector(".cm-field")

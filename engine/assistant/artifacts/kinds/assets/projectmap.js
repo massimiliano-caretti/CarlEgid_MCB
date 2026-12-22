@@ -17,7 +17,7 @@
   var stage = shell.querySelector(".pm-stage");
   if (!files.length || !stage) return;
   var NS = "http://www.w3.org/2000/svg", PALETTE = 8, MAX_SHOWN = 60, NODE_W = 210, NODE_H = 48, NAME_CHARS = 26;
-  var MIN_K = 0.04, MAX_K = 3, READABLE = 0.55;
+  var MIN_K = 0.04, MAX_K = 3, NAME_PX = 14, READABLE = window.CarlEgidReadableView.READABLE / NAME_PX;   // .pm-name
   var svg = stage.querySelector("svg"), panel = shell.querySelector(".pm-panel"), live = shell.querySelector(".pm-live");
   var tools = shell.querySelector(".pm-tools"), search = tools.querySelector("input"), count = tools.querySelector(".pm-count");
 
@@ -94,7 +94,7 @@
   function short(text, size) { return text.length > size ? "…" + text.slice(text.length - size + 1) : text; }
 
   var units = [], byId = {}, links = [], placed = null, order = [], active = null, selected = null, matches = [];
-  var view = { x: 0, y: 0, k: 1 }, touched = false;
+  var view = { x: 0, y: 0, k: 1 }, touched = false, whole = false;
 
   function build() {
     units = []; byId = {}; links = [];
@@ -317,15 +317,14 @@
     viewport.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.k + ")";
   }
   function room() { var box = stage.getBoundingClientRect(); return { w: box.width || 800, h: box.height || 500 }; }
+  // the first, automatic view by assets/readable_view.js: the whole map when the names can be read so, else the names
+  // at a readable size from the first file of the left column; `whole` (the Fit button, the key 0): every node in view
   function fit(animate) {
-    var box = placed.box, size = room();
-    var k = Math.max(MIN_K, Math.min(1.2, Math.min(size.w / box[2], size.h / box[3])));
-    var x = size.w / 2 - (box[0] + box[2] / 2) * k, y = size.h / 2 - (box[1] + box[3] / 2) * k;
-    if (k < READABLE) {                                     // too small to read: the left column at a readable size
-      k = Math.min(READABLE, size.h / box[3] * 2.5, 1);
-      x = 12 - box[0] * k; y = size.h / 2 - (box[1] + box[3] / 2) * k;
-    }
-    view = { k: k, x: x, y: y };
+    var box = placed.box, first = order.length ? placed.pos[order[0].id] : null;
+    var made = window.CarlEgidReadableView.view({ x: box[0], y: box[1], w: box[2], h: box[3] }, room(), {
+      text: NAME_PX, pad: 12, min: MIN_K, max: 1.2, limit: MAX_K, whole: whole,
+      anchor: first ? { x: first.x + first.w / 2, y: first.y + first.h / 2 } : null });
+    view = { k: made.z, x: made.x, y: made.y };
     apply(animate);
   }
   function zoom(factor, cx, cy, animate) {
@@ -456,7 +455,7 @@
     if (key === "/") { search.focus(); search.select(); }
     else if (key === "+" || key === "=") zoom(1.25, undefined, undefined, true);
     else if (key === "-" || key === "_") zoom(0.8, undefined, undefined, true);
-    else if (key === "0") { touched = false; fit(true); }
+    else if (key === "0") { touched = false; whole = true; fit(true); }
     else if (key === "Escape") { if (selected) { var back = selected; select(null); focusNode(back); } else return; }
     else if (onNode && /^Arrow/.test(key)) { var next = neighbour(key.slice(5).toLowerCase()); if (next) focusNode(next); }
     else if (onNode && (key === "Enter" || key === " ")) activate(active);
@@ -494,7 +493,7 @@
     if (!button) return;
     if (button.classList.contains("pm-zoom-in")) zoom(1.25, undefined, undefined, true);
     else if (button.classList.contains("pm-zoom-out")) zoom(0.8, undefined, undefined, true);
-    else if (button.classList.contains("pm-fit")) { touched = false; fit(true); }
+    else if (button.classList.contains("pm-fit")) { touched = false; whole = true; fit(true); }
     else if (button.classList.contains("pm-open-all")) { openAll(); touched = false; draw(); }
     else if (button.classList.contains("pm-close-all")) {
       Object.keys(folders).forEach(function (path) { open[path] = !path; });

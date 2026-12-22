@@ -240,7 +240,8 @@ def render_design(source: Source, title: str = "", carry: bool = False) -> str:
             f'{token_sheet(design)}<div class="design-body"><div class="stage">{design_svg(design)}</div>'
             f'{inspect_panel()}</div><p class="hint muted" data-t="{_a(HINT)}">{escape(HINT)}</p></main>')
     data = json_island(json.dumps(design, ensure_ascii=False))
-    scripts = ("office.js", "picture_files.js", "design_tokens.js", "design_view.js", "design_inspect.js", "design.js")
+    scripts = ("office.js", "readable_view.js", "picture_files.js", "design_tokens.js", "design_view.js",
+               "design_inspect.js", "design.js")
     return page(name, body + island(LABELS), asset("office.css") + asset("design.css"),
                 "\n".join(asset(name) for name in scripts), data)
 

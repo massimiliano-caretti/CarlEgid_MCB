@@ -327,6 +327,7 @@ def test_a_drag_on_a_board_of_a_thousand_items_redraws_only_what_moves(tmp_path)
             page.evaluate("""() => { window.__h = []; let t0 = 0;
               window.addEventListener('pointermove', () => { t0 = performance.now(); }, true);
               document.addEventListener('pointermove', () => { window.__h.push(performance.now() - t0); }); }""")
+            page.keyboard.press("Shift+Digit1")                               # fit: all 1,000 items in view
             x, y = _centre(page, "target")
             _drag(page, (x, y), (x + 120, y + 80), steps=30)
             spent = page.evaluate("() => window.__h")
