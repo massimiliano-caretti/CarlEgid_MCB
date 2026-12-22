@@ -11,7 +11,9 @@ never the lab's scripted reference agent. One row per seeded run, version DATA_V
             "library_version", "memory_version", "slot_rule"},
    "alternatives": {"methods": the admissible methods, "experiences": the admissible experiences},
    "outcome": {"verified", "failure_kind"}, "cost": {"seconds", "tokens", "hint_tokens"},
-   "effect": +1 | -1 | 0 | null}
+   "effect": +1 | -1 | 0 | null,
+   "family", "repository": only when the record carries them (RSN-M2's pilot: the problem's family, its repository;
+                           the ranker's split keeps a family on one side, ranker/training.py)}
 
 The SIGNED EFFECT pairs a row that had a hint with the silent run of the same case, seed and model: +1 the hint run
 was verified and the silent one not, -1 the reverse (a hint that made it worse is kept, with its sign), 0 the same,
@@ -34,6 +36,7 @@ from engine.agents.reasoning.experience import sources
 
 DATA_VERSION = 1
 HINT_KINDS = ("method", "experience", "assistant", "silence")
+PASSED_THROUGH = ("family", "repository")     # a pilot record's problem family and repository (the ranker's split)
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
 
@@ -88,7 +91,7 @@ def row_of(record: dict) -> dict[str, Any]:
             "outcome": {"verified": bool(record.get("verified")), "failure_kind": str(exposure.get("failure_kind") or "")},
             "cost": {"seconds": float(record.get("seconds") or 0), "tokens": int(record.get("tokens") or 0),
                      "hint_tokens": int(exposure.get("hint_tokens") or 0)},
-            "effect": None}
+            "effect": None, **{key: str(record[key]) for key in PASSED_THROUGH if record.get(key)}}
 
 
 def signed_effects(rows: list[dict]) -> None:

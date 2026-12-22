@@ -26,9 +26,9 @@ trials and the judge), `--editor-model` (default `qwen3.5:4b`: PC-2.4 live and t
 optional trials (`gpu-artifact-proactive`, already measured and adopted; `gpu-artifact-proactive-more`;
 `gpu-artifact-answer-first`) are outside the 5 hours: each runs only with `--only`, and the dry run lists them.
 
-## Prepared, waiting for the owner's go (2026-12-19, PERF-1c 2026-12-22)
+## Prepared, waiting for the owner's go (2026-12-19, PERF-1c and RSN-M2 2026-12-22)
 
-Four more trials run only when named (`scripts/trials/plan_waiting.py`); they pause themselves before each
+Five more trials run only when named (`scripts/trials/plan_waiting.py`); they pause themselves before each
 repetition, case, request or turn (your pause, or your chat on CarlEgid), and all but `exl3-vs-gguf` keep a
 checkpoint, so `pause`, `pause --free-gpu`, `resume` and `--resume` below work for them too (`exl3-vs-gguf`, ~30 min,
 runs again from its start). Use a new `--date`. A run of only these skips the 5-hour plan's preparation (no samples,
@@ -47,7 +47,22 @@ no GGUF, no image pulled).
 # PERF-1c: memory.next_cut_with_request off then on, paired, on --editor-model (default qwen3.5:4b, the live default
 # and summary model): 4 scripted long chats x 28 turns per arm, order OFF ON ON OFF (~55 min, cap 75 min)
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only perf-1c-next-cut --date <date>-perf1c
+# RSN-M2: the method-ranker pilot, ONLY after the owner's second yes ("prima la prova a secco"): one session of at most
+# 4.75 h (cap 290 min) runs the next of its 144 runs and keeps them in data/trials/rsn-m2-pilot/ (the same folder on
+# every date); run it again on another night until the report says something other than "incomplete" (3 sessions at
+# the worst: 13 h 28 min 30 s in all)
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only rsn-m2-pilot --date <date>-rsn-m2
 ```
+
+**RSN-M2 (`scripts/eval/reasoning_pilot.py`, plan `eval/plans/rsn-m2-pilot.yaml`).** 12 development problems
+(`eval/reasoning/pilot/`: batching, search, dependency ordering, state transitions; one contrast case per family, three
+where silence is right) x the arms D (RSN-2's hint), N (silence), A (the next admissible method), G (a length-matched
+generic cue) x seeds 42, 43, 44, the hard profile, qwen3.5:9b frozen by digest, 240 s per run for every arm, each run
+in its own child and isolated engine, killed at 330 s at the latest. The report: rescues / losses / net against N with
+95 % intervals over problems, recoverable misses per family, and the stop rules written before any run (a generic cue
+or a fixed action that explains the gains stops the line of work); the D, N and A runs become RSN-DATA rows
+(`rsn-data/rows.v1.jsonl`). Without a model: `python scripts/eval/reasoning_pilot.py --dry-run` (the plan, the cap and
+the exact worst case); tests: `tests/tooling/test_reasoning_pilot.py`, the graders `test_reasoning_pilot_tasks.py`.
 
 **PERF-1c (`trial_next_cut.py`).** The chats (`next_cut_chats.py`) plant six facts in turns 1-2, change one in turn 9,
 fill the window with long work notes (a fixed 12,288-token window, so the cut moves) and ask the facts back seven

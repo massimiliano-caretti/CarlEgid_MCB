@@ -18,6 +18,11 @@ exl3-vs-gguf keep a checkpoint: after `pause.py pause --free-gpu`, a stop or a r
                          --editor-model (scripts/trials/trial_next_cut.py: 4 scripted long chats x 28 turns, recall
                          graded by patterns, every Ollama request counted by a loopback proxy); its rule recommends
                          ON or keeps OFF, it never changes a setting
+  rsn-m2-pilot           RSN-M2 (owner 2026-12-22: "prima la prova a secco", the real run only after his second yes):
+                         12 development problems x arms D N A G x 3 seeds (eval/plans/rsn-m2-pilot.yaml,
+                         scripts/eval/reasoning_pilot.py); 144 runs do not fit one 5-hour run, so each session runs
+                         the next runs within its cap and keeps them in data/trials/rsn-m2-pilot/ (the same folder on
+                         every date): run it again on another night and it goes on
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ RT10_ENGINES = "llamacpp,vllm,strata"
 HELPER = "qwen3.5-0.8b"
 HELPER_THREADS = 4                       # owner 2026-12-19: this trial only (small_helper.HELPER_THREADS stays 2)
 HELPER_TIMEOUT_S = 6.0                   # owner 2026-12-19: this trial only (settings' assistant_timeout_s stays 3.0)
+PILOT_SESSION_H = 4.75                   # eval/plans/rsn-m2-pilot.yaml frozen.session_h: no run starts past it
 
 WAITING: tuple[Trial, ...] = (
     Trial("rt10-runtime-campaign", "engines.runtime_coordinator (RT-10, plan eval/plans/rt10-runtime-campaign.yaml)",
@@ -86,4 +92,19 @@ WAITING: tuple[Trial, ...] = (
                   "the adaptive one", pause="self", own_staging=True, needs=("editor_model",), resumable=True,
           cannot_show="other models and windows; the summaries' own sampling (the summary call is not seeded by the "
                       "engine: part of any OFF/ON difference may be noise); chats with tools or files"),
+    Trial("rsn-m2-pilot", "reasoning.method_ranker's pilot (RSN-M2: a feasibility check, no switch decided here)",
+          "another admissible hint, or silence, repeatedly solves problems RSN-2's hint misses, beyond a fixed action "
+          "and a generic cue", GPU, 290, 290,
+          "the next runs of the 144 (12 development problems x D N A G x seeds 42, 43, 44, the hard profile, "
+          "qwen3.5:9b frozen by digest, 240 s cap per run for every arm, each run killed at 330 s at the latest, a "
+          "warm-up first): at most 50 runs this session (the dry run: 13 h 28 min 30 s in 3 sessions at the worst); "
+          "the report (rescues / losses / net vs N with 95 % intervals, recoverable misses per family, the stop "
+          "rules) and the RSN-DATA rows once all have run",
+          lambda c: [c.python, _script("scripts", "eval", "reasoning_pilot.py"), "--live",
+                     "--out", str(c.out.parent / "rsn-m2-pilot"), "--max-hours", f"{PILOT_SESSION_H:g}",
+                     "--checkpoint", str(c.out / "rsn-m2-pilot.checkpoint.json"),
+                     "--facts", str(c.facts("rsn-m2-pilot"))],
+          reduced="one session of the pilot (about a third of its runs at the worst): the decision waits for all 144",
+          pause="self", resumable=True,
+          cannot_show="a production prevalence (12 development problems); the unseen set (never run here)"),
 )

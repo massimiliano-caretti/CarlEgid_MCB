@@ -1,0 +1,83 @@
+# RSN-M2 (TODO_LIST 1.0b), the method-ranker pilot (docs/research/2026-12-19-coding-method-ranker.md §3): does a
+# different hint, or silence, repeatedly solve coding problems the deterministic RSN-2 hint misses? A FEASIBILITY
+# CHECK on 12 development problems, never a measure of production prevalence, never on the unseen set.
+# WRITTEN 2026-12-22, BEFORE any run. NOT LAUNCHED: the owner's decision 2026-12-22 is "prima la prova a secco": the
+# dry run first (`python scripts/eval/reasoning_pilot.py --dry-run`: the plan, the cap, the worst-case duration,
+# nothing starts), the real run only after his second yes.
+# Worst case (the runner kills a run at frozen.run_limit_s, so this bound is exact, the owner's pauses aside):
+# 144 runs x 330 s + one discarded warm-up run per session x 330 s = 13 h 17 min 30 s in one session; in sessions of
+# at most frozen.session_h (4.75 h: 50 runs and the warm-up each) 3 sessions, 13 h 28 min 30 s. Runs that end before
+# the cap make it shorter. One seed block (48 runs + warm-up, 4 h 29 min 30 s at most) fits one 5-hour session.
+# Harness: scripts/eval/reasoning_pilot.py (the lab's isolated engine and task runner, scripts/eval/lab_tasks.py,
+# with the per-run cap; the arms are applied at the single hint slot, scripts/eval/reasoning_pilot_arms.py).
+id: rsn-m2-pilot
+item: RSN-M2 (TODO_LIST 1.0b), the method-ranker pilot, 12 development problems x 4 arms x 3 seeds
+fixed_at: "2026-12-22T12:00:00+01:00"
+hypothesis: >-
+  On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), 12 development problems in four families
+  (batching, search, dependency ordering, state transitions), the hard profile, the same 240 s cap for every run, some
+  problem is repeatedly (on at least 2 of its 3 seeds) solved by another admissible choice (the next admissible method
+  A, or silence N) where the deterministic RSN-2 hint D fails, in at least two families; and neither a fixed action
+  (always D, always N, always A) nor a length-matched generic cue G explains the gains.
+metrics:
+  - {name: verified, direction: higher}             # the hidden tests pass (target and regression), graded at the cap
+  - {name: net_vs_silence, direction: higher}       # (rescues - losses) / matched units, per arm against N
+  - {name: recoverable_misses, direction: higher}   # units where D fails and A or N passes (an optimistic ceiling)
+  - {name: seconds, direction: lower}               # the run's wall time (secondary)
+  - {name: tokens, direction: lower}                # prompt + generated tokens of the run (secondary)
+  - {name: hint_tokens, direction: lower}           # the hint line's tokens (secondary)
+conditions: [D, N, A, G]
+baseline: N
+sample:
+  n: 144
+  rationale: >-
+    12 problems x 4 arms x 3 shared seeds (42, 43, 44) = 144 runs, the research report's ceiling ("at most 12 x 4 x 3
+    = 144 runs"); 36 matched (problem, seed) units per arm. Three seeds of a problem are not three problems: intervals
+    resample problems (seeds kept together). 12 problems detect only a large difference: the pilot says whether a
+    choice CAN change outcomes and where, never how often in production. Identical arms are collapsed in the analysis
+    (A = D when the turn had no second admissible method; D = N when D sent no hint), never skipped at run time (the
+    hint depends on the structure the model writes during the run).
+analysis: {test: paired, confidence: 0.95, correction: none}
+thresholds:
+  repeatable_seeds: 2          # a rescue counts as repeatable when it holds on at least 2 of the problem's 3 seeds
+  min_families: 2              # families with a repeatable recoverable miss needed to continue to RSN-M3
+  fixed_action_margin: 1       # a fixed action explains the gains when oracle(D, N, A) - its passes <= 1 unit
+  generic_cue_margin: 0.0      # G explains D's gain when net(G vs N) >= net(D vs N) - 0.0 and net(D vs N) > 0
+  max_runs: 144
+sets:
+  test: "eval/reasoning/pilot (12 development problems written for RSN-M2; none from bench/suite_v2, suite_micro, bench/tasks, eval/lab/task_pairs or ca0-new3arm; never unseen)"
+  tuning: "none"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}            # the runner refuses another digest (a new plan, never an edit)
+  budget_s: 240                              # the same per-run cap for every arm (read by the runner)
+  run_limit_s: 330                           # the run's hard kill: cap + 90 s (engine start, stop grace, grading)
+  session_h: 4.75                            # the trials runner's session: no run starts past this
+  seeds: [42, 43, 44]
+  warm_up: "one discarded run per session (the first problem, arm N, seed 41) so no arm pays the model load"
+  profile: >-
+    the hard profile (deep effort: complex_task_of is true), the same in every arm, as RSN-M1's diagnostic
+    (scripts/eval/reasoning_exposure.py hard_case); reasoning.problem_structure, reasoning.method_hints and
+    reasoning.exposure_counters ON in every arm, every other reasoning switch OFF: the pre-hint context (the side
+    question, the structure, the tools, the empty memory of a fresh isolated engine per run) is the same in all arms
+  arms: >-
+    D the slot as RSN-2 leaves it (the most specific admissible method card, or silence); N the method hint withdrawn
+    (silence, recorded as suppressed); A the next admissible card in the matcher's own order after D's, fixed before
+    any result (none: A = D, recorded as collapsed); G a generic cue (no method, no problem content) cut to the length
+    of D's hint line (D silent: the library's median hint length), in the same slot with the same optional prefix
+  order: >-
+    seed blocks in order (42, 43, 44); in each block the problems interleaved by family (batching, search, ordering,
+    state, then again), and the four arms of a problem in a rotated order (D N A G shifted by the problem's position
+    plus the block's index): every arm runs first, second, third and last equally often
+  grading: >-
+    scripts/eval/lab_tasks.py grade (the coding bench's grade_any: the hidden target and regression tests, the
+    protected files); at the cap the working copy is kept as it is, the turn stopped and every later write put back
+    (scripts/bench/cap_snapshot.py)
+  guards: >-
+    the trials' pause rules before every run (scripts/trials/pause.py, a chat on CarlEgid: the run waits); each run in
+    its own child process and isolated engine (a temporary data folder, never the owner's data); the unseen set and
+    the lab's task cases are never touched
+  rsn_data: >-
+    the D, N and A runs become RSN-DATA rows through the existing builder (engine/agents/reasoning/learning_data.py,
+    with its privacy scrubber and leak guard), with the problem's family and repository; G is a control and is not a
+    learning row

@@ -54,6 +54,15 @@ def test_rows_carry_features_hint_outcome_cost_and_the_signed_effect():
     assert manifest["hint_kinds"] == {"method": 3, "experience": 1, "assistant": 0, "silence": 3}
 
 
+def test_a_pilot_record_keeps_its_family_and_repository_for_the_rankers_split():
+    """RSN-M2: the pilot's records carry the problem's family and repository; a lab record has neither (unchanged)."""
+    rows, _ = data.build([run(source="pilot", family="search", repository="task-rsn-x", arm="D", hint="method"),
+                          run(seed=43)])
+    pilot = next(r for r in rows if r["source"] == "pilot")
+    assert pilot["family"] == "search" and pilot["repository"] == "task-rsn-x"
+    assert "family" not in next(r for r in rows if r["source"] == "lab")
+
+
 def test_only_lab_and_pilot_runs_of_the_real_model_on_seen_tasks():
     records = [run(), run(source="chat", seed=1), run(live=False, seed=2), run(model="lab-scripted", seed=3),
                run(case_id=UNSEEN, set="unseen"), run(case_id=HELD_OUT), run(source="pilot", seed=4)]
