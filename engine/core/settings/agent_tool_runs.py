@@ -153,9 +153,10 @@ class DesktopAgentSettings:
     # click and what to type), cleared one by one or all, and cleared at once by every stop. The ink never takes a
     # click and is withdrawn from every frame a model sees. On an X11 session an override-redirect click-through
     # window (overlay_x11.py, a system Python with pycairo; GTK 3 for its bar, AppIndicator for its tray icon); the
-    # CarlEgid interface draws the same ink over the shared screen everywhere. Off: nothing of it is imported
+    # CarlEgid interface draws the same ink over the shared screen everywhere. On GNOME Wayland CarlEgid's own GNOME
+    # Shell extension draws it above every window when installed (overlay_gnome.py, DESK-D1). Off: nothing imported
     overlay: bool = False
-    overlay_window: str = "auto"             # auto (X11 sessions) | xwayland (also XWayland: to try, its frames' exclusion unproven) | interface
+    overlay_window: str = "auto"             # auto (X11 window; GNOME Wayland: the extension) | gnome (the extension only) | xwayland (also XWayland: to try, its frames' exclusion unproven) | interface
     overlay_speed: str = "balanced"          # deliberate (0.9 s) | balanced (0.3 s) | fast: the next action shown before its input
     overlay_keys: str = "clear=ctrl+alt+k bar=ctrl+alt+b"   # shortcuts: clear the ink, show / hide the bar (also stop=...)
     overlay_tray: bool = True                # the tray icon of the X11 overlay (Stop, Clear the ink, the bar), where the desktop shows one

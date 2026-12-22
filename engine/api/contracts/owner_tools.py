@@ -456,8 +456,9 @@ class DesktopOverlay(Contract):
     screen: list[int] | None = None          # the X screen's size (the ink's coordinates), when known
     fence: int = 0                           # > 0: a frame is being grabbed, the interface hides its ink and says so
     speeds: list[str] = []                   # deliberate | balanced | fast
-    x11: bool = False                        # the X11 click-through window runs
-    x11_why: str = ""                        # why it does not ("" = it does, or not tried yet)
+    x11: bool = False                        # the ink is drawn on the screen: the X11 click-through window or the GNOME
+                                             # Shell extension (DESK-D1) runs
+    x11_why: str = ""                        # why neither does ("" = one does, or not tried yet)
     keys: dict[str, str] = {}                # the shortcuts: clear / bar / stop -> "ctrl+alt+k" (desktop_agent.overlay_keys)
 
 

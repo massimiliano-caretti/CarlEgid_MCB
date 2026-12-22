@@ -34,7 +34,7 @@ modes (`modes.py`), target selection (`targets.py`) and the action set (`actions
 | `desktop_agent.role_timeout_s` | `2` | a role model's answer after this long is not waited for: the rules decide (three failures in a row: not asked again) |
 | `desktop_agent.role_max_ram_mb`, `role_max_vram_mb`, `role_max_load_s` | `2048`, `0`, `30` | the costs a role model's record may show at most (VRAM 0: never on the GPU) |
 | `desktop_agent.overlay` | `false` | the overlay: a floating bar (mode, listening / capturing, target, next action, Clear, Stop, the execution speed) and the ink (virtual pointer, arrows, boxes, circles, highlights, notes) in the CarlEgid window and, on X11, on the screen (DESK-05, see below); off: nothing of it is imported, no route answers, the steps exactly as before |
-| `desktop_agent.overlay_window` | `auto` | where the ink is drawn on the screen itself: `auto` (X11 only; on a Wayland desktop the CarlEgid interface draws it), `xwayland` (try the X11 window on XWayland too), `interface` (never a window on the screen) |
+| `desktop_agent.overlay_window` | `auto` | where the ink is drawn on the screen itself: `auto` (the X11 window on X11; on GNOME Wayland CarlEgid's GNOME Shell extension when installed, else the CarlEgid interface only), `gnome` (the extension only, also on GNOME X11), `xwayland` (try the X11 window on XWayland too), `interface` (never on the screen) |
 | `desktop_agent.overlay_speed` | `balanced` | the execution speed a session starts with: `deliberate` (each next action shown 0.9 s before it is done), `balanced` (0.3 s), `fast` (no pause); the bar changes it for the running session; never the model choice |
 | `desktop_agent.overlay_keys` | `clear=ctrl+alt+k bar=ctrl+alt+b` | the overlay's shortcuts (`clear`, `bar`, `stop`): grabbed on X11 while the window runs, and in the CarlEgid window |
 | `desktop_agent.overlay_tray` | `true` | with the X11 window, a tray icon (AppIndicator) with Stop / Clear / Show the bar, where the desktop shows one |
@@ -493,9 +493,39 @@ already runs (`engine/tools/desktop/overlay.py`, hooked on `session.after_step` 
   synchronised, its acknowledgement awaited (0.25 s at most), and the interface hides its layer and says so (a
   "fence", 0.2 s at most, only while it says its ink is shown); the ink comes back after the grab. The interface's
   frames are drawn from the video track itself, never from the page.
-- **Where.** X11: the screen window and the interface. **GNOME on Wayland**: the interface's ink only, over the shared
-  screen (its own path waits for the owner's decision DESK-D1, no portal is opened); `overlay_window: xwayland` starts
-  the X11 window on XWayland too (see below).
+- **Where.** X11: the screen window and the interface. **GNOME on Wayland**: CarlEgid's own GNOME Shell extension
+  when it is installed (below), else the interface's ink only, over the shared screen (never worse than before);
+  `overlay_window: xwayland` starts the X11 window on XWayland too (see below).
+
+### GNOME Wayland: CarlEgid's GNOME Shell extension (DESK-D1)
+
+GNOME on Wayland gives no program a click-through layer above the others, so the shell itself draws the ink: the
+extension `integrations/gnome-shell/carlegid-overlay@carlegid` (plain GJS for GNOME Shell 50: `extension.js`, the
+message checks in `protocol.js`). It is small and does one thing: it draws what the local engine sends.
+
+- **Install** (this user only, never sudo): `python scripts/install/install_gnome_overlay.py` builds a zip from the
+  repository folder, runs `gnome-extensions install --force` and `gnome-extensions enable` (or adds it to
+  `org.gnome.shell enabled-extensions` when GNOME does not know it yet). On Wayland GNOME loads a new extension only
+  after **logging out and in**. `--uninstall` disables and removes it; `--zip PATH` only builds the zip.
+- **The channel**: one Unix socket, `$XDG_RUNTIME_DIR/carlegid-overlay/overlay.sock` (folder 0700, socket 0600), owned
+  by the extension; it accepts a connection only from a process of the same user (the kernel's peer credentials), one
+  at a time. The engine (`engine/tools/desktop/overlay_gnome.py`) connects only after checking the folder and the
+  socket (this user's, no access for others, never a link) and, once connected, that the listening process is this
+  user's `gnome-shell` (SO_PEERCRED and `/proc/<pid>/comm`); then a hello with the protocol version. Anything else is
+  refused and nothing is sent. The protocol is the X11 window's (one JSON object per line: draw, hide, show, ping,
+  quit; acknowledgements; the bar's Clear / Stop reported to the engine, which decides).
+- **What it never does**: read the screen, send input, open a network connection, start a program. Its ink layer is
+  not reactive (every click, wheel and key reaches the window under it); only the bar's two buttons take a click. A
+  malformed line, an unknown command or a line over 256 KiB ends the connection and clears the ink; the engine going
+  away clears it too; the lock screen disables the extension (GNOME's session modes), so the ink never shows there.
+- **The frames' fence**: a hide is acknowledged after the next frame the shell painted without the ink (or 0.2 s at
+  most), so a screen-cast frame taken after the acknowledgement holds none of it.
+- **The choice**: with `overlay_window: auto` on GNOME Wayland the engine tries the extension at the session's start
+  (in a thread, never on a step's path); not installed, not enabled, not yet loaded, refused: the interface's ink as
+  before, and the reason in the overlay's state (`x11_why`) and in the doctor's "overlay" line. On X11 the X11 window
+  stays the choice (`gnome` asks for the extension there too).
+- **Coordinates**: the stage's logical pixels (with a display scale other than 100 % the targets' pixels may need the
+  owner's live check).
 
 Routes, local owner only (404 while off; from the network 401 / 403): `GET /api/system/desktop-agent/overlay`
 (`?since=&wait=` long poll, `&lang=` the bar's language), `DELETE .../overlay/ink`, `DELETE .../overlay/ink/{id}`,
@@ -732,4 +762,8 @@ the CPU with the fake model, byte for byte DESK-00 with no model, a started CPU 
 the ink on and off while the raw screen holds it; a click through the ink reaches the app; the shortcut clears; the
 numbers), `tests/unit/api/routes/system/test_desktop_overlay_routes.py`, `tests/interface/
 test_desktop_overlay_interface.py` (headless Chromium: the model's frame identical, a click through the ink reaches
-the preview, the bar never in the composer).
+the preview, the bar never in the composer), `test_overlay_gnome.py` (DESK-D1 with a fake extension on a real Unix
+socket: the backend choice and the fallback, the message format, the hide's acknowledgement, the bar's Stop, every
+refusal (folder or socket open to others, a link, another user, a process that is not gnome-shell, another protocol);
+the extension's own message checks run with node; the extension's source never reads the screen, sends input or
+reaches the network; the install script's zip and commands with a fake runner).

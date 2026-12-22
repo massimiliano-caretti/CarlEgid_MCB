@@ -41,7 +41,9 @@ OFF_AT_START = ("engine.assistant.speech.parakeet_worker", "engine.knowledge.rer
                 # desktop_agent (DESK): off, the desktop helper's modules are never imported (docs/DESKD.md)
                 "engine.tools.desktop.deskd_route", "engine.tools.desktop.deskd_client",
                 "engine.tools.desktop.deskd_proto", "engine.tools.desktop.deskd_release",
-                "engine.tools.desktop.deskd_build")
+                "engine.tools.desktop.deskd_build",
+                # desktop_agent.overlay (DESK-05 / DESK-D1): off, neither the X11 window nor the GNOME Shell link
+                "engine.tools.desktop.overlay_window", "engine.tools.desktop.overlay_gnome")
 
 CHILD = """
 import json, os, sys

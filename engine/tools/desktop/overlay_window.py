@@ -3,16 +3,18 @@ The overlay's X11 window seen from the engine (DESK-05): overlay_x11.py run by a
 bar, AyatanaAppIndicator3 for the tray icon), driven by one JSON line per command on its stdin. Imported by overlay.py
 only, never at start-up.
 
-  where()     why the window may not run here ("" = it may): desktop_agent.overlay_window "interface", no X display,
-              a Wayland desktop (its frames come from the compositor, where withdrawing an XWayland window is not
-              proven to reach the next frame: DESK-D1 is the owner's pending decision; "xwayland" tries it anyway), no
-              system Python with pycairo. The interface's ink works everywhere
+  where()     why the window may not run here ("" = it may): desktop_agent.overlay_window "interface" or "gnome", no
+              X display, a Wayland desktop (its frames come from the compositor, where withdrawing an XWayland window
+              is not proven to reach the next frame; "xwayland" tries it anyway), no system Python with pycairo. The
+              interface's ink works everywhere
   Window      the running program: draw() sends the items and the bar (never waits), hide() waits for the program's
               acknowledgement (the X server synchronised: a frame grabbed after it holds no ink), show() does not; a
               reader thread takes the acknowledgements and the owner's gestures (bar buttons, tray, shortcuts). Its
               stdin closing (the engine gone) ends it
-  ensure()    started once, in a thread (a session's first step never waits for it); its windows given to x11.py so a
-              target lookup never finds the ink
+  ensure()    the backend chosen and started once, in a thread (a session's first step never waits for it): on GNOME
+              Wayland ("auto") or anywhere on GNOME ("gnome") CarlEgid's own GNOME Shell extension when it answers
+              (overlay_gnome.py, DESK-D1), else the X11 window where it may run, else none (the interface's ink only,
+              as before); the X11 window's windows given to x11.py so a target lookup never finds the ink
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from pathlib import Path
 PYTHON = os.environ.get("CARLEGID_DESK_GTK_PYTHON", "/usr/bin/python3")
 PROGRAM = Path(__file__).with_name("overlay_x11.py")
 READY_S = 10.0
-WINDOW_MODES = ("auto", "xwayland", "interface")
+WINDOW_MODES = ("auto", "gnome", "xwayland", "interface")
 # Its children: X11 only, never the GPU, never on the accessibility bus (the agent never reads its own bar)
 CHILD_ENV = {"GDK_BACKEND": "x11", "NO_AT_BRIDGE": "1", "GTK_A11Y": "none", "LIBGL_ALWAYS_SOFTWARE": "1"}
 
@@ -48,13 +50,14 @@ def where(section, env: dict | None = None) -> str:
     mode = str(getattr(section, "overlay_window", "auto") or "auto")
     if mode not in WINDOW_MODES:
         mode = "auto"
-    if mode == "interface":
-        return "desktop_agent.overlay_window is interface: the ink is drawn by the CarlEgid interface only"
+    if mode in ("interface", "gnome"):
+        return f"desktop_agent.overlay_window is {mode}: no X11 window"
     if not env.get("DISPLAY"):
         return "no X display here"
     if (env.get("WAYLAND_DISPLAY") or env.get("XDG_SESSION_TYPE") == "wayland") and mode != "xwayland":
         return ("a Wayland desktop: the frames come from its compositor, where withdrawing an XWayland window before "
-                "a frame is not proven (DESK-D1 pending); the CarlEgid interface draws the ink")
+                "a frame is not proven; the CarlEgid interface draws the ink (on GNOME, CarlEgid's GNOME Shell "
+                "extension too when installed)")
     if not Path(PYTHON).exists():
         return f"no system Python at {PYTHON} (CARLEGID_DESK_GTK_PYTHON)"
     return ""
@@ -171,19 +174,32 @@ _STARTING = threading.Lock()
 
 
 def ensure(settings, board, env: dict | None = None, wait: bool = False) -> None:
-    """The X11 window started for the board where it may run (a thread: never on the step's path)."""
+    """The screen's ink started for the board where it may run (a thread: never on the step's path): the GNOME Shell
+    extension, else the X11 window, else none (the interface's ink)."""
     if board.window is not None and board.window.alive():
         return
+    from engine.tools.desktop import overlay_gnome
+
     section = getattr(settings, "desktop_agent", None)
+    shell_why = overlay_gnome.where(section, os.environ if env is None else env)
     why = where(section, env)
-    board.x11_why = why
-    if why or not _STARTING.acquire(blocking=False):
+    board.x11_why = f"{why}; {shell_why}" if why and shell_why else why
+    if (why and shell_why) or not _STARTING.acquire(blocking=False):
         return
 
     def run() -> None:
         try:
             from engine.tools.desktop import overlay
 
+            if not shell_why:
+                link, refused = overlay_gnome.start(os.environ if env is None else env, overlay.window_event)
+                if link is not None:
+                    board.window, board.x11_why = link, ""
+                    board.changed()
+                    return
+                board.x11_why = f"{why}; {refused}" if why else refused
+                if why:
+                    return                                  # the interface's ink, as before
             options = {"keys": keys_of(getattr(section, "overlay_keys", "")), "redirect": "auto",
                        "tray": bool(getattr(section, "overlay_tray", True))}
             window = Window.start(options, overlay.window_event, env)

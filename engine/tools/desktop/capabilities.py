@@ -12,8 +12,8 @@ Each line: id, group, title, status, detail, fix.
   off             here, but its switch is off (the switch is named)
 
 Platforms: Linux X11 is checked in full; GNOME on Wayland is checked for what reaches XWayland windows and the
-accessibility bus, and reports honestly what it cannot do (no click-through overlay: DESK-D1; no physical-input
-origin, so no direct control: DESK-D2); KDE / wlroots Wayland, Windows and macOS are reported "not verified". The
+accessibility bus, and reports honestly what it cannot do (no click-through overlay without CarlEgid's GNOME Shell
+extension: DESK-D1; no physical-input origin, so no direct control: DESK-D2); KDE / wlroots Wayland, Windows and macOS are reported "not verified". The
 "platform" lines are the capability matrix of DESK-15 (platforms/: real / simulated / absent / not_verified per
 capability), from which background and direct are offered.
 
@@ -62,6 +62,12 @@ def session_kind(env: Mapping[str, str]) -> tuple[str, str]:
 
 def _gnome(desktop: str) -> bool:
     return "gnome" in desktop.lower()
+
+
+def _gnome_overlay(env: Mapping[str, str]) -> bool:
+    """The socket of CarlEgid's GNOME Shell extension (overlay_gnome.py; checked there before any use)."""
+    runtime = env.get("XDG_RUNTIME_DIR", "")
+    return bool(runtime) and os.path.lexists(os.path.join(runtime, "carlegid-overlay", "overlay.sock"))
 
 
 def _ydotoold(env: Mapping[str, str]) -> bool:
@@ -199,11 +205,15 @@ def inventory(settings=None, env: Mapping[str, str] | None = None, which: Callab
     if kind == "x11":
         add(Line("overlay", "overlay", "Ink over the apps (click-through window)", NOT_VERIFIED,
                  "X11 allows it; not built yet (DESK-05)", ""))
+    elif wayland and _gnome(desktop) and _gnome_overlay(env):
+        add(Line("overlay", "overlay", "Ink over the apps (CarlEgid's GNOME Shell extension)", NOT_VERIFIED,
+                 "the extension's socket is there (DESK-D1); the owner sees the ink live", ""))
     elif wayland:
         add(Line("overlay", "overlay", "Ink over the apps", UNAVAILABLE, (
             "GNOME has no click-through layer for other programs" if _gnome(desktop) else
-            "not verified on this compositor"), "a decision of the owner (DESK-D1): a GNOME Shell extension, or the "
-            "ink inside the CarlEgid interface" if _gnome(desktop) else "DESK-LIVE-OS"))
+            "not verified on this compositor"), "CarlEgid's GNOME Shell extension (DESK-D1): python "
+            "scripts/install/install_gnome_overlay.py, then log out and in; meanwhile the ink inside the CarlEgid "
+            "interface" if _gnome(desktop) else "DESK-LIVE-OS"))
 
     # ---- voice
     microphones = _capture_devices()

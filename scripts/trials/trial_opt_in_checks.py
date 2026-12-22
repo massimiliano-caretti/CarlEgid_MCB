@@ -115,6 +115,7 @@ TESTS: dict[str, tuple[str, ...]] = {
                                   "tests/unit/tools/desktop/test_desktop_roles_seams.py",
                                   "tests/tooling/test_desktop_roles_bench.py"),
     "desktop_agent.overlay": ("tests/unit/tools/desktop/test_overlay.py", "tests/unit/tools/desktop/test_overlay_live.py",
+                              "tests/unit/tools/desktop/test_overlay_gnome.py",
                               "tests/unit/api/routes/system/test_desktop_overlay_routes.py",
                               "tests/interface/test_desktop_overlay_interface.py"),
     "interface.notebook_browser_kernel": ("tests/unit/assistant/artifacts/runtime/test_browser_kernel.py",
