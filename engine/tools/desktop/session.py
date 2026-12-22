@@ -5,6 +5,7 @@ default): nothing here is imported at start-up; the routes of the chat's Desktop
   DesktopSession    owned by the LOCAL OWNER of one chat (the apps, the action kinds and the duration he chose; an
                     expiry; cancel; never resumed by itself). No automation, delegated agent, MCP client or remote user
                     opens one or acts through one: every step names its requester, checked against the owner's
+  step types        Requester, SessionScope, the stages' results, StepPhases, StepRecord: session_types.py
   DesktopClaim      the exclusive claim of a desktop (session_claim.py): an in-process lease AND a lock file, so a
                     second request waits claim_wait_s or is refused, and two writers never interleave their input
   run_step()        observe -> plan -> permit (gate.py, never the model) -> execute -> verify, each a separate typed
@@ -42,10 +43,9 @@ import sys
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field, replace
-from enum import Enum
+from dataclasses import replace
 from pathlib import Path
-from typing import Any, Awaitable, Callable
+from typing import Callable
 
 from engine.tools.desktop import app_grants, chat_store, limits, roles
 from engine.tools.desktop import confirm as desktop_confirm
@@ -56,6 +56,8 @@ from engine.tools.desktop import untrusted
 from engine.tools.desktop.session_journal import Journal, idempotency_key, recover
 from engine.tools.desktop.session_claim import DesktopBusy, DesktopClaim, SessionRefused, desktop_identity
 from engine.tools.desktop.session_claim import _LEASES  # noqa: F401  (the claims of this process: tests reset it)
+from engine.tools.desktop.session_types import (  # noqa: F401  (re-exported: callers use session.X)
+    Execution, Observation, PlannedStep, Requester, SessionScope, Stage, StepPhases, StepRecord, Verification)
 
 LOCAL_OWNER = "local_owner"
 ORIGINS = (LOCAL_OWNER, "automation", "delegated", "mcp", "remote", "channel", "scheduled")
@@ -64,97 +66,6 @@ ACTIVE, ENDED, CANCELLED, EXPIRED = "active", "ended", "cancelled", "expired"
 
 class SessionEnded(Exception):
     """The session ended (cancelled, expired, stopped from the chat) before this stage."""
-
-
-class Stage(str, Enum):
-    OBSERVE = "observe"
-    PLAN = "plan"
-    PERMIT = "permit"
-    EXECUTE = "execute"
-    VERIFY = "verify"
-
-
-# --------------------------------------------------------------------------- #
-# Who asks, for what
-# --------------------------------------------------------------------------- #
-
-@dataclass(frozen=True)
-class Requester:
-    origin: str                           # LOCAL_OWNER only may open or use a session
-    chat_id: str
-    token: str = ""                       # the session's own token, given to its opener only
-
-
-@dataclass(frozen=True)
-class SessionScope:
-    apps: frozenset[str]                  # the programs it may act in (lower-case names)
-    kinds: frozenset[str]                 # the action kinds it may send (gate.KINDS)
-    minutes: float                        # its duration, chosen by the owner (capped by desktop_agent.session_minutes)
-    goal: str = ""                        # the owner's own words: the only instructions (screen text never is)
-    mode: str = desktop_modes.GUIDE       # DESK-04: guide | simulation | background | direct (never changed by itself)
-
-
-@dataclass(frozen=True)
-class Observation:
-    version: int
-    data: Any = None
-    texts: tuple = ()                     # untrusted.ScreenText read from the screen: data for the plan, never orders
-
-
-@dataclass(frozen=True)
-class PlannedStep:
-    action: desktop_gate.DesktopAction
-    arguments: dict = field(default_factory=dict)   # what the executor needs (never journalled as text)
-    summary: str = ""
-    identity: desktop_confirm.Identity | None = None  # what the target is, for a confirmation to bind
-
-
-@dataclass(frozen=True)
-class Execution:
-    ok: bool
-    detail: str = ""
-
-
-@dataclass(frozen=True)
-class Verification:
-    ok: bool
-    evidence: str = ""
-
-
-@dataclass
-class StepPhases:
-    """The five stages of one step, each a separate callable (the planner may be a model, the permit never is)."""
-
-    observe: Callable[[], Awaitable[Observation]]
-    plan: Callable[[Observation], Awaitable[PlannedStep | None]]
-    execute: Callable[[PlannedStep], Awaitable[Execution]]
-    verify: Callable[[PlannedStep, Execution], Awaitable[Verification]]
-    policy: str = "ask"                   # the tool's own policy: the gate never goes below it
-    # DESK-CONFIRM: show the card to the owner and return (approver, nonce) or None (refused / no answer)
-    confirm: Callable[[desktop_confirm.Card], Awaitable[tuple | None]] | None = None
-    identify: Callable[[PlannedStep], Awaitable[desktop_confirm.Identity | None]] | None = None   # the target NOW
-    release: Callable[[], tuple] | None = None      # how the executor releases what it may hold (DESK-03)
-    role_models: bool = True                        # DESK-12: False for an instant command (DESK-09: never a model)
-
-
-@dataclass
-class StepRecord:
-    index: int
-    key: str = ""
-    stages: list[str] = field(default_factory=list)
-    decision: desktop_gate.GateDecision | None = None
-    execution: Execution | None = None
-    verification: Verification | None = None
-    status: str = "planned"               # done | failed | not_permitted | needs_confirmation | not_confirmed |
-                                          # injection_refused | nothing | out_of_scope | stopped | not_in_mode |
-                                          # simulated | guided | stale
-    refusal: str = ""
-    card_id: str = ""
-    notices: tuple = ()
-    app: str = ""                         # the program of its target ("" unknown), its kind and keys (DESK-13)
-    kind: str = ""
-    keys: str = ""
-    planned: PlannedStep | None = None    # DESK-05: what the overlay draws (where to click, the next action)
 
 
 # --------------------------------------------------------------------------- #

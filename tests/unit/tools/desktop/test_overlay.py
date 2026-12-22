@@ -107,6 +107,8 @@ from types import SimpleNamespace
 from engine.tools.desktop import modes, session as desk
 from engine.tools.desktop.gate import DesktopAction, Target
 modes.takeover_detectable = lambda env=None, xinput2=None: (True, "")
+from engine.tools.desktop.platforms import choose, fakes
+choose.install(fakes.PLATFORMS["linux-x11"].make())  # DESK-15: the fixture desktop's platform, as in conftest
 tmp = pathlib.Path(tempfile.mkdtemp(dir="/tmp"))
 section = SimpleNamespace(enabled=True, session_minutes=30, claim_wait_s=0, direct_control=True, overlay=False,
                           ask_per_app=False)
