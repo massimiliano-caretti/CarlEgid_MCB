@@ -29,7 +29,7 @@ import math
 import re
 from html import escape
 
-from engine.assistant.artifacts.kinds import image_refs, lenient
+from engine.assistant.artifacts.kinds import board_text, image_refs, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset,
                                                    kept_sources, size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.office_icons import button
@@ -170,8 +170,9 @@ def _a(value) -> str:
 
 def _text_lines(item: dict, x: float, y: float, colour_: str) -> str:
     size = item["size"]
+    lines = board_text.note_lines(item) if item["type"] == "note" else item["text"].split("\n")
     spans = "".join(f'<tspan x="{x}" dy="{0 if i == 0 else 1.25}em">{escape(line)}</tspan>'
-                    for i, line in enumerate(item["text"].split("\n")))
+                    for i, line in enumerate(lines))
     return (f'<text x="{x}" y="{y + size}" font-size="{size}" fill="{_a(colour_)}" '
             f'font-family="system-ui, sans-serif">{spans}</text>')
 

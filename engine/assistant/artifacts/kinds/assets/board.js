@@ -206,7 +206,10 @@
       if (!text.trim() && (item.type === "text" || fresh)) {
         board.items = board.items.filter(function (i) { return i !== item; });
         selected = selected.filter(find);
-      } else item.text = text;
+      } else {
+        item.text = text;
+        if (item.type === "note") item.h = Math.max(item.h, Draw.noteHeight(item));    // a note grows to its text
+      }
       if (JSON.stringify(board.items) !== before) {
         undo.push(before);
         if (undo.length > MAX_UNDO) undo.shift();

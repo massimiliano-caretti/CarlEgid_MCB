@@ -451,9 +451,13 @@ a respondent's page never loads it.
              click-to-edit regions with a small toolbar (bold, italic, lists, alignment, text size), images (the
              artifact's files, or one from this computer: the asset store when `files` is declared, else a data:
              picture inside the deck, at most 1600 px / 4 MB), undo / redo; Save writes slides.md back (slides.json
-             for a JSON deck; assets/slides_model.js mirrors the Python writer, tested in node). Presenting: arrows,
-             space, PageUp/Down, Home/End, 1-9 (two digits in a deck of 10+), F full screen, N notes, P presenter view,
-             Esc, swipe; the presenter view (current, next, notes, timer with pause / reset, clock) opens in a second
+             for a JSON deck; assets/slides_model.js mirrors the Python writer, tested in node). Text taller than its
+             slide gets smaller type, as "shrink text on overflow" does (assets/slides_fit.js: --sl-fit 0.5-1 on the
+             section, measured on a copy at a fixed width, carried by the thumbnails, the presentation, print and the
+             pdf / png / html exports; the .pptx writes the smaller size, slides_pptx_build._fitted). Presenting:
+             arrows, space, PageUp/Down, Home/End, 1-9 (two digits in a deck of 10+), F full screen, N notes,
+             P presenter view, Esc, swipe; the presenter view (current, next, notes, timer with pause / reset,
+             clock) opens in a second
              window, a blob: page that only exchanges postMessage with the deck (each side accepts the other window
              only: a sandboxed page cannot reach into a window it opens), else split in the page. Exports .pptx
              (python-pptx when installed: layouts on the title placeholder + text boxes, theme colours and fonts,
@@ -579,6 +583,9 @@ a respondent's page never loads it.
              in the asset store (files.add, the kind declares `files`), else carried in board.json as a data: PNG /
              JPEG / GIF / WebP (at most 1600 px and 1.5 MB); nothing else is drawn (image_refs.py). A drag redraws
              only what moves (1,000 items: about 0.1 ms per pointer move for one item, 0.9 ms for all, was 22-28 ms).
+             A sticky note's text wraps to the note's width when drawn (board_text.note_lines = board_draw.js
+             noteLines; the words are stored as typed) and the note grows to it after editing; board.txt gives a long
+             note smaller letters, then more height, and a long box label lines that fit the box.
              Export .svg (made from board.json, pictures carried inside), .png (CarlEgid's rasterizer), .pdf (the
              drawing printed at its size), .json, .html (pictures carried inside)
 The office kinds (document, spreadsheet, whiteboard, slides) share assets/office.js: Save (and Ctrl+S) publishes a

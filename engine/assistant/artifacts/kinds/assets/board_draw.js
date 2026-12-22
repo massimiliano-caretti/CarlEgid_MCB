@@ -8,6 +8,7 @@
 //   .bindable(item)                       a shape an arrow can be attached to
 //   .topAt(items, x, y, skip)             the topmost bindable item under (x, y) (not `skip`)
 //   .attach(arrow, find)                  the arrow's attached ends placed again on their shapes (in place)
+//   .noteLines(item) / .noteHeight(item)  a sticky note's text in lines of its width, the height they need
 (function (root) {
   "use strict";
   var NS = "http://www.w3.org/2000/svg", GAP = 6;
@@ -37,9 +38,32 @@
     return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
   }
 
+  // a note's text in lines that fit its width (an SVG text never wraps by itself): words carried whole, a word
+  // longer than a line cut; the same rule as board_text.note_lines (the exports)
+  function noteLines(item) {
+    var per = Math.max(4, Math.floor(((+item.w || 200) - 28) / ((+item.size || 18) * 0.56))), lines = [];
+    String(item.text || "").split("\n").forEach(function (raw) {
+      var line = "";
+      raw.split(" ").forEach(function (word) {
+        while (word.length > per) {
+          if (line) { lines.push(line); line = ""; }
+          lines.push(word.slice(0, per));
+          word = word.slice(per);
+        }
+        if (line && line.length + 1 + word.length > per) { lines.push(line); line = word; }
+        else line = line ? line + " " + word : word;
+      });
+      lines.push(line);
+    });
+    return lines;
+  }
+  function noteHeight(item) {
+    var size = +item.size || 18;
+    return Math.round((22 + size * (1.3 + 1.25 * (noteLines(item).length - 1))) * 10) / 10;
+  }
   function textNode(item, x, y, colour, onNote) {
     var text = el("text", { x: x, y: y + item.size, "font-size": item.size, fill: colour, "class": "board-text" + (onNote ? " on-note" : "") });
-    String(item.text || "").split("\n").forEach(function (line, i) {
+    (onNote ? noteLines(item) : String(item.text || "").split("\n")).forEach(function (line, i) {
       var span = el("tspan", { x: x, dy: i ? "1.25em" : 0 });
       span.textContent = line || "​";
       text.appendChild(span);
@@ -124,5 +148,6 @@
   }
   function round(v) { return Math.round(v * 10) / 10; }
 
-  root.CarlEgidBoardDraw = { el: el, draw: draw, boxOf: boxOf, union: union, bindable: bindable, topAt: topAt, attach: attach };
+  root.CarlEgidBoardDraw = { el: el, draw: draw, boxOf: boxOf, union: union, bindable: bindable, topAt: topAt, attach: attach,
+                             noteLines: noteLines, noteHeight: noteHeight };
 })(window);

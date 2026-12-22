@@ -16,6 +16,8 @@ CarlEgid, so a small local model can draw a board without coordinates.
   parse(text)   (board {"items", "background"}, problems): items on a grid, 4 to a row (notes and boxes 200 x 140,
                 gaps of 60), arrows between the items' edges (a name never listed gets a note of its own); a problem
                 names the line ("line 7: write arrow: A -> B", "line 9: there is no item #12")
+  note_lines(item) / note_height(item)   a sticky note's text broken to its width (an SVG text never wraps by
+                itself) and the height those lines need; the page draws them the same way (assets/board_draw.js)
 """
 
 from __future__ import annotations
@@ -43,6 +45,35 @@ def _wrapped(text: str, width: int) -> str:
     import textwrap
 
     return "\n".join(textwrap.fill(line, width, break_long_words=True) or line for line in text.split("\n"))
+
+
+def note_lines(item: dict) -> list[str]:
+    """The note's text in lines that fit its width: words carried whole, a word longer than a line cut (the same rule
+    as assets/board_draw.js noteLines, an average letter of 0.56 em)."""
+    per = max(4, int((float(item.get("w", CELL_W)) - 28) / (float(item.get("size", 18)) * 0.56)))
+    lines: list[str] = []
+    for raw in str(item.get("text", "")).split("\n"):
+        line = ""
+        for word in raw.split(" "):
+            while len(word) > per:
+                if line:
+                    lines.append(line)
+                    line = ""
+                lines.append(word[:per])
+                word = word[per:]
+            if line and len(line) + 1 + len(word) > per:
+                lines.append(line)
+                line = word
+            else:
+                line = f"{line} {word}" if line else word
+        lines.append(line)
+    return lines
+
+
+def note_height(item: dict) -> float:
+    """The height a note needs for its lines (10 above, the lines 1.25 em apart, 12 below)."""
+    size = float(item.get("size", 18))
+    return round(22 + size * (1.3 + 1.25 * (len(note_lines(item)) - 1)), 1)
 
 
 def _key(text: str) -> str:
@@ -88,19 +119,32 @@ class _Layout:
         if kind == "note":
             fill = NOTE_COLOURS.get(colour or "", list(NOTE_COLOURS.values())[self.notes % len(NOTE_COLOURS)])
             self.notes += 1
-            self.add({"type": "note", "x": x, "y": y, "w": CELL_W, "h": CELL_H, "text": _wrapped(text, 17), "size": 18,
-                      "color": fill, "width": 2}, text)
+            note = {"type": "note", "x": x, "y": y, "w": CELL_W, "h": CELL_H, "text": text, "size": 18, "color": fill,
+                    "width": 2}
+            while note["size"] > 13 and note_height(note) > CELL_H:      # a long note: smaller letters, then taller
+                note["size"] -= 1
+            note["h"] = max(CELL_H, note_height(note))
+            self.add(note, text)
         elif kind in ("rect", "ellipse"):
             self.add({"type": kind, "x": x, "y": y + 20, "w": CELL_W, "h": CELL_H - 40, "color": "#ae5630",
                       "width": 3, "fill": "none"}, text)
             if text:                                       # the label inside, centred by its length
-                size = 20
-                width = min(CELL_W - 20, len(text) * size * 0.55)
+                size, label = 20, text
+                if "\n" in text or len(text) * size * 0.55 > CELL_W - 20:   # too long for one line: smaller, in
+                    while size > 12 and len(_wrapped(text, int((CELL_W - 24) / (size * 0.62))).split("\n")) \
+                            * size * 1.25 > CELL_H - 50:                # lines that fit the box
+                        size -= 1
+                    label = _wrapped(text, int((CELL_W - 24) / (size * 0.62)))
+                lines = label.split("\n")
+                width = min(CELL_W - 20, max(len(line) for line in lines) * size * 0.55)
+                tall = size * (1.3 + 1.25 * (len(lines) - 1))
                 self.items.append({"id": f"i{len(self.items) + 1}", "type": "text", "x": x + (CELL_W - width) / 2,
-                                   "y": y + CELL_H / 2 - size * 0.8, "w": width, "h": size * 1.3, "text": text,
+                                   "y": y + CELL_H / 2 - tall / 2 - size * 0.2, "w": width, "h": tall, "text": label,
                                    "size": size, "color": "#2a2520", "width": 2, "_main": False})
         else:
-            self.add({"type": "text", "x": x, "y": y + CELL_H / 2 - 16, "w": CELL_W, "h": 32, "text": text,
+            label = _wrapped(text, int(CELL_W / (22 * 0.56)))  # a free label in lines of the cell's width
+            tall = 22 * (1.3 + 1.25 * (label.count("\n")))
+            self.add({"type": "text", "x": x, "y": y + CELL_H / 2 - tall / 2, "w": CELL_W, "h": tall, "text": label,
                       "size": 22, "color": "#2a2520", "width": 2}, text)
 
     def find(self, name: str) -> dict | None:
