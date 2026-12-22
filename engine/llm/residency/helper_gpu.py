@@ -37,10 +37,13 @@ import logging
 import threading
 import time
 from contextlib import asynccontextmanager, contextmanager
-from typing import AsyncIterator, Callable, Iterator
+from typing import TYPE_CHECKING, AsyncIterator, Callable, Iterator
 
 from engine.core.platform import processes
 from engine.llm.residency.gpu_coordinator import engine_coordinator, shared_use
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +102,7 @@ async def room_here(need_mb: float, timeout_s: float = ROOM_TIMEOUT_S) -> str | 
         return f"the GPU room could not be measured ({type(exc).__name__}: {exc})"
 
 
-async def chat_room(services, need_mb: float) -> str:
+async def chat_room(services: ModelAccess, need_mb: float) -> str:
     """On the engine's loop: "" when the free VRAM covers the chat model's planned footprint + need_mb + the planner's
     reserve, else why not."""
     from engine.llm.residency.residency import SPLIT_THRESHOLD
@@ -139,7 +142,7 @@ async def chat_room(services, need_mb: float) -> str:
     return ""
 
 
-def chat_models(services) -> list[str]:
+def chat_models(services: ModelAccess) -> list[str]:
     """The models a chat turn loads next: the default model and the one the latest chat turn ran on."""
     names = [str(getattr(getattr(getattr(services, "settings", None), "ollama", None), "default_model", "") or "")]
     latest = getattr(getattr(services, "residency", None), "latest_chat_model", None)
@@ -147,7 +150,7 @@ def chat_models(services) -> list[str]:
     return [name for index, name in enumerate(names) if name and name not in names[:index]]
 
 
-async def _planned_mb(services, planner, name: str) -> int | None:
+async def _planned_mb(services: ModelAccess, planner, name: str) -> int | None:
     """The VRAM the planner expects `name` to take when it loads at its decided context; 0 for a model that is not a
     local one (nothing loads on this GPU); None when its size is unknown."""
     models = getattr(services, "models", None)

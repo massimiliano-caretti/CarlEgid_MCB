@@ -14,7 +14,9 @@ from engine.agents.chat import background_wake as bw
 from tests.unit.agents.chat.test_workflow_examples import MODEL, call, make_project, runner_with_small_model
 from tests.support.reliability_chat import drain as drain_events
 
-COMMAND = "sleep 0.3; echo 'compiling'; echo 'error: missing header foo.h'; exit 3"
+# 3 s: the first turn (two scripted steps) must end before the build does, also on a loaded machine (with 0.3 s the
+# build ended inside the first turn under load, its step note told the model and no wake was left to test)
+COMMAND = "sleep 3; echo 'compiling'; echo 'error: missing header foo.h'; exit 3"
 START = {"message": {"content": "", "tool_calls": [{"function": {"name": "shell_session", "arguments": {
     "action": "start", "name": "build", "command": COMMAND}}}]}, "done": True}
 
@@ -97,7 +99,7 @@ def test_a_finished_background_command_starts_the_next_turn_by_itself(services, 
              and str(m.get("content")).split("] ", 1)[-1].startswith("[Background task finished]")]   # after the stamp
     assert len(notes) == 1
     note = notes[0][notes[0].index("[Background task finished]"):]
-    assert note.startswith("[Background task finished] 'build' (sleep 0.3;") and "exit 3; last lines:" in note
+    assert note.startswith("[Background task finished] 'build' (sleep 3;") and "exit 3; last lines:" in note
     assert "error: missing header foo.h" in note and "full output: " in note and "build.log" in note
     assert not any("[Background process]" in text for call in woken for text in contents(call))   # told once
     messages = services.conversations.list_messages(cid)

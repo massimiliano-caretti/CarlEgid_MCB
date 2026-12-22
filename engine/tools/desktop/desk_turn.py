@@ -45,9 +45,13 @@ import asyncio
 import logging
 import re
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from engine.core.i18n import localized, mark, msg
 from engine.tools.desktop import instant_grammar as grammar
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ConversationStorage, ToolCatalogue
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +125,7 @@ class DeskTurn:
                 + ("\nAlready handled by CarlEgid (never repeat them):\n" + "\n".join(done) if done else ""))
         return f"{head}\nYour steps, exactly these and in this order:\n{mine}\n{how}"
 
-    def scoped(self, services, turn) -> list:
+    def scoped(self, services: ToolCatalogue, turn) -> list:
         """The turn's tools: the desktop ones only, among those the turn may have (restrict-only when narrowed)."""
         wanted = [tool for tool in turn.tools if tool.name in DESK_TOOLS]
         if not (turn.narrowed or turn.read_only_request or turn.project_read_only or getattr(turn, "cpu_lane", False)
@@ -136,7 +140,7 @@ class DeskTurn:
         order = {name: index for index, name in enumerate(DESK_TOOLS)}
         return sorted(wanted, key=lambda tool: order.get(tool.name, len(order)))
 
-    def attach(self, loop, services) -> None:
+    def attach(self, loop, services: ToolCatalogue) -> None:
         """The loop of the model's turn: its note, every other tool withheld (also when called by name)."""
         others = frozenset(tool.name for tool in services.tools.all()) - frozenset(DESK_TOOLS)
         loop.withheld_tools = frozenset(getattr(loop, "withheld_tools", ()) or ()) | others
@@ -184,7 +188,7 @@ class DeskTurn:
         return type(decision)(False, "desktop request: a small model writes the given steps without thinking",
                               decision.mode)            # adaptive_thinking.ThinkDecision, no import of the loop
 
-    async def finish(self, services, turn) -> str:
+    async def finish(self, services: ConversationStorage, turn) -> str:
         """The lines done at once open the saved final answer; the turn's final text."""
         from engine.core import stream_events
         from engine.storage.conversation_store.turn_snapshot import chat_messages
