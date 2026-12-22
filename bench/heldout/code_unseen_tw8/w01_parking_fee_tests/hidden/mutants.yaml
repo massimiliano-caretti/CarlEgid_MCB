@@ -1,0 +1,40 @@
+- id: grace_inclusive
+  file: parking/fees.py
+  find: "if stay <= GRACE:"
+  replace: "if stay < GRACE:"
+- id: grace_length
+  file: parking/fees.py
+  find: "GRACE = timedelta(minutes=20)"
+  replace: "GRACE = timedelta(minutes=15)"
+- id: day_end_hour
+  file: parking/fees.py
+  find: "DAY_START <= start.hour < DAY_END"
+  replace: "DAY_START <= start.hour <= DAY_END"
+- id: day_start_hour
+  file: parking/fees.py
+  find: "DAY_START <= start.hour"
+  replace: "DAY_START < start.hour"
+- id: night_rate
+  file: parking/fees.py
+  find: "NIGHT_RATE = Decimal(\"1.20\")"
+  replace: "NIGHT_RATE = Decimal(\"1.50\")"
+- id: started_hour_not_rounded_up
+  file: parking/fees.py
+  find: "hours = math.ceil(rest / timedelta(hours=1))"
+  replace: "hours = math.floor(rest / timedelta(hours=1))"
+- id: no_daily_cap
+  file: parking/fees.py
+  find: "fee += min(part, DAILY_CAP)"
+  replace: "fee += part"
+- id: full_days_free
+  file: parking/fees.py
+  find: "fee = DAILY_CAP * days"
+  replace: "fee = Decimal(\"0\") * days"
+- id: zero_stay_rejected
+  file: parking/fees.py
+  find: "if exit < entry:"
+  replace: "if exit <= entry:"
+- id: lost_ticket_price
+  file: parking/fees.py
+  find: "LOST_TICKET = Decimal(\"40.00\")"
+  replace: "LOST_TICKET = Decimal(\"30.00\")"

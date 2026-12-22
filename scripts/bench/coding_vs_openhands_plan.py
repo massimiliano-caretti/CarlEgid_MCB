@@ -149,11 +149,12 @@ def plan_arm_sets(plan: dict) -> dict[str, tuple[str, ...]]:
     return found
 
 
-PLAN_SUITES = ("v2", "unseen")
+PLAN_SUITES = ("v2", "unseen", "unseen_tw8")
 
 
 def plan_suite(plan: dict) -> str:
-    """The suite of the plan's tasks: v2 unless the plan names another (unseen: the frozen held-out set)."""
+    """The suite of the plan's tasks: v2 unless the plan names another (unseen: the frozen held-out set; unseen_tw8:
+    the frozen held-out test-writing set)."""
     suite = plan.get("suite") or "v2"
     if suite not in PLAN_SUITES:
         raise ValueError(f"suite {suite!r}: one of {PLAN_SUITES}")

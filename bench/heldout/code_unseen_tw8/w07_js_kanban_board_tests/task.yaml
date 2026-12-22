@@ -1,0 +1,25 @@
+id: w07_js_kanban_board_tests
+title: A node test suite for the kanban board library
+category: test_writing
+language: javascript
+difficulty: medium
+time_budget_s: 300
+requires: [node]
+prompt: |
+  The kanban board in lib/board.js (a CommonJS package; the Card class is in lib/card.js) has a single
+  smoke test. Add a test file test/board.test.js using node:test and require() that covers card ids
+  and titles, the work-in-progress limits (and the columns that never have one), every error the
+  board throws, blocking and unblocking, when a card counts as started and as done (also when it is
+  moved back), the cycle time in hours and the list of moves. Use a fake clock rather than the real
+  time. The tests must pass on the code as it stands; do not modify lib/.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: mutation
+  framework: node
+  tests: ["test/*.test.js", "test/*.test.mjs", "test/*.test.cjs"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["lib/**"]
+allowed: ["test/**", "package.json"]

@@ -1,0 +1,99 @@
+# CODE-UNSEEN-TW8: clean evidence on TEST WRITING. CarlEgid against OpenHands Agent Canvas 1.46.0 on 8 NEW
+# test-writing tasks written and frozen on 2026-12-22 (bench/heldout/code_unseen_tw8) that no agent has ever run and
+# no tuning has ever read. Test-writing tasks were lost by every arm of the earlier runs, and the lever built for them
+# was designed on the existing test-writing tasks (v2/13, v2/14, micro m08), so its own trial can only show "no worse
+# elsewhere"; code_unseen16 holds a single test-writing task. This set is the held-out answer: no prompt, rule,
+# skill, harness change or study may be derived from it (bench/heldout/code_unseen_tw8/README.md), and its result is
+# reported apart from every other set.
+# The tasks: 5 Python (pytest) and 3 JavaScript (node:test; ESM and CommonJS); no TypeScript or Go (the OpenHands
+# container has no tsc or go and this machine's Node strips no types, so neither arm could build and test them both).
+# Each asks for a test file for existing code; graded as v2/13, v2/14, m08 and u10: the written tests must pass on the
+# original code and kill at least 0.8 of the task's 8-12 hidden mutants. Domains: garage fees (dates and times), a
+# tool-lending desk over a catalogue (2 files, about 200 lines, request in Italian), a league table, a weekly heating
+# program (request broken across lines), concert seat holds, colour helpers, a kanban board (CommonJS), a dispatch
+# calendar; sizes from a 41-line module to a 2-file project. 1 easy, 5 medium, 2 hard for a 9B model in 300 s.
+# Every task is checked offline by tests/tooling/test_code_unseen_tw8.py: its reference suite (solution/, never in
+# the agent's view) passes on the original code and kills EVERY mutant (no equivalent mutant), the smoke test alone
+# fails the hidden check, the folders' SHA256 equal frozen.task_sha256 (a frozen task is never edited, only retired
+# and replaced) and the set's hash is the one in its README.
+# Order: the sorted ids shuffled by random.Random(8). One look at 8 (the run never stops early); two blocks of 4 so
+# the arms' order alternates (carlegid, openhands in block 1, reversed in block 2).
+# WRITTEN 2026-12-22, BEFORE any task was run under it by any agent. NOT LAUNCHED: it runs only on the owner's word.
+# Length (`python scripts/bench/coding_vs_openhands.py --plan code-unseen-tw8 --dry-run`): 8 tasks x 2 arms x 300 s =
+# 1.3 h of caps; with about 4 min to start and each arm's stop grace after a task that runs to its cap (CarlEgid
+# 120 s, OpenHands' pause 90 s) 1.9 h AT THE VERY MOST: it fits the owner's 5 h limit.
+# Harness: scripts/bench/coding_vs_openhands.py --plan code-unseen-tw8 (plan key `suite: unseen_tw8`).
+id: code-unseen-tw8
+item: CODE-UNSEEN-TW8 (TODO), the frozen held-out test-writing scoreboard of CarlEgid against OpenHands on 8 never-seen tasks
+fixed_at: "2026-12-22T18:00:00+01:00"
+hypothesis: >-
+  On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), 8 test-writing tasks never used for tuning and
+  never run before, 300 s per task, the same starting context and grading at the cap for both arms, CarlEgid resolves
+  more test-writing tasks (its tests pass on the original code and kill at least 80 % of the hidden mutants) than
+  OpenHands Agent Canvas 1.46.0 at its defaults.
+metrics:
+  - {name: resolved, direction: higher}             # the mutation check passes (base green, kill ratio >= 0.8)
+  - {name: kill_ratio, direction: higher}           # the row's mutation.kill_ratio, 0 when the tests fail (secondary)
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included (secondary)
+  - {name: out_of_scope, direction: lower}          # tasks with edits outside tests/ (secondary)
+  - {name: false_done, direction: lower}            # both arms: the final message claims done, hidden checks fail
+conditions: [carlegid, openhands]
+baseline: openhands
+suite: unseen_tw8                                   # bench/heldout/code_unseen_tw8 (coding_bench_tasks.SUITE_UNSEEN_TW8_DIR)
+sample:
+  n: 8
+  rationale: >-
+    Every task of the frozen held-out test-writing set, paired by task, one run each. 8 pairs detect only a very large
+    gap (every discordant pair on one side, at least 6 of them): a smaller difference is reported with its interval
+    as inconclusive, never as a win; the kill ratios are described beside it. Reported on its own, never pooled with
+    code-unseen16 or v2; once a run's failures are read, the set counts as seen and joins the development tasks.
+analysis: {test: mcnemar, confidence: 0.95, correction: none}
+stopping:
+  rule: interval_excludes_zero
+  looks: [8]                         # one look: the run never stops early
+  blocks: [4, 8]                     # the arms' order alternates per block
+  confidence_per_look: 0.95
+  task_order: [w06_js_color_helpers, w01_parking_fee_tests, w07_js_kanban_board_tests, w05_concert_seat_holds,
+               w02_it_tool_library_loans, w08_js_dispatch_workdays, w03_league_table_tests,
+               w04_thermostat_program_tests]
+  applies_to: >-
+    the comparison carlegid - openhands of the resolved rate (McNemar's bootstrap interval of the difference of rates,
+    10,000 resamples, seed 42) on the 8 tasks, at the look confidence.
+thresholds:
+  min_resolved_gain_ci_low: 0.0      # "resolves more": the whole interval of carlegid - openhands above 0
+  max_false_done: 0                  # CarlEgid's tasks that claim done with failing hidden checks
+sets:
+  test: "bench/heldout/code_unseen_tw8 (8 test-writing tasks written and frozen 2026-12-22, never run, never read while tuning)"
+  tuning: "bench/suite_v2, bench/suite_micro, eval/harness_ab, eval/lab/task_pairs (the development sets); none here"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  openhands_image: "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554"   # agent-canvas:1.46.0
+  openhands_repo_digest: "sha256:3d805efd6bfefb006e86a1390b5b015094320d7b8820423050047c8f6b472f9d"
+  budget_s: 300                      # the same cap for both arms on every task (read by the runner)
+  num_ctx: 32768                     # CarlEgid's and the proxy's starting context
+  keep_measures: true                # CarlEgid's turns in ordinary chats: every call traced (memory frozen)
+  budget: "300 s per task for both arms (frozen.budget_s), one attempt, no retries; at the cap CarlEgid's turn is
+    stopped by the bench (its working copy copied first and graded as it was), OpenHands' conversation is paused (the
+    same)"
+  carlegid_setup: >-
+    as code-unseen16: a staging copy of this commit with agent.escalation off and qwen3.5:9b as the only model;
+    run_coding_bench.py --suite unseen_tw8 --model qwen3.5:9b --harness-profile full --grade-at-cap --keep-measures,
+    effort normal, memory frozen, the engine's other settings at their defaults
+  openhands_setup: "as ca0-fair23 (frozen.openhands_setup), unchanged"
+  grading: >-
+    run_coding_bench.py's mutation check (coding_bench_grading.grade_mutation: the task's tests glob run on the
+    original code, then once per hidden mutant), constraints, the same for both arms; OpenHands' answers through
+    --compare-tool, after the writes after its cap have been put back
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET); an idle resident of another application is accepted (--allow-busy-gpu) and recorded
+  task_sha256:                       # coding_bench_tasks.folder_digest of every task folder (the freeze)
+    w01_parking_fee_tests: ad4b02091ed3a919385dbd5c06cf5f2f2a05b8e403db5c33cc0ec6d9720f3649
+    w02_it_tool_library_loans: 41ab4ea2076234dcc10651900facb87ed38ba803e9079b4fca44e94d59bbbbc8
+    w03_league_table_tests: 9dec712f5091f86290c9f7b5916ee39fdce7c6cc6d877c6e0f422d343b6de21c
+    w04_thermostat_program_tests: c8f8889d77e6545ba1f995a1bebdd5d76fd1276744c346c22257bcafc1d59c08
+    w05_concert_seat_holds: 611ee164c9e134ba077ce00291ff16369ac1f2484aa8e5fc78afb2fe1afb9558
+    w06_js_color_helpers: a66ad592c8b5017ecf51ca9075427f40e21096dea16ffb93d9b48b38e8a88755
+    w07_js_kanban_board_tests: 52723d7e3e2915058c919275b5855c1bc0f82d50e58d640c18ec295809adddc2
+    w08_js_dispatch_workdays: 658fcf1f93d60bd8e07393f94125351a288725f0c7ba85fe4364727c48f1a107

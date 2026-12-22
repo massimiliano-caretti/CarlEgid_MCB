@@ -1,0 +1,25 @@
+id: w05_concert_seat_holds
+title: Write tests for the concert hall seat holds
+category: test_writing
+language: python
+difficulty: hard
+time_budget_s: 300
+requires: [python]
+prompt: |
+  boxoffice/hall.py runs the seat sales for our concert hall and it is tested by one smoke test only.
+  Write a pytest suite, tests/test_hall.py, that locks in what it does now: seat names (case, spaces,
+  out-of-range rows and numbers), holding seats and when a hold runs out, the limits on how many seats
+  one hold can take, confirming (on time and too late) and releasing a hold, the prices with the
+  booking fee and when it is waived, and the best block of adjacent seats. The suite must pass on the
+  current code; boxoffice/ must not be modified.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: mutation
+  framework: pytest
+  tests: ["tests/test_*.py"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["boxoffice/**"]
+allowed: ["tests/**"]

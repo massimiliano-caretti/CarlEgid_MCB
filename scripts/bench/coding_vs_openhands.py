@@ -32,7 +32,8 @@ frozen.carlegid_sets (a list of "dotted.key=VALUE", VALUE in YAML) are written i
 beside the bench's own (eval/plans/ca0-rematch.yaml: the OFF coding settings under trial as CarlEgid's arm).
 --dry-run prints the plan's blocks, the cap per task, the context and the longest the run can take, and starts nothing.
 A plan's `suite` names the tasks' suite: v2 (the default) or unseen, the frozen held-out set (eval/plans/code-unseen16.yaml,
-bench/heldout/code_unseen16: never opened while tuning, reported apart).
+bench/heldout/code_unseen16: never opened while tuning, reported apart), or unseen_tw8, the frozen held-out test-writing
+set (eval/plans/code-unseen-tw8.yaml, bench/heldout/code_unseen_tw8, the same rules).
 Several CarlEgid arms in one run: frozen.carlegid_arms gives each condition carlegid_<name> its own settings on top of
 frozen.carlegid_sets; the staging copy is started again with an arm's settings before its block (eval/plans/ca0-ablations.yaml;
 coding_vs_openhands_plan.py). stopping.blocks (optional) alternates the arms per block where the plan has no look.

@@ -34,9 +34,10 @@ SENSITIVE_AGENTS = {"health": "everyday/health", "psychology": "humanities/psych
                     "security": "computing/security"}
 # Verification finding kinds of the security gate (engine/coding/verification/findings.py)
 SECURITY_FINDINGS = frozenset({"secret_leak", "vulnerable_dependency", "insecure_code"})
-# the coding-bench sets no training example may be; "unseen" is the frozen held-out set (CODE-UNSEEN): a run on it
-# must never become a training example either
-BENCH_SUITES = {"v1": "tasks", "v2": "suite_v2", "micro": "suite_micro", "unseen": "heldout/code_unseen16"}
+# the coding-bench sets no training example may be; "unseen" and "unseen_tw8" are the frozen held-out sets
+# (CODE-UNSEEN): a run on them must never become a training example either
+BENCH_SUITES = {"v1": "tasks", "v2": "suite_v2", "micro": "suite_micro", "unseen": "heldout/code_unseen16",
+                "unseen_tw8": "heldout/code_unseen_tw8"}
 MIN_PROMPT_CONTAINED = 40                 # a bench prompt this long found inside a request marks it as the task
 _STATED_NAME = re.compile(r"(?i:\b(?:name is|mi chiamo|si chiama|nome è)\s+)"
                           r"([A-ZÀ-Ý][\w'’-]+(?:\s+[A-ZÀ-Ý][\w'’-]+){0,2})")

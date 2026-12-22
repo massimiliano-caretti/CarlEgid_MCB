@@ -1,0 +1,44 @@
+- id: hold_lasts_longer
+  file: boxoffice/hall.py
+  find: "HOLD_MINUTES = 10"
+  replace: "HOLD_MINUTES = 15"
+- id: hold_valid_at_expiry
+  file: boxoffice/hall.py
+  find: "return now < self.expires"
+  replace: "return now <= self.expires"
+- id: eight_seats_refused
+  file: boxoffice/hall.py
+  find: "if len(seats) > MAX_PER_HOLD:"
+  replace: "if len(seats) >= MAX_PER_HOLD:"
+- id: row_c_standard
+  file: boxoffice/hall.py
+  find: "PREMIUM_ROWS = \"ABC\""
+  replace: "PREMIUM_ROWS = \"AB\""
+- id: fee_on_four_seats
+  file: boxoffice/hall.py
+  find: "if len(seats) < FEE_FREE_FROM:"
+  replace: "if len(seats) <= FEE_FREE_FROM:"
+- id: last_seat_unknown
+  file: boxoffice/hall.py
+  find: "1 <= int(number) <= self.seats_per_row"
+  replace: "1 <= int(number) < self.seats_per_row"
+- id: seat_names_case_sensitive
+  file: boxoffice/hall.py
+  find: "name = name.replace(\" \", \"\").upper()"
+  replace: "name = name.replace(\" \", \"\")"
+- id: duplicate_seats_kept
+  file: boxoffice/hall.py
+  find: "seats = tuple(dict.fromkeys(self.seat(name) for name in names))"
+  replace: "seats = tuple(self.seat(name) for name in names)"
+- id: release_keeps_hold
+  file: boxoffice/hall.py
+  find: "        self._hold(hold_id)\n        del self.holds[hold_id]"
+  replace: "        self._hold(hold_id)"
+- id: block_misses_row_end
+  file: boxoffice/hall.py
+  find: "range(1, self.seats_per_row - count + 2)"
+  replace: "range(1, self.seats_per_row - count + 1)"
+- id: sold_seat_can_be_held
+  file: boxoffice/hall.py
+  find: "clash = [seat for seat in seats if seat in taken]"
+  replace: "clash = [seat for seat in seats if seat in self._held(now)]"

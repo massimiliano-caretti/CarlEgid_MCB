@@ -1,0 +1,30 @@
+id: w04_thermostat_program_tests
+title: Tests for the weekly heating program
+category: test_writing
+language: python
+difficulty: medium
+time_budget_s: 300
+requires: [python]
+prompt: |
+  can you write the tests for
+  the heating program in climate/program.py,
+  put them in tests/test_program.py with pytest and cover
+  working days vs weekends and
+  holidays, what happens exactly at a set point and in the early
+  morning before the first one (it should
+  use the day before), the manual override and when it
+  ends, eco mode
+  with its floor, and the temperature limits. they
+  must pass with the code as it is, climate/ stays
+  untouched
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: mutation
+  framework: pytest
+  tests: ["tests/test_*.py"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["climate/**"]
+allowed: ["tests/**"]

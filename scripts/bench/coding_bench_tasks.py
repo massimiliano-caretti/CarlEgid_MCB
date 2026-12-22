@@ -27,12 +27,15 @@ SUITE_MICRO_DIR = PROJECT_DIR / "bench" / "suite_micro"
 # CODE-UNSEEN: the frozen held-out set (eval/plans/code-unseen16.yaml). Never opened while tuning, never part of "all",
 # reported apart (docs/BENCH_OPENHANDS.md); its folders' digests are pinned in the plan (tests/tooling/test_code_unseen.py)
 SUITE_UNSEEN_DIR = PROJECT_DIR / "bench" / "heldout" / "code_unseen16"
+# CODE-UNSEEN-TW8: the frozen held-out test-writing set (eval/plans/code-unseen-tw8.yaml), the same rules
+# (tests/tooling/test_code_unseen_tw8.py)
+SUITE_UNSEEN_TW8_DIR = PROJECT_DIR / "bench" / "heldout" / "code_unseen_tw8"
 AGENT_PYTHON = Path.home() / "miniforge3" / "envs" / "chatbot_agent" / "bin" / "python"
 DEFAULT_TIME_BUDGET_S = 1200   # v2 task without time_budget_s
 
-SUITES = ("v1", "v2", "micro", "unseen")
+SUITES = ("v1", "v2", "micro", "unseen", "unseen_tw8")
 ALL_SUITES = ("v1", "v2")         # "all": micro is a quick subset for harness iteration, never part of it
-V2_FORMAT = ("v2", "micro", "unseen")   # suites in the v2 task format (task.yaml checks, hidden/, history/)
+V2_FORMAT = ("v2", "micro", "unseen", "unseen_tw8")   # suites in the v2 task format (task.yaml checks, hidden/, history/)
 EXTERNAL_SUITES = ("swebench", "polyglot")
 SWEBENCH_BUDGET_S = 3600
 CATEGORIES = ("bugfix_single", "bugfix_multi", "feature_multi", "refactor_api", "rename_move", "migration",
@@ -54,7 +57,7 @@ DEFAULT_GITIGNORE = "__pycache__/\n*.pyc\n.pytest_cache/\nnode_modules/\nbuild/\
 
 @dataclass
 class Task:
-    suite: str                      # v1 | v2 | micro | unseen
+    suite: str                      # v1 | v2 | micro | unseen | unseen_tw8
     id: str                         # folder name
     path: Path
     spec: dict = field(default_factory=dict)
@@ -74,7 +77,8 @@ class Task:
 
 
 def suite_dirs() -> dict[str, Path]:
-    return {"v1": TASKS_DIR, "v2": SUITE_V2_DIR, "micro": SUITE_MICRO_DIR, "unseen": SUITE_UNSEEN_DIR}
+    return {"v1": TASKS_DIR, "v2": SUITE_V2_DIR, "micro": SUITE_MICRO_DIR, "unseen": SUITE_UNSEEN_DIR,
+            "unseen_tw8": SUITE_UNSEEN_TW8_DIR}
 
 
 def load_tasks(suite: str = "v1", selectors: list[str] | None = None, category: list[str] | str | None = None) -> list[Task]:

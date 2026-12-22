@@ -1,0 +1,48 @@
+- id: fourth_loan_allowed
+  file: toolshed/desk.py
+  find: "if len(active) >= MAX_ACTIVE_LOANS:"
+  replace: "if len(active) > MAX_ACTIVE_LOANS:"
+- id: late_days_short_by_one
+  file: toolshed/desk.py
+  find: "late_days = max(0, (on - loan.due).days)"
+  replace: "late_days = max(0, (on - loan.due).days - 1)"
+- id: fee_above_deposit
+  file: toolshed/desk.py
+  find: "fee = min(LATE_FEE_PER_DAY * late_days, deposit)"
+  replace: "fee = LATE_FEE_PER_DAY * late_days"
+- id: due_one_day_early
+  file: toolshed/desk.py
+  find: "start + timedelta(days=days))"
+  replace: "start + timedelta(days=days - 1))"
+- id: default_ignores_tool_limit
+  file: toolshed/desk.py
+  find: "days = min(DEFAULT_DAYS, tool.max_days) if days is None else days"
+  replace: "days = DEFAULT_DAYS if days is None else days"
+- id: longest_loan_refused
+  file: toolshed/desk.py
+  find: "if days > tool.max_days:"
+  replace: "if days >= tool.max_days:"
+- id: extension_repeatable
+  file: toolshed/desk.py
+  find: "loan.due, loan.extended = new_due, True"
+  replace: "loan.due, loan.extended = new_due, False"
+- id: extension_refused_on_due_day
+  file: toolshed/desk.py
+  find: "if today > loan.due:"
+  replace: "if today >= loan.due:"
+- id: blocked_on_due_day
+  file: toolshed/desk.py
+  find: "any(loan.due < start for loan in active)"
+  replace: "any(loan.due <= start for loan in active)"
+- id: returned_tool_stays_out
+  file: toolshed/desk.py
+  find: "loan = self._active.pop(key)"
+  replace: "loan = self._active[key]"
+- id: overdue_by_code
+  file: toolshed/desk.py
+  find: "key=lambda loan: loan.due)"
+  replace: "key=lambda loan: loan.tool_code)"
+- id: codes_case_sensitive
+  file: toolshed/catalog.py
+  find: "return code.strip().upper()"
+  replace: "return code.strip()"

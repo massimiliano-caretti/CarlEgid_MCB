@@ -1,0 +1,7 @@
+{
+  "name": "team-board",
+  "version": "2.1.0",
+  "type": "commonjs",
+  "main": "lib/board.js",
+  "scripts": { "test": "node --test" }
+}

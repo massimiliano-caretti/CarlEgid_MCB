@@ -1,0 +1,48 @@
+- id: saturday_works
+  file: src/workdays.js
+  find: "weekday !== 0 && weekday !== 6"
+  replace: "weekday !== 0"
+- id: holidays_ignored
+  file: src/workdays.js
+  find: " && !holidays.has(day)"
+  replace: ""
+- id: cutoff_hour_still_today
+  file: src/workdays.js
+  find: "placed.getUTCHours() >= CUTOFF_HOUR"
+  replace: "placed.getUTCHours() > CUTOFF_HOUR"
+- id: no_calendar_check
+  file: src/workdays.js
+  find: "  if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) throw new RangeError(`no such day: ${text}`);\n"
+  replace: ""
+- id: never_backwards
+  file: src/workdays.js
+  find: "const step = count < 0 ? -1 : 1;"
+  replace: "const step = 1;"
+- id: weekends_counted
+  file: src/workdays.js
+  find: "if (isWorkingDay(current, holidays)) left -= 1;"
+  replace: "left -= 1;"
+- id: between_counts_start
+  file: src/workdays.js
+  find: "let current = shift(from, 1);"
+  replace: "let current = from;"
+- id: between_skips_end
+  file: src/workdays.js
+  find: "current <= to;"
+  replace: "current < to;"
+- id: between_never_negative
+  file: src/workdays.js
+  find: "return -workingDaysBetween(to, from, holidays);"
+  replace: "return workingDaysBetween(to, from, holidays);"
+- id: fractional_count_accepted
+  file: src/workdays.js
+  find: "if (!Number.isInteger(count)) throw"
+  replace: "if (Number.isNaN(count)) throw"
+- id: ships_on_closed_day
+  file: src/workdays.js
+  find: "  return nextWorkingDay(day, holidays);\n}\n\nexport function deliveryDay"
+  replace: "  return day;\n}\n\nexport function deliveryDay"
+- id: transit_from_order_day
+  file: src/workdays.js
+  find: "addWorkingDays(shipDay(orderedAt, holidays), transitDays, holidays)"
+  replace: "addWorkingDays(formatDay(new Date(orderedAt)), transitDays, holidays)"

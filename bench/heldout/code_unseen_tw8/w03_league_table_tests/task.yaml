@@ -1,0 +1,25 @@
+id: w03_league_table_tests
+title: Pin down the league table ranking with tests
+category: test_writing
+language: python
+difficulty: medium
+time_budget_s: 300
+requires: [python]
+prompt: |
+  Our five-a-side league table (league/table.py) ranks the teams from the result lines, and before I
+  refactor it I want a pytest safety net in tests/test_table.py: parsing the lines (scores, forfeits,
+  lower-case codes, malformed lines), points for wins and draws, the played / won / drawn / lost and
+  goal columns for both sides of a match, skipped comment lines, every tie-breaker of the ranking, and
+  the form string of the last results. The tests have to pass on today's code, without changing
+  league/table.py.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: mutation
+  framework: pytest
+  tests: ["tests/test_*.py"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["league/**"]
+allowed: ["tests/**"]

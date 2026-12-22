@@ -1,0 +1,44 @@
+- id: hex_case_sensitive
+  file: src/color.js
+  find: "[0-9a-f]{6})$/i;"
+  replace: "[0-9a-f]{6})$/;"
+- id: hash_required
+  file: src/color.js
+  find: "/^#?("
+  replace: "/^#("
+- id: shorthand_not_doubled
+  file: src/color.js
+  find: "map((d) => d + d)"
+  replace: "map((d) => d + \"0\")"
+- id: no_zero_padding
+  file: src/color.js
+  find: ".padStart(2, \"0\")"
+  replace: ".padStart(1, \"0\")"
+- id: clamp_above_255
+  file: src/color.js
+  find: "Math.min(255,"
+  replace: "Math.min(256,"
+- id: channels_floored
+  file: src/color.js
+  find: "Math.max(0, Math.round(n))"
+  replace: "Math.max(0, Math.floor(n))"
+- id: mix_weight_reversed
+  file: src/color.js
+  find: "x * (1 - weight) + y * weight"
+  replace: "x * weight + y * (1 - weight)"
+- id: mix_weight_one_refused
+  file: src/color.js
+  find: "weight > 1)"
+  replace: "weight >= 1)"
+- id: hue_not_wrapped
+  file: src/color.js
+  find: "(G < B ? 6 : 0)"
+  replace: "(G < B ? 0 : 0)"
+- id: contrast_inverted
+  file: src/color.js
+  find: ".sort((x, y) => y - x)"
+  replace: ".sort((x, y) => x - y)"
+- id: green_weight
+  file: src/color.js
+  find: "0.7152 * lin(g)"
+  replace: "0.0722 * lin(g)"

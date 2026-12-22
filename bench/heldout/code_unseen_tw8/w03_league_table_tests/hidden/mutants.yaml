@@ -1,0 +1,44 @@
+- id: win_worth_two
+  file: league/table.py
+  find: "WIN_POINTS = 3"
+  replace: "WIN_POINTS = 2"
+- id: draw_worth_nothing
+  file: league/table.py
+  find: "DRAW_POINTS = 1"
+  replace: "DRAW_POINTS = 0"
+- id: forfeit_two_nil
+  file: league/table.py
+  find: "FORFEIT_SCORE = (3, 0)"
+  replace: "FORFEIT_SCORE = (2, 0)"
+- id: form_first_results
+  file: league/table.py
+  find: "self.results[-FORM_LENGTH:]"
+  replace: "self.results[:FORM_LENGTH]"
+- id: away_goals_swapped
+  file: league/table.py
+  find: "return home, int(home_goals), int(away_goals), away"
+  replace: "return home, int(away_goals), int(home_goals), away"
+- id: self_match_allowed
+  file: league/table.py
+  find: "if home == away:"
+  replace: "if home == away and not home:"
+- id: codes_keep_case
+  file: league/table.py
+  find: "home, away = home.upper(), away.upper()"
+  replace: "home, away = home, away"
+- id: no_goal_difference
+  file: league/table.py
+  find: "(-row.points, -row.goal_difference, -row.goals_for, row.team)"
+  replace: "(-row.points, -row.goals_for, row.team)"
+- id: fewer_goals_first
+  file: league/table.py
+  find: "-row.goals_for, row.team)"
+  replace: "row.goals_for, row.team)"
+- id: comments_parsed
+  file: league/table.py
+  find: "if not line.strip() or line.lstrip().startswith(\"#\"):"
+  replace: "if not line.strip():"
+- id: away_side_not_counted
+  file: league/table.py
+  find: "rows.setdefault(away, Row(away)).record(away_goals, home_goals)"
+  replace: "rows.setdefault(away, Row(away))"

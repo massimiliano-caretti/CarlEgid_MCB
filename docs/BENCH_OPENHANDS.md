@@ -230,3 +230,14 @@ The rules, checked by `tests/tooling/test_code_unseen.py`:
   starting code fails the hidden check (its regression group passing), the reference solution passes it.
 - **Once read, used up.** When a run's failures have been studied, the set counts as seen; the next round needs a new
   frozen set.
+
+A second frozen held-out set, on test writing only: `bench/heldout/code_unseen_tw8`, 8 tasks (5 Python with pytest,
+3 JavaScript with node:test in ESM and CommonJS) that ask for tests of existing code and are graded by 8-12 hidden
+mutants each (the written tests pass on the original code and kill at least 0.8 of them), written and frozen on
+2026-12-22 under the same rules (`tests/tooling/test_code_unseen_tw8.py`: every reference suite passes on the original
+code and kills every mutant). Its plan is `eval/plans/code-unseen-tw8.yaml` (1.9 h at the very most), NOT RUN until the
+owner says so:
+
+```bash
+python scripts/bench/coding_vs_openhands.py --plan code-unseen-tw8 --dry-run
+```

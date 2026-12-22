@@ -1,0 +1,48 @@
+- id: wip_limit_off_by_one
+  file: lib/board.js
+  find: "this.cardsIn(to).length >= target.limit"
+  replace: "this.cardsIn(to).length > target.limit"
+- id: done_column_keeps_limit
+  file: lib/board.js
+  find: "    this.columns[this.columns.length - 1].limit = null;\n"
+  replace: ""
+- id: restart_resets_start
+  file: lib/board.js
+  find: "if (index === 1 && card.startedAt === null)"
+  replace: "if (index === 1)"
+- id: reopened_card_stays_done
+  file: lib/board.js
+  find: "card.doneAt = index === this.columns.length - 1 ? now : null;"
+  replace: "if (index === this.columns.length - 1) card.doneAt = now;"
+- id: cycle_hours_rounded
+  file: lib/board.js
+  find: "Math.floor((card.doneAt - card.startedAt) / HOUR_MS)"
+  replace: "Math.round((card.doneAt - card.startedAt) / HOUR_MS)"
+- id: blocked_card_moves
+  file: lib/board.js
+  find: "if (card.blocked) throw"
+  replace: "if (card.blocked && false) throw"
+- id: move_to_same_column
+  file: lib/board.js
+  find: "if (card.column === to) throw"
+  replace: "if (card.column === to && false) throw"
+- id: ids_from_zero
+  file: lib/board.js
+  find: "this.nextId = 1;"
+  replace: "this.nextId = 0;"
+- id: title_not_trimmed
+  file: lib/card.js
+  find: "this.title = title.trim();"
+  replace: "this.title = title;"
+- id: blank_title_accepted
+  file: lib/card.js
+  find: "if (!title || !title.trim())"
+  replace: "if (!title)"
+- id: unblock_does_nothing
+  file: lib/board.js
+  find: "this.card(id).blockedReason = null;"
+  replace: "this.card(id);"
+- id: move_origin_lost
+  file: lib/board.js
+  find: "card.moves.push({ from: card.column, to, at: now });"
+  replace: "card.moves.push({ from: to, to, at: now });"
