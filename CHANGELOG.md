@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0784 - 2026-12-22
+
+- Coding benchmark: a new frozen set of 8 test-writing tasks never seen while designing CarlEgid's helpers
+  (`bench/heldout/code_unseen_tw8`: 5 Python, 3 JavaScript; dates, objects of other classes, state, error cases; one
+  request in Italian and one broken over lines; 91 hidden mutants, each killed by a reference suite kept out of the
+  agent's view). Its trial plan against OpenHands is `eval/plans/code-unseen-tw8.yaml` (not run yet, about 2 hours at
+  most). These tasks are excluded from any training data.
+- An honest result recorded: on this new set the test-writing helper of 0783 (`agent.test_evidence`, still off) tells
+  apart only 13 of 91 hidden mutants, against all of them on the tasks it was designed on. It stays off; the next
+  version will be improved without looking at this set, and measured on it once afterwards.
+
 ## G:001.0783 - 2026-12-22
 
 - Coding, new and off until a GPU trial decides (`agent.test_evidence`): when you ask CarlEgid to write tests, before
