@@ -450,8 +450,54 @@ turn note carries one line with the mode (36-45 tokens by the engine's estimate;
 
 On **GNOME Wayland**: In background works for the native apps that expose AT-SPI (GTK, Qt, Firefox, LibreOffice);
 pixel screenshots depend on the screen capture path of the session; Diretta is not offered (a Wayland desktop cannot
-tell the owner's input from the agent's), and only XWayland apps could take xdotool input anyway. To try Diretta, use an
+tell the owner's input from the agent's), and only XWayland apps could take xdotool input anyway. The platform's
+matrix (below, DESK-15) says the same capability by capability. To try Diretta, use an
 X11 session ("GNOME on Xorg" at the login screen).
+
+## Platforms and what each one can confirm (DESK-15)
+
+Every platform has a backend (`engine/tools/desktop/platforms/`) that reports one capability matrix: see the whole
+screen, see one chosen window, type with the keyboard, move and click the mouse, act through the app's accessibility,
+read the accessibility tree, list the windows, know the focused window, ink over the apps with clicks passing through.
+Each capability is **real** (a check ran here and passed, on a path verified live), **simulated** (the same on a fake
+desktop: it acts on nothing real), **absent** (not here, a platform limit, or a part CarlEgid does not have) or **not
+verified** (present but never verified live, or the check could not run). A backend never states a capability: it
+gives a probe per capability and `matrix.measure()` decides, so no platform can claim what it cannot check.
+
+The modes follow the matrix, enforced in code (`modes.platform_refusal`, used by `session.open_session`, the mode
+picker `chat_mode.set_mode` / `chat_state` and the tools' permission dialog): **In background** needs the accessible
+input and the accessibility tree confirmed, **Diretta** the keyboard and the pointer (on top of its own switch and of
+takeover detection). Anything not confirmed leaves **Guida** and **Simulazione** only; the picker greys the mode out
+with the reason and the route answers 409.
+
+| Platform | Backend | Screen / window | Keyboard / mouse | Accessibility, windows | Modes offered |
+|---|---|---|---|---|---|
+| Linux X11 | `linux.py`, today's code (xdotool, carlegid-deskd: XTest, MIT-SHM; x11.py; AT-SPI) | real (mss or the helper) | real (XTest through xdotool or the helper) | real (AT-SPI; X11 windows and focus) | all four (Diretta with its switch and XInput2) |
+| GNOME on Wayland | `wayland.py` | not verified: the ScreenCast portal needs the owner's consent in GNOME's own dialog (DESK-D1), never asked by a probe | not verified: the RemoteDesktop portal (not built, consent) or ydotool; xdotool reaches XWayland windows only | real (AT-SPI: the apps that expose it) | Guida, Simulazione, In background |
+| KDE Plasma on Wayland | `wayland.py` (KWin ScreenShot2, the KDE portals, ydotool) | not verified | not verified | not verified | Guida, Simulazione |
+| wlroots (sway, Hyprland, river, Wayfire, labwc) | `wayland.py` (grim, ydotool + ydotoold, swaymsg / hyprctl) | not verified | not verified | not verified | Guida, Simulazione |
+| another Wayland compositor | `wayland.py` | not verified or absent | not verified | not verified | Guida, Simulazione |
+| Windows | `windows.py` (UI Automation, Windows Graphics Capture, SendInput, user32), behind fakes | not verified | not verified | not verified | Guida, Simulazione |
+| macOS | `macos.py` (Accessibility, ScreenCaptureKit, CGEvent; the grants read, never asked), behind fakes | not verified | not verified | not verified | Guida, Simulazione |
+| no graphical session | `linux.py` | absent | absent | absent | Guida, Simulazione |
+
+The ink over the apps is absent everywhere: CarlEgid has no overlay yet (DESK-05); on GNOME there is no click-through
+layer for other programs (DESK-D1). Windows, macOS, KDE and wlroots stay "not verified" until a live check on that
+system (DESK-LIVE-OS); their adapters refuse every read and act before it reaches the system. The Windows and macOS
+adapters are imported only on those systems; nothing of `platforms/` is imported at start-up.
+
+Measured on the owner's PC (GNOME on Wayland with XWayland, 2026-12-22): the screen, one window, the keyboard and the
+mouse "not verified"; the accessibility tree, the accessible input, the windows and the focus "real"; the ink "absent";
+Guida, Simulazione and In background offered, Diretta not (as before: a Wayland desktop cannot tell the owner's input
+from the agent's, DESK-D2). Measuring takes about 0.15 s the first time (the AT-SPI binding is probed once per
+process) and is kept 30 s per desktop. Where the matrix is shown:
+
+- `python -m engine.tools.desktop.platforms` (this desktop; `--fakes`: what every platform's fake desktop reports;
+  `--json`), and the "platform" lines of `python -m engine.tools.desktop.capabilities`;
+- the doctor's row "Desktop: what this computer allows" (only while `desktop_agent.enabled` is on);
+- the mode picker next to the Desktop chip: its tooltip lists the capabilities in plain words, and In background /
+  Diretta are greyed out with the reason where they are not confirmed (`GET /api/system/desktop-agent/chat`:
+  `platform`, `background`, `background_why`, `direct: "platform"`).
 
 ## Tests
 
@@ -479,3 +525,9 @@ chat leaves no frame, audio, note or instruction on disk), `tests/unit/api/route
 the real verification session and pytest on a project with a deliberate visual defect: tests pass, item open; fixed:
 item done; failing tests first; both sides' refusals; never Diretta), `test_visual_handoff_live.py` (a real GTK 4 app
 in the private Xvfb: the contrast defect found In background, the fix passes).
+`tests/interface/test_desktop_chip_interface.py` (the chip and the picker, the matrix in the tooltip),
+`tests/unit/tools/desktop/platforms/test_platform_matrix.py` (DESK-15: per platform fake the reported matrix equals
+the fake's capabilities, a missing part is absent, no platform claims what it cannot check, a not-verified input
+removes the mode that needs it, the enforcement in the session, the picker and the tools). Every desktop test runs on
+a fake platform (`tests/support/desktop_platform.py`, all capabilities simulated) except the live ones in the private
+Xvfb, which use the real host.

@@ -4,7 +4,9 @@ The chat's Desktop chip through the real engine (engine/api/routes/system/deskto
 switching it off stops the chat's running session at once with its inputs released; an unknown chat answers 404 and a
 connection from the network is never the owner of it. The mode picker next to the chip: the owner picks guide /
 simulation / background / direct (direct only where it is offered: 409 with why otherwise), a running session of another
-mode ends, the state says why Diretta is greyed out; a network connection never sets it.
+mode ends, the state says why Diretta is greyed out; a network connection never sets it. The state carries this
+desktop's capability matrix (DESK-15) and In background / Diretta are refused (409) where it does not confirm them;
+every test runs on a fake platform (tests/support/desktop_platform.py), never on this machine's desktop.
 """
 
 from __future__ import annotations
@@ -12,11 +14,24 @@ from __future__ import annotations
 import asyncio
 import sys
 
+import pytest
 from fastapi.testclient import TestClient
 
+from tests.support.desktop_platform import fake_platform
 from tests.unit.api.test_web_contracts_owner_devices import _client, _ok
 
 PATH = "/api/system/desktop-agent/chat"
+X11_MATRIX = {"id": "linux-x11", "label": "Linux X11", "offered": ["guide", "simulation", "background", "direct"],
+              "capabilities": [{"id": capability, "state": "absent" if capability == "overlay" else "simulated"}
+                               for capability in ("capture.screen", "capture.window", "input.keyboard",
+                                                  "input.pointer", "input.accessible", "a11y.tree", "windows.list",
+                                                  "windows.focus", "overlay")]}
+
+
+@pytest.fixture(autouse=True)
+def _platform():
+    with fake_platform("linux-x11"):
+        yield
 
 
 def test_off_by_default_nothing_answers(isolated_settings):
@@ -39,7 +54,8 @@ def test_the_owner_turns_the_chip_on_and_off_and_off_stops_the_session(isolated_
         chat = _ok(owner.post("/api/conversations", json={}))["id"]
         assert _ok(owner.get(PATH, params={"conversation_id": chat})) == {
             "chat_id": chat, "on": False, "session": None, "mode": "guide", "direct": "off",
-            "direct_why": "direct control is off (desktop_agent.direct_control): guide, simulation and background only"}
+            "direct_why": "direct control is off (desktop_agent.direct_control): guide, simulation and background only",
+            "background": "", "background_why": "", "platform": X11_MATRIX}
         assert _ok(owner.put(PATH, json={"conversation_id": chat, "on": True}))["on"] is True
         running = asyncio.run(desk.open_session(settings, desk.Requester(desk.LOCAL_OWNER, chat), desk.SessionScope(
             frozenset({"editor"}), frozenset({"click"}), 5), env={"DISPLAY": ":96"}))
@@ -187,4 +203,28 @@ def test_the_chip_and_the_mode_come_back_after_a_restart_and_no_session_runs(iso
         assert not desk._SESSIONS
     desk.stop_all("test end")
     desk._LEASES.clear()
+    chat_mode.forget_all()
+
+
+def test_a_desktop_that_cannot_confirm_its_input_offers_guide_and_simulation_only(isolated_settings, monkeypatch):
+    """Windows is built behind fakes and not verified (DESK-15): the state shows its matrix, In background and
+    Diretta are greyed out with the platform as the reason, and picking them answers 409 (the mode is unchanged)."""
+    from engine.tools.desktop import chat_mode, modes
+
+    monkeypatch.setattr(modes, "takeover_detectable", lambda env=None, xinput2=None: (True, ""))
+    with fake_platform("windows"), _client() as owner:
+        settings = owner.app.state.services.settings
+        settings.desktop_agent.enabled = True
+        settings.desktop_agent.direct_control = True
+        chat = _ok(owner.post("/api/conversations", json={}))["id"]
+        state = _ok(owner.put(PATH, json={"conversation_id": chat, "on": True}))
+        assert (state["background"], state["direct"]) == ("platform", "platform")
+        assert "Windows has not confirmed" in state["background_why"] and "keyboard" in state["direct_why"]
+        assert state["platform"]["id"] == "windows" and state["platform"]["offered"] == ["guide", "simulation"]
+        assert {item["state"] for item in state["platform"]["capabilities"]} == {"not_verified", "absent"}
+        for mode in ("background", "direct"):
+            refused = owner.put(MODE, json={"conversation_id": chat, "mode": mode})
+            assert refused.status_code == 409 and chat_mode.chat_mode(chat) == "guide"
+        assert "In background" in refused.json()["detail"] or "Direct" in refused.json()["detail"]
+        assert _ok(owner.put(MODE, json={"conversation_id": chat, "mode": "simulation"}))["mode"] == "simulation"
     chat_mode.forget_all()

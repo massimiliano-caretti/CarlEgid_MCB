@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine.tools.desktop import capabilities, demo
+from tests.support.desktop_platform import fake_platform
 
 SETTINGS = SimpleNamespace(desktop_agent=SimpleNamespace(enabled=False, gate_existing_tools=False,
                                                          direct_control=False),
@@ -77,10 +78,15 @@ def test_gnome_on_wayland_says_what_it_cannot_do():
     assert direct.status == capabilities.UNAVAILABLE and "Wayland" in direct.detail
 
 
-def test_other_systems_are_not_verified(monkeypatch):
-    monkeypatch.setattr(sys, "platform", "darwin")
-    found = capabilities.inventory(SETTINGS, {}, lambda name: None, atspi_where=lambda: "")
-    assert [line.status for line in found] == [capabilities.NOT_VERIFIED]
+@pytest.mark.parametrize("system", ["windows", "macos"])
+def test_other_systems_are_not_verified(monkeypatch, system):
+    """The platform line, then the matrix of that system's adapter (DESK-15): nothing is ever available there."""
+    monkeypatch.setattr(sys, "platform", "darwin" if system == "macos" else "win32")
+    with fake_platform(system):
+        found = capabilities.inventory(SETTINGS, {}, lambda name: None, atspi_where=lambda: "")
+    assert found[0].id == "platform" and found[0].status == capabilities.NOT_VERIFIED
+    assert [line.group for line in found[1:]] == ["platform"] * 9
+    assert {line.status for line in found[1:]} <= {capabilities.NOT_VERIFIED, capabilities.UNAVAILABLE}
 
 
 def test_the_doctor_report_and_its_text():

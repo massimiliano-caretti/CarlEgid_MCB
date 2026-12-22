@@ -84,6 +84,9 @@ async def _one(overlap: bool, line_ms: float, app_ms: float, folder: Path, numbe
     app, reader, resolver = _fixture(app_ms)
     targets.shared = lambda: resolver
     chat_desktop.ENV = {"DISPLAY": ":carlegid-plan-bench"}
+    from engine.tools.desktop.platforms import choose, fakes
+
+    choose.install(fakes.PLATFORMS["linux-x11"].make())        # a simulated desktop: background offered (DESK-15)
     chat = f"bench-{number}-{overlap}"
     context = _context(folder, chat)
     desk.set_chat(chat, True)

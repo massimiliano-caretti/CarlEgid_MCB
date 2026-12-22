@@ -13,7 +13,9 @@ Each line: id, group, title, status, detail, fix.
 
 Platforms: Linux X11 is checked in full; GNOME on Wayland is checked for what reaches XWayland windows and the
 accessibility bus, and reports honestly what it cannot do (no click-through overlay: DESK-D1; no physical-input
-origin, so no direct control: DESK-D2); KDE / wlroots Wayland, Windows and macOS are reported "not verified".
+origin, so no direct control: DESK-D2); KDE / wlroots Wayland, Windows and macOS are reported "not verified". The
+"platform" lines are the capability matrix of DESK-15 (platforms/: real / simulated / absent / not_verified per
+capability), from which background and direct are offered.
 
     python -m engine.tools.desktop.capabilities [--json]
 """
@@ -119,6 +121,7 @@ def inventory(settings=None, env: Mapping[str, str] | None = None, which: Callab
         add(Line("platform", "system", "Platform", NOT_VERIFIED, f"{name}: the desktop agent is built for Linux; "
                  f"{name} support (UI Automation / Accessibility, native capture) is behind fakes only",
                  "DESK-15 / DESK-LIVE-OS: a real check on that system"))
+        lines.extend(platform_lines(env))
         return lines
     session_word = {"x11": "X11", "wayland": "Wayland", "none": "no graphical session"}[kind]
     add(Line("session", "system", "Desktop session", AVAILABLE if kind != "none" else UNAVAILABLE,
@@ -139,7 +142,8 @@ def inventory(settings=None, env: Mapping[str, str] | None = None, which: Callab
                  "start from a graphical session"))
     if wayland:
         add(Line("capture.portal", "capture", "Wayland screen sharing (portal ScreenCast + PipeWire)", NOT_VERIFIED,
-                 "not built yet (DESK-06): the browser's screen sharing (Camera and screen) is the fallback", ""))
+                 "built (DESK-06), never verified live: it needs the owner's consent in the desktop's own dialog, "
+                 "never asked until the owner decides (DESK-D1); the browser's screen sharing is the fallback", ""))
     capture_one = which("xdotool") and (which("import") or which("maim"))
     add(Line("capture.one_window", "capture", "One chosen window alone", AVAILABLE if capture_one and not wayland
              else UNAVAILABLE, "xdotool with ImageMagick import or maim" if capture_one else "missing",
@@ -159,7 +163,7 @@ def inventory(settings=None, env: Mapping[str, str] | None = None, which: Callab
                  "" if status == AVAILABLE else "sudo apt install ydotool, then start ydotoold (it can reach every "
                  "window: the gate decides every step)"))
         add(Line("input.portal", "input", "Wayland RemoteDesktop portal", NOT_VERIFIED,
-                 "not built (DESK-15, waiting for the owner's decision DESK-D2)", ""))
+                 "detected only (DESK-15): its use is not built and needs the owner's consent (DESK-D1 / DESK-D2)", ""))
     where = (atspi_where or _atspi_where)()
     add(Line("input.atspi", "input", "Accessible actions and text (AT-SPI: background mode)",
              AVAILABLE if where else UNAVAILABLE, f"through {where}" if where else "no AT-SPI binding",
@@ -232,8 +236,10 @@ def inventory(settings=None, env: Mapping[str, str] | None = None, which: Callab
 
     add(Line("mode.guide", "modes", modes.LABELS[modes.GUIDE], AVAILABLE, "everywhere", ""))
     add(Line("mode.simulation", "modes", modes.LABELS[modes.SIMULATION], AVAILABLE, "everywhere", ""))
-    add(Line("mode.background", "modes", modes.LABELS[modes.BACKGROUND], AVAILABLE if where else UNAVAILABLE,
-             "AT-SPI element actions and text" if where else "needs AT-SPI", "" if where else "see input.atspi"))
+    background = "needs AT-SPI" if not where else modes.background_refusal(env)
+    add(Line("mode.background", "modes", modes.LABELS[modes.BACKGROUND], UNAVAILABLE if background else AVAILABLE,
+             background or "AT-SPI element actions and text",
+             "" if not background else "see input.atspi" if not where else "see the platform lines"))
     direct = modes.direct_refusal(section, env, xinput2) if section is not None else \
         "direct control is off (desktop_agent.direct_control)"
     add(Line("mode.direct", "modes", modes.LABELS[modes.DIRECT],
@@ -247,7 +253,23 @@ def inventory(settings=None, env: Mapping[str, str] | None = None, which: Callab
     if other_wayland:
         add(Line("platform", "system", "This Wayland compositor", NOT_VERIFIED, desktop or "unknown",
                  "DESK-LIVE-OS: KDE (KWin) and wlroots need a real check"))
+    lines.extend(platform_lines(env))
     return lines
+
+
+PLATFORM_STATUS = {"real": AVAILABLE, "simulated": AVAILABLE, "absent": UNAVAILABLE, "not_verified": NOT_VERIFIED}
+
+
+def platform_lines(env: Mapping[str, str]) -> list[Line]:
+    """This desktop's capability matrix (DESK-15, platforms/), one line per capability: what the modes are offered
+    from. Real or simulated (a fake desktop) is "available", absent "unavailable", not verified stays "not_verified"."""
+    from engine.tools.desktop.platforms import choose
+    from engine.tools.desktop.platforms.matrix import STATE_WORDS
+
+    matrix = choose.current(env)
+    return [Line(f"platform.{item.id}", "platform", f"{matrix.label}: {item.title}", PLATFORM_STATUS[item.state],
+                 f"{STATE_WORDS[item.state]}: {item.detail}" if item.detail else STATE_WORDS[item.state], item.fix)
+            for item in matrix.capabilities]
 
 
 def _atspi_where() -> str:

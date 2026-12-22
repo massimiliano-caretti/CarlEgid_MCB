@@ -15,8 +15,9 @@ next to the camera and screen settings. And the chat's Desktop chip (desktop_age
                                          imported here, on use: never at start-up (chat_mode.py with it)
   PUT /api/system/desktop-agent/mode     {conversation_id, mode}: the mode picker next to the chip (guide | simulation |
                                          background | direct), the local owner only; the model never sets it. Direct
-                                         where it is not offered: 409 with why. A running session of another mode
-                                         ends at once; the chat's next desktop step opens one in the new mode
+                                         or background where it is not offered (DESK-15: the platform's capability
+                                         matrix, chat_mode.chat_state's "platform"): 409. A running session of another
+                                         mode ends at once; the chat's next desktop step opens one in the new mode
   WS  /api/system/desktop-agent/voice    ?conversation_id=&mode=ptt|continuous&language=: the Desktop voice (DESK-10,
                                          desktop_agent.voice): 16-bit PCM 16 kHz mono in, JSON events out
                                          (engine/tools/desktop/voice_control.py). The local owner only, the chip on;
@@ -99,10 +100,19 @@ def _desktop_chat(services: ConversationStorage, access: Access, conversation_id
     return chat
 
 
+async def _platform() -> None:
+    """This desktop's capability matrix measured off the event loop (DESK-15: the first probe of the accessibility
+    binding takes ~60 ms; then it is kept 30 s), so chat_state() and the session only read it."""
+    from engine.tools.desktop.platforms import choose
+
+    await asyncio.to_thread(choose.current)
+
+
 @router.get("/desktop-agent/chat", **typed(DesktopAgentChat), dependencies=OWNER)
 async def desktop_agent_chat(conversation_id: str, access: Access = Depends(require_owner),
                              services: ConversationStorage = Depends(get_services)):
     chat = _desktop_chat(services, access, conversation_id)
+    await _platform()
     from engine.tools.desktop import chat_mode
 
     return chat_mode.chat_state(chat, services.settings.desktop_agent)
@@ -112,6 +122,7 @@ async def desktop_agent_chat(conversation_id: str, access: Access = Depends(requ
 async def set_desktop_agent_chat(body: DesktopChatBody, access: Access = Depends(require_owner),
                                  services: ConversationStorage = Depends(get_services)):
     chat = _desktop_chat(services, access, body.conversation_id)
+    await _platform()
     from engine.tools.desktop import chat_mode, session
 
     session.set_chat(chat, body.on)
@@ -122,6 +133,7 @@ async def set_desktop_agent_chat(body: DesktopChatBody, access: Access = Depends
 async def set_desktop_agent_mode(body: DesktopModeBody, access: Access = Depends(require_owner),
                                  services: ConversationStorage = Depends(get_services)):
     chat = _desktop_chat(services, access, body.conversation_id)
+    await _platform()
     from engine.tools.desktop import chat_mode, modes, session
 
     if body.mode not in modes.MODES:
@@ -129,6 +141,9 @@ async def set_desktop_agent_mode(body: DesktopModeBody, access: Access = Depends
     try:
         return chat_mode.set_mode(chat, body.mode, services.settings.desktop_agent)
     except session.SessionRefused:
+        if body.mode == modes.BACKGROUND:
+            raise HTTPException(status_code=409, detail=msg("In background is not available on this desktop.")) \
+                from None
         raise HTTPException(status_code=409, detail=msg("Direct control is not available on this desktop.")) from None
 
 

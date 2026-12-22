@@ -16,6 +16,8 @@ test_review_interface.py):
   - the Notes button (components/desktop_chip_notes.js, #desktop-notes right after the picker, DESK-13): hidden while
     the chat's chip is off; it opens the owner's notes of that chat (GET with its id), lists the programs' notes, adds
     one (POST), shows the engine's refusal of a note about confirmations, and never touches the composer.
+  - this desktop's capability matrix (DESK-15) in the picker's tooltip and accessible description, in plain words
+    (one line per capability with its state); In background and Diretta greyed out with the platform's reason.
 """
 
 from __future__ import annotations
@@ -274,3 +276,56 @@ def test_the_notes_button_follows_the_chip_and_manages_the_owners_notes():
     assert any("can never change the confirmations" in line for line in out["refused"]["toast"])
     assert out["refused"]["kept"] == 2
     assert out["switchedOff"]["hidden"] is True
+MATRIX = """
+const select = mount("desktop-mode", "select"); select.hidden = true;
+const { createModePicker, platformText } = await import("__JS__/components/desktop_chip_mode.js");
+const picker = createModePicker(select, { request: async () => ({}) }, async () => "c-1");
+const states = { "capture.screen": "not_verified", "capture.window": "not_verified", "input.keyboard": "not_verified",
+  "input.pointer": "not_verified", "input.accessible": "not_verified", "a11y.tree": "not_verified",
+  "windows.list": "not_verified", "windows.focus": "not_verified", overlay: "absent" };
+const platform = { id: "windows", label: "Windows", offered: ["guide", "simulation"],
+  capabilities: Object.entries(states).map(([id, state]) => ({ id, state })) };
+picker.update({ on: true, mode: "guide", direct: "platform", background: "platform", platform });
+const windows = { options: select.children.map((o) => [o.value, o.textContent, o.disabled]), title: select.title,
+  described: select.getAttribute("aria-description") };
+const gnome = platformText({ id: "gnome-wayland", label: "GNOME on Wayland", capabilities: [
+  { id: "a11y.tree", state: "real" }, { id: "input.keyboard", state: "not_verified" }, { id: "overlay", state: "absent" },
+  { id: "input.pointer", state: "simulated" }] });
+picker.update({ on: true, mode: "background", direct: "takeover", background: "", platform: null });
+const none = { title: select.title, described: select.getAttribute("aria-description"), empty: platformText(null) };
+console.log(JSON.stringify({ windows, gnome, none }));
+"""
+
+
+@needs_node
+def test_the_picker_shows_the_desktops_capabilities_and_greys_out_what_it_cannot_confirm():
+    out = run_node(MATRIX)
+    windows = out["windows"]
+    assert windows["options"] == [["guide", "Guide", False], ["simulation", "Simulation", False],
+                                  ["background", "In background (not available)", True],
+                                  ["direct", "Direct (not available)", True]]
+    title = windows["title"].split("\n")
+    assert title[0].startswith("Guide: CarlEgid shows you where to click")
+    assert "In background needs this desktop to confirm the app's accessibility" in title[1]
+    assert "Direct needs a keyboard and a mouse this desktop has confirmed" in title[2]
+    assert title[3] == "" and title[4] == "This desktop: Windows"
+    assert title[5:] == ["? See the whole screen: not verified", "? See one chosen window: not verified",
+                         "? Type with the keyboard: not verified", "? Move and click the mouse: not verified",
+                         "? Act through the app's accessibility: not verified",
+                         "? Read the apps' accessibility tree: not verified", "? List the open windows: not verified",
+                         "? Know the focused window: not verified", "✖ Ink over the apps, clicks passing through: not here"]
+    assert windows["described"] == "\n".join(title[4:])
+    assert out["gnome"].split("\n") == ["This desktop: GNOME on Wayland", "✔ Read the apps' accessibility tree: works here",
+                                         "? Type with the keyboard: not verified",
+                                         "✖ Ink over the apps, clicks passing through: not here",
+                                         "≈ Move and click the mouse: simulated"]
+    assert out["none"]["described"] is None and out["none"]["empty"] == ""
+    assert "Wayland" in out["none"]["title"] and "This desktop" not in out["none"]["title"]
+
+
+def test_the_matrix_words_are_translated_in_the_page_catalog():
+    page = json.loads((INTERFACE / "i18n" / "pages" / "desktop_agent" / "it.json").read_text(encoding="utf-8"))
+    assert page["This desktop: {platform}"] == "Questo desktop: {platform}"
+    assert page["In background (not available)"] == "In background (non disponibile)"
+    assert [page[key] for key in ("works here", "simulated", "not here")] == ["funziona qui", "simulato", "non presente"]
+    assert page["See the whole screen"] == "Vedere tutto lo schermo"

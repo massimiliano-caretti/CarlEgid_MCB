@@ -369,8 +369,11 @@ class DesktopAgentChat(Contract):
     on: bool                                 # this chat may open a desktop session (each action still through the gate)
     session: dict[str, Any] | None = None    # its running session: id, state, apps, kinds, seconds_left, steps
     mode: str = "guide"                      # the mode the owner picked: guide | simulation | background | direct
-    direct: str = ""                         # why Diretta is greyed out: "" offered | off | takeover
+    direct: str = ""                         # why Diretta is greyed out: "" offered | off | takeover | platform
     direct_why: str = ""                     # the same in words (English)
+    background: str = ""                     # why In background is greyed out: "" offered | platform (DESK-15)
+    background_why: str = ""                 # the same in words (English)
+    platform: dict[str, Any] | None = None   # this desktop's capability matrix: id, label, offered, capabilities
 
 
 class DesktopVoiceFile(Contract):

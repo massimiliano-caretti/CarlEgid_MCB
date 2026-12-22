@@ -11455,6 +11455,16 @@
     "additionalProperties": true,
     "description": "GET / PUT /api/system/desktop-agent/chat (engine/tools/desktop/session.py, DESK-02): the chat's Desktop chip.",
     "properties": {
+     "background": {
+      "default": "",
+      "title": "Background",
+      "type": "string"
+     },
+     "background_why": {
+      "default": "",
+      "title": "Background Why",
+      "type": "string"
+     },
      "chat_id": {
       "title": "Chat Id",
       "type": "string"
@@ -11477,6 +11487,18 @@
      "on": {
       "title": "On",
       "type": "boolean"
+     },
+     "platform": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platform"
      },
      "session": {
       "anyOf": [

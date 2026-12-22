@@ -150,6 +150,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from engine.tools.desktop import session as desk
 from engine.tools.desktop.gate import DesktopAction, Target
+from engine.tools.desktop.platforms import choose, fakes
+choose.install(fakes.PLATFORMS["linux-x11"].make())          # a simulated desktop: direct offered (DESK-15)
 data, counter = Path(sys.argv[1]), Path(sys.argv[2])
 config = SimpleNamespace(desktop_agent=SimpleNamespace(enabled=True, session_minutes=30, claim_wait_s=0, direct_control=True),
                          paths=SimpleNamespace(data_dir=data))
@@ -298,6 +300,12 @@ def test_nothing_of_the_agent_is_imported_at_start_up():
              "engine.tools.desktop.deskd_screenshot", "engine.tools.desktop.x11_screen",
              # the chat's Desktop chip and mode picker driving the desktop tools (DESK chat): on use only too
              "engine.tools.desktop.chat_desktop", "engine.tools.desktop.chat_screen", "engine.tools.desktop.chat_mode",
+             # DESK-15: the platform backends and their capability matrix
+             "engine.tools.desktop.platforms", "engine.tools.desktop.platforms.matrix",
+             "engine.tools.desktop.platforms.choose", "engine.tools.desktop.platforms.host",
+             "engine.tools.desktop.platforms.linux", "engine.tools.desktop.platforms.wayland",
+             "engine.tools.desktop.platforms.windows", "engine.tools.desktop.platforms.macos",
+             "engine.tools.desktop.platforms.fakes", "engine.tools.desktop.platforms.__main__",
              # the chips kept across restarts, the per-app grants, the claim (DESK chat): on use only too
              "engine.tools.desktop.chat_store", "engine.tools.desktop.app_grants", "engine.tools.desktop.session_claim",
              # DESK-09's instant commands: imported by the turn's prepare phase only with desktop_agent.enabled on

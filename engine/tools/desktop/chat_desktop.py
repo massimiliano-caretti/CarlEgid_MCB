@@ -197,8 +197,8 @@ def permission_plan(tool_name: str, arguments: dict, context, fallback: Permissi
     mode = chat_mode.chat_mode(context.conversation_id)
     if mode in (desktop_modes.GUIDE, desktop_modes.SIMULATION):
         return PermissionPlan(skip=True)
-    if mode == desktop_modes.BACKGROUND and tool_name == "keyboard_key":
-        return PermissionPlan(skip=True)
+    if mode == desktop_modes.BACKGROUND and (tool_name == "keyboard_key" or chat_mode.background_refusal(ENV)[0]):
+        return PermissionPlan(skip=True)              # nothing will be sent (DESK-15: the session refuses it)
     if mode == desktop_modes.DIRECT and chat_mode.direct_refusal(_section(context), ENV)[0]:
         return PermissionPlan(skip=True)
     from engine.tools.desktop import gated

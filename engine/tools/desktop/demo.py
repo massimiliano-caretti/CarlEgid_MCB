@@ -173,6 +173,10 @@ async def run_demo() -> dict:
     reader = FixtureReader(app)
     resolver = _resolver(reader)
     report = {"needs": "nothing: no microphone, no screen capture, no network, no display, no model", "sessions": []}
+    from engine.tools.desktop.platforms import choose, fakes
+
+    platform = choose.HOST
+    choose.install(fakes.PLATFORMS["linux-x11"].make())      # the demo's desktop is a simulation (DESK-15)
     try:
         for mode, steps in ((modes.GUIDE, [("point", "Send", "")]),
                             (modes.SIMULATION, [("type", "Search", "invoice"), ("click", "Send", "")]),
@@ -183,6 +187,7 @@ async def run_demo() -> dict:
                                        "inputs_to_the_app": app.inputs - before})
         report["app"] = {"search": app.search, "sent": app.sent, "deleted": app.deleted}
     finally:
+        choose.install(platform)
         shutil.rmtree(folder, ignore_errors=True)
     return report
 

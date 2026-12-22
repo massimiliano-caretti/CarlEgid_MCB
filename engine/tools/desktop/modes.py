@@ -14,6 +14,10 @@ the gate when a session asks it, the doctor), never at start-up.
               the owner taking the mouse back can be told from the agent's input: X11 with XInput2 today. On a native
               Wayland desktop it is refused (fail-closed, the owner's decision DESK-D2 is pending)
 
+Background and direct are offered only where the platform's capability matrix confirms what they need (DESK-15,
+platforms/): background the accessible input and the accessibility tree, direct the keyboard and the pointer. A
+platform that cannot confirm them (not verified, absent, a probe that cannot run) offers guide and simulation only.
+
 The mode is part of the session's scope (session.SessionScope.mode, default guide), shown at all times
 (session.describe()), and checked by DESK-GATE on every step (gate.decide(..., mode=, via=)). A session never changes
 its own mode: a different mode is a new session the owner opens.
@@ -93,9 +97,30 @@ def takeover_detectable(env: Mapping[str, str] | None = None, xinput2=None) -> t
         return False, f"X11 cannot be reached: {exc}"
 
 
+def platform_refusal(mode: str, env: Mapping[str, str] | None = None) -> str:
+    """Why this desktop's platform does not offer the mode ("" = it does): background needs the accessible input and
+    the accessibility tree confirmed, direct the keyboard and the pointer (DESK-15, platforms/choose.py). A
+    capability that is not verified, absent, or cannot be checked leaves guide and simulation only."""
+    if mode not in (BACKGROUND, DIRECT):
+        return ""
+    from engine.tools.desktop.platforms import choose
+
+    return choose.refusal(mode, env)
+
+
 def direct_refusal(section, env: Mapping[str, str] | None = None, xinput2=None) -> str:
-    """Why a direct-control session may not open here ("" = it may): its own opt-in, and takeover detection."""
+    """Why a direct-control session may not open here ("" = it may): its own opt-in, takeover detection, and the
+    platform's confirmed keyboard and pointer."""
     if not getattr(section, "direct_control", False):
         return "direct control is off (desktop_agent.direct_control): guide, simulation and background only"
     ok, why = takeover_detectable(env, xinput2)
-    return "" if ok else f"direct control is not offered here: {why}"
+    if not ok:
+        return f"direct control is not offered here: {why}"
+    why = platform_refusal(DIRECT, env)
+    return f"direct control is not offered here: {why}" if why else ""
+
+
+def background_refusal(env: Mapping[str, str] | None = None) -> str:
+    """Why a background session may not open here ("" = it may): the platform's confirmed accessibility."""
+    why = platform_refusal(BACKGROUND, env)
+    return f"background is not offered here: {why}" if why else ""

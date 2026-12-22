@@ -479,6 +479,8 @@ async def open_session(settings, requester: Requester, scope: SessionScope, *, e
         raise SessionRefused(refusal)
     if (reached := limits.refusal(requester.chat_id, section)):
         raise SessionRefused(reached)
+    if scope.mode == desktop_modes.BACKGROUND and (refusal := desktop_modes.background_refusal(env)):
+        raise SessionRefused(refusal)                     # DESK-15: the platform does not confirm the accessibility
     folder = agent_folder(settings)
     desktop = desktop_identity(env)
     previous = _RESUME.get(requester.chat_id)              # released at the end of a turn: resumed when unchanged

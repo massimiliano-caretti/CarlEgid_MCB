@@ -2627,11 +2627,14 @@ export type DeletedConversation = {
 
 /** GET / PUT /api/system/desktop-agent/chat (engine/tools/desktop/session.py, DESK-02): the chat's Desktop chip. */
 export type DesktopAgentChat = {
+  background?: string;
+  background_why?: string;
   chat_id: string;
   direct?: string;
   direct_why?: string;
   mode?: string;
   on: boolean;
+  platform?: Record<string, any> | null;
   session?: Record<string, any> | null;
   [key: string]: any;
 };
