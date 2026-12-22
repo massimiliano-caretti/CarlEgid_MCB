@@ -4,6 +4,7 @@ Goal (owner, top priority): beat OpenHands at coding with the same 9B model and 
 study `docs/research/2026-12-22-beat-openhands-study.md`: CarlEgid's coding requests average about 13.7k prompt
 tokens per model call, OpenHands' 11.0k. This note measures where the tokens go, cuts what the model already has, and
 reports what the cut is worth. The cut sits behind one setting, `agent.prompt_diet`, which is off by default.
+Item 7 of the same study is built too, behind `agent.debug_stuck_handoff` (off); see the last section.
 
 No model ran for this note. Everything comes from the recorded files, read by `scripts/bench/prompt_diet.py`.
 
@@ -174,6 +175,27 @@ Success criteria:
 
 The gain is small, so run it together with another night, never alone.
 
+## 5. Item 7: the stuck decision of a debugging investigation (`agent.debug_stuck_handoff`, off)
+
+**The problem.** A probe (a print-only debug script) is never progress. So three probe steps bring the stuck counter's
+"step back: do NOT try a variation", even in the middle of the protocol's own INSTRUMENT stage, which asks for probes.
+The witness is v2/03 CALL 11: the model had just seen the two orders get the same id. Item 2, a confirmed
+reproduction counted as progress, covers only part of it. OpenHands' stuck detector reacts to repeats only.
+
+**The change.** It is small: `engine/agents/modes/debug_mode/stuck_handoff.py` plus 3 lines in `progress._check_stuck`.
+With the setting on, while the protocol is in HYPOTHESES or INSTRUMENT and no fix is in, a step without progress in
+which a probe ran, and none was refused, is neutral for the stuck counter.
+
+The repeat-based counters still decide:
+- the probe counter's nudge at 2 probes and its cap at 3 (a step with a refused probe counts again);
+- the repeated-call note;
+- the persistent-error trigger of the attempts log;
+- at most 4 neutral steps per turn.
+
+The study's caveat stands: its only witness is a tuning task. It needs its own CarlEgid arm against the rematch's, and
+the 7 clean tasks decide (the `on_when` in `eval/off_status.yaml`). It is not in `ca0-promptdiet` so that each plan
+changes one setting.
+
 ## Files
 
 - `scripts/bench/prompt_diet.py`: the measure, the replay and the prefix check (no model call).
@@ -183,7 +205,7 @@ The gain is small, so run it together with another night, never alone.
   - `turn_phases/context.py`;
   - `prompting._flush_notes`;
   - `attempts.py`: `attempts_since_note`;
-  - `progress.py` (the step back);
+  - `progress.py`;
   - `failing_test_prefetch.py`.
 - Registered in:
   - `config/settings.yaml`, `engine/core/settings/agent_coding.py`;
@@ -192,5 +214,6 @@ The gain is small, so run it together with another night, never alone.
   - `docs/OFF_FEATURES.md` and `docs/DEPENDENCY_MAP.md`, regenerated.
 - Tests:
   - `tests/unit/coding/assist/test_prompt_diet.py`;
+  - `tests/unit/agents/modes/test_stuck_handoff.py`;
   - `tests/tooling/test_prompt_diet_script.py`;
   - `tests/tooling/test_bench_honest.py`.

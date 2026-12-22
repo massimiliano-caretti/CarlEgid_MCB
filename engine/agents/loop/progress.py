@@ -114,6 +114,9 @@ class ProgressMixin:
 
     def _check_stuck(self) -> bool:
         """Warning at half the limit; True when the limit of steps without progress is reached."""
+        from engine.agents.modes.debug_mode import stuck_handoff
+        if stuck_handoff.neutral(self):                  # agent.debug_stuck_handoff (off: never): the probe counter decides
+            return False
         self._steps_without_progress = 0 if self._step_progress else self._steps_without_progress + 1
         limit = self._services.settings.agent.no_progress_limit
         if self._steps_without_progress == max(2, limit // 2):

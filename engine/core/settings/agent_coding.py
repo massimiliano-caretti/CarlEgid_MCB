@@ -336,6 +336,12 @@ class CodingReviewSettings:
     # pre-fetched failure. Night trial ca0-new3arm-r1 replay: 338 of 13,866 prompt tokens per call (2.4%), 0.36 s of
     # prompt reading per task. off (until a GPU run) | auto (small models) | on
     prompt_diet: str = "off"
+    # debug_stuck_handoff (engine/agents/modes/debug_mode/stuck_handoff.py; study 2026-12-22 item 7): while the debugging
+    # protocol is in its HYPOTHESES / INSTRUMENT stages with no fix in, a step whose only lack of progress is a probe
+    # that ran is not counted by the stuck counter (no "step back" in the middle of the investigation the protocol asks
+    # for; night trial v2/03 CALL 11); the probe counter's nudge and cap, the repeated-call note and the persistent-error
+    # trigger still decide, and 4 such steps per turn at most. off (until a GPU run) | auto (small models) | on
+    debug_stuck_handoff: str = "off"
     # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
     # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
     # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,

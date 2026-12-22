@@ -24,6 +24,7 @@ agent.coding_lean_tools: screens-code
 agent.coding_short_method: screens-code
 agent.conversation_continuity: screens-chat
 agent.debug_experiment_gate: screens-code
+agent.debug_stuck_handoff: screens-code
 agent.decode_diet: screens-code
 agent.stable_prefix: screens-code
 agent.delegation_resume: screens-code
