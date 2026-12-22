@@ -7,6 +7,24 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0781 - 2026-12-22
+
+- Coding speed, new and off until a GPU trial decides (`agent.stable_prefix`): with qwen3.5 on Ollama, a step that
+  thinks after one that did not (or the other way round) made the model read again the whole conversation it already
+  had in memory, because the history was drawn differently. A short closing note now keeps it drawn the same. On the
+  recorded night trial this would save about 1.7 seconds of prompt reading per coding task. Its trial plan is
+  `eval/plans/ca0-prefix.yaml` (not run yet).
+- Chemistry: a raw Bruker TopSpin 1D NMR experiment (the `fid` file with its `acqus`) is now read by inspect_file and
+  chem_analyze and turned into a spectrum: the digital filter delay removed, line broadening and size from the
+  processing file when present, automatic phase, the ppm axis from high to low. Without the filter delay it gives a
+  magnitude spectrum and says so; 2D experiments are refused with the reason.
+- Physics: the blackbody calculation also covers Fermi-Dirac and Bose-Einstein statistics: the occupation of a level,
+  the free-electron gas (Fermi energy, temperature, speed, chemical potential with temperature) and the Bose gas
+  (condensation temperature and condensate fraction), each value checked by a second independent formula.
+- Presence, new and off (`presence.camera_watch_note`): when on, the "here and now" note tells the model which camera
+  watches are running, until when, and the last motion snapshot. Owner only; it reads what is already in memory and
+  never contacts a camera.
+
 ## G:001.0780 - 2026-12-22
 
 - Coding, new and off until a GPU trial decides (`agent.second_opinion`): when the local model is stuck on a coding
