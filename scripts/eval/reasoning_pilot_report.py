@@ -172,6 +172,8 @@ def analyse(runs: list[dict], cases: list[dict], plan: dict) -> dict[str, Any]:
     report["collapsed"] = collapsed(graded)
     report["hints"] = hints(graded, by_id)
     report["killed"] = sorted(f"{r['case']}#{r['seed']}/{r['arm']}" for r in graded if r.get("killed"))
+    report["provenance"] = {key: sorted({str(r.get(key) or "") for r in graded} - {""})
+                            for key in ("commit", "settings", "model_digest")}
     report.update(decide(report, thresholds, report["planned"]))
     return report
 
@@ -213,5 +215,9 @@ def text(report: dict) -> str:
         lines.append(f"  {row['case']}: expected {', '.join(row['expected']) or 'silence'}; D chose "
                      f"{', '.join(row['chosen']) or '-'}" + (f"; hint on a silence problem x{row['hint_on_silence']}"
                                                             if row["hint_on_silence"] else ""))
+    provenance = report.get("provenance") or {}
+    if len(provenance.get("commit") or []) > 1 or len(provenance.get("settings") or []) > 1:
+        lines.append(f"  note: runs from {len(provenance.get('commit') or [])} commit(s) and "
+                     f"{len(provenance.get('settings') or [])} settings digest(s) (sessions on different days)")
     lines.append(f"DECISION: {report['decision']} - {report['why']}")
     return "\n".join(lines)

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import signal
 import subprocess
@@ -238,20 +239,24 @@ def dry_text(found: dict) -> str:
 # --------------------------------------------------------------------------- #
 
 def frozen_facts(plan: dict) -> dict[str, str]:
-    """The live run's frozen facts: the plan's digest, this commit, the model and its Ollama digest (checked)."""
+    """The live run's frozen facts: the plan's digest, this commit, the model and its Ollama digest (checked), a digest
+    of the settings the isolated engines start from (never their content); a session on another commit or settings
+    is allowed and shown in the report's provenance."""
     from bench_identity import model_digests
 
     from engine.core.settings.config_files import DEFAULT_CONFIG_PATH, load_raw_config
 
     model = str(plan["frozen"]["model"])
-    base = ((load_raw_config(Path(DEFAULT_CONFIG_PATH)).get("ollama") or {}).get("base_url")
-            or "http://127.0.0.1:11434")
+    raw = load_raw_config(Path(DEFAULT_CONFIG_PATH))
+    base = (raw.get("ollama") or {}).get("base_url") or "http://127.0.0.1:11434"
     digest = str(model_digests(base, [model]).get(model) or "")[:12]
     if digest != plan["frozen"]["digests"]["model"]:
         raise SystemExit(f"refused: {model} has digest {digest or 'unknown'} in Ollama, the plan froze "
                          f"{plan['frozen']['digests']['model']} (a new plan, never an edit)")
     commit = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, cwd=ROOT)
-    return {"plan": pp.plan_digest(plan), "model": model, "model_digest": digest, "commit": commit.stdout.strip()}
+    settings = hashlib.sha256(json.dumps(raw, sort_keys=True, default=str).encode()).hexdigest()[:12]
+    return {"plan": pp.plan_digest(plan), "model": model, "model_digest": digest, "commit": commit.stdout.strip(),
+            "settings": settings}
 
 
 def write_facts(path: Path, report: dict, progress: dict) -> None:

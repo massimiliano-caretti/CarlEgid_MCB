@@ -177,6 +177,18 @@ def test_a_session_keeps_each_run_goes_on_and_stops_at_its_limit(tmp_path):
         pilot.kept(tmp_path, "another-plan", "qwen3.5:9b")
 
 
+def test_the_live_run_refuses_another_model_digest(monkeypatch):
+    import bench_identity
+
+    monkeypatch.setattr(bench_identity, "model_digests", lambda base, names: {"qwen3.5:9b": "0123456789abcdef"})
+    with pytest.raises(SystemExit, match="a new plan, never an edit"):
+        pilot.frozen_facts(PLAN)
+    frozen = PLAN["frozen"]["digests"]["model"]
+    monkeypatch.setattr(bench_identity, "model_digests", lambda base, names: {"qwen3.5:9b": frozen + "ffff"})
+    facts = pilot.frozen_facts(PLAN)
+    assert facts["model_digest"] == frozen and facts["plan"] == pp.plan_digest(PLAN) and len(facts["settings"]) == 12
+
+
 def test_a_killed_or_crashed_run_is_a_failed_run(monkeypatch):
     def timeout(*args, **kwargs):
         raise pilot.subprocess.TimeoutExpired("x", 1)
