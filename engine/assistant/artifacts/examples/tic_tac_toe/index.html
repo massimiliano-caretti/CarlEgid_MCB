@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tic-tac-toe</title>
 <style>
-  :root { --bg: #f6f1e8; --ink: #2b2520; --soft: #8a7f71; --cell: #fffdf9; --x: #c2643f; --o: #4a6fa5; --line: #e2d8c8; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #24211d; --ink: #f0e9de; --soft: #a39787; --cell: #2f2b26; --line: #45403a; } }
+  :root { --bg: #f6f1e8; --ink: #2b2520; --soft: #6f6559; --cell: #fffdf9; --x: #a24e2c; --o: #3e6296; --line: #e2d8c8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #24211d; --ink: #f0e9de; --soft: #a39787; --cell: #2f2b26; --x: #e58d66; --o: #86a8db; --line: #45403a; } }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink);
     font: 16px/1.4 system-ui, sans-serif; }
@@ -18,7 +18,7 @@
     font: 700 44px system-ui; cursor: pointer; color: var(--ink); transition: transform .1s; }
   .cell:hover:enabled { transform: translateY(-2px); }
   .cell.x { color: var(--x); } .cell.o { color: var(--o); }
-  .cell.win { background: color-mix(in srgb, var(--x) 14%, var(--cell)); }
+  .cell.win { background: color-mix(in srgb, var(--x) 10%, var(--cell)); }
   .score { display: flex; gap: 24px; justify-content: center; margin: 22px 0 14px; color: var(--soft); }
   .score b { color: var(--ink); }
   button.again { border: 0; border-radius: 10px; padding: 10px 20px; background: var(--ink); color: var(--bg); font: 600 15px system-ui; cursor: pointer; }

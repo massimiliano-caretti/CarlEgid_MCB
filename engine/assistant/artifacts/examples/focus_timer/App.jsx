@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 const MODES = {
-  focus: { label: "Focus", minutes: 25, tint: "#c2643f" },
-  short: { label: "Short break", minutes: 5, tint: "#4f8a6b" },
+  focus: { label: "Focus", minutes: 25, tint: "#ad5432" },
+  short: { label: "Short break", minutes: 5, tint: "#3f7659" },
   long: { label: "Long break", minutes: 15, tint: "#4a6fa5" },
 };
 
@@ -43,8 +43,10 @@ export default function App() {
           {Object.entries(MODES).map(([key, m]) => (
             <button key={key} onClick={() => pick(key)}
               style={{ border: 0, borderRadius: 999, padding: "8px 16px", cursor: "pointer", font: "inherit",
-                background: key === mode ? "var(--surface)" : "transparent", color: key === mode ? m.tint : "var(--muted)",
-                boxShadow: key === mode ? "0 1px 3px rgba(0,0,0,.08)" : "none" }}>{m.label}</button>
+                background: key === mode ? m.tint : "transparent", color: key === mode ? "#fff" : "var(--muted)",
+                fontWeight: key === mode ? 600 : 400, boxShadow: key === mode ? "0 1px 3px rgba(0,0,0,.12)" : "none",
+                transition: "background .2s, color .2s" }}
+              aria-pressed={key === mode}>{m.label}</button>
           ))}
         </div>
         <svg width="240" height="240" viewBox="0 0 240 240" style={{ display: "block", margin: "28px auto 8px" }}>

@@ -1281,7 +1281,8 @@ taken on trust.
                order (light and dark), sequential (--s1's hue, the smallest value nearest the background), diverging
                (--s1 and --s8's hues around a neutral grey, --border). The light slots 3-6 were re-stepped on
                2026-12-15 (#06a571, #bf8100, #b64e78, #21931e: hue and chroma kept, lightness lowered) so every
-               series is >= 3:1 on --bg and --surface; the light --muted is #73726d (4.5:1 on --bg).
+               series is >= 3:1 on --bg and --surface; the light --muted is #696863 (2026-12-22: 4.5:1 on --bg,
+               --surface, --grid and --code-bg, so a component's grey label on a lighter panel reads too).
   check.py     marks >= 3:1 and text >= 4.5:1 (3:1 large) against the real background (WCAG 2.x); neighbouring pairs
                (pairs="all" for a scatter; a pie's ring closed) told apart: OKLab Delta E x 100 >= 15 with normal
                vision (a hard floor) and >= 8 under protanopia, deuteranopia and tritanopia simulated with the

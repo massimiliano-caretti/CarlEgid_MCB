@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from html import escape
 
-_LIGHT = """--bg: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #73726d;
+_LIGHT = """--bg: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #696863;
   --border: #dedcd6; --grid: #ebe9e4; --accent: #256fca; --accent-fill: #256fca; --code-bg: #f0efec; --mark: #fff3c4;
   --s1: #2a78d6; --s2: #eb6834; --s3: #06a571; --s4: #bf8100; --s5: #b64e78; --s6: #21931e; --s7: #6250d6;
   --s8: #e34948;
