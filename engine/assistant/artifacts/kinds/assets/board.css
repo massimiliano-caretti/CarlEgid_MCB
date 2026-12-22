@@ -32,6 +32,7 @@ main.board:not([data-tool="select"]) .board-svg [data-id] { cursor: inherit; }
   outline-offset: 4px; border-radius: 2px; background: transparent; resize: none; overflow: hidden;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.25; }
 .board-editor.on-note { outline-offset: 2px; }
+.board-editor.on-shape { text-align: center; color: var(--of-ink); outline-offset: 2px; }
 .board-svg .image-frame { fill: var(--of-surface-2); stroke: var(--of-border); }
 .board-svg .bind-target { fill: none; stroke: var(--of-accent); stroke-opacity: .7; pointer-events: none; }
 main.board.dropping { outline: 3px dashed var(--of-accent); outline-offset: -8px; }

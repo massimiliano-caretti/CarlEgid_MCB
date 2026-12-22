@@ -7,7 +7,8 @@ saved as a new version through the runtime bridge.
   board.json   {"items": [{"id", "type": pen | rect | ellipse | line | arrow | note | text | image,
                  "x", "y", "w", "h" (rect, ellipse, note, text, image), "points": [[x, y], ...] (pen; line / arrow:
                  two), "from", "to" (line / arrow: the id of the item each end is attached to, optional),
-                 "color", "fill" (rect / ellipse, "none" by default), "width" (stroke 1-40), "text", "size" (8-200),
+                 "color", "fill" (rect / ellipse, "none" by default), "width" (stroke 1-40), "text", "size" (8-200;
+                 a rect's or an ellipse's "text" is its label, centred and wrapped inside it, in the ink),
                  "src" (image: an asset of the AppliCE or a data: picture, image_refs.py)}],
                 "background": "dots" | "grid" | "plain"}
   simple       board.txt / board.md, or that text written into board.json: one thing per line ("note: ...", "box: ...",
@@ -100,6 +101,9 @@ def normalize_item(item, index: int) -> dict | None:
                  h=_number(item.get("h"), 100, 4))
     if kind in ("rect", "ellipse"):
         clean["fill"] = colour(item.get("fill"), "none")
+        if str(item.get("text") or "").strip():         # its label (none: no key, a board without labels unchanged)
+            clean["text"] = str(item["text"])[:MAX_TEXT]
+            clean["size"] = _number(item.get("size"), board_text.LABEL_SIZE, 8, 200)
     if kind in ("note", "text"):
         clean["text"] = str(item.get("text") or "")[:MAX_TEXT]
         clean["size"] = _number(item.get("size"), 18 if kind == "note" else 24, 8, 200)
@@ -177,6 +181,19 @@ def _text_lines(item: dict, x: float, y: float, colour_: str) -> str:
             f'font-family="system-ui, sans-serif">{spans}</text>')
 
 
+def _label(item: dict) -> str:
+    """A shape's label, centred in it, in the ink (assets/board_draw.js labelNode)."""
+    if not item.get("text"):
+        return ""
+    size, lines = item["size"], board_text.label_lines(item)
+    cx, cy, _ = board_text.label_room(item)
+    first = round(cy - size * 1.25 * len(lines) / 2 + size * 0.625 + size * 0.35, 1)
+    spans = "".join(f'<tspan x="{round(cx, 2)}" dy="{0 if i == 0 else 1.25}em">{escape(line)}</tspan>'
+                    for i, line in enumerate(lines))
+    return (f'<text x="{round(cx, 2)}" y="{first}" font-size="{size}" fill="#2a2520" text-anchor="middle" '
+            f'font-family="system-ui, sans-serif">{spans}</text>')
+
+
 def item_svg(item: dict, source: Source | None = None) -> str:
     """One item as SVG; with `source` (an export) a picture is carried inside as a data: address."""
     kind, stroke, width = item["type"], _a(item["color"]), item["width"]
@@ -204,10 +221,11 @@ def item_svg(item: dict, source: Source | None = None) -> str:
         return (f'<image href="{_a(src)}" x="{x}" y="{y}" width="{w}" height="{h}" '
                 'preserveAspectRatio="none"/>')
     if kind == "rect":
-        return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{_a(item["fill"])}" {common}/>'
+        return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{_a(item["fill"])}" {common}/>'
+                + _label(item))
     if kind == "ellipse":
         return (f'<ellipse cx="{x + w / 2}" cy="{y + h / 2}" rx="{w / 2}" ry="{h / 2}" fill="{_a(item["fill"])}" '
-                f"{common}/>")
+                f"{common}/>" + _label(item))
     if kind == "note":
         return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="{_a(item["color"])}" '
                 f'stroke="rgba(0,0,0,.08)"/>' + _text_lines(item, x + 14, y + 10, "#2a2520"))

@@ -18,6 +18,9 @@ CarlEgid, so a small local model can draw a board without coordinates.
                 names the line ("line 7: write arrow: A -> B", "line 9: there is no item #12")
   note_lines(item) / note_height(item)   a sticky note's text broken to its width (an SVG text never wraps by
                 itself) and the height those lines need; the page draws them the same way (assets/board_draw.js)
+  label_lines(item) / label_height(item) / label_room(item)   a rectangle's or an ellipse's own label ("text", as
+                in Excalidraw: centred, wrapped to the room inside the shape, an ellipse's inscribed rectangle), the
+                shape's height those lines need, and {cx, cy, w} (the page: assets/board_draw.js labelLines)
 """
 
 from __future__ import annotations
@@ -48,11 +51,16 @@ def _wrapped(text: str, width: int) -> str:
 
 
 def note_lines(item: dict) -> list[str]:
-    """The note's text in lines that fit its width: words carried whole, a word longer than a line cut (the same rule
-    as assets/board_draw.js noteLines, an average letter of 0.56 em)."""
-    per = max(4, int((float(item.get("w", CELL_W)) - 28) / (float(item.get("size", 18)) * 0.56)))
+    """The note's text in lines that fit its width (the same rule as assets/board_draw.js noteLines)."""
+    return wrap_lines(str(item.get("text", "")), float(item.get("w", CELL_W)) - 28, float(item.get("size", 18)))
+
+
+def wrap_lines(text: str, width: float, size: float) -> list[str]:
+    """`text` in lines that fit `width`: words carried whole, a word longer than a line cut (an average letter of
+    0.56 em, as assets/board_draw.js wrapLines)."""
+    per = max(4, int(width / (size * 0.56)))
     lines: list[str] = []
-    for raw in str(item.get("text", "")).split("\n"):
+    for raw in text.split("\n"):
         line = ""
         for word in raw.split(" "):
             while len(word) > per:
@@ -74,6 +82,26 @@ def note_height(item: dict) -> float:
     """The height a note needs for its lines (10 above, the lines 1.25 em apart, 12 below)."""
     size = float(item.get("size", 18))
     return round(22 + size * (1.3 + 1.25 * (len(note_lines(item)) - 1)), 1)
+
+
+LABEL_SIZE, LABEL_PAD, INSCRIBED = 20, 10, math.sqrt(0.5)
+
+
+def label_room(item: dict) -> tuple[float, float, float]:
+    """(centre x, centre y, width) of a shape's label."""
+    round_ = INSCRIBED if item.get("type") == "ellipse" else 1
+    return (item["x"] + item["w"] / 2, item["y"] + item["h"] / 2,
+            max(8.0, item["w"] * round_ - 2 * LABEL_PAD))
+
+
+def label_lines(item: dict) -> list[str]:
+    return wrap_lines(str(item.get("text", "")), label_room(item)[2], float(item.get("size", LABEL_SIZE)))
+
+
+def label_height(item: dict) -> float:
+    """The height the shape needs for its label (10 above and below; an ellipse's inscribed rectangle)."""
+    tall = float(item.get("size", LABEL_SIZE)) * 1.25 * len(label_lines(item)) + 2 * LABEL_PAD
+    return round(tall / INSCRIBED if item.get("type") == "ellipse" else tall, 1)
 
 
 def _key(text: str) -> str:
@@ -126,21 +154,16 @@ class _Layout:
             note["h"] = max(CELL_H, note_height(note))
             self.add(note, text)
         elif kind in ("rect", "ellipse"):
-            self.add({"type": kind, "x": x, "y": y + 20, "w": CELL_W, "h": CELL_H - 40, "color": "#ae5630",
-                      "width": 3, "fill": "none"}, text)
-            if text:                                       # the label inside, centred by its length
-                size, label = 20, text
-                if "\n" in text or len(text) * size * 0.55 > CELL_W - 20:   # too long for one line: smaller, in
-                    while size > 12 and len(_wrapped(text, int((CELL_W - 24) / (size * 0.62))).split("\n")) \
-                            * size * 1.25 > CELL_H - 50:                # lines that fit the box
-                        size -= 1
-                    label = _wrapped(text, int((CELL_W - 24) / (size * 0.62)))
-                lines = label.split("\n")
-                width = min(CELL_W - 20, max(len(line) for line in lines) * size * 0.55)
-                tall = size * (1.3 + 1.25 * (len(lines) - 1))
-                self.items.append({"id": f"i{len(self.items) + 1}", "type": "text", "x": x + (CELL_W - width) / 2,
-                                   "y": y + CELL_H / 2 - tall / 2 - size * 0.2, "w": width, "h": tall, "text": label,
-                                   "size": size, "color": "#2a2520", "width": 2, "_main": False})
+            shape = {"type": kind, "x": x, "y": y + 20, "w": CELL_W, "h": CELL_H - 40, "color": "#ae5630",
+                     "width": 3, "fill": "none"}
+            if text:                                       # its own label, centred inside (a long one: smaller)
+                shape.update(text=text, size=LABEL_SIZE)
+                while shape["size"] > 15 and label_height(shape) > shape["h"]:
+                    shape["size"] -= 1
+                if label_height(shape) > shape["h"]:       # still too tall: the shape grows around its centre
+                    tall = label_height(shape)
+                    shape["y"], shape["h"] = round(shape["y"] - (tall - shape["h"]) / 2, 1), tall
+            self.add(shape, text)
         else:
             label = _wrapped(text, int(CELL_W / (22 * 0.56)))  # a free label in lines of the cell's width
             tall = 22 * (1.3 + 1.25 * (label.count("\n")))
@@ -151,8 +174,7 @@ class _Layout:
         name = name.strip()
         if re.fullmatch(r"#\d+", name):
             index = int(name[1:]) - 1
-            shapes = [item for item in self.items if item.get("_main", True)]
-            return shapes[index] if 0 <= index < len(shapes) else None
+            return self.items[index] if 0 <= index < len(self.items) else None
         return self.labels.get(_key(name))
 
 

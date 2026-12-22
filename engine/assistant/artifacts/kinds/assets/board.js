@@ -1,6 +1,7 @@
 // The whiteboard kind, the editor: an endless canvas (wheel pans, Ctrl+wheel or the buttons zoom, Space+drag or the
 // middle button pans, two fingers pan and pinch), pen, rectangle, ellipse, line, arrow (its ends attach to the shapes
-// they start or end on and follow them), sticky note, text, picture, eraser, select / move / resize (a box around the
+// they start or end on and follow them), sticky note, text, a label inside a rectangle or an ellipse (double-click
+// the shape, or Enter: centred, wrapped to the shape, moved and resized with it), picture, eraser, select / move / resize (a box around the
 // selection with a corner handle; Shift+click adds or removes one, a drag on empty space selects by area), arrows
 // nudge the selection (Shift: 10 px; a run of presses is one undo step), stroke and fill colours and stroke width,
 // copy / cut / paste / duplicate (board_tools.js), undo / redo, zoom to fit and to 100%, "Ask CarlEgid" over the
@@ -173,7 +174,7 @@
     var b = boxOf(item), where = " (" + Math.round(b.x) + ", " + Math.round(b.y) + ")";
     if (item.type === "note" || item.type === "text") return item.type + where + ": " + item.text;
     if (item.type === "image") return "image" + where + " " + Math.round(b.w) + "×" + Math.round(b.h);
-    return item.type + where + " " + Math.round(b.w) + "×" + Math.round(b.h) + " " + item.color;
+    return item.type + where + " " + Math.round(b.w) + "×" + Math.round(b.h) + " " + item.color + (item.text ? ": " + item.text : "");
   }
   function offer() {
     var items = selected.map(find).filter(Boolean);
@@ -186,7 +187,10 @@
   // ----- text editing ------------------------------------------------------------------------------------------
   // `fresh`: the item was just placed and is not in the history yet: left empty it goes away without a trace (no undo
   // step, no unsaved change); written, the board as it was before it joins the undo list
+  // a shape's label: the editor centred on the shape, as wide as the label's room, as tall as its lines; the drawn
+  // label hidden meanwhile; emptied, the label goes; the shape grows to a label taller than it
   function editText(item, fresh) {
+    if (isShape(item)) return editLabel(item);
     var r = svg.getBoundingClientRect(), area = document.createElement("textarea"), pad = item.type === "note" ? 14 : 0;
     area.className = "board-editor" + (item.type === "note" ? " on-note" : "");
     area.value = item.text || "";
@@ -196,6 +200,34 @@
     area.style.height = Math.max(item.size * 1.6 * view.z, (item.h - (pad ? 20 : 0)) * view.z) + "px";
     area.style.fontSize = item.size * view.z + "px";
     area.style.color = item.type === "note" ? "#2a2520" : item.color;
+    writing(item, area, fresh);
+  }
+  function editLabel(item) {
+    var r = svg.getBoundingClientRect(), area = document.createElement("textarea"), room = Draw.labelRoom(item);
+    var size = +item.size || Draw.LABEL_SIZE, shown = nodes[item.id] && nodes[item.id].querySelector(".shape-label");
+    area.className = "board-editor on-shape";
+    area.value = item.text || "";
+    area.style.left = (r.left + root.scrollX + view.x + (room.cx - room.w / 2) * view.z) + "px";
+    area.style.width = room.w * view.z + "px";
+    area.style.fontSize = size * view.z + "px";
+    function centre() {
+      area.style.height = "0px";
+      var tall = Math.max(area.scrollHeight, size * 1.25 * view.z);
+      area.style.height = tall + "px";
+      area.style.top = (r.top + root.scrollY + view.y + room.cy * view.z - tall / 2) + "px";
+    }
+    if (shown) shown.style.visibility = "hidden";
+    area.addEventListener("input", centre);
+    writing(item, area, false, size);
+    centre();
+  }
+  function isShape(item) { return item.type === "rect" || item.type === "ellipse"; }
+  function fitLabel(item) {                         // a shape as tall as its label at least; its arrows follow
+    if (!isShape(item) || !item.text || Draw.labelHeight(item) <= item.h) return;
+    item.h = Draw.labelHeight(item);
+    attachedTo([item.id]).forEach(function (a) { Draw.attach(a, find); });
+  }
+  function writing(item, area, fresh, size) {
     document.body.appendChild(area);
     area.focus();
     area.select();
@@ -203,7 +235,9 @@
     function done() {
       area.remove();
       var text = area.value.slice(0, 5000);
-      if (!text.trim() && (item.type === "text" || fresh)) {
+      if (isShape(item)) {
+        if (text.trim()) { item.text = text; item.size = size; fitLabel(item); } else { delete item.text; delete item.size; }
+      } else if (!text.trim() && (item.type === "text" || fresh)) {
         board.items = board.items.filter(function (i) { return i !== item; });
         selected = selected.filter(find);
       } else {
@@ -399,7 +433,7 @@
       offer();
       return;
     }
-    if (done.kind === "resize") { changed(); offer(); return; }
+    if (done.kind === "resize") { done.items.forEach(fitLabel); changed(); offer(); return; }
     if (done.kind === "marquee") { marks(); buttons(); offer(); return; }
     var item = done.item, box = boxOf(item);
     if (item.type !== "pen" && box.w < 3 && box.h < 3) {           // a click, not a drag: a default size
@@ -415,9 +449,18 @@
   }
   svg.addEventListener("pointerup", release);
   svg.addEventListener("pointercancel", release);
+  // the shape whose inside is under the pointer (one with no fill is hit on its outline only)
+  function shapeAt(event) {
+    var p = toWorld(event.clientX, event.clientY);
+    for (var i = board.items.length - 1; i >= 0; i--) {
+      var it = board.items[i], dx = (p.x - it.x) / it.w - 0.5, dy = (p.y - it.y) / it.h - 0.5;
+      if (it.type === "rect" ? Math.abs(dx) <= 0.5 && Math.abs(dy) <= 0.5 : it.type === "ellipse" && dx * dx + dy * dy <= 0.25) return it;
+    }
+    return null;
+  }
   svg.addEventListener("dblclick", function (event) {
-    var hit = itemAt(event);
-    if (hit && (hit.type === "note" || hit.type === "text")) { select([hit.id]); asker.hide(); editText(hit); }
+    var hit = itemAt(event) || shapeAt(event);
+    if (hit && (hit.type === "note" || hit.type === "text" || isShape(hit))) { setTool("select"); select([hit.id]); asker.hide(); editText(hit); }
     else if (!hit && tool === "select") {
       var p = toWorld(event.clientX, event.clientY), item = { id: nextId(), type: "text", color: colourInput.value, width: 2, x: round(p.x), y: round(p.y - 16), w: 160, h: 34, text: "", size: 24 };
       board.items.push(item);
@@ -449,7 +492,7 @@
     if (!board.items.length) { view = { x: r.width / 2 - 400, y: r.height / 2 - 250, z: 1 }; place(); return; }
     var b = union(board.items.map(boxOf)), Readable = root.CarlEgidReadableView;
     var text = Readable.mainText(board.items.map(function (i) {
-      return { size: i.type === "text" || i.type === "note" ? i.size : 0, chars: String(i.text || "").length };
+      return { size: i.type === "text" || i.type === "note" || (isShape(i) && i.text) ? i.size || Draw.LABEL_SIZE : 0, chars: String(i.text || "").length };
     }));
     var made = Readable.view(b, { w: r.width, h: r.height }, { text: text, pad: 60, min: MIN_ZOOM, max: 2, limit: MAX_ZOOM, whole: whole });
     view = { z: made.z, x: made.x, y: made.y };
@@ -517,6 +560,13 @@
     if (ctrl || event.altKey) return;
     if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); removeSelected(); return; }
     if (event.key === "Escape") { tools.close(); select([]); setTool("select"); return; }
+    var one = selected.length === 1 && find(selected[0]);
+    if (event.key === "Enter" && one && (isShape(one) || one.type === "note" || one.type === "text")) {
+      event.preventDefault();
+      asker.hide();
+      editText(one);
+      return;
+    }
     if (MOVES[event.key] && selected.length) {
       event.preventDefault();
       var step = event.shiftKey ? 10 : 1;

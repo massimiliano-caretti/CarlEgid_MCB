@@ -591,7 +591,14 @@ a respondent's page never loads it.
              only what moves (1,000 items: about 0.1 ms per pointer move for one item, 0.9 ms for all, was 22-28 ms).
              A sticky note's text wraps to the note's width when drawn (board_text.note_lines = board_draw.js
              noteLines; the words are stored as typed) and the note grows to it after editing; board.txt gives a long
-             note smaller letters, then more height, and a long box label lines that fit the box.
+             note smaller letters, then more height. A rectangle or an ellipse has its own label, as in Excalidraw
+             (2026-12-22: "text" and "size" on the shape): a double-click inside the shape (even with no fill) or
+             Enter on the selected shape opens an editor centred on it; the label is drawn centred, wrapped to the
+             room inside (an ellipse: its inscribed rectangle; board_text.label_lines = board_draw.js labelLines), in
+             the ink (the theme's in the page), moves and is wrapped again with its shape, makes a shorter shape
+             taller (its arrows follow), is one undo step, and is drawn by the svg / png / pdf exports; board.txt's
+             "box:" / "circle:" lines give the shape its label (smaller letters down to 15, then a taller shape), the
+             turn note's view reads it and a rename changes it (a board made before keeps its text items inside).
              Export .svg (made from board.json, pictures carried inside), .png (CarlEgid's rasterizer), .pdf (the
              drawing printed at its size), .json, .html (pictures carried inside)
 The office kinds (document, spreadsheet, whiteboard, slides) share assets/office.js: Save (and Ctrl+S) publishes a

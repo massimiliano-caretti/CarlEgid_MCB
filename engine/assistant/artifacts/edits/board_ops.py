@@ -2,8 +2,9 @@
 Edit operations of a whiteboard (board.json, kinds/whiteboard.py) in the line form of its simple source
 (kinds/board_text.py), so a small model edits a board without coordinates.
 
-  things(board)       the board's things numbered: a note / box / circle / text (a box's label is its text, the text
-                      inside it), and each arrow / line with the two things its ends touch
+  things(board)       the board's things numbered: a note / box / circle / text (a box's label is its own text, or on
+                      a board made before shapes had labels, the text inside it), and each arrow / line with the two
+                      things its ends touch
   view(board, limit)  "#1 title: Trasloco", "#2 note yellow: Scatoloni", "#5 arrow: #2 -> #3"...
   apply(text, ops)    {"board.json": the new board} or Problem
     add      text = board lines ("note: Pulizie", "box: Budget", "arrow: Trasporto -> Pulizie", "note pink: ..."):
@@ -51,7 +52,7 @@ def things(board: dict) -> tuple[list[dict], list[dict]]:
     for item in items:
         if item["type"] in ("rect", "ellipse", "note") or (item["type"] == "text" and id(item) not in labels):
             text = item.get("text", "")
-            if item["type"] in ("rect", "ellipse"):
+            if item["type"] in ("rect", "ellipse") and not text:
                 text = next((label_item.get("text", "") for label_item in items if labels.get(id(label_item)) is item), "")
             kind = "title" if item["type"] == "text" and item.get("size", 0) >= 30 else WORD[item["type"]]
             found.append({"item": item, "label": " ".join(str(text).split()), "kind": kind})
@@ -116,12 +117,14 @@ def _remove(board: dict, thing: dict, links: list[dict], found: list[dict]) -> N
 def _relabel(board: dict, thing: dict, text: str) -> None:
     item = thing["item"]
     if item["type"] in ("rect", "ellipse"):
-        label_item = next((entry for entry in board["items"] if entry["type"] == "text" and _inside(entry, item)), None)
-        if label_item is None:
-            label_item = {"type": "text", "x": item["x"] + 10, "y": item["y"] + item["h"] / 2 - 13, "w": item["w"] - 20,
-                          "h": 26, "size": 20, "color": "#2a2520", "width": 2}
-            board["items"].append(label_item)
-        label_item["text"] = text
+        label_item = None if item.get("text") else next(
+            (entry for entry in board["items"] if entry["type"] == "text" and _inside(entry, item)), None)
+        if label_item is not None:                    # a board made before shapes had labels: its text inside
+            label_item["text"] = text
+        else:                                          # the shape's own label, the shape grown to it
+            item["text"] = text
+            item.setdefault("size", board_text.LABEL_SIZE)
+            item["h"] = max(item["h"], board_text.label_height(item))
     else:
         item["text"] = board_text._wrapped(text, 17) if item["type"] == "note" else text
 
