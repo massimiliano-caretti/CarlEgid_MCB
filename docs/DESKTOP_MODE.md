@@ -168,8 +168,34 @@ step of four, six minutes, nothing done. Now (`engine/tools/desktop/desk_turn.py
 No model-facing schema changed. Measured on the live turn's tool list: 25 tools, 16 854 characters of schemas (about
 5 600 tokens at the code's 3 characters a token) became 5 tools, 1 974 characters (about 660 tokens) per request. The
 replay is `tests/unit/tools/desktop/test_desk_turn.py` (the fake desktop platform, a scripted model): the four steps in
-order, ONE model call writes the two steps left, in order, then DESK-11's answer after the plan's checked result; zero
-calls to a non-desktop tool.
+order, ONE model call writes the two steps left, in order, and nothing more; zero calls to a non-desktop tool.
+
+### The speed of a desktop request
+
+The same live turn spent 17 s preparing (4.2 s embedding the request, 13 s of agent offers), thought on every call
+(qwen3.5:4b, 324 thinking tokens in 47 s on a slow GPU share), asked the model again after the plan, and one more full
+round rewrote an answer that named "CarlEgid". Now, only in a desktop request (the Desktop chip on, `desktop_agent`
+switched on; every other turn as before):
+
+- **Answered from the steps.** With the streaming planner, when the turn's FIRST plan did every one of the model's steps
+  (one acting line each, in order) and went through, ended "done" as checked by CarlEgid or "guided" (Guide mode:
+  nothing sent), the answer is written from the steps, in the instant commands' words ("3. Fatto: clicca sul Bottone
+  Web."), and the model is not called again (`DeskTurn.closes`, `plan_turn.turn_end`, `file_answer.py`). A failed,
+  refused, stopped, unverified or incomplete plan, a later plan, or a plan with a different number of steps: the model
+  gets the plan's result and re-plans or answers, as before.
+- **Thinking.** A small model (size class small, up to 14B) writes the given steps without thinking, whatever the
+  turn's thinking setting; it thinks again where the plan must be re-judged: after a failed tool, after a plan's result
+  note, after a screenshot it must read, after a reset or a repair. A larger model, or thinking off: unchanged (`DeskTurn.think`, `loop/thinking.py`).
+- **Nothing looked up that the steps do not use.** No embedding of the request, no tool selector (the desktop tools are
+  the turn's tools), no memories, no documents, no agent offers (`prepare.py`, `tools.py`).
+- **No rewrite round.** The reply that ran as a plan is never withdrawn for a rewrite: its steps already ran
+  (`final_rewrites.py`). The own-name check is off in a desktop request: there CarlEgid is also a window on the screen
+  ("il Bottone Web di CarlEgid") and the answer tells its steps (`own_name.py`).
+
+Measured with the scripted model on the live utterance (Guide mode): model calls 2 -> 1; with a failed step 2 -> 2 (the
+re-plan is kept); an answer naming "CarlEgid" 3 -> 2; lookups before the model (embedding, selector, memories,
+documents, offers) 4 -> 0; think flags of a small model with thinking asked: [on, on] -> [off] when the plan goes
+through, [on, on] -> [off, on] after a failed step (off for the steps, on to re-plan).
 
 ## The streaming planner (DESK-11)
 

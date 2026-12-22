@@ -125,21 +125,30 @@ async def select_tools(runner: "ChatRunner", turn: TurnState) -> None:
     # empties the memories (and the search would count them as used)
     turn.selection_skipped = request.fixed_tools is not None or bool(turn.profile.tools)
     coding_switches = await _coding_switches(services, turn)
+    # A desktop request (desk_turn.py): its desktop tools in place of the selector, no memories, no documents (the
+    # steps are the owner's own words; the request is not embedded either, prepare.py)
+    desk = turn.desk_turn is not None and not turn.selection_skipped
+    turn.selection_skipped = turn.selection_skipped or desk
+
+    async def desk_tools() -> list:
+        from engine.tools.desktop.desk_turn import DESK_TOOLS
+        return services.tools.select(list(DESK_TOOLS), computer_access=turn.tool_context.computer_access)
 
     (turn.tools, turn.relevant_memories, turn.all_models, turn.skills, turn.document_hits,
      (turn.project_notes, turn.project_files), (turn.chat_notes, turn.chat_files), turn.code_map) = await asyncio.gather(
-        none() if turn.selection_skipped else services.tool_selector.select(
+        desk_tools() if desk else none() if turn.selection_skipped else services.tool_selector.select(
             turn.user_text, turn.tool_context.computer_access, conversation_id=conversation_id, coding=turn.coding_task,
             **coding_switches, **_extras_switch(services, request),
             **({"edit_format": turn.edit_format} if turn.edit_format is not None else {}),
             **({"toolbox": turn.project_policy}
                if turn.project_policy is not None and turn.project_policy.filters_tools else {})),
-        none() if not request.use_memory else turn_recall.recall(
+        none() if not request.use_memory or turn.desk_turn is not None else turn_recall.recall(
             services.long_term_memory, services.settings.memory, turn.user_text,
             services.settings.memory.recall_top_k, services.settings.memory.min_similarity, request.user_id),
         services.models.list_models(),
         relevant_skills(),
-        runner._relevant_document_hits(turn.user_text, request.user_id, turn.conversation),
+        none() if turn.desk_turn is not None else runner._relevant_document_hits(turn.user_text, request.user_id,
+                                                                                  turn.conversation),
         # Open code project: detected profile + CarlEgid.md / CLAUDE.md / AGENTS.md (stable for the whole turn);
         # coding turns ONLY: never a conversation or media turn, never a model without tools
         asyncio.to_thread(project_notes_with_files, turn.project_root)

@@ -73,10 +73,12 @@ def text(loop: Any, template: str) -> str:
 
 def empty_answer(loop: Any, content: str) -> str:
     """The text of an empty final answer ("" = nothing to add: the answer as it is)."""
+    desk = getattr(loop, "desk_turn", None)
+    if desk is not None and desk.closing:                 # a desktop request's plan went through: told from its steps
+        return desk.closing
     if (content or "").strip():
         return ""
-    desk = getattr(loop, "desk_turn", None)               # a desktop request: its steps named as not done, no round
-    if desk is not None and (unanswered := desk.unanswered(loop)):
+    if desk is not None and (unanswered := desk.unanswered(loop)):   # its steps named as not done, no round
         return unanswered
     if enabled(loop) and untold(loop):
         logger.info("Final answer empty after a tool made files: a short answer names them")

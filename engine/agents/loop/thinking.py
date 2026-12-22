@@ -65,6 +65,8 @@ class ThinkingMixin:
             reason = delegation_thinking.wanted(self, first_step)
             if reason:
                 decision = adaptive_thinking.ThinkDecision(True, f"delegation step: {reason}", decision.mode)
+        if getattr(self, "desk_turn", None) is not None:     # a desktop request: its given steps (desk_turn.py)
+            decision = self.desk_turn.think(self, decision, outcome)
         self._think_decision = decision
         self._think_quick_streak = self._think_quick_streak + 1 if decision.think is False else 0
         if mode is None:

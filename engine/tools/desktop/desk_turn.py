@@ -24,6 +24,17 @@ file, gave an empty answer, was asked again, and answered with ONE step of four:
                   (file_answer.py); the lines done at once open the final answer (finalize.py)
   BLOCK_IN_TOOL   a ```desk block in a tool call's arguments (a file, a note) is refused: a plan runs only as the
                   reply's text (argument_check.py)
+  speed           (live 2026-12-22: 17 s of preparation, thinking on every step, a full round to re-answer)
+    closes()      the turn's first plan ran every one of the model's steps and went through (DONE checked, or GUIDED:
+                  nothing sent), one acting line per step: the answer is written from the steps (plan_turn.turn_end,
+                  file_answer.py), no model call after the block. A failed, refused, stopped, unverified or incomplete
+                  plan, a later plan or a different number of steps: the model is asked again, as before
+    think()       a small model writes the given steps without thinking (adaptive_thinking's "mechanical" step); it
+                  thinks again where the plan is re-judged: after a failed tool, a plan's result note, a screenshot to
+                  read, a reset
+    plan_reply()  the reply that ran as a plan is never withdrawn for a rewrite (final_rewrites.py): its steps ran
+    the turn      no embedding of the request, no tool selector, memories or documents (prepare.py, tools.py), no
+                  own-name check (own_name.py: here CarlEgid is also a window on the screen)
 
 Imported only with desktop_agent.enabled on, in a chat with the chip on (instant.py), never at start-up.
 """
@@ -76,6 +87,7 @@ class DeskTurn:
     language: str = ""
     planner: bool = False
     notes: list[str] = field(default_factory=list)
+    closing: str = ""                 # the answer written from the steps (closes()): no model call after the plan
 
     @property
     def pending(self) -> list[tuple[int, Step]]:
@@ -143,13 +155,42 @@ class DeskTurn:
             return self.not_run()
         return ""
 
+    def closes(self, run) -> bool:
+        """The turn's first plan did every one of the model's steps, in order, and went through (DONE as checked, or
+        GUIDED: nothing sent): its steps become the final answer (self.closing), no model call. Anything else (a
+        halt, unverified, no `done`, a later plan, another number of steps): False, the model is asked as before."""
+        from engine.tools.desktop.plan_run import DONE, GUIDED
+
+        pending = self.pending
+        acting = [result for result in run.results if result.step.acting]
+        if not pending or run.attempt != 1 or run.halt or run.end not in (DONE, GUIDED) or len(acting) != len(pending) \
+                or any(result.status not in CLOSES for result in acting):
+            return False
+        for (_number, step), result in zip(pending, acting):
+            step.status, step.line = result.status, _line(step.text, result.status, self.language)
+        self.closing = self.answer()
+        return True
+
+    def think(self, loop, decision, outcome):
+        """A small model writes the given steps without thinking; it thinks where the plan is re-judged (a failed
+        tool, a plan's result note, a screenshot to read, a reset or a repair). Thinking off, or a larger model: the
+        decision unchanged."""
+        if decision.think is not True or not _small(loop):
+            return decision
+        judge = any(not ok or name == "take_screenshot" for name, ok in outcome.tools)
+        if not outcome.first_step and (judge or not outcome.had_tool_calls or outcome.strategy_reset
+                                       or outcome.repair_asked):
+            return decision
+        return type(decision)(False, "desktop request: a small model writes the given steps without thinking",
+                              decision.mode)            # adaptive_thinking.ThinkDecision, no import of the loop
+
     async def finish(self, services, turn) -> str:
         """The lines done at once open the saved final answer; the turn's final text."""
         from engine.core import stream_events
         from engine.storage.conversation_store.turn_snapshot import chat_messages
 
         text, lines = str(turn.final_text or ""), self.lines()
-        if not lines:
+        if not lines or self.closing:                    # written from the steps: already whole
             return text
         messages = services.conversations.list_messages(turn.conversation_id)
         last_user = max((index for index, message in enumerate(messages) if message.get("role") == "user"), default=-1)
@@ -167,6 +208,33 @@ class DeskTurn:
 
 _WORDS = {"done": "done", "guided": "shown to the owner in Guide mode (nothing sent)",
           "simulated": "simulated (nothing sent)"}
+CLOSES = ("done", "sent", "guided", "simulated")      # a plan step's result that went through
+
+
+def _line(text: str, status: str, language: str) -> str:
+    """A step of the plan told as an instant step is (instant_replies.py): "Fatto: clicca sul Bottone Web."."""
+    from engine.tools.desktop import instant_replies as replies
+
+    words = text[:1].lower() + text[1:] if text[1:2].islower() else text
+    template = {"guided": replies.GUIDED, "simulated": replies.SIMULATED_RUN}.get(status, replies.DONE)
+    return localized(msg(template, what=words), language)
+
+
+def _small(loop) -> bool:
+    from engine.llm.catalogue.model_profile import SMALL, profile_of
+
+    config, services = getattr(loop, "_config", None), getattr(loop, "_services", None)
+    agent = getattr(getattr(services, "settings", None), "agent", None)
+    return profile_of(getattr(config, "model", None), agent).size_class == SMALL
+
+
+def plan_reply(loop) -> bool:
+    """The reply just written ran as a desktop request's plan (its result not yet read): never withdrawn for a
+    rewrite, its steps already ran (final_rewrites.py)."""
+    if getattr(loop, "desk_turn", None) is None:
+        return False
+    plan = loop.__dict__.get("_desk_plan")
+    return plan is not None and plan.unreported() is not None
 
 
 def _model_acted(loop) -> bool:
@@ -313,4 +381,5 @@ async def prepare(runner, turn, context, instant: bool) -> bool:
     return True
 
 
-__all__ = ["BLOCK_IN_TOOL", "DESK_TOOLS", "DeskTurn", "Step", "desk_step", "prepare", "steps"]
+__all__ = ["BLOCK_IN_TOOL", "CLOSES", "DESK_TOOLS", "DeskTurn", "Step", "desk_step", "plan_reply", "prepare",
+           "steps"]

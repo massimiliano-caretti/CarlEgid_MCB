@@ -203,6 +203,10 @@ async def review(loop: Any, turn: Any, message_id: str) -> tuple[bool, str]:
     """(True, id): withdrawn and a note asks again (the loop continues); (False, id): save it (id may be new)."""
     from engine.agents.loop.common import ANNOUNCED_NUDGE, TRUNCATION_NUDGE, announced_step, truncation_nudge_due
 
+    if getattr(loop, "desk_turn", None) is not None:
+        from engine.tools.desktop.desk_turn import plan_reply
+        if plan_reply(loop):                             # a desktop request's plan: its steps ran, never withdrawn
+            return False, message_id
     text = turn.content or ""
     withdrawn = str(getattr(loop, "_reviewed_text", "") or "")
     if withdrawn and fragment(text, withdrawn):          # the rewrite lost the answer: the first one comes back

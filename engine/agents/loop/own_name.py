@@ -125,6 +125,8 @@ def note(loop: Any, text: str) -> str:
     agent = getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
     if not getattr(agent, "answer_own_name_check", False) or not applies(loop):
         return ""
+    if getattr(loop, "desk_turn", None) is not None:     # a desktop request: CarlEgid is also a window on the screen
+        return ""                                        # ("il Bottone Web di CarlEgid"), the answer tells its steps
     name, request, lowered = persons.name(persons.speaker()), request_of(loop), (text or "").lower()
     found = third_person(text, name)
     if found:

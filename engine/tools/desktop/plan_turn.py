@@ -14,7 +14,8 @@ two switches first) and every turn is byte-identical. Never imported at start-up
   re-plan    at the end of the reply, turn_end() gives the model the plan's checked result as a note (never a chat
              message) and the loop goes on: a re-plan, or the answer to the owner. TurnPlan bounds it
              (desktop_agent.plan_attempts plans, desktop_agent.plan_seconds from the first); a plan written while an
-             earlier result is unread, or past the bounds, is not run
+             earlier result is unread, or past the bounds, is not run. A desktop request (desk_turn.py) whose first
+             plan did all its steps and went through is answered from the steps: no model call after the block
   turn note  TURN_NOTE, one paragraph in a chip-on chat's turn note (context.py), only with the switch on
 """
 
@@ -157,6 +158,13 @@ async def turn_end(loop) -> bool:
     if run is None:
         return False
     run.reported = True
+    desk = getattr(loop, "desk_turn", None)
+    if desk is not None and desk.closes(run):          # a desktop request's steps all went through: no model call
+        trace = getattr(loop, "_trace", None)
+        if trace is not None:
+            trace.event("desktop_plan", f"plan {run.attempt}: {run.end} ({len(run.results)} steps), the answer "
+                        "written from the steps", problem=False)
+        return False
     if turn.notes >= turn.max_attempts + MAX_NOTES_EXTRA:
         for other in turn.runs:
             other.reported = True

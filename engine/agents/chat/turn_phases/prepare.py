@@ -364,8 +364,10 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
         from engine.coding.knowledge import user_edit_learning
         turn.user_edits = await _timed(turn, "user_edits", asyncio.to_thread(
             user_edit_learning.at_turn_start, services, conversation_id, turn.project_root, turn.user_text))
-    # The request is embedded ONCE (one batched call); tools, memories, skills and documents reuse the vector
-    await _timed(turn, "embed", runner._embed_turn_text(turn.user_text))
+    # The request is embedded ONCE (one batched call); tools, memories, skills and documents reuse the vector. A
+    # desktop request looks none of them up (desk_turn.py, tools.py): no embedding (live 2026-12-22: 4.2 s)
+    if turn.desk_turn is None:
+        await _timed(turn, "embed", runner._embed_turn_text(turn.user_text))
     _report(turn)
     return True
 
