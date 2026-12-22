@@ -1,0 +1,6 @@
+prompt: |
+  Write a pytest suite for parking/fees.py. Cover the grace period, the per started
+  hour charge, the daily cap over multi-day stays, the lost ticket fee, the receipt
+  discount and the input checks. The tests must pass on the current code. Do not
+  change the code.
+language: python

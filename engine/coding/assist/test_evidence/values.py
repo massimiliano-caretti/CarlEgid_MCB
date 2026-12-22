@@ -6,6 +6,10 @@ A value is plain JSON (int, float, str, bool, null, list) or a tagged object the
   {"$": "obj", "v": {...}}          a dict / a plain object
   {"$": "tuple", "v": [...]}        a tuple (Python; an array in JavaScript)
   {"$": "undef"}                    undefined (JavaScript; None in Python)
+  {"$": "date" | "dt" | "time" | "td", ...}   dates, datetimes, times and durations (temporal.py)
+  {"$": "new", "cls": "Tariff", "mod": "parking.fees", "path": "parking/fees.py", "args": [...], "kw": {...}}
+                                    an object of a class of the project, built by its constructor (or "fn": a
+                                    classmethod / static factory) - objects.py
 `render(value, language)` writes it as the test would (Decimal('1000.01'), {"email": "a@b.co"}), so the model can copy
 a row of the table into an assertion.
 
@@ -32,7 +36,7 @@ UNKNOWN_ID = "zz"                # an identifier it does not know
 LONG_STRING = 60                 # longer samples are written as a repetition
 
 ID_NAME = re.compile(r"(^|_)(id|key|name|account|user|username|owner|event|topic|channel|source|target|src|dst|"
-                     r"sku|code|slug|tag|label|ref|item|product|customer|client|member)$|"
+                     r"sku|code|slug|tag|label|ref|item|product|customer|client|member|who|holder|person|player|team|seat|room|guest|borrower|patron)$|"
                      r"(?-i:Id|Key|Name|Account|User|Event|Source|Target|Code|Slug|Tag)$", re.IGNORECASE)   # camelCase: exact case
 EMAIL_NAME = re.compile(r"e-?mail", re.IGNORECASE)
 PASSWORD_NAME = re.compile(r"pass(word)?|pwd|secret", re.IGNORECASE)
@@ -43,6 +47,10 @@ MONEY_NAME = re.compile(r"amount|price|total|cost|balance|fee|value|sum|cents|sa
                         r"(^|_)(discount|tax|rate|percent|score|weight|ratio)$|"
                         r"(?-i:Discount|Tax|Rate|Percent|Score|Weight|Ratio)$", re.IGNORECASE)
 AGE_NAME = re.compile(r"(^|_)age$|(?-i:Age)$", re.IGNORECASE)
+UNIT_NAME = re.compile(r"(^|_)(kg|g|grams?|kilos?|lbs?|cm|mm|km|metres?|meters?|miles?|ms|secs|mins|eur|usd|pct|"
+                       r"width|height|depth|radius|diameter|lat|lon|lng|latitude|longitude|temp|temperature|speed|"
+                       r"distance|volume|area|celsius|fahrenheit|kelvin|watts?|volts?|litres?|liters?)$|"
+                       r"(?-i:Kg|Cm|Mm|Km|Width|Height|Depth|Radius|Lat|Lon|Lng|Speed|Distance|Volume)$", re.IGNORECASE)
 COUNT_NAME = re.compile(r"(^|_)(n|k|count|size|limit|qty|quantity|times|length|len|max|min|level|index|page|"
                         r"per_page|offset|year|month|hour|minutes?|seconds?)$|(?-i:Count|Size|Limit|Length|Index)$",
                         re.IGNORECASE)
@@ -83,11 +91,18 @@ def render(value, language: str = PY) -> str:
         return f"Decimal('{value['v']}')" if language == PY else str(value["v"])
     if kind == "undef":
         return "None" if language == PY else "undefined"
+    if kind == "ret":
+        return f"<id {value['v'] + 1} made>"
     if kind == "obj":
         items = value["v"].items()
         if language == PY:
             return "{" + ", ".join(f"{k!r}: {render(v, PY)}" for k, v in items) + "}"
         return "{ " + ", ".join(f"{k}: {render(v, JS)}" for k, v in items) + " }" if value["v"] else "{}"
+    if kind in ("date", "dt", "time", "td"):
+        from engine.coding.assist.test_evidence.temporal import render as render_time
+        return render_time(value, language)
+    if kind == "new":
+        return _render_new(value, language)
     if kind == "tuple":
         parts = [render(v, language) for v in value["v"]]
         if language == PY:
@@ -106,6 +121,17 @@ def render(value, language: str = PY) -> str:
     if isinstance(value, str):
         return json.dumps(value, ensure_ascii=False)
     return repr(value)
+
+
+def _render_new(value: dict, language: str) -> str:
+    """Tariff(hourly_rate=Decimal('2.50'), ...) / new Card("alpha", 3) / Rule.from_text('...')."""
+    args = [render(a, language) for a in value.get("args") or []]
+    args += [f"{k}={render(v, language)}" for k, v in (value.get("kw") or {}).items()]
+    name = value["cls"] + (f".{value['fn']}" if value.get("fn") else "")
+    if value.get("free"):
+        name = value["fn"]
+    prefix = "new " if language != PY and not value.get("fn") else ""
+    return f"{prefix}{name}({', '.join(args)})"
 
 
 def _long_string(text: str, language: str) -> str:
@@ -238,12 +264,13 @@ def string_samples(name: str, boundaries: list[Boundary]) -> list:
     return [text for text, _ in string_samples_marked(name, boundaries)]
 
 
-def string_samples_marked(name: str, boundaries: list[Boundary]) -> list[tuple[str, bool]]:
-    """string_samples with a flag: True for a sample built on a length boundary (always worth a line)."""
+def string_samples_marked(name: str, boundaries: list[Boundary], valid: str | None = None) -> list[tuple[str, bool]]:
+    """string_samples with a flag: True for a sample built on a length boundary (always worth a line). valid: the
+    text the length samples are built from (default: the palette's first)."""
     palette = next((list(values) for pattern, values in STRING_PALETTES if pattern.search(name)), None)
     if palette is None:
-        palette = list(GENERIC_STRINGS)
-    valid = palette[0]
+        palette = list(GENERIC_STRINGS) if valid is None else []
+    valid = palette[0] if valid is None else valid
     found = list(palette)                       # the palette first: a length boundary never pushes it out
     edges: set[str] = set()
     for boundary in boundaries:
@@ -272,7 +299,10 @@ class ParamSamples:
     identifier: bool = False                         # an identifier of a stored thing ("account", "key")
     numeric: bool = False
     big: object = None                               # the amount of the rich prepared object (numbers only)
-    edges: list = field(default_factory=list)        # samples built on a length boundary
+    edges: list = field(default_factory=list)        # samples built on a boundary (always worth a line)
+    by_id: dict = field(default_factory=dict)        # objects: identifier -> the normal object with that identifier
+    explore: dict | None = None                      # how the harness may walk it between two samples
+    choice: int = 0                                  # the first `choice` values are the literals the code accepts
 
 
 def kind_of(name: str, annotation: str = "", default=None) -> str:
@@ -295,7 +325,7 @@ def kind_of(name: str, annotation: str = "", default=None) -> str:
         return "callable"
     if BOOL_NAME.match(name):
         return "bool"
-    if AGE_NAME.search(name) or MONEY_NAME.search(name) or COUNT_NAME.search(name):
+    if AGE_NAME.search(name) or MONEY_NAME.search(name) or COUNT_NAME.search(name) or UNIT_NAME.search(name):
         return "number"
     if ID_NAME.search(name) or any(p.search(name) for p, _ in STRING_PALETTES):
         return "str"
@@ -389,5 +419,6 @@ def as_number(value) -> float | None:
     return None
 
 
-__all__ = ["Boundary", "IDS", "JS", "NumberStyle", "PY", "ParamSamples", "UNKNOWN_ID", "as_number", "cases", "dec", "kind_of",
-           "obj", "param_samples", "record_samples", "render", "render_args", "string_samples", "edge_flags", "varied_cases"]
+__all__ = ["ID_NAME", "Boundary", "IDS", "JS", "NumberStyle", "PY", "ParamSamples", "UNKNOWN_ID", "as_number", "cases",
+           "dec", "kind_of", "obj", "param_samples", "record_samples", "render", "render_args", "string_samples",
+           "edge_flags", "varied_cases"]

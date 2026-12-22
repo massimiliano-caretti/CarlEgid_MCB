@@ -1,0 +1,6 @@
+prompt: |
+  Add node:test tests for lib/board.js (CommonJS, use require). Test the Card
+  validation, adding cards with ids, WIP limits, the move rules (one column at a time,
+  done cards stay done), remove, titles and points. The tests must pass on the
+  current code. Do not change the code.
+language: javascript

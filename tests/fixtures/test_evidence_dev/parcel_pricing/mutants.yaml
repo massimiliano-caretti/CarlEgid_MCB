@@ -1,0 +1,49 @@
+# Each mutant changes behaviour; `find` occurs exactly once in `file`.
+- id: bracket_limit_exclusive
+  file: shipping/pricing.py
+  find: 'if kg <= limit:'
+  replace: 'if kg < limit:'
+- id: bracket_3kg_price_changed
+  file: shipping/pricing.py
+  find: '(Decimal("3"), Decimal("6.50"))'
+  replace: '(Decimal("3"), Decimal("6.60"))'
+- id: min_charge_removed
+  file: shipping/pricing.py
+  find: 'price = max(price, MIN_CHARGE)'
+  replace: 'price = price'
+- id: volumetric_divisor_6000
+  file: shipping/pricing.py
+  find: 'VOLUMETRIC_DIVISOR = Decimal("5000")'
+  replace: 'VOLUMETRIC_DIVISOR = Decimal("6000")'
+- id: chargeable_real_weight_only
+  file: shipping/pricing.py
+  find: 'return max(self.weight_kg, self.volumetric_kg)'
+  replace: 'return self.weight_kg'
+- id: zone_factor_dropped
+  file: shipping/pricing.py
+  find: 'base * ZONES[parcel.zone] * SERVICES[parcel.service]'
+  replace: 'base * SERVICES[parcel.service]'
+- id: zone_check_removed
+  file: shipping/pricing.py
+  find: 'if zone not in ZONES:'
+  replace: 'if False:'
+- id: insurance_free_up_to_50
+  file: shipping/pricing.py
+  find: 'INSURANCE_FREE_UP_TO = Decimal("100")'
+  replace: 'INSURANCE_FREE_UP_TO = Decimal("50")'
+- id: quote_rounds_down
+  file: shipping/pricing.py
+  find: 'return price.quantize(CENT, rounding=ROUND_HALF_UP)'
+  replace: 'return price.quantize(CENT, rounding="ROUND_DOWN")'
+- id: bulk_threshold_exclusive
+  file: shipping/pricing.py
+  find: 'if len(parcels) >= BULK_MIN_PARCELS:'
+  replace: 'if len(parcels) > BULK_MIN_PARCELS:'
+- id: express_factor_150
+  file: shipping/pricing.py
+  find: '"express": Decimal("1.60")'
+  replace: '"express": Decimal("1.50")'
+- id: zero_measure_accepted
+  file: shipping/pricing.py
+  find: 'if number <= 0:'
+  replace: 'if number < 0:'

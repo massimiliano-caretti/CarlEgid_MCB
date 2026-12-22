@@ -1,0 +1,6 @@
+prompt: |
+  Please add pytest tests for library/lending.py (the Desk class): lending rules and
+  their refusals, renewals, returns with late fees (grace days and the cap), the
+  overdue list and payments. Items and members come from library/inventory.py.
+  The tests must pass on the current code. Do not change the code.
+language: python

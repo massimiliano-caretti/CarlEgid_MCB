@@ -1,0 +1,49 @@
+# Each mutant changes behaviour; `find` occurs exactly once in `file`.
+- id: short_form_rejected
+  file: src/color.js
+  find: '([0-9a-f]{3}|[0-9a-f]{6})'
+  replace: '([0-9a-f]{6})'
+- id: case_sensitive_hex
+  file: src/color.js
+  find: '[0-9a-f]{6})$/i;'
+  replace: '[0-9a-f]{6})$/;'
+- id: hash_required
+  file: src/color.js
+  find: '/^#?('
+  replace: '/^#('
+- id: clamp_hi_256
+  file: src/color.js
+  find: 'hi = 255'
+  replace: 'hi = 256'
+- id: no_zero_padding
+  file: src/color.js
+  find: ".toString(16).padStart(2, '0')"
+  replace: '.toString(16)'
+- id: floor_not_round
+  file: src/color.js
+  find: 'clamp(Math.round(value))'
+  replace: 'clamp(Math.floor(value))'
+- id: percent_100_rejected
+  file: src/color.js
+  find: 'percent > 100)'
+  replace: 'percent >= 100)'
+- id: negative_percent_allowed
+  file: src/color.js
+  find: 'percent < 0 || '
+  replace: ''
+- id: short_form_wrong_expansion
+  file: src/color.js
+  find: '(c) => c + c'
+  replace: "(c) => c + '0'"
+- id: parse_not_trimmed
+  file: src/color.js
+  find: 'HEX_RE.exec(text.trim())'
+  replace: 'HEX_RE.exec(text)'
+- id: contrast_order_dependent
+  file: src/color.js
+  find: 'return (hi + 0.05) / (lo + 0.05);'
+  replace: 'return (la + 0.05) / (lb + 0.05);'
+- id: text_color_threshold_half
+  file: src/color.js
+  find: '> 0.179'
+  replace: '> 0.5'

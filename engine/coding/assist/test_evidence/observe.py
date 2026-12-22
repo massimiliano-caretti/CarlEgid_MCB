@@ -56,7 +56,9 @@ async def _run_language(language: str, modules: list[ObservedModule], root: Path
     result_path = folder / f"result_{language}.json"
     if language == PY:
         shutil.copyfile(HARNESS_PY, folder / "py_harness.py")
-        command = [python, "-I", str(folder / "py_harness.py"), str(folder / f"plan_{language}.json"), str(result_path)]
+        # -B: no bytecode written into the project (-I ignores PYTHONDONTWRITEBYTECODE)
+        command = [python, "-I", "-B", str(folder / "py_harness.py"), str(folder / f"plan_{language}.json"),
+                   str(result_path)]
         env = {"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1"}
     else:
         (folder / "js_harness.mjs").write_text(JS_HARNESS, encoding="utf-8")
@@ -70,7 +72,27 @@ async def _run_language(language: str, modules: list[ObservedModule], root: Path
         return f"the {language} harness wrote no result (exit code {code})" + (f": {tail}" if tail else "")
     for module, entry in zip(modules, data.get("modules") or []):
         module.result = entry
+        _merge_walks(module)
     return ""
+
+
+def _merge_walks(module: ObservedModule) -> None:
+    """The calls a walk added become part of the plan (so a replay on a changed copy makes them too); no walk is
+    made again."""
+    results = {t["name"]: t for t in module.result.get("targets") or []}
+    for target in module.plan["targets"]:
+        result = results.get(target.get("key") or target["name"]) or {}
+        added = result.get("added") or {}
+        entries = target["methods"] if target["kind"] == "class" else [target]
+        for entry in entries:
+            cases, varied = added.get(entry["name"], [[], []])
+            if cases:
+                entry["cases"] = entry["cases"] + cases
+                entry["varied"] = entry["varied"] + varied
+                entry["edges"] = list(entry.get("edges") or []) + [False] * len(cases)
+                entry["walked"] = list(entry.get("walked") or []) + list(range(len(entry["cases"]) - len(cases),
+                                                                               len(entry["cases"])))
+            entry["explore"] = []
 
 
 async def observe(root: Path, files: list[str], executor: Executor, folder: Path, *, python: str = "python3",
@@ -85,12 +107,12 @@ async def observe(root: Path, files: list[str], executor: Executor, folder: Path
     root = Path(root).resolve()
     try:
         if same_calls is not None:
-            table.modules = [ObservedModule(m.api, m.plan) for m in same_calls.modules]
+            table.modules = [ObservedModule(m.api, json.loads(json.dumps(m.plan))) for m in same_calls.modules]
         for rel in files[:MAX_FILES] if same_calls is None else []:
             api = read_module(Path(root), rel)
             if api is None or not api.names:
                 continue
-            table.modules.append(ObservedModule(api, module_plan(api)))
+            table.modules.append(ObservedModule(api, module_plan(api, Path(root))))
         if not table.modules:
             table.not_run = "no Python or JavaScript module with a public function or class"
             return table

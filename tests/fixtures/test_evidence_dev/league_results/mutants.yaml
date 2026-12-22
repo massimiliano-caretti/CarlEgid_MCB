@@ -1,0 +1,49 @@
+# Each mutant changes behaviour; `find` occurs exactly once in `file`.
+- id: comments_not_skipped
+  file: league/results.py
+  find: 'if not line or line.startswith("#"):'
+  replace: 'if not line:'
+- id: self_play_case_sensitive
+  file: league/results.py
+  find: 'if home.lower() == away.lower():'
+  replace: 'if home == away:'
+- id: win_points_2
+  file: league/results.py
+  find: 'win_points: int = 3,'
+  replace: 'win_points: int = 2,'
+- id: draw_is_home_win
+  file: league/results.py
+  find: 'if r.home_goals > r.away_goals:'
+  replace: 'if r.home_goals >= r.away_goals:'
+- id: away_against_wrong_field
+  file: league/results.py
+  find: 'away.goals_against += r.home_goals'
+  replace: 'away.goals_against += r.away_goals'
+- id: no_goal_diff_tiebreak
+  file: league/results.py
+  find: 'key=lambda row: (-row.points, -row.goal_diff, -row.goals_for, row.team)'
+  replace: 'key=lambda row: (-row.points, -row.goals_for, row.team)'
+- id: goals_for_tiebreak_flipped
+  file: league/results.py
+  find: '-row.goals_for, row.team'
+  replace: 'row.goals_for, row.team'
+- id: date_filter_end_exclusive
+  file: league/results.py
+  find: 'start <= r.played_on <= end'
+  replace: 'start <= r.played_on < end'
+- id: goals_any_digits
+  file: league/results.py
+  find: '(?P<hg>\d{1,2})'
+  replace: '(?P<hg>\d+)'
+- id: line_numbers_zero_based
+  file: league/results.py
+  find: 'enumerate(text.splitlines(), start=1)'
+  replace: 'enumerate(text.splitlines(), start=0)'
+- id: away_draw_point_skipped
+  file: league/results.py
+  find: 'away.points += draw_points'
+  replace: 'away.points += 0'
+- id: away_played_skipped
+  file: league/results.py
+  find: 'away.played += 1'
+  replace: 'away.played += 0'

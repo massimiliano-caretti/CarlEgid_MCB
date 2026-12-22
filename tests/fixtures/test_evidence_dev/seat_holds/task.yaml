@@ -1,0 +1,6 @@
+prompt: |
+  I need pytest tests for booking/holds.py. Check holding seats, the expiry time
+  (when exactly a hold stops counting), the per-person limit, extensions,
+  confirming and releasing, release_expired and available(). Use fixed datetimes,
+  not the clock. The tests must pass on the current code. Do not change the code.
+language: python

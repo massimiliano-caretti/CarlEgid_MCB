@@ -313,3 +313,92 @@ Consequences:
 - The next version is tuned ONLY on the general measure (`--general`, CarlEgid's own mutation operators over the
   bench's suite_* modules) and on new development tasks, never on code_unseen_tw8. code_unseen_tw8 is measured once
   more, after the next version is frozen, and that number is reported whatever it is.
+
+## Version 2 (general inputs)
+
+What changed in `engine/coding/assist/test_evidence/` (still OFF, no model call, no tool schema change, the same
+sandbox path and per-call timeouts). Arguments and shown lines are now read from the code itself:
+
+- **Objects of the project's own classes**: from the constructor signature, type hints, defaults, dataclass and
+  NamedTuple fields, classmethod/static factories and module functions that return the class, in the module or in
+  a module it imports (Python imports and relative JS imports, with or without the `.js`/`.mjs`/`.cjs` extension).
+  `fee(Tariff(hourly=Decimal('2.50')), entered, left)`, `add(new Card("abc"), "doing")`.
+- **Dates, datetimes, times, durations**: from hints, names and what the code compares and adds. Samples sit one
+  unit step before, on and after every duration the code compares against (a 15-minute grace period gives 10:14,
+  10:15, 10:16), and on both sides of compared hours and weekdays (a 14:00 cut-off gives 13:59, 14:00, 15:00).
+  The harness then walks between two samples with different outcomes and adds the calls on both sides of the change.
+- **Parsed texts**: the format is derived from `split` separators, anchored regular expressions, `int()`/`float()`
+  conversions and `strptime` formats, with a valid text, its edges and a malformed one (`"2-1"`, `"2-"`, `"x-1"`).
+- **Stateful objects**: the object is prepared by its building methods; the same call is then made again and again
+  on one object until it is refused or changes nothing (`P2.add(new Card("abc"), "doing") called 4 times on that
+  one object: 2; 3; 4; throws BoardError: WIP limit of 3 reached in doing | then canAdd("doing"): true -> false`).
+  Queries also take the literals the code accepts (`canAdd("doing")`).
+- **Choices**: the members of a module collection named like the parameter (`column` and `DEFAULT_COLUMNS`) or
+  looked up by it (`this.columns.indexOf(to)`, `rates[kind]`). A parameter passed on to a module function (such as
+  `_validate("radius", radius)`) gets that function's boundaries and choices.
+- **Boundaries on both sides**: x-1, x, x+1 for numbers, and the same for dates. In the note, lines on a boundary,
+  on an outcome change and on an error path are ranked first, and the targets share the 5,500-character budget in
+  turn. Long repeated arguments get short names (`t1 = Tariff(...)`).
+- **Plainer cases**: keyword-only parameters are passed by keyword (`Parcel(weight_kg=..., length_cm=...)`).
+  Constructors that check their arguments are called on their own, including through a validator they call. So
+  are records with computed defaults and errors that build their own message. A `Point = tuple[float, float]`
+  alias is read as the tuple. Unit-suffixed names (`weight_kg`, `width_cm`) are numbers. A monorepo package is
+  imported from its own folder, its sibling packages too. A target that cannot be prepared no longer stops the
+  others.
+
+Measures. **The held-out set (bench/heldout/) was not used: it was not opened, listed, run or measured at any point
+while version 2 was written and tuned.** All numbers below come from `--general`, the default witness table over
+bench/suite_*, and the new development fixtures.
+
+`--general` (CarlEgid's own mutation operators, at most 25 mutants per module, every Python and JavaScript module of
+the suite_* repositories; a module with no call counts all its mutants as missed):
+
+| group | modules | version 1 (32742d388) | version 2 | modules with no call (v1 -> v2) |
+|---|---|---|---|---|
+| suite_micro | 8 | 51/83 (61%) | 68/83 (82%) | 1 -> 0 |
+| suite_v2 | 67 | 351/771 (46%) | 566/771 (73%) | 13 -> 1 |
+| total | 75 | 402/854 (47%) | 634/854 (74%) | 14 -> 1 |
+
+Largest module gains: planner/recurrence.py 0 -> 23/25, backup_tool/core.py 0 -> 11/11, the three shapes modules
+0 -> 38/73, geo_core distance.py 0 -> 18/21, planner/dates.py 3 -> 13/13, library/loans.py 4 -> 14/25,
+invoicing/models.py 0 -> 10/12, src/pricing.js 7 -> 19/23. One module lost a mutant: m07 warehouse/stock.py
+14 -> 13/14. A method whose name says it removes (`remove`) no longer prepares the object, so a line that showed it
+is gone. The module still without a call is pricing_svc/settings.py: it has constants only.
+
+Witness table on the suite tasks (hidden mutants, shown lines): m08 8/8, v2/13 10/10, v2/14 10/10. That is 28/28,
+unchanged.
+
+Development fixtures (tests/fixtures/test_evidence_dev, written for this work by a separate agent that had not seen
+the lever's code or bench/heldout; 12 mutants each, kept as `tests/unit/coding/assist/test_evidence/
+test_dev_fixtures.py`, which fails if a fixture loses a mutant):
+
+| fixture | kind | version 1 | version 2 |
+|---|---|---|---|
+| parking_fees | Python, datetimes, a tariff dataclass | 1/12 | 6/12 |
+| library_lending | Python, objects from a sibling module, due dates | 0/12 | 4/12 |
+| league_results | Python, parsed score lines | 1/12 | 7/12 |
+| seat_holds | Python, stateful holds with expiry | 0/12 | 5/12 |
+| parcel_pricing | Python, keyword-only constructor, brackets (Italian prompt) | 2/12 | 8/12 |
+| js_ship_dates | JS ESM, cut-off hour, business days | 1/12 | 9/12 |
+| js_kanban_board | JS CommonJS, Card objects, WIP limits | 0/12 | 8/12 |
+| js_hex_colors | JS ESM, parsed colours, clamps | 7/12 | 8/12 |
+| total | | 12/96 | 55/96 |
+
+A caveat on these fixtures: their topics were chosen from the kinds of code named in the held-out table above
+(parking fees, seat holds, a league table, a kanban board, colour helpers, shipping). Only those titles were used;
+the held-out code was never seen. Still, the topic overlap may make the held-out number somewhat better than on
+code of other kinds.
+
+No caches in the code read: the Python harness runs with `-B` and `sys.dont_write_bytecode` (`-I` alone ignores
+PYTHONDONTWRITEBYTECODE), and the replay script sets both for itself and its subprocesses. A replay used to leave
+`__pycache__` folders inside the bench repos it read. A unit test now replays a Python and a JavaScript fixture on a
+copy and finds no `__pycache__`, `.pytest_cache` or `node_modules` in it.
+
+Time: at most 0.18 s per observe on the largest fixture (seat_holds, 191 calls). The turn's limit
+(`agent.test_evidence_max_s`) is 8 s. The note stays within 5,500 characters.
+
+What is still missed, as seen on the fixtures and on `--general` (no held-out data): limits that need several
+different objects (four seats for one person), behaviour that only shows in a sequence of different methods (lend,
+then renew, then return late), mutants in money rounding modes and in tie-break orders that the normal samples do
+not reach, and Callable parameters (no function is generated). The held-out set is measured once, by someone
+else, now that version 2 is frozen.

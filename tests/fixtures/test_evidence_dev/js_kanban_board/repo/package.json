@@ -1,0 +1,10 @@
+{
+  "name": "team-board",
+  "version": "0.3.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "lib/board.js",
+  "scripts": {
+    "test": "node --test"
+  }
+}

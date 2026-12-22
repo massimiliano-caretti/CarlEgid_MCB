@@ -1,0 +1,6 @@
+prompt: |
+  Write pytest tests for league/results.py: parsing of single lines and whole files
+  (comments, blank lines, bad lines with their line number), the date filter and the
+  standings table with its tie-breaks. The tests must pass on the current code.
+  Do not change the code.
+language: python

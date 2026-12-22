@@ -1,0 +1,7 @@
+prompt: |
+  Scrivi una suite pytest per shipping/pricing.py: costruzione di Parcel (zone e
+  servizi validi e non validi, misure), peso volumetrico, scaglioni di peso con i
+  limiti inclusi, assicurazione, minimo di spesa, arrotondamento al centesimo e
+  sconto quantità in quote_many. I test devono passare sul codice attuale. Non
+  modificare il codice.
+language: python

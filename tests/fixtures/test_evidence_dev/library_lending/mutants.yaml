@@ -1,0 +1,49 @@
+# Each mutant changes behaviour; `find` occurs exactly once in `file`.
+- id: grace_exclusive
+  file: library/lending.py
+  find: 'if days_late <= self.GRACE_DAYS:'
+  replace: 'if days_late < self.GRACE_DAYS:'
+- id: fee_only_after_grace
+  file: library/lending.py
+  find: 'fee = self.DAILY_FEE[loan.item.kind] * days_late'
+  replace: 'fee = self.DAILY_FEE[loan.item.kind] * (days_late - self.GRACE_DAYS)'
+- id: fee_cap_removed
+  file: library/lending.py
+  find: 'return min(fee, self.FEE_CAP)'
+  replace: 'return fee'
+- id: loan_limit_off_by_one
+  file: library/lending.py
+  find: 'if len(self.loans_of(member)) >= member.max_loans:'
+  replace: 'if len(self.loans_of(member)) > member.max_loans:'
+- id: fee_limit_inclusive
+  file: library/lending.py
+  find: 'if self.outstanding_fees(member) > self.FEE_LIMIT:'
+  replace: 'if self.outstanding_fees(member) >= self.FEE_LIMIT:'
+- id: reference_only_check_weakened
+  file: library/lending.py
+  find: 'if item.reference_only:'
+  replace: 'if item.reference_only and member.blocked:'
+- id: renewals_off_by_one
+  file: library/lending.py
+  find: 'if loan.renewals >= self.MAX_RENEWALS:'
+  replace: 'if loan.renewals > self.MAX_RENEWALS:'
+- id: renew_from_today
+  file: library/lending.py
+  find: 'loan.due = loan.due + timedelta(days=self.LOAN_DAYS[item.kind])'
+  replace: 'loan.due = on + timedelta(days=self.LOAN_DAYS[item.kind])'
+- id: overdue_on_due_date
+  file: library/lending.py
+  find: 'if on > loan.due]'
+  replace: 'if on >= loan.due]'
+- id: overdue_order_flipped
+  file: library/lending.py
+  find: 'return sorted(late, key=lambda loan: (loan.due, loan.item.code))'
+  replace: 'return sorted(late, key=lambda loan: (loan.due, loan.item.code), reverse=True)'
+- id: fees_overwritten_not_added
+  file: library/lending.py
+  find: 'self._fees[key] = self._fees.get(key, Decimal("0.00")) + fee'
+  replace: 'self._fees[key] = fee'
+- id: dvd_loan_8_days
+  file: library/lending.py
+  find: '"dvd": 7'
+  replace: '"dvd": 8'

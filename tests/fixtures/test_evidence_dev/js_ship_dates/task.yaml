@@ -1,0 +1,6 @@
+prompt: |
+  Write tests for src/shipping-dates.js with the built-in node:test runner. Cover
+  weekends and holidays, addBusinessDays, businessDaysBetween (also with the dates
+  swapped), the 14:00 cut-off in shipDate and deliveryWindow. The tests must pass on
+  the current code. Do not change the code.
+language: javascript

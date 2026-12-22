@@ -1,0 +1,49 @@
+# Each mutant changes behaviour; `find` occurs exactly once in `file`.
+- id: grace_exclusive
+  file: parking/fees.py
+  find: 'if minutes <= tariff.grace_minutes:'
+  replace: 'if minutes < tariff.grace_minutes:'
+- id: hours_floor_not_started
+  file: parking/fees.py
+  find: 'hours = -(-rest // 60)'
+  replace: 'hours = rest // 60'
+- id: no_cap_on_last_day
+  file: parking/fees.py
+  find: 'gross += min(tariff.hourly_rate * hours, tariff.daily_cap)'
+  replace: 'gross += tariff.hourly_rate * hours'
+- id: day_is_25_hours
+  file: parking/fees.py
+  find: 'MINUTES_PER_DAY = 24 * 60'
+  replace: 'MINUTES_PER_DAY = 25 * 60'
+- id: grace_default_10
+  file: parking/fees.py
+  find: 'grace_minutes: int = 15'
+  replace: 'grace_minutes: int = 10'
+- id: lost_ticket_ignored
+  file: parking/fees.py
+  find: 'if lost_ticket:'
+  replace: 'if False:'
+- id: discount_half_even
+  file: parking/fees.py
+  find: 'discount = (gross * percent / 100).quantize(CENT, rounding=ROUND_HALF_UP)'
+  replace: 'discount = (gross * percent / 100).quantize(CENT, rounding="ROUND_HALF_EVEN")'
+- id: max_discount_60
+  file: parking/fees.py
+  find: 'MAX_DISCOUNT_PERCENT = 50'
+  replace: 'MAX_DISCOUNT_PERCENT = 60'
+- id: discount_upper_check_removed
+  file: parking/fees.py
+  find: 'if not 0 <= discount_percent <= 100:'
+  replace: 'if not 0 <= discount_percent:'
+- id: seconds_truncated
+  file: parking/fees.py
+  find: 'return math.ceil(seconds / 60)'
+  replace: 'return int(seconds // 60)'
+- id: zero_length_stay_rejected
+  file: parking/fees.py
+  find: 'if end < start:'
+  replace: 'if end <= start:'
+- id: cap_equal_rate_rejected
+  file: parking/fees.py
+  find: 'if tariff.daily_cap < tariff.hourly_rate:'
+  replace: 'if tariff.daily_cap <= tariff.hourly_rate:'

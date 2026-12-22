@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import re
 import shutil
 import sys
@@ -88,14 +89,14 @@ async def _witnessed(repo: Path, files: list[str], base, rel: str, source: str) 
             any(mutated.get(k) != v for k, v in recorded.items()))
 
 
-async def witness_task(task_dir: Path) -> dict:
+async def witness_task(task_dir: Path, mutants_file: str = "hidden/mutants.yaml") -> dict:
     task = yaml.safe_load((task_dir / "task.yaml").read_text(encoding="utf-8"))
     prompt, repo = task.get("prompt") or "", task_dir / "repo"
     files = named_sources(repo, prompt)
     apis = [api for api in (read_module(repo, rel) for rel in files) if api is not None and api.names]
     base = await _observe(repo, files)
     note, kit = table_note(base), kit_note(repo, prompt, apis, pins_current(prompt))
-    mutants = yaml.safe_load((task_dir / "hidden" / "mutants.yaml").read_text(encoding="utf-8")) or []
+    mutants = yaml.safe_load((task_dir / mutants_file).read_text(encoding="utf-8")) or []
     rows = []
     for mutant in mutants:
         text = (repo / mutant["file"]).read_text(encoding="utf-8")
@@ -124,9 +125,10 @@ def _own_mutants(rel: str, text: str) -> list:
 
 async def general_module(repo: Path, rel: str) -> dict | None:
     base = await _observe(repo, [rel])
-    if not base.rows:
-        return None
     text = (repo / rel).read_text(encoding="utf-8")
+    if not base.rows:                     # nothing could be called: every mutant of the module is missed
+        missed = sum(1 for m in _own_mutants(rel, text) if m.source and m.source != text)
+        return {"module": rel, "calls": 0, "mutants": missed, "shown": 0, "all": 0, "note_chars": 0} if missed else None
     shown = recorded = total = 0
     for mutant in _own_mutants(rel, text):
         if not mutant.source or mutant.source == text:
@@ -225,9 +227,13 @@ def report(witness: list[dict], own: list[dict], recorded: list[dict]) -> str:
     if own:
         total = sum(r["mutants"] for r in own)
         shown, recorded_all = sum(r["shown"] for r in own), sum(r["all"] for r in own)
+        called = [r for r in own if r["calls"]]
+        called_total = sum(r["mutants"] for r in called)
         lines += ["", "## CarlEgid's own mutation operators over every bench module", "",
                   f"{len(own)} modules, {total} mutants: shown {shown} ({100 * shown / max(total, 1):.0f}%), "
-                  f"all rows {recorded_all} ({100 * recorded_all / max(total, 1):.0f}%)", "",
+                  f"all rows {recorded_all} ({100 * recorded_all / max(total, 1):.0f}%); "
+                  f"{len(called)} modules called ({called_total} mutants), "
+                  f"{len(own) - len(called)} with no call at all", "",
                   "| task | module | calls | mutants | shown | all rows | note chars |", "|---|---|---|---|---|---|---|"]
         for row in own:
             lines.append(f"| {row['task']} | {row['module']} | {row['calls']} | {row['mutants']} | {row['shown']} | "
@@ -249,6 +255,9 @@ async def main_async(args) -> str:
     bench = Path(args.bench)
     tasks = mutation_tasks(bench)
     witness = [await witness_task(task) for task in tasks]
+    if args.fixtures:
+        witness += [await witness_task(task, "mutants.yaml")
+                    for task in sorted(p.parent for p in Path(args.fixtures).glob("*/mutants.yaml"))]
     own = await general(bench) if args.general else []
     names = [f"v2/{t.name}" for t in tasks if t.parent.name == "suite_v2"] + list(args.task or [])
     recorded = traces([Path(r) for r in args.traces], names) if args.traces else []
@@ -258,11 +267,15 @@ async def main_async(args) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    sys.dont_write_bytecode = True                 # the bench repos it reads stay as they are: no __pycache__
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"    # nor from the subprocesses it starts (the harness also runs -B)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--bench", default=str(ROOT / "bench"))
     parser.add_argument("--general", action="store_true", help="also CarlEgid's own operators on every bench module")
     parser.add_argument("--traces", nargs="*", help="recorded run folders (<run>/v2/<task>/traces/*.jsonl)")
     parser.add_argument("--task", action="append", help="one more task folder to read in the runs (e.g. v2/20_...)")
+    parser.add_argument("--fixtures", help="also every <dir>/*/ with task.yaml, repo/ and mutants.yaml (development "
+                                           "fixtures, e.g. tests/fixtures/test_evidence_dev)")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     print(asyncio.run(main_async(args)), end="")
