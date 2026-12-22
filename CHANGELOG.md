@@ -7,6 +7,25 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0775 - 2026-12-22
+
+- Molecules open in the 3D viewer: .xyz, .pdb, .mol, .sdf and .mol2 files are shown as balls and sticks, one colour
+  per element, with sizes and the grid in ångström and the number of atoms. A molecule attached in the chat gets the
+  usual "Open in 3D viewer" button. 20,000 atoms open in about a second. No new library.
+- Processed 1D NMR spectra from Bruker TopSpin (the `1r` file with its `procs`) are read by file inspection and by
+  the chemistry analysis: the ppm axis, the nucleus, the solvent and the pulse program. 2D spectra and raw FIDs are
+  not read yet.
+- Desktop mode: an overlay that shows what the agent is about to do (DESK-05), off by default
+  (desktop_agent.overlay). A movable bar with the mode, the target, the next action, the last result, the speed and
+  Stop; a pointer, arrows, boxes and notes over the screen. In Guide it shows you where to click and what to type. The
+  ink is never in the pictures the model sees, it lets every click through, and every stop clears it first. On X11 it
+  is drawn on the screen; on GNOME with Wayland only inside the CarlEgid window for now.
+- A long chat's first search in its archive is faster, with exactly the same results (checked on 8,400 texts): about
+  10% faster in Python, and with the optional native module code goes from 152 to 55 ms and Italian or English chat
+  from 125 to 57 ms. Texts in other scripts keep the Python path.
+- Action (optional): to use the faster native module, run `python scripts/install/build_native.py` once with
+  CarlEgid stopped. It needs Rust's `cargo`; without it everything works as before, with the same results.
+
 ## G:001.0774 - 2026-12-22
 
 - Desktop mode now measures what this computer really allows (DESK-15): see the screen, one window, type, move the
