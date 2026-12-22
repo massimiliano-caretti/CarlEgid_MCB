@@ -11,8 +11,9 @@ CarlEgid's own engine (assets/formula.js: no eval), saved as a new version throu
   page        the editor of assets/sheet*.js (docs/ARTIFACTS.md: virtualized grid, formats, conditional formats,
               validation, filter, notes, charts, find & replace) over the formula engine of assets/formula*.js, the
               names of other languages handed to it by sheet_formulas.alias_script()
-  EXPORTS     xlsx (openpyxl: values, formulas in Excel's names, styles and the sheet's parts), ods and pdf (LibreOffice from that .xlsx, office.py: it computes
-              the formulas), csv (the active sheet, formulas as their last computed values), json (the workbook), html (the page)
+  EXPORTS     xlsx (openpyxl: values, formulas in Excel's names, styles and the sheet's parts: charts, conditional
+              formats, frozen panes, the printed page), ods and pdf (LibreOffice from that .xlsx, office.py: it
+              computes the formulas and draws the charts; the .ods gets the frozen panes back, sheet_ods.py), csv (the active sheet, formulas as their last computed values), json (the workbook), html (the page)
   blank(title)  {"sheet.json": an empty Sheet1 with a header row frozen}
 """
 
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from functools import cache
 from html import escape
 
@@ -221,8 +223,13 @@ def _xlsx(source: Source, title: str) -> ExportResult:
 
 def _through_office(target: str):
     def run(source: Source, title: str) -> ExportResult:
+        from engine.assistant.artifacts.kinds.sheet_ods import with_frozen_panes
         from engine.assistant.artifacts.kinds.sheet_xlsx import book_to_xlsx
-        return office.export(book_to_xlsx(book_of(source)), ".xlsx", (target,), _name(title, target))
+        book = book_of(source)
+        result = office.export(book_to_xlsx(book), ".xlsx", (target,), _name(title, target))
+        if result.ok and target == "ods":                 # LibreOffice without a window writes no frozen panes
+            result = replace(result, content=with_frozen_panes(result.content, book))
+        return result
     return run
 
 

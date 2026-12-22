@@ -9,9 +9,9 @@ unknown or out of its limits dropped, a near miss (a lower-case range, an Italia
                  eq ne between text top bottom scale bar); color / fill "#rrggbb"; colors 2 or 3 for a scale, 1 for a bar
   validation     [{range, type: list, values: [...] | source: "A1:A5" | "Lists!A1:A5", strict}] or {range, type:
                  checkbox}: a dropdown or a check box in each cell of the range
-  charts         [{type: bar line pie area scatter, range: "A1:C7", series ["C"] optional (only these columns are
-                 drawn: names in A, values in C), (first row: series names, first column: the
-                 categories), title, at: "E2" (the top-left cell), w, h (pixels), stacked}]
+  charts         [{type: bar (vertical columns) barh (horizontal bars) line pie area scatter, range: "A1:C7", series
+                 ["C"] optional (only these columns are drawn: names in A, values in C), (first row: series names,
+                 first column: the categories), title, at: "E2" (the top-left cell), w, h (pixels), stacked}]
   filter         {range: "A1:D50", hide: {"B": ["value", ...]}}: the rows whose B value is listed are hidden
 
   clean_extras(sheet)   {key: cleaned value} of the keys present and valid
@@ -36,8 +36,10 @@ CF_TYPES = ("gt", "lt", "ge", "le", "eq", "ne", "between", "text", "top", "botto
 CF_SYNONYMS = {">": "gt", "<": "lt", ">=": "ge", "<=": "le", "=": "eq", "<>": "ne", "greater": "gt", "less": "lt",
                "equal": "eq", "contains": "text", "color_scale": "scale", "colorscale": "scale", "data_bar": "bar",
                "databar": "bar", "maggiore": "gt", "minore": "lt", "uguale": "eq", "tra": "between", "contiene": "text"}
-CHART_TYPES = ("bar", "line", "pie", "area", "scatter")
-CHART_SYNONYMS = {"column": "bar", "barre": "bar", "colonne": "bar", "istogramma": "bar", "linee": "line",
+CHART_TYPES = ("bar", "barh", "line", "pie", "area", "scatter")
+CHART_SYNONYMS = {"column": "bar", "barre": "bar", "colonne": "bar", "istogramma": "bar", "hbar": "barh",
+                  "horizontal": "barh", "horizontal_bar": "barh", "bar_horizontal": "barh", "orizzontale": "barh",
+                  "barre orizzontali": "barh", "linee": "line",
                   "linea": "line", "torta": "pie", "aree": "area", "punti": "scatter", "dispersione": "scatter",
                   "xy": "scatter"}
 SIDES = "trbl"
@@ -205,7 +207,7 @@ def _chart(chart) -> dict | None:
     for key, low, high, default in (("w", 160, 2000, 480), ("h", 120, 1400, 300)):
         value = chart.get(key)
         out[key] = int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high else default
-    if chart.get("stacked") is True and kind in ("bar", "area"):
+    if chart.get("stacked") is True and kind in ("bar", "barh", "area"):
         out["stacked"] = True
     series = chart_series(chart.get("series"), parse_range(where))
     if series:

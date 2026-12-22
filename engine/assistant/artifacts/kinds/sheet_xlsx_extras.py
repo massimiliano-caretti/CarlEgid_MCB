@@ -7,7 +7,8 @@ The spreadsheet kind's styles and sheet parts in .xlsx files (openpyxl, only whe
   write_sheet(target, sheet)          merges, hidden rows / columns, row heights, frozen rows and columns, conditional
                                       formats (cellIs, a SEARCH formula for "text", top10, colour scale, data bar),
                                       validation (a list, a range, a check box = the list TRUE,FALSE), charts (openpyxl's
-                                      bar / line / pie / area / scatter at their cell), the filter (its hidden rows too)
+                                      charts at their cell, sheet_xlsx_charts.py), the filter (its hidden rows too),
+                                      the printed page (fitted to the paper's width, frozen rows repeated)
   read_sheet(target)                  the same back (charts as far as openpyxl reads them)
 """
 
@@ -16,11 +17,11 @@ from __future__ import annotations
 import re
 
 from engine.assistant.artifacts.kinds.sheet_extras import clean_extras, parse_range, range_text
+from engine.assistant.artifacts.kinds.sheet_xlsx_charts import print_layout, read_charts, write_charts
 
 THIN = "thin"
 CF_OPERATORS = {"gt": "greaterThan", "lt": "lessThan", "ge": "greaterThanOrEqual", "le": "lessThanOrEqual",
                 "eq": "equal", "ne": "notEqual", "between": "between"}
-PIXELS_PER_CM = 37.8
 POINTS_PER_PIXEL = 0.75
 CHECKBOX_LIST = '"TRUE,FALSE"'
 _SEARCH = re.compile(r'SEARCH\("((?:[^"]|"")*)"', re.IGNORECASE)
@@ -149,39 +150,6 @@ def _validation(target, rules: list[dict]) -> None:
         target.add_data_validation(check)
 
 
-def _charts(target, charts: list[dict]) -> None:
-    from openpyxl.chart import AreaChart, BarChart, LineChart, PieChart, Reference, ScatterChart, Series
-
-    makers = {"bar": BarChart, "line": LineChart, "pie": PieChart, "area": AreaChart, "scatter": ScatterChart}
-    for chart in charts:
-        box = parse_range(chart["range"])
-        if not box or box[3] <= box[1] or box[2] <= box[0]:
-            continue
-        r1, c1, r2, c2 = box
-        made = makers[chart["type"]]()
-        if chart.get("title"):
-            made.title = chart["title"]
-        made.width, made.height = round(chart["w"] / PIXELS_PER_CM, 2), round(chart["h"] / PIXELS_PER_CM, 2)
-        categories = Reference(target, min_col=c1 + 1, min_row=r1 + 2, max_row=r2 + 1)
-        only = set(chart.get("series") or [])
-        drawn = [col for col in range(c1 + 2, c2 + 2) if not only or range_text((0, col - 1, 0, col - 1))[:-1] in only]
-        if chart["type"] == "scatter":
-            for col in drawn:
-                values = Reference(target, min_col=col, min_row=r1 + 1, max_row=r2 + 1)
-                made.series.append(Series(values, categories, title_from_data=True))
-        elif only:
-            for col in drawn:
-                made.add_data(Reference(target, min_col=col, min_row=r1 + 1, max_row=r2 + 1), titles_from_data=True)
-        else:
-            made.add_data(Reference(target, min_col=c1 + 2, min_row=r1 + 1, max_col=c2 + 1, max_row=r2 + 1),
-                          titles_from_data=True)
-            made.set_categories(categories)
-            if chart.get("stacked"):
-                made.grouping = "stacked"
-                made.overlap = 100
-        target.add_chart(made, chart.get("at") or range_text((r1, c2 + 2, r1, c2 + 2)))
-
-
 def _filter(target, found: dict, sheet: dict) -> None:
     box = parse_range(found["range"])
     target.auto_filter.ref = found["range"]
@@ -218,9 +186,10 @@ def write_sheet(target, sheet: dict) -> None:
     if sheet.get("validation"):
         _validation(target, sheet["validation"])
     if sheet.get("charts"):
-        _charts(target, sheet["charts"])
+        write_charts(target, sheet["charts"])
     if sheet.get("filter"):
         _filter(target, sheet["filter"], sheet)
+    print_layout(target, sheet)
 
 
 # ----- reading them back -----------------------------------------------------------------------------------------
@@ -267,43 +236,6 @@ def _rule_back(where: str, rule) -> dict | None:
     return None
 
 
-def _refs(chart) -> list[tuple[int, int, int, int]]:
-    boxes = []
-    for series in chart.series:
-        for part in (series.val, series.cat, series.xVal, series.yVal):
-            ref = getattr(getattr(part, "numRef", None), "f", None) or getattr(getattr(part, "strRef", None), "f", None)
-            if ref:
-                box = parse_range(ref.rpartition("!")[2])
-                if box:
-                    boxes.append(box)
-        title = getattr(getattr(series.tx, "strRef", None), "f", None) if series.tx is not None else None
-        if title and parse_range(title.rpartition("!")[2]):
-            boxes.append(parse_range(title.rpartition("!")[2]))
-    return boxes
-
-
-def _charts_back(target) -> list[dict]:
-    kinds = {"BarChart": "bar", "LineChart": "line", "PieChart": "pie", "AreaChart": "area", "ScatterChart": "scatter"}
-    found = []
-    for chart in getattr(target, "_charts", ()):
-        boxes, kind = _refs(chart), kinds.get(type(chart).__name__)
-        if not boxes or not kind:
-            continue
-        box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
-        item = {"type": kind, "range": range_text(box), "w": int(chart.width * PIXELS_PER_CM),
-                "h": int(chart.height * PIXELS_PER_CM)}
-        start = getattr(getattr(chart.anchor, "_from", None), "col", None)
-        if start is not None:
-            item["at"] = range_text((chart.anchor._from.row, start, chart.anchor._from.row, start))
-        title = chart.title
-        texts = [run.t for paragraph in getattr(getattr(getattr(title, "tx", None), "rich", None), "p", []) or []
-                 for run in (paragraph.r or [])] if title is not None and not isinstance(title, str) else [title or ""]
-        if "".join(texts).strip():
-            item["title"] = "".join(texts).strip()
-        found.append(item)
-    return found
-
-
 def read_sheet(target) -> dict:
     sheet: dict = {}
     merges = [str(merged) for merged in target.merged_cells.ranges]
@@ -333,7 +265,7 @@ def read_sheet(target) -> dict:
             elif formula:
                 checks.append({"range": where, "type": "list", "source": formula.replace("$", "")})
     sheet["validation"] = checks
-    sheet["charts"] = _charts_back(target)
+    sheet["charts"] = read_charts(target)
     if target.auto_filter.ref:
         sheet["filter"] = {"range": target.auto_filter.ref}
     return clean_extras(sheet)
