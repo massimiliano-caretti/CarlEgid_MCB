@@ -48,6 +48,7 @@ class PresenceSettings:
     proactive_lead_minutes: float = 10       # a calendar event is announced this long before it starts
     proactive_min_gap_minutes: float = 30    # at most one proactive message per user in this window
     proactive_quiet_s: float = 120           # a "pause": no turn running and no message for this long
+    camera_watch_note: bool = False          # the note also names the camera watches running (cameras, motion snapshots)
     tone_from_text: bool = False             # notice hurry / tiredness from the words (opt-in, never a diagnosis)
     tone_from_voice: bool = False            # ...and from the voice (presence_voice_tone, needs parselmouth)
     voice_baseline_samples: int = 5          # voice cues only relative to the user's own baseline of this many samples

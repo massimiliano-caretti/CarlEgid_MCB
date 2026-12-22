@@ -3423,6 +3423,7 @@ presence:                              # "Presence" agent (engine/domains/everyd
   proactive_lead_minutes: 10           # how long before a calendar event it is announced
   proactive_min_gap_minutes: 30        # at most one proactive message in this window
   proactive_quiet_s: 120               # a pause = no turn running and no message for this long
+  camera_watch_note: false             # opt-in: the "here and now" note also names the camera watches running (cameras, end time, motion snapshots; owner only, no camera contacted)
   tone_from_text: false                # opt-in: notice hurry / tiredness from the words and adapt the style (never a diagnosis)
   tone_from_voice: false               # opt-in: also from the voice (presence_voice_tone; needs parselmouth)
   voice_baseline_samples: 5            # voice cues only relative to your own baseline of this many samples

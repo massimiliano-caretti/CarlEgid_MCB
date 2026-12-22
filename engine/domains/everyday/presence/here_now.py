@@ -9,6 +9,7 @@ turn (a provider error is logged and skipped):
   - the reminders due in that window (scheduled tasks of kind "reminder");
   - the work running for the user (batch jobs);
   - today's talk from the diary (presence.diary): exchanges, people named, promises CarlEgid made;
+  - the camera watches running (presence.camera_watch_note, off by default): cameras, end time, motion snapshots;
   - extra providers registered by other features (register_provider: who is speaking, what the camera sees, the
     home's state) when they hold a CACHED state; none is registered by default.
 
@@ -21,6 +22,8 @@ the first request: byte-identical for every request of the turn. presence.here_a
 from __future__ import annotations
 
 import logging
+import sys
+import time
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
@@ -135,8 +138,37 @@ def _today(services: Presence, user_id: str | None, now: datetime, until: dateti
     return lines
 
 
+WATCH_MODULE = "engine.domains.everyday.cameras.watch"
+
+
+def _camera_watch(services: Presence, user_id: str | None, now: datetime, until: datetime) -> list[str]:
+    """
+    The camera watches running now (presence.camera_watch_note, owner only): their cameras, end time, motion snapshots
+    and how long ago the last one was. Read from the watches CarlEgid keeps in memory (cameras/watch.py): no camera is
+    contacted, and nothing is imported when no watch ever ran in this process.
+    """
+    if user_id is not None or not getattr(settings_of(services), "camera_watch_note", False):
+        return []
+    watch_module = sys.modules.get(WATCH_MODULE)
+    if watch_module is None:
+        return []
+    lines, clock = [], time.monotonic()
+    for watch in list(watch_module.WATCHES.values()):
+        if watch.stopped or watch.task is None or watch.task.done():
+            continue
+        cameras = ", ".join(watch.names.get(c, c) for c in watch.cameras if c not in watch.dropped) or "none left"
+        line = f"- Camera watch running: {cameras} until {watch.until.astimezone(now.tzinfo):%H:%M}; " \
+               f"{watch.captures} motion snapshot{'' if watch.captures == 1 else 's'} so far"
+        latest = max((t for times in watch.recent.values() for t in times), default=None)
+        if latest is not None:
+            line += f", the last {int((clock - latest) // 60)} min ago"
+        lines.append(line + " (camera_analyze describes them when asked)")
+    return lines[:MAX_ITEMS]
+
+
 BUILT_IN: tuple[tuple[str, Callable], ...] = (("calendar", _calendar), ("reminders", _reminders),
-                                              ("running", _running), ("today", _today))
+                                              ("running", _running), ("today", _today),
+                                              ("camera_watch", _camera_watch))
 
 
 def situation(services: Presence, user_id: str | None, now: datetime | None = None) -> list[str]:
