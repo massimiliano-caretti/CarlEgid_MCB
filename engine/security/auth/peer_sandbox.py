@@ -158,9 +158,29 @@ def sandboxed(client: tuple[str, int], server: tuple[str, int], proc: Path = PRO
         return False
 
 
+def spawned_by(client: tuple[str, int], server: tuple[str, int], root: str, proc: Path = PROC) -> bool:
+    """
+    True when the loopback connection client -> server belongs to a process started below `root` (the engine passes
+    its own pid: an agent's shell, a connector's server, a program it opened), sandboxed or not (Linux only). DESK-14:
+    such a program is a secondary agent, never the owner resuming his desktop. False when it cannot tell.
+    """
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        if not ipaddress.ip_address(client[0]).is_loopback and not _mapped_loopback(client[0]):
+            return False
+        below = _descendants(str(root), proc)
+        if not below:                               # no child at all (or no children files): nothing to own it
+            return False
+        inode = socket_inode((client[0], int(client[1])), (server[0], int(server[1])), proc)
+        return bool(inode) and any(_owns(pid, inode, proc) for pid in below)
+    except (OSError, ValueError):
+        return False
+
+
 def _mapped_loopback(address: str) -> bool:
     ip = ipaddress.ip_address(address)
     return ip.version == 6 and ip.ipv4_mapped is not None and ip.ipv4_mapped.is_loopback
 
 
-__all__ = ["sandboxed", "sandboxed_pids", "socket_inode"]
+__all__ = ["sandboxed", "sandboxed_pids", "socket_inode", "spawned_by"]

@@ -2647,6 +2647,7 @@ desktop_agent:                         # the real-time desktop agent (DESK; engi
   limit_tokens: 2000000                # ... or after this many model tokens of its turns that used the desktop (0 = no limit)
   visual_handoff: false                # a coding turn's final verification has the desktop agent read the project's declared window once the tests pass (DESK-16; read only, never direct)
   visual_handoff_mode: simulation      # simulation | background (the project's CarlEgid.md may choose; never direct)
+  client_interface: false              # external clients on this computer (loopback, a token per client, the scopes the owner grants; DESK-14); never approve, resume or change the mode
 
 legaldocs:                             # legal document checks: word_revisions (.docx tracked changes, comments, redline), pdf_redaction_check
   describe_attachments: false          # an uploaded .docx / PDF gets a one-line review note (tracked changes, text under black boxes, metadata...)

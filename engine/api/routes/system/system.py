@@ -172,6 +172,9 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
         "desktop_agent": access.owner and access.local and getattr(getattr(settings, "desktop_agent", None), "enabled", False) is True,
         # DESK-10: the Desktop voice next to the chip (desktop_agent.voice), its continuous mode and spoken reply
         "desktop_voice": _desktop_voice(settings) if access.owner and access.local else None,
+        # DESK-14: Settings > Desktop clients (desktop_agent.client_interface inside enabled), the local owner only
+        "desktop_clients": access.owner and access.local and getattr(getattr(settings, "desktop_agent", None), "enabled", False) is True
+        and getattr(settings.desktop_agent, "client_interface", False) is True,
         # RG-9: the owner's interface mods (interface.mods): Settings > Mods and the enabled mods read at start
         "mods": access.owner and getattr(settings.interface, "mods", False) is True,
         # UX-1 (engine/api/settings_view.py): the first Settings view of a new browser, the More entries switched off

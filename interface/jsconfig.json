@@ -39,6 +39,7 @@
     "js/components/away_card.js",
     "js/components/choice_card.js",
     "js/components/external_import.js",
+    "js/components/desktop_clients_settings.js",
     "js/components/entity_state.js",
     "js/components/external_history.js",
     "js/components/memory_history.js",

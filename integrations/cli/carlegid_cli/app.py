@@ -3,7 +3,7 @@ Command line of the `carlegid` command: argument parsing, the ask/run commands a
 checks, carlegid_cli/doctor.py), `monitor` (the live monitor, carlegid_cli/monitor.py), `acp` (Agent Client Protocol
 server, carlegid_cli/acp.py), `mcp-serve` (MCP server of a subset of CarlEgid's tools, carlegid_cli/mcp_serve.py),
 `review` (the review panel, carlegid_cli/review.py), `start` / `stop` / `open` / `status` (the engine folder's
-launchers, carlegid_cli/launch.py); `connect`, `batch`, `replay` (redo a request and compare: carlegid_cli/replay.py).
+launchers, carlegid_cli/launch.py); `connect`, `batch`, `replay` (redo and compare: replay.py), `desktop` (desktop.py).
 
 ask / run options for scripts:
   --image FILE          attached to the message (uploaded to the chat first; repeatable)
@@ -34,7 +34,7 @@ from typing import Any, Callable, TextIO
 
 from carlegid_cli.arguments import EFFORTS, build_parser  # noqa: F401  (build_parser: importable from app, as before)
 from carlegid_cli.client import EngineClient, EngineError, default_engine_url, default_token, load_cli_config, save_cli_config
-from carlegid_cli import batch, connect, connectors, delivery, headless, monitor, project, replay, session_commands, training
+from carlegid_cli import batch, connect, connectors, delivery, desktop, headless, monitor, project, replay, session_commands, training
 from carlegid_cli.inputs import check_run, compose_prompt, load_output_schema, recipe_params, stdin_context  # noqa: F401
 from carlegid_cli.launch import COMMANDS as LAUNCH_COMMANDS, cmd_launch
 from carlegid_cli.render import BOLD, DIM, RESET, YELLOW
@@ -553,7 +553,7 @@ def main(argv: list[str] | None = None, *, stdin: TextIO | None = None, stdout: 
     if args.command == "run":                        # a coding task, a recipe or a model: which one, checked
         check_run(parser, args)
     if prompter is _UNSET and args.command not in ("acp", "mcp-serve", "mcp", "doctor", "review", "monitor", "connect",
-                                                   "batch", "project", "delivery", "replay"):   # batch: nobody answers
+                                                   "batch", "project", "delivery", "replay", "desktop"):   # batch: nobody answers
         interactive = _is_tty(stdin) or _is_tty(stderr)
         machine = args.json or getattr(args, "output_format", "text") != "text"
         prompter = tty_prompter() if interactive and not machine else None
@@ -578,8 +578,8 @@ def main(argv: list[str] | None = None, *, stdin: TextIO | None = None, stdout: 
         except KeyboardInterrupt:
             stderr.write("\n")
             return EXIT_ERROR
-    if args.command in (monitor.COMMAND, connect.COMMAND, batch.COMMAND, project.COMMAND, delivery.COMMAND, replay.COMMAND):
-        module = {m.COMMAND: m for m in (monitor, connect, project, delivery, replay)}.get(args.command, batch)   # PC-8.13
+    if args.command in (monitor.COMMAND, connect.COMMAND, batch.COMMAND, project.COMMAND, delivery.COMMAND, replay.COMMAND, desktop.COMMAND):
+        module = {m.COMMAND: m for m in (monitor, connect, project, delivery, replay, desktop)}.get(args.command, batch)   # PC-8.13
         return getattr(module, f"cmd_{args.command}")(client, args, stdout, stderr, stdin)
     if args.command == "doctor":
         from carlegid_cli.doctor import cmd_doctor

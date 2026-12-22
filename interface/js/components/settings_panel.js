@@ -55,7 +55,7 @@ export class SettingsPanel {
     renderInterfaceSettings(body);                    // shortcuts, vim mode of the box, status line
     this.renderProgramming(body);
     if (on("cameras")) renderCameraSettings(body, this.client);
-    if (owner) mountLater(body, "div.desktop-capture-settings", () => import("./desktop_capture_settings.js"), (m, place) => m.renderDesktopCaptureSettings(place, this.client));   // one app window + its text (A63-17)
+    if (owner) mountLater(body, "div.desktop-capture-settings", () => import("./desktop_capture_settings.js"), (m, place) => m.renderDesktopCaptureSettings(place, this.client)); if (owner && appState.get("config")?.desktop_clients) mountLater(body, "div.desktop-clients-settings", () => import("./desktop_clients_settings.js"), (m, place) => m.renderDesktopClientsSettings(place, this.client));   // one app window + its text (A63-17); DESK-14: external desktop clients, their tokens and scopes
     if (on("channels")) this.renderPush(body);
     if (owner) this.renderUsersAndNetwork(body);
     this.renderProfiles(body, owner);

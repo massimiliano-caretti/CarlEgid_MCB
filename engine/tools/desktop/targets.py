@@ -326,6 +326,15 @@ class Resolver:
                     return replace(found, target=replace(found.target, source=FOCUS))
         return self._pixel(info, None, started, FOCUS)
 
+    # ---- what the screen shows (DESK-14's observe)
+    def windows(self) -> list[dict]:
+        """The windows the accessibility bus lists now (title, app, active), from this observation."""
+        return list(self._atspi_windows())
+
+    def elements(self, window: dict) -> list[dict]:
+        """The elements one of those windows exposes (role, name, states, bounds; never a password field's text)."""
+        return list(self._dump(window))
+
     # ---- by label
     def by_label(self, label: str, role: str = "", window_title: str = "") -> Located:
         """The one element so named (role and window narrow it); several -> AmbiguousTarget, none -> TargetNotFound."""

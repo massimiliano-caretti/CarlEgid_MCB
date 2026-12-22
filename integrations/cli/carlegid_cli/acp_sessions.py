@@ -22,6 +22,10 @@ chats only, the engine's busy checks), like the web interface and VS Code.
                             task ids as the web board and VS Code. `/board [id]` is the same, unless the chat has a
                             file command or skill named "board": then that command wins (it is the chat's own) and
                             the projects stay at /agents-board. The menu offers /board for whichever answers it.
+  /desktop <command> [k=v]  answered here (DESK-14): the chat's desktop session through the engine's interface for
+                            desktop CLIENTS (desktop_uplink.py), with the client token the owner created for this
+                            editor (CARLEGID_DESKTOP_TOKEN), never the editor's own sign-in: only the scopes granted,
+                            never an approval or a resume. Offered in the menu only when such a token is set.
   pre-warm                  after the answer to session/new and session/load (PC-2.4): POST /api/editor/prewarm, the
                             engine may load the chat's model in advance. It decides (residency.prewarm_on_open, off by
                             default; only while idle, never evicting or unloading a model) and answers at once.
@@ -39,6 +43,8 @@ from carlegid_cli.client import EngineError
 COMPACT = {"name": "compact", "description": "Summarise the conversation now (the messages stay in the history)"}
 BOARD = {"name": "agents-board", "description": "Projects run by several agents: the list, or one by its id",
          "input": {"hint": "[project id]"}}
+DESKTOP = {"name": "desktop", "description": "The owner's desktop through CarlEgid, with this editor's desktop scopes "
+           "(observe, status... act only if granted)", "input": {"hint": "<command> [key=value ...]"}}
 BOARD_ALIAS = "board"                   # /board = /agents-board while the chat has no command of its own named board
 MAX_COMMANDS = 100                      # entries announced at most (the editor's "/" menu)
 REPLAYED_ROLES = {"user": "user_message_chunk", "assistant": "agent_message_chunk"}
@@ -122,7 +128,10 @@ def available_commands(server: Any, session_id: str) -> list[dict]:
         commands.append(command)
     alias = [] if any(item["name"].lower() == BOARD_ALIAS for item in commands) else [
         {**BOARD, "name": BOARD_ALIAS, "description": BOARD["description"] + " (also /agents-board)"}]
-    return commands + [dict(BOARD), *alias, dict(COMPACT)]
+    from carlegid_cli.desktop_uplink import desktop_token
+
+    desktop = [dict(DESKTOP)] if desktop_token() and not any(item["name"] == DESKTOP["name"] for item in commands) else []
+    return commands + [dict(BOARD), *alias, *desktop, dict(COMPACT)]
 
 
 def has_command(server: Any, session_id: str, name: str) -> bool:
@@ -151,6 +160,12 @@ def builtin(server: Any, session: Any, message: str) -> bool:
         from carlegid_cli import project
 
         text = project.board_text(server.client, words[1].strip() if len(words) > 1 else "")
+        server.update(session, {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}})
+        return True
+    if first == "/" + DESKTOP["name"] and not has_command(server, getattr(session, "session_id", ""), DESKTOP["name"]):
+        from carlegid_cli.desktop_uplink import acp_command
+
+        text = acp_command(server.client.base_url, words[1] if len(words) > 1 else "")
         server.update(session, {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}})
         return True
     if message.strip().lower() != "/" + COMPACT["name"]:

@@ -29,7 +29,8 @@ import time
 from dataclasses import asdict, dataclass
 from typing import Callable
 
-SOURCES = ("button", "double_escape", "voice", "watchdog", "chip", "session_end", "turn_stopped", "timeout")
+SOURCES = ("button", "double_escape", "voice", "watchdog", "chip", "session_end", "turn_stopped", "timeout",
+           "pause")                               # pause: `carlegid desktop pause` / a client's pause (DESK-14)
 # Linux input key codes of the modifiers (ydotool) and pyautogui's names: what may stay down after a kill
 YDOTOOL_MODIFIERS = (29, 97, 42, 54, 56, 100, 125, 126)
 PYAUTOGUI_MODIFIERS = ("shift", "ctrl", "alt", "altright", "win", "command", "option", "shiftright", "ctrlright")

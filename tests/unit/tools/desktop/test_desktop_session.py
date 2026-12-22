@@ -319,7 +319,11 @@ def test_nothing_of_the_agent_is_imported_at_start_up():
              "engine.tools.desktop.voice_endpoint", "engine.tools.desktop.voice_hold", "engine.tools.desktop.voice_words",
              # DESK-16's visual handoff: imported by the coding verification only with desktop_agent.visual_handoff on
              "engine.tools.desktop.sides", "engine.tools.desktop.visual_check", "engine.tools.desktop.visual_run",
-             "engine.tools.desktop.x11_image", "engine.coding.verification.visual_handoff"}
+             "engine.tools.desktop.x11_image", "engine.coding.verification.visual_handoff",
+             # DESK-14's surfaces (the CLI's route, the external clients' interface, the headless simulation):
+             # imported inside a request with the switches on only (test_desktop_surface_routes.py: off = none)
+             "engine.tools.desktop.surface", "engine.tools.desktop.surface_steps",
+             "engine.tools.desktop.surface_clients", "engine.tools.desktop.surface_sim"}
     found = []
     for path in (ROOT / "engine").rglob("*.py"):
         name = ".".join(path.relative_to(ROOT).with_suffix("").parts)

@@ -162,6 +162,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("coding", "engine.api.routes.system.cloud_step:router"),          # the cloud step's spend and budget (PC-2.1)
     ("coding", "engine.api.routes.system.session_container:router"),   # the session container's state (PC-3.1)
     ("core", "engine.api.routes.system.desktop_capture:router"),       # the desktop app capture here (A63-17)
+    ("core", "engine.api.routes.system.desktop_capture:client_router"),  # external desktop clients (DESK-14, off: 404)
     ("api", "engine.api.compat.batches:router"),                       # /v1/batches, opt-in (A63-07)
     ("core", "engine.api.routes.chat.replay:router"),                  # redo a request and compare (SG-4)
     ("core", "engine.api.routes.system.eval_lab:router"),              # the evaluation lab (LAB-1), owner only

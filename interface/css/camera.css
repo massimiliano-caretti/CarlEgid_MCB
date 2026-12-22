@@ -156,3 +156,8 @@
   .desktop-capture-detail { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .desktop-capture-dot { transition: none; } }
+/* Settings > Desktop clients (DESK-14, desktop_clients_settings.js) */
+.desktop-client-scopes { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
+.desktop-client-scope { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.desktop-client-scope[data-scope="act"] span { font-weight: 600; }
+.desktop-client-log ul { margin: 6px 0; padding-left: 18px; font-size: 12px; }

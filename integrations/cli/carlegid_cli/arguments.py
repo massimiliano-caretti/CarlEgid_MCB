@@ -39,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
                                             "confirmed high finding.")
     parser.add_argument("--version", action="version", version=f"carlegid {__version__}")
     commands = parser.add_subparsers(dest="command",
-                                     metavar="{ask,chat,run,batch,review,replay,doctor,monitor,connect,acp,mcp-serve,start,"
+                                     metavar="{ask,chat,run,batch,review,replay,doctor,monitor,desktop,connect,acp,mcp-serve,start,"
                                             "stop,open,status,login,logout,train,export,list-checkpoints}")
     ask = commands.add_parser("ask", parents=[common], help="one question, answer on stdout",
                               description='One question. Use "-" to attach stdin: cat log | carlegid ask - "explain"')
@@ -82,6 +82,8 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--lang", metavar="CODE", help="language of the check texts (e.g. it)")
     from carlegid_cli.monitor import add_parser as add_monitor_parser
     add_monitor_parser(commands)                   # the live monitor (carlegid_cli/monitor.py)
+    from carlegid_cli.desktop import add_parser as add_desktop_parser
+    add_desktop_parser(commands)                   # the chat's desktop session (carlegid_cli/desktop.py, DESK-14)
     from carlegid_cli.connect import add_parser as add_connect_parser
     add_connect_parser(commands)                   # the coding clients and their check (carlegid_cli/connect.py)
     acp = commands.add_parser("acp", help="Agent Client Protocol server on stdio (Zed, JetBrains, Neovim, Emacs)",

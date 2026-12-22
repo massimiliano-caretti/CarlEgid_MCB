@@ -185,6 +185,8 @@ def gate_problem(connection: HTTPConnection, find_user: Callable[[], dict[str, A
         return None
     if path.startswith("/scim/v2/"):                         # FEAT-20: the identity provider's own bearer token (scim.py)
         return None
+    if path.startswith("/api/desktop-clients/"):             # DESK-14: a desktop client's own token, loopback only
+        return None                                           # (desktop_capture.py refuses every other peer)
     if connection.scope.get("method") == "GET" and path.startswith("/api/shared/"):
         return None                                           # shared read-only chats: the link is the key
     if connection.scope.get("method") == "GET" and path.startswith("/a/"):

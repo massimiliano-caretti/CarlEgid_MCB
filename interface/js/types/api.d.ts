@@ -2666,6 +2666,72 @@ export type DesktopChatBody = {
   [key: string]: any;
 };
 
+/** One external desktop client the owner created (engine/tools/desktop/surface_clients.py): never its token. */
+export type DesktopClient = {
+  chat_id: string;
+  created?: number | null;
+  id: string;
+  last_used?: number | null;
+  name: string;
+  scopes: Array<string>;
+  [key: string]: any;
+};
+
+export type DesktopClientBody = {
+  conversation_id: string;
+  name: string;
+  scopes?: Array<string> | null;
+  [key: string]: any;
+};
+
+/** GET /api/desktop-clients/capabilities: what this client's token may call (its scopes, plus pause and stop). */
+export type DesktopClientCapabilities = {
+  chat_id: string;
+  commands: Array<string>;
+  name: string;
+  never: Array<string>;
+  scopes: Array<string>;
+  [key: string]: any;
+};
+
+export type DesktopClientCommandBody = {
+  arguments?: Record<string, any>;
+  command: string;
+  [key: string]: any;
+};
+
+/** POST /api/system/desktop-agent/clients: the new client and its token, shown this once (only its digest is kept). */
+export type DesktopClientCreated = {
+  client: DesktopClient;
+  token: string;
+  [key: string]: any;
+};
+
+/** GET /api/system/desktop-agent/clients: the clients, the scopes that exist, what no client ever does, the log. */
+export type DesktopClients = {
+  clients: Array<DesktopClient>;
+  default_scopes: Array<string>;
+  log?: Array<Record<string, any>>;
+  never: Array<string>;
+  scopes: Array<string>;
+  [key: string]: any;
+};
+
+/** POST /api/system/desktop-agent/command (the owner's `carlegid desktop ...`) and POST /api/desktop-clients/command (an external client): one desktop command's answer (engine/tools/desktop/surface.py, DESK-14); the other fields depend on the command (status: the chip, mode, pause, last step; act: sent, target, verdict, message...). */
+export type DesktopCommandAnswer = {
+  chat_id?: string;
+  command: string;
+  status?: string;
+  [key: string]: any;
+};
+
+export type DesktopCommandBody = {
+  arguments?: Record<string, any>;
+  command: string;
+  conversation_id?: string;
+  [key: string]: any;
+};
+
 export type DesktopModeBody = {
   conversation_id: string;
   mode: string;
@@ -2685,6 +2751,11 @@ export type DesktopNotes = {
   instructions: string;
   limits?: Record<string, any> | null;
   recent_apps: Array<string>;
+  [key: string]: any;
+};
+
+export type DesktopScopesBody = {
+  scopes: Array<string>;
   [key: string]: any;
 };
 
@@ -3574,6 +3645,7 @@ export type InterfaceConfig = {
   default_model: string;
   default_voice: string;
   desktop_agent?: boolean;
+  desktop_clients?: boolean;
   desktop_voice?: Record<string, any> | null;
   engine_selector?: boolean;
   entity_avatar?: boolean;

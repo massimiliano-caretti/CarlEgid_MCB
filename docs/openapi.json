@@ -11610,6 +11610,281 @@
     "title": "DesktopChatBody",
     "type": "object"
    },
+   "DesktopClient": {
+    "additionalProperties": true,
+    "description": "One external desktop client the owner created (engine/tools/desktop/surface_clients.py): never its token.",
+    "properties": {
+     "chat_id": {
+      "title": "Chat Id",
+      "type": "string"
+     },
+     "created": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "last_used": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Used"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "scopes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Scopes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "chat_id",
+     "scopes"
+    ],
+    "title": "DesktopClient",
+    "type": "object"
+   },
+   "DesktopClientBody": {
+    "properties": {
+     "conversation_id": {
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "scopes": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scopes"
+     }
+    },
+    "required": [
+     "name",
+     "conversation_id"
+    ],
+    "title": "DesktopClientBody",
+    "type": "object"
+   },
+   "DesktopClientCapabilities": {
+    "additionalProperties": true,
+    "description": "GET /api/desktop-clients/capabilities: what this client's token may call (its scopes, plus pause and stop).",
+    "properties": {
+     "chat_id": {
+      "title": "Chat Id",
+      "type": "string"
+     },
+     "commands": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Commands",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "never": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Never",
+      "type": "array"
+     },
+     "scopes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Scopes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "chat_id",
+     "scopes",
+     "commands",
+     "never"
+    ],
+    "title": "DesktopClientCapabilities",
+    "type": "object"
+   },
+   "DesktopClientCommandBody": {
+    "properties": {
+     "arguments": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Arguments",
+      "type": "object"
+     },
+     "command": {
+      "title": "Command",
+      "type": "string"
+     }
+    },
+    "required": [
+     "command"
+    ],
+    "title": "DesktopClientCommandBody",
+    "type": "object"
+   },
+   "DesktopClientCreated": {
+    "additionalProperties": true,
+    "description": "POST /api/system/desktop-agent/clients: the new client and its token, shown this once (only its digest is kept).",
+    "properties": {
+     "client": {
+      "$ref": "#/components/schemas/DesktopClient"
+     },
+     "token": {
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "client",
+     "token"
+    ],
+    "title": "DesktopClientCreated",
+    "type": "object"
+   },
+   "DesktopClients": {
+    "additionalProperties": true,
+    "description": "GET /api/system/desktop-agent/clients: the clients, the scopes that exist, what no client ever does, the log.",
+    "properties": {
+     "clients": {
+      "items": {
+       "$ref": "#/components/schemas/DesktopClient"
+      },
+      "title": "Clients",
+      "type": "array"
+     },
+     "default_scopes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Default Scopes",
+      "type": "array"
+     },
+     "log": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Log",
+      "type": "array"
+     },
+     "never": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Never",
+      "type": "array"
+     },
+     "scopes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Scopes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "clients",
+     "scopes",
+     "default_scopes",
+     "never"
+    ],
+    "title": "DesktopClients",
+    "type": "object"
+   },
+   "DesktopCommandAnswer": {
+    "additionalProperties": true,
+    "description": "POST /api/system/desktop-agent/command (the owner's `carlegid desktop ...`) and POST /api/desktop-clients/command\n(an external client): one desktop command's answer (engine/tools/desktop/surface.py, DESK-14); the other fields\ndepend on the command (status: the chip, mode, pause, last step; act: sent, target, verdict, message...).",
+    "properties": {
+     "chat_id": {
+      "default": "",
+      "title": "Chat Id",
+      "type": "string"
+     },
+     "command": {
+      "title": "Command",
+      "type": "string"
+     },
+     "status": {
+      "default": "",
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "command"
+    ],
+    "title": "DesktopCommandAnswer",
+    "type": "object"
+   },
+   "DesktopCommandBody": {
+    "properties": {
+     "arguments": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Arguments",
+      "type": "object"
+     },
+     "command": {
+      "title": "Command",
+      "type": "string"
+     },
+     "conversation_id": {
+      "default": "",
+      "title": "Conversation Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "command"
+    ],
+    "title": "DesktopCommandBody",
+    "type": "object"
+   },
    "DesktopModeBody": {
     "properties": {
      "conversation_id": {
@@ -11693,6 +11968,22 @@
      "habit_memory"
     ],
     "title": "DesktopNotes",
+    "type": "object"
+   },
+   "DesktopScopesBody": {
+    "properties": {
+     "scopes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Scopes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "scopes"
+    ],
+    "title": "DesktopScopesBody",
     "type": "object"
    },
    "DesktopVoiceFile": {
@@ -15344,6 +15635,11 @@
      "desktop_agent": {
       "default": false,
       "title": "Desktop Agent",
+      "type": "boolean"
+     },
+     "desktop_clients": {
+      "default": false,
+      "title": "Desktop Clients",
       "type": "boolean"
      },
      "desktop_voice": {
@@ -56305,6 +56601,84 @@
     "web"
    ]
   },
+  "/api/desktop-clients/capabilities": {
+   "get": {
+    "operationId": "desktop_client_capabilities_api_desktop_clients_capabilities_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopClientCapabilities"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Desktop Client Capabilities",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/desktop-clients/command": {
+   "post": {
+    "operationId": "desktop_client_command_api_desktop_clients_command_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DesktopClientCommandBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopCommandAnswer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Desktop Client Command",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
   "/api/diagrams/render": {
    "post": {
     "operationId": "render_api_diagrams_render_post",
@@ -78330,6 +78704,215 @@
    },
    "x-clients": [
     "web"
+   ]
+  },
+  "/api/system/desktop-agent/clients": {
+   "get": {
+    "operationId": "desktop_clients_api_system_desktop_agent_clients_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopClients"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Desktop Clients",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "operationId": "create_desktop_client_api_system_desktop_agent_clients_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DesktopClientBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopClientCreated"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Create Desktop Client",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/desktop-agent/clients/{client_id}": {
+   "delete": {
+    "operationId": "revoke_desktop_client_api_system_desktop_agent_clients__client_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "client_id",
+      "required": true,
+      "schema": {
+       "title": "Client Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Revoke Desktop Client",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "operationId": "set_desktop_client_scopes_api_system_desktop_agent_clients__client_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "client_id",
+      "required": true,
+      "schema": {
+       "title": "Client Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DesktopScopesBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopClient"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Desktop Client Scopes",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/desktop-agent/command": {
+   "post": {
+    "operationId": "desktop_agent_command_api_system_desktop_agent_command_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DesktopCommandBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopCommandAnswer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Desktop Agent Command",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "cli"
    ]
   },
   "/api/system/desktop-agent/instructions": {

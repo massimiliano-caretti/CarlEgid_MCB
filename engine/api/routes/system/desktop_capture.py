@@ -36,6 +36,20 @@ next to the camera and screen settings. And the chat's Desktop chip (desktop_age
                                           (notes, instructions, habits); PUT /api/system/desktop-agent/instructions
                                           {text}. The local owner only; 404 while desktop_agent.enabled is off; a note
                                           about confirmations, permissions, the mode or the Stop: 409, never kept
+  POST /api/system/desktop-agent/command {command, conversation_id, arguments}: the owner's `carlegid desktop ...`
+                                         (DESK-14, engine/tools/desktop/surface.py): doctor start status pause resume
+                                         stop observe locate act annotate verify history on the chat's own session,
+                                         mode, gate, cards and stop. The local owner only, 404 while
+                                         desktop_agent.enabled is off; start / resume / act / annotate are refused to
+                                         a program CarlEgid itself started (an agent's shell, a connector: a secondary
+                                         agent never resumes the owner's pause). No command approves a card
+  GET/POST /api/system/desktop-agent/clients, PUT/DELETE .../clients/{id}: the owner creates, scopes and revokes the
+                                         external clients (surface_clients.py); the token is shown once. 404 while
+                                         desktop_agent.client_interface (or enabled) is off
+  GET /api/desktop-clients/capabilities, POST /api/desktop-clients/command {command, arguments}: an external client,
+                                         loopback only, with its own token (never the owner's sign-in), only its
+                                         scopes, always on the chat the owner bound it to; every request logged.
+                                         404 while the switch is off (nothing imported)
 """
 
 from __future__ import annotations
@@ -43,12 +57,16 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.owner_tools import DesktopAgentChat, DesktopCaptureState, DesktopNotes, DesktopVoiceFile
+from engine.api.contracts.chat import Ok
+from engine.api.contracts.owner_tools import (DesktopAgentChat, DesktopCaptureState, DesktopClient,
+                                              DesktopClientCapabilities, DesktopClientCreated, DesktopClients,
+                                              DesktopCommandAnswer, DesktopNotes, DesktopVoiceFile)
 from engine.api.dependencies import get_chat_runner, get_services, owned_conversation, read_upload, require_owner
 from engine.core.i18n import msg
 from engine.core.service_views import ConversationStorage, MediaBackends, SettingsView
@@ -60,6 +78,8 @@ router = APIRouter(prefix="/api/system", tags=["system"])
 OWNER = [Depends(require_owner)]
 VOICE_FILE_BYTES = 20 * 1024 * 1024          # an audio file for the Desktop voice: a few minutes at most
 CLOSE_FORBIDDEN, CLOSE_OFF, CLOSE_CHIP = 4403, 4404, 4409
+client_router = APIRouter(prefix="/api/desktop-clients", tags=["system"])     # a client's own token, not the owner
+OWNER_ACTING = ("start", "resume", "act", "annotate")      # refused to a program CarlEgid itself started
 
 
 class DesktopChatBody(BaseModel):
@@ -75,6 +95,27 @@ class DesktopModeBody(BaseModel):
 class DesktopNoteBody(BaseModel):
     app: str = ""
     text: str
+
+
+class DesktopCommandBody(BaseModel):
+    command: str
+    conversation_id: str = ""
+    arguments: dict[str, Any] = {}
+
+
+class DesktopClientCommandBody(BaseModel):
+    command: str
+    arguments: dict[str, Any] = {}
+
+
+class DesktopClientBody(BaseModel):
+    name: str
+    conversation_id: str
+    scopes: list[str] | None = None
+
+
+class DesktopScopesBody(BaseModel):
+    scopes: list[str]
 
 
 @router.get("/desktop-capture", **typed(DesktopCaptureState), dependencies=OWNER)
@@ -394,3 +435,133 @@ async def set_desktop_instructions(body: DesktopNoteBody, access: Access = Depen
     notes = _notes(services, access)
     _kept(lambda: notes.set_instructions(body.text))
     return _notes_state(services, access)
+
+
+# --------------------------------------------------------------------------- #
+# DESK-14: the same session from every surface
+# --------------------------------------------------------------------------- #
+
+def _desktop_on(services: SettingsView, access: Access | None = None, clients: bool = False) -> None:
+    section = getattr(services.settings, "desktop_agent", None)
+    if not getattr(section, "enabled", False) or (clients and getattr(section, "client_interface", False) is not True):
+        raise HTTPException(status_code=404, detail=msg("The desktop agent is off (desktop_agent.enabled)."))
+    if access is not None and not access.local:
+        raise HTTPException(status_code=403, detail=msg("The desktop agent is controlled from this computer only."))
+
+
+def _from_engine_child(request: Request) -> bool:
+    """The connection belongs to a program CarlEgid itself started (an agent's shell, a connector, a program it
+    opened): a secondary agent, never the owner at their own terminal."""
+    import os
+
+    from engine.security.auth.peer_sandbox import spawned_by
+
+    client, server = request.client, request.scope.get("server")
+    if not client or not server:
+        return False
+    host = str(server[0])
+    if host in ("0.0.0.0", "::", ""):
+        host = str(client.host)
+    return spawned_by((str(client.host), int(client.port)), (host, int(server[1] or 0)), str(os.getpid()))
+
+
+async def _surface_run(settings, chat: str, command: str, arguments: dict, caller) -> dict:
+    from engine.tools.desktop import surface
+
+    try:
+        return await surface.run(settings, chat, command, arguments, caller)
+    except surface.Refused as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.why) from None
+
+
+@router.post("/desktop-agent/command", **typed(DesktopCommandAnswer), dependencies=OWNER)
+async def desktop_agent_command(body: DesktopCommandBody, request: Request, access: Access = Depends(require_owner),
+                                services: ConversationStorage = Depends(get_services)):
+    if body.command == "doctor" and not body.conversation_id:
+        _desktop_on(services, access)
+        chat = ""
+    else:
+        chat = _desktop_chat(services, access, body.conversation_id)
+    if body.command in OWNER_ACTING and _from_engine_child(request):
+        raise HTTPException(status_code=403, detail=msg(
+            "A program CarlEgid started (an agent's shell, a connector) never starts, resumes or acts on the desktop: "
+            "the owner does it from the CarlEgid window or their own terminal."))
+    from engine.tools.desktop.surface import OWNER, Caller
+
+    return await _surface_run(services.settings, chat, body.command, body.arguments, Caller(OWNER, "cli"))
+
+
+@router.get("/desktop-agent/clients", **typed(DesktopClients), dependencies=OWNER)
+async def desktop_clients(access: Access = Depends(require_owner), services: SettingsView = Depends(get_services)):
+    _desktop_on(services, access, clients=True)
+    from engine.tools.desktop import surface_clients as books
+
+    registry = books.registry(services.settings)
+    return {"clients": registry.list(), "scopes": list(books.SCOPES), "default_scopes": list(books.DEFAULT_SCOPES),
+            "never": list(books.NEVER), "log": registry.read_log(30)}
+
+
+@router.post("/desktop-agent/clients", **typed(DesktopClientCreated), dependencies=OWNER)
+async def create_desktop_client(body: DesktopClientBody, access: Access = Depends(require_owner),
+                                services: ConversationStorage = Depends(get_services)):
+    _desktop_on(services, access, clients=True)
+    chat = owned_conversation(services, body.conversation_id, access.user_id)["id"]
+    from engine.tools.desktop import surface_clients as books
+
+    try:
+        client, token = books.registry(services.settings).create(
+            body.name, chat, books.DEFAULT_SCOPES if body.scopes is None else body.scopes)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"client": client, "token": token}
+
+
+@router.put("/desktop-agent/clients/{client_id}", **typed(DesktopClient), dependencies=OWNER)
+async def set_desktop_client_scopes(client_id: str, body: DesktopScopesBody, access: Access = Depends(require_owner),
+                                    services: SettingsView = Depends(get_services)):
+    _desktop_on(services, access, clients=True)
+    from engine.tools.desktop import surface_clients as books
+
+    client = books.registry(services.settings).update(client_id, body.scopes)
+    if client is None:
+        raise HTTPException(status_code=404, detail=msg("Desktop client not found."))
+    return client
+
+
+@router.delete("/desktop-agent/clients/{client_id}", **typed(Ok), dependencies=OWNER)
+async def revoke_desktop_client(client_id: str, access: Access = Depends(require_owner),
+                                services: SettingsView = Depends(get_services)):
+    _desktop_on(services, access, clients=True)
+    from engine.tools.desktop import surface_clients as books
+
+    if not books.registry(services.settings).revoke(client_id):
+        raise HTTPException(status_code=404, detail=msg("Desktop client not found."))
+    return {"ok": True}
+
+
+def _admitted(services: SettingsView, request: Request, command: str) -> dict:
+    _desktop_on(services, clients=True)                  # off: 404, nothing of the desktop agent imported
+    from engine.tools.desktop import surface_clients as books
+
+    client, status, why = books.admit(services.settings, request, command)
+    if client is None or why:
+        raise HTTPException(status_code=status or 403, detail=why)
+    return client
+
+
+@client_router.get("/capabilities", **typed(DesktopClientCapabilities))
+async def desktop_client_capabilities(request: Request, services: SettingsView = Depends(get_services)):
+    client = _admitted(services, request, "capabilities")    # off: 404 before anything is imported
+    from engine.tools.desktop import surface_clients as books
+
+    return books.capabilities(client)
+
+
+@client_router.post("/command", **typed(DesktopCommandAnswer))
+async def desktop_client_command(body: DesktopClientCommandBody, request: Request,
+                                 services: SettingsView = Depends(get_services)):
+    client = _admitted(services, request, body.command)
+    from engine.tools.desktop.surface import CLIENT, Caller
+
+    return await _surface_run(services.settings, client["chat_id"], body.command, body.arguments,
+                              Caller(CLIENT, client["name"], client["id"]))

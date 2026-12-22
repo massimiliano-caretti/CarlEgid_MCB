@@ -28,6 +28,7 @@ modes (`modes.py`), target selection (`targets.py`) and the action set (`actions
 | `desktop_agent.limit_minutes`, `limit_steps`, `limit_tokens` | `60`, `200`, `2000000` | a chat's desktop work stops after this long, this many steps or this many model tokens since its chip was switched on (DESK-13; 0 = no limit of that kind) |
 | `desktop_agent.visual_handoff` | `false` | a coding turn's final verification has the desktop agent read the project's declared window once the tests pass (DESK-16, see below); off: nothing of it is imported, the verification as before |
 | `desktop_agent.visual_handoff_mode` | `simulation` | the mode of that check: `simulation` or `background` (the project may choose; anything else is simulation, never Diretta) |
+| `desktop_agent.client_interface` | `false` | the local interface for EXTERNAL desktop clients (`/api/desktop-clients/`, Settings > Desktop clients, DESK-14, see below); off (or `enabled` off): its routes answer 404 and nothing of it is imported. `carlegid desktop` for the owner needs only `enabled` |
 
 ## What each state does
 
@@ -498,6 +499,66 @@ process) and is kept 30 s per desktop. Where the matrix is shown:
 - the mode picker next to the Desktop chip: its tooltip lists the capabilities in plain words, and In background /
   Diretta are greyed out with the reason where they are not confirmed (`GET /api/system/desktop-agent/chat`:
   `platform`, `background`, `background_why`, `direct: "platform"`).
+## Every surface, the same session (DESK-14)
+
+The chat's desktop session is one: the chip, the mode, the gate, the trusted cards, the per-program grants, the
+journal and the stop switch are the same whether a step comes from the chat model, the CarlEgid window, the terminal
+or an external client. `engine/tools/desktop/surface.py` maps the commands **doctor, start, status, pause, resume,
+stop, observe, locate, act, annotate, verify, history** onto that session (`surface_steps.py`: observe, locate, act,
+annotate, verify); no new tool for CarlEgid's own model and no model-facing schema grows (DESK-D4 is pending).
+
+**The terminal** (owner, this computer): `carlegid desktop <command> [--json] [--chat ID]`
+(`integrations/cli/carlegid_cli/desktop.py`), through `POST /api/system/desktop-agent/command` with the CLI's usual
+sign-in and this computer's local proof (local owner only). `start` turns Desktop on for the chat (a new chat if none
+was used; the chat is remembered in `cli.json`) and, with `--mode`, picks the mode; `act click|double_click|right_click
+(--label L | --x X --y Y) | type --text T | key --keys K | open --target T` runs one step through the chat's session
+exactly like the chat's tools (Guida: a guide, Simulazione: a simulation, In background / Diretta: the gate). **The CLI
+never approves a card**: a step that needs the owner's confirmation (Send, Delete, a first program with
+`ask_per_app`) is not sent and answers `needs_confirmation`; the owner does it from the chat in the CarlEgid window.
+`pause` is the priority stop (nothing is sent until the owner resumes), `resume` is the owner's resume. Exit codes: 0
+done, 1 an error (engine not reachable, Desktop off), 2 refused or not sent. A program CarlEgid itself started (an
+agent's shell, a connector: a process under the engine's own process tree, seen through `/proc` on Linux,
+`peer_sandbox.spawned_by`) never runs start, resume, act or annotate on this route, only the other commands; pause and
+stop always work. A terminal opened by CarlEgid counts as such a program: use a terminal of your own.
+
+**The console view**: `carlegid desktop status --watch [--interval S] [--count N]` redraws a plain-text status
+(Desktop on/off, the mode, the session, a pause and who made it, the target, the next step, the last step and its
+verdict, the last annotation) once a second (`desktop_view.py`), with one read-only status request each time.
+
+**The headless simulation**: `carlegid desktop simulate [--steps FILE] [--json]` runs
+`python -m engine.tools.desktop.surface_sim` in its own process on the tests' in-memory fixture app (`demo.FixtureApp`)
+in Simulazione, with no display (DISPLAY and WAYLAND_DISPLAY removed) and every input path replaced by a counter; it
+prints each step and "Inputs sent to the app: 0", and exits 1 if any input left. For scripts and CI.
+
+### External clients: a separate local interface, off by default
+
+Decision: **an HTTP surface of its own** (`/api/desktop-clients/command`, `/api/desktop-clients/capabilities`), not
+the MCP server of `carlegid mcp-serve` (`engine/integrations/mcp_server.py`, whose `NEVER_EXPOSED` is unchanged and
+which exposes no desktop input). An MCP client reaches it through a separate stdio adapter, `carlegid desktop mcp`
+(`desktop_uplink.py`: tools `desktop_observe`, `desktop_locate`, `desktop_act`, `desktop_annotate`, `desktop_verify`,
+`desktop_start`, `desktop_status`, `desktop_pause`, `desktop_resume`, `desktop_stop`, `desktop_history`,
+`desktop_doctor`), and an ACP editor through the `/desktop <command> [key=value ...]` command of `carlegid acp`
+(listed only when a client token is set). Both only relay, with the client's token; the engine decides every request.
+Why HTTP and not a second MCP endpoint in the engine: one place decides (the same route for MCP, ACP and scripts), the
+engine's peer checks (loopback, not forwarded, not sandboxed) apply to every request, and no MCP transport (and no
+OAuth) is added to the engine.
+
+- **On**: `desktop_agent.enabled` and `desktop_agent.client_interface` both true; otherwise every route answers 404,
+  Settings shows nothing, nothing of it is imported.
+- **Tokens**: the owner creates a client in **Settings > Desktop clients** (name, the chat it is bound to, its
+  scopes); the token (`cdc_...`) is shown once. The engine keeps only its SHA-256 (`data/desktop_agent/
+  desktop_clients.json`, 0600 in a 0700 folder). The program gets it as `CARLEGID_DESKTOP_TOKEN` (or `desktop_token`
+  in `cli.json`). Revoked in the same panel. Never the owner's sign-in, never this computer's local proof (the adapter
+  sends neither).
+- **Scopes per client**: `observe`, `status` by default (read only); `locate`, `verify`, `history`, `annotate`, `act`
+  only if the owner ticks them. `pause` and `stop` are always allowed (a stop is never refused). A client acts only on
+  the one chat the owner bound it to, in the mode the owner picked.
+- **Always refused** (403): approve / confirm a card, `resume` (an owner's pause or a client's: only the owner
+  resumes), `start` with a mode, `start` while Desktop is off or paused (a client attaches, never turns it on), `mode`,
+  `grant`, `scopes` (no client raises its own scope), any command outside its scopes. A token of no client, a
+  revoked one or none: 401. A peer that is not the loopback, a request a proxy forwarded, a sandboxed process: 403.
+- **Every request is logged** (`data/desktop_agent/desktop_clients.log.jsonl`, 0600, rotated at 1 MB: time, client,
+  command, allowed or why refused; never a typed text); the panel shows the last ones.
 
 ## Tests
 
@@ -531,3 +592,11 @@ the fake's capabilities, a missing part is absent, no platform claims what it ca
 removes the mode that needs it, the enforcement in the session, the picker and the tools). Every desktop test runs on
 a fake platform (`tests/support/desktop_platform.py`, all capabilities simulated) except the live ones in the private
 Xvfb, which use the real host.
+`tests/interface/test_desktop_chip_interface.py` (the chip and the picker).,
+`tests/unit/tools/desktop/test_desktop_surface.py` (DESK-14: every command on the chat session, zero inputs in Guida
+and Simulazione, `needs_confirmation` never sent, the owner's pause, observe untrusted and private, the clients'
+registry, the simulation, `spawned_by` on real sockets), `tests/unit/api/routes/system/test_desktop_surface_routes.py`
+(the blocking acceptance: no act scope refused, approve / resume of an owner's pause refused, tokens, non-loopback,
+`NEVER_EXPOSED` unchanged, off = 404 and nothing imported), `tests/clients/test_cli_desktop.py` (`carlegid desktop`
+end to end with --json, the console view, the MCP adapter and `/desktop` in ACP refused the same way, no local proof
+sent, the headless simulation).

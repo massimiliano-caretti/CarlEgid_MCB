@@ -396,6 +396,54 @@ class DesktopNotes(Contract):
     limits: dict[str, Any] | None = None     # the chat's limits and what it spent (with ?conversation_id=)
 
 
+class DesktopCommandAnswer(Contract):
+    """POST /api/system/desktop-agent/command (the owner's `carlegid desktop ...`) and POST /api/desktop-clients/command
+    (an external client): one desktop command's answer (engine/tools/desktop/surface.py, DESK-14); the other fields
+    depend on the command (status: the chip, mode, pause, last step; act: sent, target, verdict, message...)."""
+
+    command: str
+    chat_id: str = ""
+    status: str = ""                         # ok | done | guided | simulated | needs_confirmation | found | ...
+
+
+class DesktopClient(Contract):
+    """One external desktop client the owner created (engine/tools/desktop/surface_clients.py): never its token."""
+
+    id: str
+    name: str
+    chat_id: str                             # the one chat whose desktop session it may use
+    scopes: list[str]                        # observe status locate verify history annotate act
+    created: Number | None = None
+    last_used: Number | None = None
+
+
+class DesktopClients(Contract):
+    """GET /api/system/desktop-agent/clients: the clients, the scopes that exist, what no client ever does, the log."""
+
+    clients: list[DesktopClient]
+    scopes: list[str]
+    default_scopes: list[str]
+    never: list[str]
+    log: list[dict[str, Any]] = []
+
+
+class DesktopClientCreated(Contract):
+    """POST /api/system/desktop-agent/clients: the new client and its token, shown this once (only its digest is kept)."""
+
+    client: DesktopClient
+    token: str
+
+
+class DesktopClientCapabilities(Contract):
+    """GET /api/desktop-clients/capabilities: what this client's token may call (its scopes, plus pause and stop)."""
+
+    name: str
+    chat_id: str
+    scopes: list[str]
+    commands: list[str]
+    never: list[str]
+
+
 class SecurityLine(Contract):
     """One line of the Security status (engine/maintenance/security_status.py, SR26-38): never a secret value."""
 

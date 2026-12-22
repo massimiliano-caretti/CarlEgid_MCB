@@ -131,3 +131,8 @@ class DesktopAgentSettings:
     # tool. Off: nothing of it is imported, the verification as before
     visual_handoff: bool = False
     visual_handoff_mode: str = "simulation"  # simulation | background (anything else: simulation; never direct)
+    # DESK-14's local interface for external clients (engine/tools/desktop/surface_clients.py): an MCP client or a
+    # script on THIS computer (loopback only) uses the chat's desktop session with a token the owner created in
+    # Settings and only the scopes granted to it (observe / status by default); no client ever approves a card,
+    # resumes a pause, turns the chip on or changes the mode. Off: /api/desktop-clients/ answers 404, nothing imported
+    client_interface: bool = False
