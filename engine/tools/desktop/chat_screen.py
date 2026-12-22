@@ -23,6 +23,7 @@ import contextvars
 import dataclasses
 import os
 
+from engine.core.service_views import SettingsView
 from engine.tools.desktop import chat_desktop
 from engine.tools.desktop import session as desk
 from engine.tools.framework.base import ToolResult
@@ -211,7 +212,8 @@ async def screenshot(tool, arguments: dict, context) -> ToolResult:
         from engine.tools.desktop import app_context
 
         app = str(arguments.get("app") or "") or masker.front_app
-        result = app_context.attach(chat, result, app, context.services.settings)
+        services: SettingsView = context.services          # only the settings (engine/core/service_views)
+        result = app_context.attach(chat, result, app, services.settings)
     return result
 
 

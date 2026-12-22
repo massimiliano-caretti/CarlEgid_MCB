@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 
 from engine.core.i18n import localized, mark, msg
+from engine.core.service_views import ChatMemory
 from engine.tools.desktop import app_notes
 
 KIND = "desktop_note"
@@ -152,7 +153,7 @@ def is_desktop_note(proposal: dict | None) -> bool:
     return bool(proposal) and proposal.get("kind") == KIND
 
 
-def confirm(services, proposal_id: str, user_id: str | None, text: str | None) -> dict:
+def confirm(services: ChatMemory, proposal_id: str, user_id: str | None, text: str | None) -> dict:
     """The owner saved the card (the text may be edited): the note is kept, the proposal confirmed. NotKept: why not
     (the proposal stays pending)."""
     from engine.memory.proposals import CONFIRMED, proposal_store

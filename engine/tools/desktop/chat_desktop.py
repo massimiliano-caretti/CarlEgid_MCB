@@ -46,6 +46,7 @@ import sys
 from dataclasses import dataclass, field, replace
 from typing import Any, Awaitable, Callable
 
+from engine.core.service_views import SettingsView
 from engine.tools.desktop import app_grants, chat_mode, chat_store
 from engine.tools.desktop import gate as desktop_gate
 from engine.tools.desktop import modes as desktop_modes
@@ -357,7 +358,8 @@ async def run(tool_name: str, arguments: dict, context,
         return ToolResult.failure(NO_SESSION.format(why=str(exc)))
     from engine.tools.desktop import app_context        # DESK-13: the target program's notes, once per turn
 
-    return app_context.attach(chat, _answer(record, plan, mode, arguments), record.app, context.services.settings)
+    services: SettingsView = context.services              # only the settings (engine/core/service_views)
+    return app_context.attach(chat, _answer(record, plan, mode, arguments), record.app, services.settings)
 
 
 def _phases(tool_name: str, arguments: dict, context, session: desk.DesktopSession, plan: _Plan,
