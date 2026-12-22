@@ -17,7 +17,9 @@ Open instrument formats of the analytical laboratory, read without any library b
                order BYTORDP (0 little-endian); the ppm axis runs from OFFSET down by SW_p / SF / SI per point (the
                layout nmrglue and TopSpin's own documentation describe); the nucleus from ../../acqus, the title
                file next to it. Written to that published layout and checked on synthetic folders: no TopSpin
-               folder of a real instrument was available (a 2D 2rr and a raw fid are not read)
+               folder of a real instrument was available (a 2D 2rr is not read)
+  Bruker fid   a raw 1D FID with acqus next to it, made into a spectrum here (bruker_fid.py: group delay, window,
+               zero filling, FFT, automatic phase, ppm axis)
 
 read_trace(path) gives {"x", "y", "x_label", "y_label", "source", "metadata", "notes"}: chem_analyze reads these
 files like a two-column table (chromatogram, peaks), and describe() / short_description() are what inspect_file and
@@ -422,8 +424,12 @@ def read_bruker_1r(path: Path) -> dict:
 # --------------------------------------------------------------------------- #
 
 def instrument_kind(path: Path, head: bytes) -> str | None:
+    from engine.formats.scientific_files.bruker_fid import is_bruker_fid
+
     if is_bruker_1r(path):
         return "bruker_1r"
+    if is_bruker_fid(path):
+        return "bruker_fid"
     suffix = Path(path).suffix.lower()
     if suffix == ".mzml":
         return "mzml" if b"<mzML" in head or b"<indexedmzML" in head else None
@@ -438,11 +444,13 @@ def read_trace(path: Path) -> dict:
     path = Path(path)
     if path.stat().st_size > MAX_FILE_BYTES:
         raise ScienceError(f"{path.name} is larger than {MAX_FILE_BYTES // 1024 ** 3} GB")
+    from engine.formats.scientific_files.bruker_fid import is_bruker_fid, read_bruker_fid
+
     suffix = path.suffix.lower()
-    reader = read_bruker_1r if is_bruker_1r(path) else \
+    reader = read_bruker_1r if is_bruker_1r(path) else read_bruker_fid if is_bruker_fid(path) else \
         {".cdf": read_andi, ".mzml": read_mzml, ".xrdml": read_xrdml}.get(suffix)
     if reader is None:
-        raise ScienceError(f"{path.name}: not an ANDI, mzML, XRDML or Bruker 1r file")
+        raise ScienceError(f"{path.name}: not an ANDI, mzML, XRDML or Bruker 1r / fid file")
     trace = reader(path)
     if trace["x"].size < 2:
         raise ScienceError(f"{path.name}: fewer than 2 points")
