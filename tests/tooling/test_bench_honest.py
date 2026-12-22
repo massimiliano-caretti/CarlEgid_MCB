@@ -9,7 +9,8 @@ BENCH-HONEST (TODO 1.0 item 6): the coding comparison measures every arm the sam
   - the checker's recall on bench/claims_fp's labelled false claims;
   - the new plan ca0-new3arm: valid, the 4 lean-mode tuning tasks out, its dry run prints whether it fits 5 h;
   - the rematch ca0-rematch (study 2026-12-22): the same 19 tasks, two arms, the OFF settings under trial as
-    frozen.carlegid_sets written into the staging copy, the 12 studied tasks named as tuning, 4.3 h at most.
+    frozen.carlegid_sets written into the staging copy, the 12 studied tasks named as tuning, 4.3 h at most;
+  - ca0-nbest (CODE-NBEST): the rematch plus agent.candidate_fixes, the rematch itself unchanged.
 """
 
 from __future__ import annotations
@@ -186,6 +187,19 @@ def test_the_rematch_plan_its_settings_and_its_dry_run():
         except ValueError:
             continue
         raise AssertionError(f"accepted {bad!r}")
+
+
+def test_the_candidate_fixes_plan_is_the_rematch_plus_one_setting():
+    """CODE-NBEST: a separate optional plan; the rematch's arms and settings are not changed by it."""
+    plan, rematch = plans.load("ca0-nbest"), plans.load("ca0-rematch")
+    assert plans.problems(plan, "ca0-nbest") == []
+    assert campaign.plan_arms(plan) == campaign.plan_arms(rematch) == ("carlegid", "openhands")
+    assert plan["stopping"] == rematch["stopping"] and plan["sets"] == rematch["sets"]
+    assert campaign.plan_sets(plan) == (*campaign.plan_sets(rematch), 'agent.candidate_fixes="auto"')
+    assert 'agent.candidate_fixes="auto"' not in campaign.plan_sets(rematch)
+    assert {k: v for k, v in plan["frozen"].items() if k != "carlegid_sets"} == \
+        {k: v for k, v in rematch["frozen"].items() if k != "carlegid_sets"}
+    assert campaign.estimate(plan)["longest_s"] == campaign.estimate(rematch)["longest_s"] <= campaign.OWNER_LIMIT_S
 
 
 def test_the_staging_copy_gets_the_plans_settings(tmp_path, monkeypatch):
