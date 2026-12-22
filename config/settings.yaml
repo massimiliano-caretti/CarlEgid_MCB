@@ -805,6 +805,9 @@ agent:
   acceptance_minimal: "off"            # coding: the acceptance-tests-first note asks for ONE short test of the main
                                        # behaviour (night trial: ~480 s of a 9B's generation on its own tests). off until
                                        # a GPU trial | auto (small models) | on
+  kept_behaviour_check: "off"          # coding: a request that keeps the results ("same results / order / errors"): the
+                                       # end-of-turn probes add records with colliding fields and an old -> new change
+                                       # blocks the answer (night trial v2/15). off until a GPU trial | auto | on
   coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,
                                        # editor, finish) and a short static method, every deterministic guard kept, a stuck
                                        # watch: off | auto (size class small) | on. Off until the paired A/B lean vs full

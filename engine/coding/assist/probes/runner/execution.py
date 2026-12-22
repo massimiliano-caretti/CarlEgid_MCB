@@ -44,6 +44,12 @@ def build_config(root: Path, targets: list[ProbeTarget], folder: Path, options: 
         if EDGE in wanted and options.extra_cases is not None and not target.signature.skip_reason:
             labels = {case.label for case in cases}                 # RSN-7: the structure's cases, same rules
             cases += [case for case in options.extra_cases(target.signature, display) if case.label not in labels]
+        if options.record_inputs and DIFFERENTIAL in wanted:      # agent.kept_behaviour_check: colliding records
+            from engine.coding.assist.probes import records
+            keys = records.record_keys(target.old_text, target.file.read_text(encoding="utf-8", errors="replace"))
+            labels = {case.label for case in cases}
+            cases += [case for case in records.record_cases(target.signature, display, keys)
+                      if case.label not in labels]
         entry = {"id": target.id, "file": str(target.file), "module": target.module, "qualname": target.qualname,
                  "kind": target.kind, "cases": [c.to_dict() for c in cases], "guessed": target.signature.guessed,
                  "complexity": None, "old_file": None}

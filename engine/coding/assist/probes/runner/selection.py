@@ -64,6 +64,9 @@ class ProbeOptions:
     # RSN-7 (engine/agents/reasoning/edge_probes.py, reasoning.edge_probes): more edge cases from the problem's
     # structure, (signature, function) -> [inputs.Case]; None = the cases of the types alone (as always)
     extra_cases: Callable[[inputs.Signature, str], list[inputs.Case]] | None = None
+    # agent.kept_behaviour_check (probes/kept_behaviour.py): list-of-dict parameters also get records built from the
+    # keys the module reads, with colliding fields (probes/records.py); False = the cases of the types alone
+    record_inputs: bool = False
 
     @classmethod
     def from_settings(cls, agent) -> "ProbeOptions":

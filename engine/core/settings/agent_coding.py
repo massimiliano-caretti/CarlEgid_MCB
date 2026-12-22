@@ -284,6 +284,11 @@ class CodingReviewSettings:
     # test of the main behaviour instead of every case of every requirement (night trial 2026-12-20: ~480 s of a 9B's
     # generation went to its own test files). off (default until a GPU trial measures it) | auto (small models) | on
     acceptance_minimal: str = "off"
+    # kept_behaviour_check (engine/coding/assist/probes/kept_behaviour.py): when the request keeps the results (a
+    # speed-up or a refactor "without changing the results"), the end-of-turn probes also feed records built from the
+    # keys the code reads, with colliding fields, and a behaviour change old -> new blocks the final answer like a crash
+    # (night trial v2/15: a dedup rewrite that doubled pairs was delivered as done). off (until a GPU trial) | auto | on
+    kept_behaviour_check: str = "off"
     # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
     # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
     # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,

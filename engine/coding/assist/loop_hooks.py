@@ -476,13 +476,12 @@ async def _probe_turn(loop: "AgentLoop", session: AssistSession, changes) -> tup
     session.probed = True
     from engine.agents.reasoning.edge_probes import options_for          # RSN-7: {} unless reasoning.edge_probes
     from engine.coding.assist.probes import probe_changes
+    from engine.coding.assist.probes.kept_behaviour import probe_kwargs, split   # agent.kept_behaviour_check
     from engine.core.i18n import msg
     await loop._ctx.status(msg("Checking the changed functions on edge-case inputs"))
-    report = await probe_changes(loop._ctx, session.root, python_changes, **options_for(loop))
+    report = await probe_changes(loop._ctx, session.root, python_changes, **probe_kwargs(loop, options_for(loop)))
     loop._trace.event("probes", f"{len(report.probed)} probed, {len(report.findings)} findings", problem=False)
-    if not report.findings:
-        return [], []
-    return ([report.note()], []) if report.confident_warnings else ([], [report.note()])
+    return split(loop, report)                            # typed crashes block; changes too when the results are kept
 
 
 async def _scope_notes(loop: "AgentLoop", session: AssistSession, changes) -> list[str]:
