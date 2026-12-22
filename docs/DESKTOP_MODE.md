@@ -26,6 +26,8 @@ modes (`modes.py`), target selection (`targets.py`) and the action set (`actions
 | `desktop_agent.note_proposals` | `true` | the model may PROPOSE a note for a program (a `desk-note` line), kept only when the owner saves its card (DESK-13, see below); false: no proposal line in the turn note |
 | `desktop_agent.habit_memory` | `false` | counts the kinds of step done per program ("key ctrl+s", "type") and shows them with that program's notes; never text, frames or card answers (DESK-13) |
 | `desktop_agent.limit_minutes`, `limit_steps`, `limit_tokens` | `60`, `200`, `2000000` | a chat's desktop work stops after this long, this many steps or this many model tokens since its chip was switched on (DESK-13; 0 = no limit of that kind) |
+| `desktop_agent.visual_handoff` | `false` | a coding turn's final verification has the desktop agent read the project's declared window once the tests pass (DESK-16, see below); off: nothing of it is imported, the verification as before |
+| `desktop_agent.visual_handoff_mode` | `simulation` | the mode of that check: `simulation` or `background` (the project may choose; anything else is simulation, never Diretta) |
 
 ## What each state does
 
@@ -327,6 +329,60 @@ Measured (engine's estimate): a turn whose desktop target has notes gets 63 toke
 180 for a full program (170 with 8 long notes), plus 55-139 for the personal instructions once per turn when set; a
 turn on a program with no notes gets 0; a chip-on chat's turn note grows by 51 tokens (the proposal line; 0 with
 `note_proposals` off, 0 with the chip off). Start-up with Desktop off imports none of it.
+## The desktop agent checks what the coding agent built (DESK-16)
+
+With `desktop_agent.enabled` and `desktop_agent.visual_handoff` on (off by default), a coding turn on a project whose
+`CarlEgid.md` declares its window gets one more step in its final verification, after the tests: the desktop agent
+looks at the app the way the owner would. No model-facing tool is added and no tool schema changes: it is a step of
+the verification, not something the model calls.
+
+    ---
+    verification:
+      visual:
+        command: "python3 app.py"     # how the app starts ("" = it is already running)
+        window: "Invoice form"         # its window's title, or a part of it
+        mode: background               # simulation (default: desktop_agent.visual_handoff_mode) | background
+        wait_s: 10                     # how long its window may take to appear
+        checks:                        # none: every named control and text, visible and readable
+          - visible: "Save"
+          - readable: "Total due"
+            min_contrast: 4.5
+    ---
+
+1. **The tests first.** While a test fails (a regression, or a new test of the turn still red) the window is not
+   looked at: the failing tests are the coding agent's task.
+2. **The coding side starts the app** with the verification's own launcher (in a turn, the chat's sandbox), and hands
+   over a request: data only (the window, the checks, the mode), never a handle.
+3. **The desktop side reads that window** (`engine/tools/desktop/visual_run.py`), in Simulation or In background
+   only: its accessibility tree (AT-SPI, through a reader that refuses everything but `windows` and `dump`) and ONE
+   frame of its rectangle (`x11_image.py`: XGetImage on X11, kept in memory, never written). Nothing is sent in any
+   mode; the window is never raised, focused or moved. Diretta and Guida are refused before anything is read.
+4. **The verdict** (`visual_check.py`): `passed`, `defects` (each with its region in window coordinates and a
+   description: not shown, no size, outside its window, outside the screen, or text whose contrast against its
+   background is under `min_contrast`, 3.0:1 by default), `not_verified` (no window, several windows, no frame here,
+   a window covered by another: In background never raises it) or `refused`.
+5. **The coding agent gets each defect as its task**: a blocking finding of the verification ("the automatic tests
+   pass, but this is what the window shows"), so the turn's fix round asks for it; after the next edit and its tests,
+   the desktop agent looks again. The coding item is **done only when the tests pass AND the visual check passes**
+   (`HandoffItem.done`); a check that could not decide keeps it open and says so (a reported finding: the model
+   cannot fix the environment), never a pass.
+
+**No privilege grows on either side** (`engine/tools/desktop/sides.py`, a context variable): the coding turn is the
+CODING side, the check the DESKTOP side.
+
+| Side | Refused, in code |
+|---|---|
+| coding | every desktop input (`backends.input_refusal`: every `actions.Executor` step and every backend click, key or text) and the desktop input tools `mouse_click`, `keyboard_type`, `keyboard_key`, `open_path` (`access_guard.check_restricted_call`, also from the coding turn's own tool context) |
+| desktop | every program or shell command through the engine's `spawn.start` / `start_shell` (the tests' runner, `run_shell`, `run_python`...), every tool that runs commands or writes files; an element action of the reader |
+
+The hot paths look `sides` up in `sys.modules`: with the switch off nothing is imported. The check writes
+`visual_check_start` / `visual_check_end` in the desktop journal; private programs (`privacy.EXCLUDED_APPS`) are never
+read; a stopped desktop is not read until the owner resumes it.
+
+Measured 2026-12-22 (load average ~4-5, the suite's private Xvfb with its accessibility bus, a GTK 4 form started by
+the coding side, the real AT-SPI reader, 10 rounds): the whole round, from starting the app to its verdict and the app
+stopped, 295 ms p50 (209-319 ms); the check alone on a window already shown, with a warm reader, 19 ms p50 (13-22 ms):
+finding the window 1.8 ms, its tree 14 ms, the frame 2.1 ms, the rules 0.2 ms.
 
 ## Between turns: the desktop is free again
 
@@ -419,3 +475,7 @@ test_desktop_voice_routes.py`, `tests/interface/test_desktop_voice_interface.py`
 card, "ricorda per ..." with no model, proposals kept only when confirmed, the limits stop the session, a temporary
 chat leaves no frame, audio, note or instruction on disk), `tests/unit/api/routes/system/test_desktop_notes_routes.py`
 (owner only: anonymous 401, other accounts 403).
+`tests/interface/test_desktop_chip_interface.py` (the chip and the picker), `test_visual_handoff.py` (DESK-16 with
+the real verification session and pytest on a project with a deliberate visual defect: tests pass, item open; fixed:
+item done; failing tests first; both sides' refusals; never Diretta), `test_visual_handoff_live.py` (a real GTK 4 app
+in the private Xvfb: the contrast defect found In background, the fix passes).

@@ -152,8 +152,12 @@ async def _pyautogui(action, timeout_s: float = PYAUTOGUI_TIMEOUT_S) -> tuple[in
 def input_refusal() -> str:
     """Why no input may be sent now ("" = it may): a desktop stopped by its priority stop (DESK-03: only release
     events pass, until the owner resumes) or a trusted confirmation pending (DESK-CONFIRM: the agent's input is
-    frozen). Both modules are looked up only when already loaded: with the desktop agent off this costs nothing."""
+    frozen), or the coding agent's side of a visual handoff (sides.py, DESK-16). The modules are looked up only when
+    already loaded: with the desktop agent off this costs nothing."""
     package = sys.modules.get("engine.tools.desktop")
+    sides = getattr(package, "sides", None)               # DESK-16: the coding agent's side never sends input
+    if sides is not None and sides.input_refusal():
+        return sides.input_refusal()
     stop = getattr(package, "stop", None)
     if stop is not None:
         refusal = stop.input_refusal()

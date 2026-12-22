@@ -350,6 +350,10 @@ def create_session(loop) -> VerificationSession | None:
         session.parallel_final = bool(getattr(settings, "verification_parallel_final", True))
         if getattr(session, "static", None) is not None:
             session.static.type_checks = str(getattr(settings, "type_checks", "standard") or "standard")   # mypy / pyright level
+        desktop = getattr(services.settings, "desktop_agent", None)    # DESK-16: the desktop agent checks the window
+        if getattr(desktop, "enabled", False) is True and getattr(desktop, "visual_handoff", False) is True:
+            from engine.coding.verification.visual_handoff import attach
+            attach(session, services.settings, context)
     except Exception as exc:                                  # verification is a help: never break the turn
         logger.warning("Verification session not created: %s", exc)
         return None

@@ -189,6 +189,9 @@ async def _writer(loop: asyncio.AbstractEventLoop, pipe, limit: int = STREAM_LIM
 
 async def start(program, *args, stdin=None, stdout=None, stderr=None, limit: int | None = None, **options):
     """asyncio.create_subprocess_exec(program, *args, ...), the child spawned in a worker thread (module docstring)."""
+    sides = sys.modules.get("engine.tools.desktop.sides")   # DESK-16: the desktop agent's side starts no program
+    if sides is not None:
+        sides.check_command(program)
     if is_windows():
         extra = {} if limit is None else {"limit": limit}
         return await asyncio.create_subprocess_exec(program, *args, stdin=stdin, stdout=stdout, stderr=stderr,
@@ -213,6 +216,9 @@ async def start(program, *args, stdin=None, stdout=None, stderr=None, limit: int
 async def start_shell(command: str, *, stdin=None, stdout=None, stderr=None, limit: int | None = None, **options):
     """asyncio.create_subprocess_shell(command, ...), the child spawned in a worker thread: Popen(shell=True) runs
     [/bin/sh or `executable`, "-c", command] as asyncio's does. On Windows asyncio's own shell start."""
+    sides = sys.modules.get("engine.tools.desktop.sides")
+    if sides is not None:
+        sides.check_command(command)
     if is_windows():
         extra = {} if limit is None else {"limit": limit}
         return await asyncio.create_subprocess_shell(command, stdin=stdin, stdout=stdout, stderr=stderr,

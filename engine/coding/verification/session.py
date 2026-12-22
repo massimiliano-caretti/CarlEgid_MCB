@@ -95,6 +95,7 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         self.register_file = register_file
         self.app_result: AppCheckResult | None = None
         self._app_generation = -1
+        self.visual_handoff = None        # DESK-16 (visual_handoff.py): the desktop agent's check of the app's window
         # Deterministic security / quality gate (security_gate.py) and mutation testing (mutation.py)
         options = dict(security or {})
         self.security = SecurityGate(self.root, level=self.level, python=self.python, executor=self.executor,

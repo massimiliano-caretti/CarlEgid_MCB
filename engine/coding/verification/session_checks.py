@@ -136,6 +136,22 @@ class ChecksMixin:
             return
         report.findings += result.findings()
 
+    async def _final_visual_check(self, report: VerificationReport, tests_ran: bool = True) -> None:
+        """DESK-16: once the tests pass, the desktop agent reads the app's window (visual_handoff.py, only with
+        desktop_agent.visual_handoff on and a declared window); each defect blocks like a failing test. No test
+        framework: the check runs, and the item stays open for want of tests."""
+        handoff = getattr(self, "visual_handoff", None)
+        if handoff is None:
+            return
+        try:
+            failing = report.blocking or report.of_kind(F.REGRESSION) or any(report.of_kind(kind)
+                                                                              for kind in F.NEW_TEST_KINDS)
+            await handoff.run((not failing) if tests_ran else None, task=self.request_text)
+        except Exception as exc:                                  # no verdict: the item stays open, never a pass
+            _not_verified(report, "visual check", exc)
+            return
+        report.findings += handoff.findings()
+
     def static_card(self) -> dict | None:
         return self.static_outcome.to_dict() if self.static_outcome is not None else None
 

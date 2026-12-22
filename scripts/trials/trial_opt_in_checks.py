@@ -106,6 +106,8 @@ TESTS: dict[str, tuple[str, ...]] = {
                                        "tests/unit/api/routes/system/test_desktop_voice_routes.py"),
     "desktop_agent.habit_memory": ("tests/unit/tools/desktop/test_app_notes.py",
                                    "tests/unit/tools/desktop/test_desktop_notes_turns.py"),
+    "desktop_agent.visual_handoff": ("tests/unit/tools/desktop/test_visual_handoff.py",
+                                     "tests/unit/tools/desktop/test_visual_handoff_live.py"),
     "interface.notebook_browser_kernel": ("tests/unit/assistant/artifacts/runtime/test_browser_kernel.py",
                                           "tests/interface/test_codicebook_browser_interface.py",
                                           "tests/unit/assistant/artifacts/kinds/test_notebook_browser_page.py"),

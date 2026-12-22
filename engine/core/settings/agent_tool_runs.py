@@ -123,3 +123,11 @@ class DesktopAgentSettings:
     limit_minutes: float = 60.0
     limit_steps: int = 200
     limit_tokens: int = 2_000_000            # model tokens (prompt + answer) of the turns that used the desktop
+    # DESK-16's visual handoff (engine/coding/verification/visual_handoff.py, engine/tools/desktop/visual_run.py): in
+    # a coding turn on a project whose CarlEgid.md declares its window (verification.visual), once the tests pass the
+    # desktop agent reads that window in simulation or background mode (read only, never direct) and each visual
+    # defect becomes a blocking finding; the item is done only when the tests AND the visual check pass. The coding
+    # side never gets desktop input, the desktop side never runs commands or writes files (sides.py). No model-facing
+    # tool. Off: nothing of it is imported, the verification as before
+    visual_handoff: bool = False
+    visual_handoff_mode: str = "simulation"  # simulation | background (anything else: simulation; never direct)

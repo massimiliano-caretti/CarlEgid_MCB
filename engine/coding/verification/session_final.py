@@ -99,6 +99,7 @@ class FinalMixin:
             if framework is None:
                 report.findings.append(F.not_run(self._no_framework, "tests"))
                 await self._final_app_check(report)
+                await self._final_visual_check(report, tests_ran=False)
                 return self._finish(report, started)
             if self.level in (STANDARD, THOROUGH):
                 await self._red_green(report, framework, changes, copy_provider)
@@ -115,6 +116,7 @@ class FinalMixin:
             if copy_holder.get("path") is not None:
                 shutil.rmtree(copy_holder["path"], ignore_errors=True)
         await self._final_app_check(report)
+        await self._final_visual_check(report)
         for reason in report.skipped:
             self.evidence.note_skipped(reason)
         await self._seed_next_baseline(framework)

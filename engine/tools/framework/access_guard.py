@@ -97,6 +97,15 @@ def remote_refusal(tool: Tool, context: ToolContext, running: bool = False) -> s
     return refusal_of(tool, context, running)
 
 
+def side_refusal(tool: Tool, context: ToolContext) -> str | None:
+    """DESK-16 (engine/tools/desktop/sides.py): the coding agent never gets desktop input, the desktop agent never
+    gets commands or file writes. Looked up only when loaded: nothing is imported for it."""
+    import sys
+
+    sides = sys.modules.get("engine.tools.desktop.sides")
+    return sides.tool_refusal(tool, context) if sides is not None else None
+
+
 def unavailable_reason(tool: Tool, context: ToolContext, policy=None) -> str | None:
     """
     Why this tool cannot run in this turn whatever its arguments (None = available): the chat's computer access, a
@@ -146,7 +155,7 @@ async def check_restricted_call(tool: Tool, arguments: dict, context: ToolContex
     otherwise the reason for the refusal to return to the model.
     """
     refusal = (restricted_refusal(tool, context) or temporary_refusal(tool) or group_refusal(tool, context)
-               or remote_refusal(tool, context, running=True))
+               or remote_refusal(tool, context, running=True) or side_refusal(tool, context))
     if refusal or not context.restricted:
         return refusal
     path_keys = path_argument_names(tool) | flat_path_arguments(tool, arguments)

@@ -308,7 +308,10 @@ def test_nothing_of_the_agent_is_imported_at_start_up():
              "engine.tools.desktop.plan_desktop",
              # DESK-10's voice: imported by its routes on use only (the session looks for voice_hold in sys.modules)
              "engine.tools.desktop.voice_control", "engine.tools.desktop.voice_stream",
-             "engine.tools.desktop.voice_endpoint", "engine.tools.desktop.voice_hold", "engine.tools.desktop.voice_words"}
+             "engine.tools.desktop.voice_endpoint", "engine.tools.desktop.voice_hold", "engine.tools.desktop.voice_words",
+             # DESK-16's visual handoff: imported by the coding verification only with desktop_agent.visual_handoff on
+             "engine.tools.desktop.sides", "engine.tools.desktop.visual_check", "engine.tools.desktop.visual_run",
+             "engine.tools.desktop.x11_image", "engine.coding.verification.visual_handoff"}
     found = []
     for path in (ROOT / "engine").rglob("*.py"):
         name = ".".join(path.relative_to(ROOT).with_suffix("").parts)
