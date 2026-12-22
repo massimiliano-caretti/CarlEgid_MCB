@@ -7,6 +7,21 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0777 - 2026-12-22
+
+- CarlEgid now reopens the electronic schematics it makes in the real KiCad, installed as a Flatpak (the symbol
+  libraries of the Flatpak are found too). KiCad runs inside Flatpak's own sandbox with the same rules CarlEgid's
+  sandbox would apply; only reviewed programs started from a trusted place are allowed to leave CarlEgid's sandbox
+  this way, never a program inside the working folder.
+- OrcaSlicer, as an AppImage, now runs inside CarlEgid's sandbox too: it slices a 3D model without a printer profile
+  and the G-code is delivered next to the model as `<model>.gcode` (a wrong default of the layer-change line was
+  fixed).
+- New optional tests reopen the files CarlEgid makes with the real programs when they are installed (KiCad, OrcaSlicer,
+  fluidsynth, the FatturaPA schema, LilyPond, Audiveris): checked here, 7 example invoices are valid, the MIDI tempo
+  is respected, Audiveris reads back 21 of 22 notes of an engraved score.
+- A new night trial measures whether fewer conversation summaries keep the answers as good while saving time
+  (PERF-1c, `perf-1c-next-cut`, about 55 minutes on the GPU; it only runs with the owner's go).
+
 ## G:001.0776 - 2026-12-22
 
 - The sentence-by-sentence check of answers about your documents (knowledge.claim_nli, still off) now reads every
