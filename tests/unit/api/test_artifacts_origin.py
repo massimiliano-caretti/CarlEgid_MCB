@@ -169,6 +169,37 @@ def test_the_libraries_have_one_address_for_every_page_of_the_origin(isolated_se
         assert 'src="_vendor/react.production.min.js"' in opaque.text
 
 
+def test_a_notebooks_shared_code_editor_and_fonts_have_one_address(isolated_settings):
+    """The CodiCEBook's kind code (kind_code.py), its CodeMirror (data-editor) and KaTeX's fonts come from the one
+    shared address too: a second notebook downloads its own page only."""
+    import json as _json
+
+    from engine.assistant.artifacts.kinds import notebook, vendored
+    from engine.formats import ipynb
+
+    cells = _json.loads(ipynb.blank("python"))
+    cells["cells"] = [{"cell_type": "markdown", "metadata": {}, "source": ["$x^2$"]}]
+    with _client() as owner:
+        created = _ok(owner.post("/api/artifacts", json={"title": "Nb", "kind": "notebook", "files": [
+            {"path": "notebook.ipynb", "content": ipynb.dumps(cells)}]}))
+        pages = _origin_client(owner.app)
+        served = _get(pages, created["view_url"]).text
+        code = notebook.page_code()
+        for path in (code.script[0], code.style[0], vendored.path_of("codemirror"),
+                     f"_vendor/{vendored.KATEX_FONTS[0]}"):
+            name = path.removeprefix("_vendor/")
+            assert f"/a/_vendor/{name}" in served and f'"{path}"' not in served and f"({path})" not in served, path
+            shared = _get(pages, f"/a/_vendor/{name}")
+            assert shared.status_code == 200 and shared.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert _get(pages, f"/a/_vendor/{vendored.KATEX_FONTS[0]}").headers["content-type"] == "font/woff2"
+        assert _get(pages, f"/a/_vendor/{code.style[0].removeprefix('_vendor/')}").headers["content-type"].startswith(
+            "text/css")
+        for wrong in ("/a/_vendor/katex-0.16.11/fonts/../katex.min.css", "/a/_vendor/carlegid-notebook.0123456789abcdef.js"):
+            assert _get(pages, wrong).status_code == 404, wrong
+        opaque = _get(owner, created["view_url"]).text            # the opaque page keeps its own relative copies
+        assert f'src="{code.script[0]}"' in opaque and f'data-editor="{vendored.path_of("codemirror")}"' in opaque
+
+
 def test_the_owners_key_is_one_address_within_the_hour(tmp_path):
     from engine.assistant.artifacts.store import ArtifactStore, file_changes
     from engine.storage.database import Database

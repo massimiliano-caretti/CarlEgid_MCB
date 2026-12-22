@@ -60,6 +60,7 @@ def photo_size_ok(png: bytes) -> bool:
 
 def snapshot(files: dict[str, bytes], title: str) -> tuple[bytes, str, str] | None:
     """(data, mime, filename) of the AppliCE's page as a PNG, else a PDF; None when this computer has no tool for it."""
+    from engine.assistant.artifacts.kinds.kind_code import inline_files
     from engine.assistant.artifacts.kinds.page_media import page_png
     from engine.assistant.artifacts.kinds.pdf import html_to_pdf
 
@@ -69,7 +70,7 @@ def snapshot(files: dict[str, bytes], title: str) -> tuple[bytes, str, str] | No
     made = page_png(files, f"{name}.png", SNAPSHOT_WIDTH)
     if made.ok and made.content:
         return made.content, "image/png", made.filename
-    made = html_to_pdf(files["index.html"].decode("utf-8", "replace"), f"{name}.pdf")
+    made = html_to_pdf(inline_files(files["index.html"].decode("utf-8", "replace"), files), f"{name}.pdf")
     if made.ok and made.content:
         return made.content, "application/pdf", made.filename
     return None

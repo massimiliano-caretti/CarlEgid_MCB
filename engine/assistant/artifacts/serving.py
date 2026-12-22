@@ -36,7 +36,7 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass
 
-from engine.assistant.artifacts.kinds import vendored
+from engine.assistant.artifacts.kinds import kind_code, vendored
 from engine.assistant.artifacts.kinds.vendored import BUILD as BUILD_PREFIX
 from engine.assistant.artifacts.kinds.vendored import PREFIX as VENDOR_PREFIX
 from engine.assistant.artifacts.store import ENTRY_HTML, entry_path, is_text
@@ -115,25 +115,44 @@ def content_security_policy(origin: str, artifact_id: str, host: str, network: b
 
 # The vendored libraries at one address for every artifact of the artifacts origin: public code (pinned by sha256,
 # vendored.py), so no key; a page served there without the sandbox loads them from it, and the browser keeps one copy
-# for all of them (each page's own _vendor/ copy stays served for the opaque pages and the exports)
+# for all of them (each page's own _vendor/ copy stays served for the opaque pages and the exports). The kinds' own
+# shared page code (kind_code.py: "carlegid-<kind>.<sha>.js / .css", CarlEgid's code, the current version only) too
 SHARED_VENDOR_ID = "_vendor"
 SHARED_VENDOR = f"/a/{SHARED_VENDOR_ID}/"
-VENDOR_SCRIPT = re.compile(r'(<script\b[^>]*?\bsrc=")_vendor/([A-Za-z0-9._-]{1,120})(")', re.IGNORECASE)
+# a script, a style sheet, the file a page fetches later by its data-editor attribute (the CodiCEBook's CodeMirror)
+VENDOR_SCRIPT = re.compile(r'(<(?:script\b[^>]*?\bsrc|link\b[^>]*?\bhref|[a-z]+\b[^>]*?\bdata-editor)=")'
+                           r'_vendor/([A-Za-z0-9._-]{1,120})(")', re.IGNORECASE)
+VENDOR_FONT = re.compile(r"(url\()_vendor/(katex-[0-9.]+/fonts/KaTeX_[A-Za-z0-9-]{1,40}\.woff2)(\))")
 
 
 def shared_vendor_file(name: str) -> tuple[bytes, str] | None:
-    """(bytes, type) of a vendored library by its file name, None for anything else."""
+    """(bytes, type) of a vendored library, of KaTeX's fonts or of a kind's current page code by its file name, None
+    for anything else."""
     for library, filename in vendored.FILES.items():
         if filename == name:
-            return vendored.data(library), "text/javascript"
-    return None
+            return vendored.data(library), "text/css" if name.endswith(".css") else "text/javascript"
+    if name in vendored.KATEX_FONTS:
+        return vendored.blob(name), "font/woff2"
+    return kind_code.shared_file(name)
+
+
+def is_shared(name: str) -> bool:
+    """A file name the shared address serves (a page's own copy of an older kind code is not)."""
+    return (name in vendored.FILES.values() or name in vendored.KATEX_FONTS
+            or kind_code.shared_file(name) is not None)
 
 
 def shared_vendor(html: str) -> str:
-    """The page with its <script src="_vendor/<library>"> tags pointed at SHARED_VENDOR (known libraries only)."""
-    known = set(vendored.FILES.values())
-    return VENDOR_SCRIPT.sub(lambda m: m.group(1) + SHARED_VENDOR + m.group(2) + m.group(3) if m.group(2) in known
-                             else m.group(0), html)
+    """The page with its <script src="_vendor/<file>">, <link href="_vendor/<file>">, data-editor="_vendor/<file>"
+    and its style's url(_vendor/<KaTeX font>) pointed at SHARED_VENDOR (the files it serves only)."""
+    known: dict[str, bool] = {}
+
+    def point(found: re.Match) -> str:
+        name = found.group(2)
+        if name not in known:
+            known[name] = is_shared(name)
+        return found.group(1) + SHARED_VENDOR + name + found.group(3) if known[name] else found.group(0)
+    return VENDOR_FONT.sub(point, VENDOR_SCRIPT.sub(point, html))
 
 
 def cache_control(path: str = "", asset: bool = False) -> str:

@@ -39,6 +39,14 @@ decimal.js-light, React's use-sync-external-store shim; mathjs: decimal.js and o
 names each library exports, read from these bundles once with Node.js (`vm`, no network); the react kind checks a
 component's named imports against it (a misspelt icon is refused at publish with the near names).
 
+lucide-react ships whole only to a page that uses it in a way that cannot be named (a namespace or default import,
+`require`, a re-export, the `icons` object): a component that imports its icons by name gets `_build/lucide.<sha>.js`
+with only those icons (`kinds/react_icons.py`). That file is cut from this same bundle, in memory, with no code
+rewritten: the license banner, the UMD wrapper and the shared Icon / createLucideIcon code, then the definitions of
+the imported icons, each a verbatim slice of the bundle, and their exports. Three icons are 2,192 bytes instead of
+592,740 bytes; `tests/unit/assistant/artifacts/kinds/test_react_icons.py` checks that every icon splits out and that
+both draw the same SVG.
+
 The license files are the packages' own LICENSE files from the same versions. mermaid.min.js bundles its
 dependencies, and their notices are kept in the file's "Bundled license information" comment. Those dependencies
 include DOMPurify (Apache-2.0 or MPL-2.0), d3 (ISC), cytoscape, dagre-d3-es, KaTeX, khroma, lodash-es, marked, roughjs,

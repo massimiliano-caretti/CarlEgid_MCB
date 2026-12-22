@@ -54,11 +54,18 @@ def test_page_is_the_editor_with_a_static_table(parse_html):
     files = kinds.render("spreadsheet", SOURCE, "Budget 2026")
     parsed = parse_html(files["index.html"])
     html = files["index.html"].decode()
-    assert parsed.self_contained() and "<title>Budget 2026</title>" in html
-    code = [script for script in parsed.scripts if not script.startswith("{")]
+    assert "<title>Budget 2026</title>" in html and "<td>1332.5</td>" in html     # readable without script
+    # the page carries its own data only: the code, the labels and the style sheet are shared files of the version
+    shared = sorted((path for path in files if path.startswith("_vendor/carlegid-spreadsheet.")),
+                    key=lambda path: path.rsplit(".", 1)[1])
+    assert [path.rsplit(".", 1)[1] for path in shared] == ["css", "js"] and len(html) < 40_000
+    assert [found.get("src") for name, found in parsed.tags if name == "script" and found.get("src")] == [shared[1]]
+    assert [found.get("href") for name, found in parsed.tags if name == "link"] == [shared[0]]
+    standalone = parse_html(kinds.export("spreadsheet", "html", SOURCE, "Budget 2026").content)
+    assert standalone.self_contained()
+    code = [script for script in standalone.scripts if not script.startswith("{")]
     assert len(code) == 1 and "CarlEgidFormula" in code[0] and "CarlEgidSheetView" in code[0]
-    assert '"SOMMA":"SUM"' in code[0] and "CarlEgidSheetChart" in code[0]
-    assert "<td>1332.5</td>" in html and 'id="carlegid-texts"' in html             # readable without script
+    assert '"SOMMA":"SUM"' in code[0] and "CarlEgidSheetChart" in code[0] and "carlegid-texts" in code[0]
     assert files["sheet.json"] == SOURCE["sheet.json"].encode()
     assert "eval(" not in code[0] and "new Function" not in code[0]
 

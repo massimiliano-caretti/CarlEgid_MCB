@@ -66,7 +66,10 @@ def test_each_library_maps_to_its_global_and_ships_alone(statement, module, glob
     assert chosen.libraries == ["react", "react-dom", *files, "babel"]
     rendered = kinds.render("react", source)
     shipped = {path for path in rendered if path.startswith("_vendor/")}
-    assert shipped == {vendored.path_of(name) for name in chosen.libraries}
+    assert shipped == {vendored.path_of(name) for name in chosen.vendored_files}
+    # lucide-react ships only the icons imported (react_icons.py), its whole bundle never
+    assert chosen.vendored_files == [name for name in chosen.libraries if name != "lucide-react"]
+    assert (chosen.icons is not None) == (module == "lucide-react")
 
 
 def test_a_page_that_imports_nothing_loads_react_alone(monkeypatch):
@@ -75,8 +78,9 @@ def test_a_page_that_imports_nothing_loads_react_alone(monkeypatch):
 
 
 def test_lucide_gets_its_react_global_first():
-    html = react.render_page({"App.jsx": _app('import { Camera } from "lucide-react";')})
-    assert html.index("window.react = window.React") < html.index(vendored.path_of("lucide-react"))
+    source = {"App.jsx": _app('import { Camera } from "lucide-react";')}
+    html = react.render_page(source)
+    assert html.index("window.react = window.React") < html.index(react.plan(source).icons[0])
 
 
 def test_unknown_modules_and_missing_names_are_refused_briefly():
@@ -108,7 +112,7 @@ def test_the_component_is_compiled_at_publish(parse_html, monkeypatch):
                          'export default function App({ n }: P) { return <Camera size={n} />; }\n'}
     assert react.validate(source) == []
     files = kinds.render("react", source)
-    built = [path for path in files if path.startswith("_build/")]
+    built = [path for path in files if path.startswith("_build/app.")]
     assert len(built) == 1 and "_vendor/babel.min.js" not in files
     code = files[built[0]].decode("utf-8")
     assert code.startswith(react_compile.FACTORY) and "createElement" in code and "type P" not in code

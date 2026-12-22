@@ -33,11 +33,11 @@ def test_a_second_open_transfers_only_revalidations(isolated_settings):
         location = _page(client, f"/a/{created['id']}/").headers["location"]
         page = _page(client, location)
         assert page.status_code == 200 and page.headers["cache-control"] == "private, no-cache"
-        assert "lucide-react-0.577.0.min.js" in page.text and ".gap-2 { gap: 0.5rem; }" in page.text
+        assert "react.production.min.js" in page.text and ".gap-2 { gap: 0.5rem; }" in page.text
         assert "data-carlegid-compat" not in page.text                     # no ask, no chat_files declared
         again = _page(client, location, headers={"If-None-Match": page.headers["etag"]})
         assert again.status_code == 304 and again.content == b""
-        library = _page(client, location + "_vendor/lucide-react-0.577.0.min.js")
+        library = _page(client, location + "_vendor/react.production.min.js")
         assert library.status_code == 200 and library.headers["cache-control"].endswith("immutable")
         expected = serving.etag(library.content)                                # httpx asks for gzip and unpacks it
         if library.headers.get("content-encoding") == "gzip":
@@ -58,7 +58,7 @@ def test_text_files_travel_gzipped(isolated_settings):
         packed = _page(client, location, headers={"Accept-Encoding": "gzip"})
         plain = _page(client, location, headers={"Accept-Encoding": "identity"})
         assert packed.headers["content-encoding"] == "gzip" and "content-encoding" not in plain.headers
-        assert packed.content == plain.content and len(plain.content) > 100_000          # httpx unpacks the gzip
+        assert packed.content == plain.content and len(plain.content) > 20_000           # httpx unpacks the gzip
         assert int(packed.headers["content-length"]) < len(plain.content) // 3
         assert "Accept-Encoding" in packed.headers["vary"] and "Accept-Encoding" in plain.headers["vary"]
         assert plain.headers["etag"] == serving.etag(plain.content)

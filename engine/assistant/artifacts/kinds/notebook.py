@@ -9,7 +9,8 @@ ipynb.py split, the page writes back only what changed).
 
   notebook.ipynb  the source: nbformat 4, one language (metadata.kernelspec: Python, Julia or R)
   render          {"index.html": the page, the notebook kept, marked, DOMPurify, KaTeX and its fonts, CodeMirror 6
-                  under _vendor/}:
+                  under _vendor/, and the page's scripts, labels and style sheet as the kind's shared files
+                  (page_code(), kind_code.py: the same for every notebook; the page carries its own data only)}:
                   the header (the kernel, always in view, and "runs nothing"), the notice that the outputs are as
                   stored, the cells' exact text in a JSON island; assets/notebook*.js draw the cells (code
                   highlighted, Markdown with its mathematics, the stored outputs) and edit them (one CodeMirror view
@@ -40,13 +41,14 @@ from __future__ import annotations
 
 import json
 import re
+from functools import cache
 from html import escape
 from pathlib import Path
 
-from engine.assistant.artifacts.kinds import vendored
+from engine.assistant.artifacts.kinds import kind_code, vendored
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_of)
-from engine.assistant.artifacts.kinds.page_text import island, span
+from engine.assistant.artifacts.kinds.page_text import span
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
 from engine.formats import ipynb
@@ -327,15 +329,23 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
             f'<p class="nb-keys">{span(KEYS)}</p></div>'
             f'<script type="application/json" id="nb-data">'
             f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>'
-            + island(LABELS + KERNEL_LABELS + SWITCH_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS + PACKAGES_LABELS
-                     + BROWSER_LABELS + WIDGET_LABELS + CELL_LABELS)
             + vendored.script_tags(*LIBRARIES))
-    style = asset("notebook.css") if standalone else vendored.katex_style() + asset("notebook.css")
-    html = page(name, body, style,
-                "\n".join([completion_script()] + [asset(script) for script in SCRIPTS]))
+    code = page_code()
+    html = kind_code.attach(page(name, body, "" if standalone else vendored.katex_style()), code)
     if standalone:              # one file: the libraries inlined, the mathematics as MathML (no KaTeX fonts)
-        html = vendored.inline(html, *LIBRARIES).replace("<html lang=", "<html data-standalone lang=", 1)
+        html = kind_code.inline(vendored.inline(html, *LIBRARIES), code)
+        html = html.replace("<html lang=", "<html data-standalone lang=", 1)
     return html
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every CodiCEBook page (kind_code.py): its scripts (the completion module first)
+    with the labels in every language, and its style sheet; the same bytes for every notebook."""
+    script = "\n".join([completion_script()] + [asset(name) for name in SCRIPTS])
+    return kind_code.build("notebook", script, asset("notebook.css"),
+                           LABELS + KERNEL_LABELS + SWITCH_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS
+                           + PACKAGES_LABELS + BROWSER_LABELS + WIDGET_LABELS + CELL_LABELS)
 
 
 def completion_script() -> str:
@@ -352,6 +362,7 @@ def render(source: Source, title: str = "") -> Files:
     files = kept_sources(source)
     files.update(vendored.files(*LIBRARIES, EDITOR))
     files.update(vendored.katex_files())
+    files.update(kind_code.files(page_code()))
     files["index.html"] = render_page(source, title).encode("utf-8")
     return files
 

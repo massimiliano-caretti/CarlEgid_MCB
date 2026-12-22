@@ -5,7 +5,8 @@ CarlEgid's own engine (assets/formula.js: no eval), saved as a new version throu
   sources     sheet.json, or the simple forms a small model writes (sheet_sources.py: sheet.csv, a Markdown table,
               sheets/<Name>.csv, CSV written into sheet.json, JSON with fences / comments / trailing commas, rows)
   render      {"index.html": the editor (a static table of the first sheet for a reader without script), sheet.json
-              (the cleaned workbook; the simple files it was made from are removed: None)}
+              (the cleaned workbook; the simple files it was made from are removed: None), the editor's scripts,
+              labels and style sheet as the kind's shared files (page_code(), kind_code.py: the same for every sheet)}
   validate    something readable as a workbook; short problems naming the file and line otherwise
   page        the editor of assets/sheet*.js (docs/ARTIFACTS.md: virtualized grid, formats, conditional formats,
               validation, filter, notes, charts, find & replace) over the formula engine of assets/formula*.js, the
@@ -19,13 +20,13 @@ from __future__ import annotations
 
 import json
 import re
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import office, sheet_model as model
+from engine.assistant.artifacts.kinds import kind_code, office, sheet_model as model
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.office_icons import button, icon
-from engine.assistant.artifacts.kinds.page_text import island
 from engine.assistant.artifacts.kinds.sheet_formulas import alias_script
 from engine.assistant.artifacts.kinds.sheet_sources import read_book
 from engine.assistant.artifacts.kinds.theme import json_island, page
@@ -155,7 +156,17 @@ def _toolbar() -> str:
             + '<span class="office-dot"></span>' + button("save", "Save", primary=True) + "</div>")
 
 
-def render_page(source: Source, title: str = "") -> str:
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every spreadsheet page (kind_code.py): the formula engine and the editor's
+    scripts with the labels in every language, and its style sheet; the same bytes for every page."""
+    script = "\n".join([asset(ENGINE[0]), alias_script(), *(asset(name) for name in ENGINE[1:]),
+                        *(asset(name) for name in SCRIPTS)])
+    return kind_code.build("spreadsheet", script, asset("office.css") + asset("sheet.css"), LABELS)
+
+
+def render_page(source: Source, title: str = "", standalone: bool = False) -> str:
+    """The page; standalone: one self-contained file (the shared script and style sheet inlined)."""
     book = book_of(source)
     name = title.strip() or "Spreadsheet"
     body = (f'<h1 class="visually-hidden">{escape(name)}</h1>{_toolbar()}<main class="sheet">'
@@ -165,11 +176,11 @@ def render_page(source: Source, title: str = "") -> str:
             f'<div class="grid-wrap" tabindex="0">{_static_table(book)}</div>'
             '<div class="sheet-foot"><div class="sheet-tabs" role="tablist"></div>'
             + button("sheet-add", "Add sheet", "plus") + button("sheet-delete", "Delete sheet", "trash")
-            + '<span class="sel-stats" aria-live="polite"></span></div></main>' + island(LABELS))
-    script = "\n".join([asset(ENGINE[0]), alias_script(), *(asset(name) for name in ENGINE[1:]),
-                        *(asset(name) for name in SCRIPTS)])
+            + '<span class="sel-stats" aria-live="polite"></span></div></main>')
     data = json_island(json.dumps(book, ensure_ascii=False, separators=(",", ":")))
-    return page(name, body, asset("office.css") + asset("sheet.css"), script, data)
+    code = page_code()
+    html = kind_code.attach(page(name, body, "", "", data), code)
+    return kind_code.inline(html, code) if standalone else html
 
 
 def render(source: Source, title: str = "") -> Files:
@@ -184,6 +195,7 @@ def render(source: Source, title: str = "") -> Files:
         files[ENTRY] = text                           # the cleaned workbook replaces what it was read from
     files.update({path: None for path in folded})
     files["index.html"] = render_page(source, title).encode("utf-8")
+    files.update(kind_code.files(page_code()))
     return files
 
 
@@ -237,7 +249,7 @@ EXPORTS = {
     "json": text_export("json", "application/json",
                         lambda source, title: json.dumps(book_of(source), ensure_ascii=False, indent=1).encode()),
     "html": text_export("html", "text/html; charset=utf-8",
-                        lambda source, title: render_page(source, title).encode("utf-8")),
+                        lambda source, title: render_page(source, title, standalone=True).encode("utf-8")),
 }
 
 KIND = Kind("spreadsheet", ENTRY, render, validate, EXPORTS,

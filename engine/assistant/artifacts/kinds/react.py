@@ -4,7 +4,8 @@ component, shown as a page, like a React artifact. It may import other files of 
 ("./components/Chart", "./styles.css": react_modules.py), each compiled like the entry. Works offline: React 18, ReactDOM, Babel and the libraries a
 component may import (react_libs.py: lucide-react, recharts, lodash, papaparse, xlsx, d3, mathjs, three, chart.js,
 framer-motion, react-hook-form...) are vendored (vendored.py) and shipped as files of the version; a version ships
-only the libraries its component imports. CarlEgid's own UI components (react_ui.py: "@/components/ui/button"...
+only the libraries its component imports, and of lucide-react only the icons it imports by name (react_icons.py:
+_build/lucide.<sha>.js, a few KB instead of 579). CarlEgid's own UI components (react_ui.py: "@/components/ui/button"...
 with shadcn/ui's names) ship the same way, as _build/ui.<sha>.js and their CSS in the page, only those imported.
 
   publish     the component is compiled once on the server (react_compile.py: the vendored Babel in Node.js, in the
@@ -29,8 +30,8 @@ import re
 from dataclasses import dataclass, field
 from html import escape
 
-from engine.assistant.artifacts.kinds import (page_text, react_compile, react_libs, react_modules, react_ui, tailwind,
-                                              vendored)
+from engine.assistant.artifacts.kinds import (page_text, react_compile, react_icons, react_libs, react_modules,
+                                              react_ui, tailwind, vendored)
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
 from engine.assistant.artifacts.kinds.theme import json_island, page
@@ -104,6 +105,12 @@ class Plan:
     links: dict[str, dict[str, str]] = field(default_factory=dict)   # file -> {relative import: artifact file}
     module_builds: tuple[tuple[str, bytes], ...] = ()         # the other files compiled (react_compile.module_file)
     own_css: str = ""                    # the .css files the component imports, in order
+    icons: tuple[str, bytes] | None = None   # lucide-react with only the imported icons (react_icons.py), else None
+
+    @property
+    def vendored_files(self) -> list[str]:
+        """The vendored files the version ships (lucide-react's whole bundle not when its icons ship alone)."""
+        return [name for name in self.libraries if not (self.icons and name == react_icons.LIBRARY)]
 
 
 def plan(source: Source) -> Plan:
@@ -123,14 +130,21 @@ def plan(source: Source) -> Plan:
     if ui_css and tailwind.LIGHT_ONLY in css:
         ui_css = react_ui.LIGHT + ui_css
     own_css = "\n".join(text_of(source, name) for name in found.styles)
+    icons = react_icons.for_files(files.values()) if react_icons.LIBRARY in modules else None
     return Plan(path, code, libraries, react_libs.preludes_for(modules), react_libs.globals_for(modules), build, css,
                 react_ui.bundle(modules), ui_css, react_ui.labels(modules), react_libs.postludes_for(modules),
-                react_libs.styles_for(modules), others, found.links, module_builds, own_css)
+                react_libs.styles_for(modules), others, found.links, module_builds, own_css, icons)
+
+
+def _library_tag(chosen: Plan, name: str) -> str:
+    if chosen.icons and name == react_icons.LIBRARY:
+        return f'<script src="{escape(chosen.icons[0])}"></script>\n'
+    return vendored.script_tags(name)
 
 
 def _scripts(chosen: Plan) -> str:
     tags = "".join((f"<script>{chosen.preludes[name]}</script>\n" if name in chosen.preludes else "")
-                   + vendored.script_tags(name)
+                   + _library_tag(chosen, name)
                    + (f"<script>{chosen.postludes[name]}</script>\n" if name in chosen.postludes else "")
                    for name in chosen.libraries)
     tags += f'<script src="{escape(chosen.ui[0])}"></script>\n' if chosen.ui else ""
@@ -158,8 +172,8 @@ def render_page(source: Source, title: str = "", chosen: Plan | None = None) -> 
 def render(source: Source, title: str = "") -> Files:
     chosen = plan(source)
     files = {path: data for path, data in kept_sources(source).items() if not vendored.is_vendored(path)}
-    files.update(vendored.files(*chosen.libraries))
-    for built in (chosen.ui, *chosen.module_builds, chosen.build):
+    files.update(vendored.files(*chosen.vendored_files))
+    for built in (chosen.icons, chosen.ui, *chosen.module_builds, chosen.build):
         if built:
             files[built[0]] = built[1]
     files["index.html"] = render_page(source, title, chosen).encode("utf-8")
@@ -169,8 +183,8 @@ def render(source: Source, title: str = "") -> Files:
 def standalone(source: Source, title: str = "") -> bytes:
     """One page with everything inlined: the libraries and the compiled component (or Babel)."""
     chosen = plan(source)
-    html = vendored.inline(render_page(source, title, chosen), *chosen.libraries)
-    for built in (chosen.ui, *chosen.module_builds, chosen.build):
+    html = vendored.inline(render_page(source, title, chosen), *chosen.vendored_files)
+    for built in (chosen.icons, chosen.ui, *chosen.module_builds, chosen.build):
         if built:
             code = re.sub(r"</(script)", r"<\\/\1", built[1].decode("utf-8"), flags=re.IGNORECASE)
             html = html.replace(f'<script src="{escape(built[0])}"></script>', "<script>" + code + "</script>", 1)

@@ -9,7 +9,8 @@ scripts/dev/vendor_codemirror/build.sh). They are pinned, kept offline and never
 viewed. A new version of a library gets a new file name (the served files are cached as immutable, serving.py).
 
   PREFIX                     "_vendor/": where a version keeps them; a page loads them with a relative <script src>
-                             (allowed by the artifact CSP as the artifact's own files)
+                             (allowed by the artifact CSP as the artifact's own files). A kind's shared page code
+                             sits there too (kind_code.py: carlegid-<kind>.<sha>.js / .css)
   files(*names)              {"_vendor/<file>": bytes} to add to a rendered version. The bytes are the same at every
                              publish, so the store keeps one blob
   script_tags(*names)        the <script src> tags that load them, in the order given

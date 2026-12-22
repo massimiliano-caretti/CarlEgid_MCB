@@ -37,7 +37,6 @@ from pathlib import Path
 from typing import Any
 
 from engine.assistant.artifacts import serving
-from engine.assistant.artifacts.kinds import vendored
 from engine.assistant.artifacts.limits import VIEW_KEY_SECONDS
 from engine.assistant.artifacts.store import ENTRY_HTML, entry_path
 from engine.core.i18n import catalog_codes, localized, msg
@@ -109,9 +108,8 @@ def offline_files(store: Any, record: dict, version: int, prefix: str, full: boo
     entry = entry_path(record["kind"], manifest)
     if entry == ENTRY_HTML:
         page, _ = store.read_file(record["id"], version, entry)
-        known = set(vendored.FILES.values())
         for match in serving.VENDOR_SCRIPT.finditer(page.decode("utf-8", "replace")):
-            if match.group(2) in known:
+            if serving.is_shared(match.group(2)):
                 files.append(serving.SHARED_VENDOR + match.group(2))
     return files
 

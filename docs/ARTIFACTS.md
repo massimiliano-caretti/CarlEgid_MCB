@@ -150,7 +150,15 @@ race with another save is merged again, at most three times.
   - One address per library and per hour: such a page loads the vendored libraries from `/a/_vendor/<file>`
     (public, sha256-pinned code, no key, `immutable`: one copy in the browser for every artifact; the opaque pages
     and the exports keep their own relative `_vendor/` copy), and the owner's key's expiry is rounded up to the hour
-    (store.view_key: valid 12-13 h), so every open within the hour asks for the same addresses.
+    (store.view_key: valid 12-13 h), so every open within the hour asks for the same addresses. The same address
+    serves KaTeX's fonts (a CodiCEBook's style names them), the file a page fetches by its data-editor attribute (the
+    CodiCEBook's CodeMirror) and the kinds' shared page code (kinds/kind_code.py: the spreadsheet's and the
+    CodiCEBook's scripts, labels in every language and style sheet as `_vendor/carlegid-<kind>.<sha>.js / .css`, the
+    same bytes for every page of the kind; only the current CarlEgid's are served there, an older page loads its own
+    copy): a second notebook or sheet, or a new version of one, downloads its own page only. Measured (2026-12-22,
+    staging copy, headless Chrome in the viewer, median of 3): a second CodiCEBook 380 573 -> 19 298 bytes on the
+    wire, a second sheet 124 496 -> 11 939; the spreadsheet example's page 436 160 -> 21 755 bytes, the CodiCEBook's
+    761 071 -> 39 498; the React settings panel 835 985 -> 245 435 bytes in all (lucide-react 592 740 -> 2 192).
   - The Run panel's runner (/a/_run/) and the local Pyodide (/a/_pyodide/<version>/) are public code served there
     too, without a key, each under its own policy (§7 "Run").
   - Old links keep working: a browser navigation (Sec-Fetch-Mode: navigate) to `/a/...` at the engine's or the
@@ -578,7 +586,8 @@ new version through window.carlegid.publish (a downloaded file outside CarlEgid)
 selection (text, a range of cells, shapes) offers "Ask CarlEgid" (the "selection" notice: {text <= 2000 chars, a
 range as "Sheet!A1:B2\n" + its TSV, anchor {selector, offset}}), and the interface's {carlegid: 1, event:
 "version", version} message reloads a page without unsaved changes or asks "Reload / Keep my changes". Their labels
-come translated in the page (kinds/page_text.py: the #carlegid-texts island from the interface catalogs).
+come translated in the page (kinds/page_text.py: the #carlegid-texts island from the interface catalogs; the
+spreadsheet's ride in its shared kind code, kinds/kind_code.py, which writes the same island before its scripts run).
 LibreOffice is used only through CarlEgid's sandboxed path (kinds/office.py -> engine/formats/common/programs.py:
 no network, macros disabled, a throw-away profile, time and output limits) and never installed by CarlEgid.
 
@@ -666,7 +675,9 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              three/examples/jsm/controls/OrbitControls), chart.js (and chart.js/auto), framer-motion (and
              motion/react, the same code), clsx, tailwind-merge, class-variance-authority, date-fns,
              react-day-picker (and react-day-picker/style.css), sonner, embla-carousel-react, cmdk, react-hook-form,
-             vaul, input-otp, react-resizable-panels, all vendored, a version shipping only those it imports; a
+             vaul, input-otp, react-resizable-panels, all vendored, a version shipping only those it imports (of
+             lucide-react only the icons imported by name: kinds/react_icons.py cuts them verbatim from the vendored
+             bundle into _build/lucide.<sha>.js, a few KB instead of 579; any other use ships the whole bundle); a
              misspelt named import is refused with the near names, zod and @hookform/resolvers with what to write
              instead (FormField's rules). The libraries of 2026-12-16 were downloaded once from the npm registry
              (sha512-checked, licenses MIT, Apache-2.0 and 0BSD, kinds/vendor/VENDOR.md); those without a browser
