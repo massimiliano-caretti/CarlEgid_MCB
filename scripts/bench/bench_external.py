@@ -239,18 +239,25 @@ def test_command(instance: dict, python: str, files: list[str], template: str = 
     if template:
         return template.format(python=python, tests=" ".join(files))
     repo = instance.get("repo", "")
+    # The working copy is never installed into the interpreter (CarlEgid installs nothing): it is put first on the
+    # import path instead, as the official harness's editable install would.
+    here = 'PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"'
     if repo == "django/django":
-        labels = [re.sub(r"\.py$", "", f.removeprefix("tests/")).replace("/", ".") for f in files]
-        return f"{python} tests/runtests.py --verbosity 2 --settings=test_sqlite --parallel 1 {' '.join(labels)}"
+        labels = [f.removeprefix("tests/").removesuffix(".py").replace("/", ".") for f in files if f.endswith(".py")]
+        return f"{here} {python} tests/runtests.py --verbosity 2 --settings=test_sqlite --parallel 1 {' '.join(labels)}"
     if repo == "sympy/sympy":
-        return f"PYTHONWARNINGS='ignore::UserWarning,ignore::SyntaxWarning' {python} bin/test -C --verbose {' '.join(files)}"
-    return f"{python} -m pytest --no-header -rA --tb=no -p no:cacheprovider {' '.join(files)}"
+        return (f"{here} PYTHONWARNINGS='ignore::UserWarning,ignore::SyntaxWarning' {python} bin/test -C --verbose "
+                f"{' '.join(files)}")
+    return f"{here} {python} -m pytest --no-header -rA --tb=no -p no:cacheprovider {' '.join(files)}"
 
 
 PYTEST_STATUS = re.compile(r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS)\s+(\S+)", re.MULTILINE)
 PYTEST_INLINE = re.compile(r"^(\S+::\S+)\s+(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS)\b", re.MULTILINE)
 DJANGO_STATUS = re.compile(r"^(\w+) \(([\w.]+)\)(?:\n[^\n]*?)?\s\.\.\.\s*(ok|FAIL|ERROR|skipped|expected failure)",
                            re.MULTILINE)
+# Django's verbose runner prints a test with a docstring as its docstring's first line: SWE-bench names such a test by
+# that line, so every "<text> ... <verdict>" line is also kept under its text.
+DJANGO_LINE = re.compile(r"^(.+?) \.\.\. (ok|FAIL|ERROR|skipped|expected failure)\b", re.MULTILINE)
 SYMPY_STATUS = re.compile(r"^(test_\w+)\s+(ok|F|E|f|X|s)\s*$", re.MULTILINE)
 
 
@@ -266,6 +273,10 @@ def parse_test_log(output: str, repo: str = "") -> dict[str, str]:
                   "expected failure": "XFAIL"}[verdict]
         status[f"{name} ({qualified})"] = mapped
         status[f"{name} ({qualified}.{name})"] = mapped              # newer Django names
+    if repo == "django/django":
+        for text, verdict in DJANGO_LINE.findall(output):
+            status.setdefault(text.strip(), {"ok": "PASSED", "FAIL": "FAILED", "ERROR": "ERROR", "skipped": "SKIPPED",
+                                             "expected failure": "XFAIL"}[verdict])
     for name, verdict in SYMPY_STATUS.findall(output):
         status[name] = {"ok": "PASSED", "F": "FAILED", "E": "ERROR", "f": "XFAIL", "X": "XPASS", "s": "SKIPPED"}[verdict]
     return status

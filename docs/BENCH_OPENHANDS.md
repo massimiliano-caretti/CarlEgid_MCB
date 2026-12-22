@@ -150,3 +150,22 @@ longest the run can take, and starts nothing.
 
 `scripts/release/release_gate.sh <label> [baseline] [min-pass-rate]` runs the whole suite three times (variance), compares
 it with the previous label and requires the overall pass rate: the three gates of a release in one command.
+
+## 8. The SWE-bench Verified subset (PC-1.5)
+
+The 20 Django instances of `data/bench/swebench/pc15-django20.jsonl` (data and repository mirrors fetched once,
+2026-12-19, 1.3 GB) are graded by `scripts/bench/bench_external.py` with the repository's own runner in the task
+sandbox, network off. The working copy is put first on the import path (never installed). The interpreters live in
+the conda folder the sandbox can read, one per Django version group (SWE-bench's own choice of Python):
+
+| Django | env | Python | extra packages |
+|---|---|---|---|
+| 2.2-3.2 | `carlegid_swe_py36` | 3.6 | asgiref 3.3.4, contextvars, sqlparse, pytz, docutils, Pillow, jinja2, PyYAML, numpy, argon2-cffi, bcrypt, tblib (versions that still support 3.6) |
+| 4.0 | `carlegid_swe_py38` | 3.8 | the same, current versions |
+| 4.1-4.2 | `carlegid_swe_py39` | 3.9 | the same |
+| 5.0 | `carlegid_swe_py311` | 3.11 | the same |
+
+Checked with the reference (gold) patches, no model: 19 of 20 instances pass every FAIL_TO_PASS and PASS_TO_PASS
+test. `django__django-10097` does not: its test patch only adds data files, so the whole suite runs (about 280 s)
+and 7 `auth_tests.test_templates` tests fail in that order while they pass alone. It is left out of the scored
+subset (counted apart), so a model's result is measured on the 19 whose grading is known to be right.

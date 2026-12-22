@@ -147,6 +147,8 @@ def test_test_logs_of_pytest_django_and_sympy():
     assert "runtests.py" in ext.test_command({"repo": "django/django"}, "py", ["tests/admin/test_x.py"])
     assert "admin.test_x" in ext.test_command({"repo": "django/django"}, "py", ["tests/admin/test_x.py"])
     assert ext.test_command({"repo": "x/y"}, "py", ["t.py"], "{python} -m pytest -x {tests}") == "py -m pytest -x t.py"
+    for repo in ("django/django", "sympy/sympy", "x/y"):            # the working copy is imported, never installed
+        assert ext.test_command({"repo": repo}, "py", ["t.py"]).startswith('PYTHONPATH="$PWD')
 
 
 @needs_git
