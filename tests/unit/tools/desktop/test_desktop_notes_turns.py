@@ -262,7 +262,7 @@ def test_a_temporary_chat_leaves_no_frame_audio_or_instruction_on_disk(desk_env,
 
     services = desk_env.services
     data = services.settings.paths.data_dir
-    secret = "istruzione-segreta-del-desktop-4711"
+    marker = "istruzione-di-prova-del-desktop-4711"
     fake_screen(monkeypatch, services)
     target_app(desk_env, monkeypatch, "gedit")
     desk_env.section.habit_memory = True
@@ -270,12 +270,12 @@ def test_a_temporary_chat_leaves_no_frame_audio_or_instruction_on_disk(desk_env,
     desk.set_chat(chat, True)
     chat_mode.set_mode(chat, "background", desk_env.section)
     desk_env.chat = chat
-    say(desk_env, f"ricorda per l'app gedit: {secret}")
+    say(desk_env, f"ricorda per l'app gedit: {marker}")
     assert reply(desk_env) == localized(msg(note_commands.NOT_KEPT_TEMPORARY), "it")   # not kept: a temporary chat
     assert desk_env.calls.count() == 0
     scripted = model(desk_env, [turns.tool_call("take_screenshot", {})],
-                     [turns.tool_call("keyboard_type", {"text": "fattura"})], [turns.text(f"Fatto. {secret}")])
-    say(desk_env, f"guarda lo schermo e scrivi fattura; {secret}")
+                     [turns.tool_call("keyboard_type", {"text": "fattura"})], [turns.text(f"Fatto. {marker}")])
+    say(desk_env, f"guarda lo schermo e scrivi fattura; {marker}")
     assert desk_env.app.search == "fattura" and "search field" in seen_by_model(scripted)
     assert "(frame not kept)" in seen_by_model(scripted)
     assert not [path for path in files_under(data) if path.suffix.lower() in FRAMES]     # no frame, even meanwhile
@@ -286,6 +286,6 @@ def test_a_temporary_chat_leaves_no_frame_audio_or_instruction_on_disk(desk_env,
     for path in left:
         if path.suffix in (".db", ".db-wal", ".sqlite", ".sqlite-wal") or path.name.endswith(("-wal", "-shm")):
             continue                                                             # the chat's rows: removal.py's job
-        assert secret.encode() not in path.read_bytes(), path
+        assert marker.encode() not in path.read_bytes(), path
     chats = data / "desktop_chats.json"
     assert not chats.exists() or chat not in chats.read_text(encoding="utf-8")
