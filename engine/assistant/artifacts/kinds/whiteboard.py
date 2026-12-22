@@ -37,7 +37,7 @@ from html import escape
 from engine.assistant.artifacts.kinds import board_text, image_refs, kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset,
                                                    kept_sources, size_problems, slug, text_export, text_of)
-from engine.assistant.artifacts.kinds.office_icons import button, icon
+from engine.assistant.artifacts.kinds.office_icons import button
 from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
@@ -253,7 +253,7 @@ def _grouped(items: list[dict], source: Source | None) -> str:
     them together)."""
     out, run, group = [], [], ""
     for item in [*items, {}]:
-        if run and item.get("group", "") != group:
+        if run and (not item or item.get("group", "") != group):
             drawn = "".join(item_svg(member, source) for member in run)
             out.append(f'<g data-group="{_a(group)}">{drawn}</g>' if group else drawn)
             run = []
@@ -308,37 +308,6 @@ def _style_panel() -> str:
             f'<p data-t="Fill">Fill</p><div class="swatches">{fills}</div></div>')
 
 
-ARRANGE = (("Align", (("left", "Align left", "obj-left", ""), ("center", "Align centre", "obj-center", ""),
-                      ("right", "Align right", "obj-right", ""), ("top", "Align top", "obj-top", ""),
-                      ("middle", "Align middle", "obj-middle", ""), ("bottom", "Align bottom", "obj-bottom", ""))),
-           ("Distribute", (("horizontal", "Distribute horizontally", "dist-h", ""),
-                           ("vertical", "Distribute vertically", "dist-v", ""))),
-           ("Group", (("group", "Group", "group", "Ctrl+G"), ("ungroup", "Ungroup", "ungroup", "Ctrl+Shift+G"))),
-           ("Order", (("forward", "Bring forward", "forward", "Ctrl+]"), ("backward", "Send backward", "backward", "Ctrl+["),
-                      ("front", "Bring to front", "front", "Ctrl+Shift+]"), ("back", "Send to back", "back", "Ctrl+Shift+["))))
-ARRANGE_ICONS = {"forward": "M9 9h11v11H9zM4 15V4h11M14.5 17v-5M12 14.5l2.5-2.5 2.5 2.5",
-                 "backward": "M9 9h11v11H9zM4 15V4h11M14.5 12v5M12 14.5l2.5 2.5 2.5-2.5",
-                 "back": "M4 4h11v11H4zM9 20h11V9M7 7h5v5H7z"}
-
-
-def _arrange_panel() -> str:
-    """The Arrange panel (assets/board_arrange.js): each button's label translated, its keys after it."""
-    rows = []
-    for heading, actions in ARRANGE:
-        buttons = ""
-        for act, label, name, keys in actions:
-            drawn = icon(name) or icon("front")
-            if name in ARRANGE_ICONS:
-                drawn = drawn.replace(re.search(r'd="([^"]*)"', drawn).group(1), ARRANGE_ICONS[name])
-            title = f"{label} ({keys})" if keys else label
-            shortcut = f' data-t-keys="{_a(keys)}"' if keys else ""
-            buttons += (f'<button type="button" data-arrange="{act}" data-t-title="{_a(label)}" '
-                        f'data-t-label="{_a(label)}"{shortcut} title="{_a(title)}" aria-label="{_a(label)}">{drawn}</button>')
-        rows.append(f'<p data-t="{_a(heading)}">{escape(heading)}</p><div class="arrange-row">{buttons}</div>')
-    return ('<div class="board-pop board-arrange" role="dialog" data-t-label="Arrange" aria-label="Arrange" hidden>'
-            + "".join(rows) + "</div>")
-
-
 def _help_panel() -> str:
     rows = "".join(f'<dt><kbd>{escape(keys)}</kbd></dt><dd data-t="{_a(label)}">{escape(label)}</dd>'
                    for keys, label in SHORTCUTS)
@@ -374,7 +343,7 @@ def _toolbar() -> str:
             + button("help", "Keyboard shortcuts", "help", extra=' aria-expanded="false"') + "</span>"
             '<span class="spacer"></span><span class="office-status" aria-live="polite"></span>'
             '<span class="office-dot"></span>' + button("save", "Save", primary=True) + "</div>"
-            + _style_panel() + _arrange_panel() + _help_panel()
+            + _style_panel() + _help_panel()
             + '<input type="file" class="board-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>')
 
 

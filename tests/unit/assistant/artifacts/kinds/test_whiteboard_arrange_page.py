@@ -65,6 +65,9 @@ def test_groups_are_kept_and_exported():
     assert svg.count('<g data-group="g1">') == 1
     inside = svg.split('<g data-group="g1">', 1)[1].split("</g>", 1)[0]
     assert inside.count("<rect") == 2 and "<ellipse" not in inside
+    assert "<ellipse" in svg.split("</g>", 1)[1]                      # the items after the group are drawn too
+    plain = kinds.export("whiteboard", "svg", {"board.json": json.dumps({"items": ITEMS})}, "B").content.decode("utf-8")
+    assert "data-group" not in plain and plain.count("<rect") >= 3 and "<ellipse" in plain   # no group: every item
 
 
 playwright = pytest.importorskip("playwright.sync_api")

@@ -512,7 +512,7 @@
                      opened: function () {
                        var cell = fresh && document.querySelector('[data-k="t0-r0-c0"]');      // a blank: its first cell
                        if (cell) { fresh = false; cell.focus(); cell.select(); }
-                       quickTypes(ed.model);
+                       quickTypes(ed ? ed.model : start);           // a blank opens inside mount(), before ed is set
                        Array.prototype.forEach.call(document.querySelectorAll("main.dashboard > .data-view"), function (node) { node.setAttribute("data-ce-hidden", ""); }); },
                      closed: function () { dataViews(ed.model); } });
 })(window);

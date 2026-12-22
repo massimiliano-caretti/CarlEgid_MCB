@@ -1,5 +1,5 @@
-// The whiteboard kind, arranging the selection as in Excalidraw (board.js hands it its state; the Arrange panel of
-// whiteboard.py, and keys):
+// The whiteboard kind, arranging the selection as in Excalidraw (board.js hands it its state; the Arrange panel, made
+// here next to whiteboard.py's toolbar button, and keys):
 //   align        left / centre / right / top / middle / bottom of the selection's box (Ctrl+Shift+arrows: left,
 //                right, top, bottom); a group moves as one
 //   distribute   horizontally / vertically: equal gaps between the units (three or more), the outer two stay
@@ -82,8 +82,54 @@
     return list;
   }
 
+  // the Arrange panel, made here (the page carries only its toolbar button): [heading, [[act, label, icon path,
+  // keys]]]; the labels are the kind's (whiteboard.py LABELS), translated by api.t
+  var PANEL = [
+    ["Align", [["left", "Align left", "M4 3v18M8 7h10v4H8zM8 14h6v4H8z"],
+               ["center", "Align centre", "M12 3v18M6 7h12v4H6zM9 14h6v4H9z"],
+               ["right", "Align right", "M20 3v18M6 7h10v4H6zM10 14h6v4h-6z"],
+               ["top", "Align top", "M3 4h18M7 8h4v10H7zM14 8h4v6h-4z"],
+               ["middle", "Align middle", "M3 12h18M7 6h4v12H7zM14 9h4v6h-4z"],
+               ["bottom", "Align bottom", "M3 20h18M7 6h4v10H7zM14 10h4v6h-4z"]]],
+    ["Distribute", [["horizontal", "Distribute horizontally", "M4 4v16M20 4v16M10 8h4v8h-4z"],
+                    ["vertical", "Distribute vertically", "M4 4h16M4 20h16M8 10h8v4H8z"]]],
+    ["Group", [["group", "Group", "M4 4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 8V4M8 8h5v5H8zM11 11h5v5h-5z", "Ctrl+G"],
+               ["ungroup", "Ungroup", "M8 8h5v5H8zM11 11h5v5h-5zM4 4l3 3M20 20l-3-3", "Ctrl+Shift+G"]]],
+    ["Order", [["forward", "Bring forward", "M9 9h11v11H9zM4 15V4h11M14.5 17v-5M12 14.5l2.5-2.5 2.5 2.5", "Ctrl+]"],
+               ["backward", "Send backward", "M9 9h11v11H9zM4 15V4h11M14.5 12v5M12 14.5l2.5 2.5 2.5-2.5", "Ctrl+["],
+               ["front", "Bring to front", "M8 8h12v12H8zM4 16V4h12", "Ctrl+Shift+]"],
+               ["back", "Send to back", "M4 4h11v11H4zM9 20h11V9M7 7h5v5H7z", "Ctrl+Shift+["]]]
+  ];
+  function made(t) {
+    var panel = document.createElement("div");
+    panel.className = "board-pop board-arrange";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", t("Arrange"));
+    panel.hidden = true;
+    PANEL.forEach(function (section) {
+      var heading = document.createElement("p"), row = document.createElement("div");
+      heading.textContent = t(section[0]);
+      row.className = "arrange-row";
+      section[1].forEach(function (entry) {
+        var button = document.createElement("button"), label = t(entry[1]);
+        button.type = "button";
+        button.setAttribute("data-arrange", entry[0]);
+        button.setAttribute("aria-label", label);
+        button.title = entry[3] ? label + " (" + entry[3] + ")" : label;
+        button.innerHTML = '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"'
+          + ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'
+          + entry[2] + '"/></svg>';
+        row.appendChild(button);
+      });
+      panel.appendChild(heading);
+      panel.appendChild(row);
+    });
+    return panel;
+  }
+
   function attach(api) {
-    var panel = document.querySelector(".board-arrange"), opener = document.querySelector('[data-act="arrange"]');
+    var opener = document.querySelector('[data-act="arrange"]'), panel = opener ? made(api.t) : null;
+    if (panel) opener.closest(".board-bar").insertAdjacentElement("afterend", panel);
     var counter = 0;
     function picked() { return api.selected().map(api.find).filter(Boolean); }
     // one undo step for a change that does something; `moved`: arrows attached to them follow
