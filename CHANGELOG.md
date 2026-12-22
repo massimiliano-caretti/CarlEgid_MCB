@@ -7,6 +7,25 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0787 - 2026-12-23
+
+More of what people expect from the reference products, in four AppliCE kinds:
+
+- Spreadsheet, as in Google Sheets:
+  - Insert chart: column, horizontal bar, line, pie, area or scatter from the selected cells, a chart that moves,
+    resizes and updates with its cells, and a real chart in the Excel file.
+  - Conditional formatting: rules (greater, less, between, equal, text contains, top or bottom N), colour scales
+    and data bars, drawn live and kept in the Excel and ODS files.
+  - Freeze rows and columns from a menu or by dragging the bars at the corner, kept in the Excel and ODS files.
+  - The tools load only when used; a sheet that is only read stays as light as before.
+- Slides, as in Google Slides: transitions (fade, slide, zoom) and entrance animations (appear, fade in, fly in, one
+  paragraph at a time), stepped by keys, click or swipe, still when you prefer reduced motion, and real transitions
+  and animations in the PowerPoint file.
+- Whiteboard, as in Excalidraw: align, distribute, group and ungroup (Ctrl+G, Ctrl+Shift+G), bring forward and send
+  backward, each one undo step, with the arrows following.
+- Dashboard: while editing, buttons under each chart change it to bar, line, area, pie or table.
+- Concept map: download the whole map as a Markdown outline or as plain text.
+
 ## G:001.0786 - 2026-12-22
 
 AppliCE, a full check of every kind in the browser (every button, menu, key, edit and download, opened with real
