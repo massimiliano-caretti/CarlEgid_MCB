@@ -7,6 +7,19 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0782 - 2026-12-22
+
+- Coding speed, new and off until a GPU trial decides (`agent.prompt_diet`): on a coding turn the prompt leaves out
+  what the model already has: the general working method that the coding method replaces (the sandbox facts are
+  kept), a note that repeats word for word a tool result just above it, the project's full path in the notes, the
+  attempts a previous step back already listed, and pytest's own internal lines in a pre-read failure. Nothing already
+  sent is ever changed, so the model's cached prompt stays valid. On the recorded night trial: 2.4% less prompt per
+  step, about 0.36 seconds per task. Its trial plan is `eval/plans/ca0-promptdiet.yaml` (not run yet).
+- Coding, new and off until a GPU trial decides (`agent.debug_stuck_handoff`): while CarlEgid is still investigating a
+  bug (no file fixed yet), a step that runs a new probe no longer counts as a step without progress; the probe limit
+  and the repetition checks decide when to stop, with at most 4 such steps per turn. This is the step where a
+  reproduction that was right was abandoned in the night trial (task v2/03).
+
 ## G:001.0781 - 2026-12-22
 
 - Coding speed, new and off until a GPU trial decides (`agent.stable_prefix`): with qwen3.5 on Ollama, a step that
