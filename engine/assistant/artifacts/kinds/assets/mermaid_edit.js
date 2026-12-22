@@ -1,6 +1,6 @@
 // The mermaid kind's source editor, as Mermaid Live has it (kinds/mermaid.py; loaded for the owner or an editor by
 // assets/edit_boot.js, on assets/edit_core.js): "Edit source" opens diagram.mmd in CodeMirror 6 (the bundle the code
-// kind uses, a file of the version fetched only now: line numbers, its own undo / redo, search) beside the drawing,
+// kind uses, a file of the version fetched with the button: line numbers, own undo / redo, search) beside the drawing,
 // which is drawn again DEBOUNCE_MS after the typing stops (assets/mermaid.js CarlEgidMermaid.draw, the readable first
 // view kept). Code Mermaid cannot read leaves the last good drawing in place, dimmed, and says what is wrong in plain
 // words (the line, marked in the editor too; Mermaid's own message under "details"); the autosave and Done wait for
@@ -13,6 +13,7 @@
   var DEBOUNCE_MS = 250, CLOSERS = { SQE: 1, PE: 1, DIAMOND_STOP: 1, STADIUMEND: 1, SUBROUTINEEND: 1, CYLINDEREND: 1,
     DOUBLECIRCLEEND: 1, TAGEND: 1, TRAPEND: 1, INVTRAPEND: 1, "-)": 1 };
   var CM = null, cm = null, timer = 0, problem = null, badLine = 0, chip = null, box = null, drawn = given.code || "";
+  var waiting = null;                                           // opened before CodeMirror came: drawn when it does
   var WORDS = ("flowchart graph sequenceDiagram classDiagram stateDiagram stateDiagram-v2 erDiagram journey gantt pie " +
     "quadrantChart requirementDiagram gitGraph mindmap timeline sankey-beta xychart-beta block-beta packet-beta " +
     "architecture-beta kanban subgraph end participant actor note loop alt else opt par and critical break rect " +
@@ -121,6 +122,7 @@
     if (cm) { cm.destroy(); cm = null; }
     var bar = el("div", "co-bar mm-bar");
     bar.appendChild(el("strong", "mm-title", t("Diagram source")));
+    if (!CM) { bar.appendChild(el("span", "mm-chip", "…")); host.appendChild(bar); waiting = ed; return; }
     chip = el("span", "mm-chip mm-ok", "✓ " + t("Drawn"));
     chip.setAttribute("aria-live", "polite");
     bar.appendChild(chip);
@@ -159,8 +161,6 @@
   function run(key) { return function () { var command = cm && binding(CM.historyKeymap, key); if (command) { command(cm); cm.focus(); } }; }
 
   function mount() {
-    CM = root.CodeMirror6;
-    if (!CM) return;
     E.mount({ name: "mermaid", model: { code: given.code || "" }, view: [view], live: true, draw: draw,
               files: function (model) { return { "diagram.mmd": model.code }; },
               undo: run("Mod-z"), redo: run("Mod-y"),
@@ -176,9 +176,16 @@
     var opener = document.querySelector(".ce-edit-btn");
     if (opener) opener.textContent = "✎ " + t("Edit source");
   }
-  if (root.CodeMirror6) { mount(); return; }
+  function arrived() {                                          // the button is there before CodeMirror (444 KB)
+    CM = root.CodeMirror6 || null;
+    var ed = waiting;
+    waiting = null;
+    if (CM && ed && document.body.classList.contains("ce-editing")) { ed.redraw(); if (cm) cm.focus(); }
+  }
+  mount();
+  if (root.CodeMirror6) { arrived(); return; }
   var script = document.createElement("script");
   script.src = given.editor;
-  script.onload = mount;
+  script.onload = arrived;
   document.head.appendChild(script);
 })(window);

@@ -12,7 +12,7 @@ import pytest
 
 from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds import vendored
-from tests.support.applice_browser import BRIDGE, browser, render, watch_errors
+from tests.support.applice_browser import BRIDGE, browser, render, serve_folder, watch_errors
 
 playwright = pytest.importorskip("playwright.sync_api")
 
@@ -114,5 +114,37 @@ def test_a_reader_gets_no_editor(tmp_path):
             page.wait_for_timeout(300)
             assert page.locator(".ce-edit-btn").count() == 0
             assert not [url for url in asked if "_build/" in url or "codemirror" in url], asked
+        finally:
+            chrome.close()
+
+
+def test_the_button_does_not_wait_for_the_editor_bundle(tmp_path):
+    """Edit source is there as soon as the editor's own small file is: CodeMirror (444 KB) comes beside it, and a press
+    before it has come opens the panel at once and puts the editor in it when it does."""
+    index = render(tmp_path / "page", "mermaid", {"diagram.mmd": CODE}, "Trip")
+    bundle = index.parent / vendored.path_of("codemirror")
+    with playwright.sync_playwright() as p:
+        chrome = browser(p)
+        try:
+            context = chrome.new_context(locale="en-US", viewport={"width": 1400, "height": 860})
+            serve_folder(context, index.parent)
+            held = []
+            context.route("**/_vendor/codemirror*", lambda route: held.append(route))   # still on its way
+            page = context.new_page()
+            errors = watch_errors(page)
+            page.add_init_script(BRIDGE)
+            page.goto("http://art.test/index.html")
+            opener = page.get_by_role("button", name="✎ Edit source")
+            opener.wait_for(timeout=5000)
+            page.wait_for_function("() => document.querySelector('#diagram svg')")
+            assert held and page.locator(".cm-content").count() == 0
+            opener.click()
+            assert page.locator(".mm-bar").is_visible() and page.locator(".cm-content").count() == 0
+            held[0].fulfill(status=200, body=bundle.read_bytes(), content_type="text/javascript")
+            page.locator(".mm-editor .cm-content").wait_for()
+            assert page.evaluate("() => document.activeElement.classList.contains('cm-content')")
+            _type_at_end(page, "\nC --> D[Pack the bags]")
+            page.wait_for_function("() => document.querySelector('#diagram svg').textContent.includes('Pack the bags')")
+            assert not errors, errors
         finally:
             chrome.close()
