@@ -188,3 +188,31 @@ def test_a_definition_saved_in_home_never_binds_home(tmp_path, monkeypatch):
         assert programs.cura_search_path(str(program), str(definition)) == []
     inside = home / "printers" / "my.def.json"
     assert programs.cura_search_path(str(program), str(inside)) == [(home / "printers").resolve()]
+
+
+# --------------------------------------------------------------------------- #
+# OrcaSlicer without a machine profile (live 2026-12-22, OrcaSlicer 2.5.4: its own defaults refuse to slice)
+# --------------------------------------------------------------------------- #
+
+def test_orca_without_a_machine_profile_loads_the_defaults_fix(tmp_path):
+    import json
+
+    out = tmp_path / "out"
+    out.mkdir()
+    command = programs.slicer_command("orca", "/opt/orca", tmp_path / "m.stl", out / "m.gcode", "")
+    defaults = out / programs.ORCA_DEFAULTS_NAME
+    assert command == ["/opt/orca", "--slice", "0", "--outputdir", str(out), "--load-settings", str(defaults),
+                       str(tmp_path / "m.stl")]
+    data = json.loads(defaults.read_text(encoding="utf-8"))
+    assert data["type"] == "machine" and data["layer_change_gcode"] == "G92 E0"
+    # a filament profile alone: the machine defaults still need the fix, the filament is loaded as such
+    filament = tmp_path / "pla.json"
+    filament.write_text(json.dumps({"type": "filament", "name": "PLA"}), encoding="utf-8")
+    command = programs.slicer_command("orca", "/opt/orca", tmp_path / "m.stl", out / "m.gcode", str(filament))
+    assert command[command.index("--load-settings") + 1] == str(defaults)
+    assert command[command.index("--load-filaments") + 1] == str(filament)
+    # the user's machine / process profile is used as it is
+    machine = tmp_path / "printer.json"
+    machine.write_text(json.dumps({"type": "machine", "name": "My printer"}), encoding="utf-8")
+    command = programs.slicer_command("orca", "/opt/orca", tmp_path / "m.stl", out / "m.gcode", str(machine))
+    assert command.count("--load-settings") == 1 and command[command.index("--load-settings") + 1] == str(machine)

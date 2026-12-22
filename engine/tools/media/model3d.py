@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import shutil
 from pathlib import Path
 
 from engine.core.i18n import msg
@@ -277,14 +278,26 @@ class Create3DModelTool(Tool):
         if not found:
             return f"No G-code: no slicer program on this computer ({INSTALL_SLICER}). Open the STL or 3MF in your slicer."
         kind, executable = found
-        command = slicer_command(kind, executable, model, target, settings.slicer_config)
+        # OrcaSlicer names its G-code itself (plate_1.gcode) and adds result.json in --outputdir (live 2026-12-22: the
+        # G-code was not found and both were left in the outputs): it slices into a hidden folder of its own, and
+        # its G-code becomes target
+        work = target.parent / f".{target.stem}_orca" if kind == "orca" else target.parent
+        if kind == "orca":
+            shutil.rmtree(work, ignore_errors=True)
+            work.mkdir(parents=True)
+        command = slicer_command(kind, executable, model, work / target.name, settings.slicer_config)
         if isinstance(command, str):
             return f"No G-code: {command}."
         await context.status(msg("Slicing the model for printing"))
         env, folders = slicer_environment(kind, executable, settings.slicer_config)
         readable = [model] + ([Path(settings.slicer_config)] if settings.slicer_config else []) + folders
-        run = await _run_program(context, command, readable, [target.parent], float(settings.slicer_timeout_s),
+        run = await _run_program(context, command, readable, [work], float(settings.slicer_timeout_s),
                                  f"slice {model.name}", **({"env": env} if env else {}))
+        if kind == "orca":
+            made = next(iter(sorted(work.glob("*.gcode"))), None)
+            if made is not None:
+                made.replace(target)
+            shutil.rmtree(work, ignore_errors=True)
         produced = target if target.is_file() else next(iter(sorted(target.parent.glob(f"{model.stem}*.gcode"))), None)
         if run.code == 0 and produced is not None:
             files.append(produced)

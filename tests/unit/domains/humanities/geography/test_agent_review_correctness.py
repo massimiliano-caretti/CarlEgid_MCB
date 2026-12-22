@@ -181,7 +181,9 @@ def test_orcaslicer_output_and_filament_profile(services, tmp_path, monkeypatch)
     profile.write_text(json.dumps({"type": "filament", "name": "PLA"}), encoding="utf-8")
     result, command = _slice(services, tmp_path, monkeypatch, "orca", profile, {})
     assert result.ok, result.output
-    assert command[command.index("--load-filaments") + 1] == str(profile) and "--load-settings" not in command
+    assert command[command.index("--load-filaments") + 1] == str(profile)
+    # a filament profile alone leaves OrcaSlicer's machine defaults, which need the G92 E0 fix to slice at all
+    assert Path(command[command.index("--load-settings") + 1]).name == ".carlegid_orca_defaults.json"
     folder = Path(command[command.index("--outputdir") + 1])
     assert folder.name == "part_orca" and str(folder / "plate_1.gcode") in result.output
 

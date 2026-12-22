@@ -180,6 +180,31 @@ def test_blend_and_gcode_with_the_programs(services, monkeypatch):
     assert "set model3d.slicer_config" in result.output
 
 
+def test_orcaslicer_gcode_is_delivered_under_the_model_name(services, monkeypatch):
+    """Live 2026-12-22: OrcaSlicer wrote plate_1.gcode + result.json into the outputs and the G-code was not found."""
+    from engine.formats.mesh3d import programs
+    from engine.tools.media import model3d as model3d_tools
+
+    folders = []
+
+    async def fake_run(context, command, readable, writable, timeout_s, label):
+        folder = Path(command[command.index("--outputdir") + 1])
+        folders.append(folder)
+        assert writable == [folder] and (folder / programs.ORCA_DEFAULTS_NAME).is_file()
+        (folder / "plate_1.gcode").write_text("G28\nG1 Z0.2\nG1 X10 Y10 E1\n")
+        (folder / "result.json").write_text('{"return_code": 0}')
+        return SimpleNamespace(code=0, output="Error: unable to open display")
+
+    monkeypatch.setattr(programs, "find_slicer", lambda configured="": ("orca", "/opt/orca/orca-slicer"))
+    monkeypatch.setattr(model3d_tools, "_run_program", fake_run)
+    result, _ = run_tool(services, {"scene": CUBE, "formats": ["stl", "gcode"]}, "model3d-orca")
+    gcode = next(f for f in result.files if f.suffix == ".gcode")
+    assert gcode.name == "cube.gcode" and "G1 X10 Y10 E1" in gcode.read_text() and "sliced by orca-slicer" in result.output
+    outputs = gcode.parent
+    assert folders[0].parent == outputs and folders[0].name.startswith(".") and not folders[0].exists()
+    assert sorted(p.name for p in outputs.iterdir() if p.suffix in (".gcode", ".json")) == ["cube.gcode"]
+
+
 def test_cura_needs_a_printer_definition():
     from engine.formats.mesh3d.programs import slicer_command
 

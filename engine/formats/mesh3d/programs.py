@@ -10,6 +10,12 @@ limit (engine/tools/media/model3d.py, engine/tools/files/inspect.py). Blender al
 Slicers: PrusaSlicer / SuperSlicer / Slic3r (--export-gcode, a printer profile .ini optional), OrcaSlicer
 (--slice 0, a profile optional) and CuraEngine (a machine definition .def.json is required: model3d.slicer_config).
 
+OrcaSlicer without a machine / process profile (live 2026-12-22, OrcaSlicer 2.5.4): its built-in defaults refuse to
+slice ("Relative extruder addressing requires resetting the extruder position at each layer... Add "G92 E0" to
+layer_gcode", return -51, no G-code): they use relative E distances with an empty layer-change G-code. slicer_command()
+then loads ORCA_DEFAULTS_FIX (that one key: "G92 E0" at each layer change, what Orca's own printer profiles do),
+written next to the G-code as ORCA_DEFAULTS_NAME; a machine or process profile given by the user is used as it is.
+
 CuraEngine details (measured with the cura-slicer snap 4.13.2, docs/research/2026-12-01-tools_formats-slicer.md):
 - a printer definition names its extruder (machine_extruder_trains) by a file kept in Cura's resources/extruders
   folder, next to resources/definitions. CuraEngine looks only in the definition's own folder and in
@@ -52,6 +58,10 @@ CURA_RESOURCE_DIRS = ("/usr/share/cura/resources", "/usr/local/share/cura/resour
 PLACEHOLDER = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*(?:\s*,\s*-?\d+)?\}")
 # The header values CuraEngine writes for Cura's window to replace (6666 s, 0 m, the extents at +-2^31 microns)
 CURA_HEADER_PLACEHOLDER = re.compile(r"^;(?:TIME:6666|Filament used: 0m|(?:MIN|MAX)[XYZ]:-?2\.14748e\+0?6)\s*$")
+# The one key OrcaSlicer's built-in defaults lack to slice at all (see the module text)
+ORCA_DEFAULTS_FIX = {"type": "machine", "name": "CarlEgid: Orca defaults + G92 E0", "from": "User",
+                     "instantiation": "true", "layer_change_gcode": "G92 E0"}
+ORCA_DEFAULTS_NAME = ".carlegid_orca_defaults.json"
 INSTALL_BLENDER = "install Blender (blender.org or the system packages) so that the `blender` command is on the PATH"
 INSTALL_SLICER = ("install a slicer with a command line: PrusaSlicer (prusa-slicer), OrcaSlicer (orca-slicer), Slic3r "
                   "or CuraEngine (the cura-engine package or the cura-slicer snap, with a printer definition in "
@@ -292,8 +302,14 @@ def slicer_command(kind: str, executable: str, model: Path, output: Path, config
         # --outputdir: OrcaSlicer names the G-code itself; a profile is a machine / process JSON (--load-settings)
         # or a filament JSON (--load-filaments), told apart by its "type"
         command = [executable, "--slice", "0", "--outputdir", str(output.parent)]
-        if config and Path(config).is_file():
-            command += ["--load-filaments" if _orca_profile_type(config) == "filament" else "--load-settings", config]
+        given = bool(config) and Path(config).is_file()
+        filament = given and _orca_profile_type(config) == "filament"
+        if not given or filament:
+            defaults = output.parent / ORCA_DEFAULTS_NAME
+            defaults.write_text(json.dumps(ORCA_DEFAULTS_FIX), encoding="utf-8")
+            command += ["--load-settings", str(defaults)]
+        if given:
+            command += ["--load-filaments" if filament else "--load-settings", config]
         return command + [str(model)]
     command = [executable, "--export-gcode", "--output", str(output)]
     if config and Path(config).is_file():
