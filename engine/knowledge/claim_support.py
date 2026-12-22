@@ -377,11 +377,13 @@ def _negation_reason(tokens: list[Token], views: list[ExcerptView]) -> str | Non
     return "the closest excerpt says the opposite" if negated else "the closest excerpt negates it"
 
 
-def closest_sentences(sentence: str, views: list[ExcerptView], count: int, context: int = 0) -> list[str]:
+def closest_sentences(sentence: str, views: list[ExcerptView], count: int, context: int = 0,
+                      ties_only: bool = False) -> list[str]:
     """
     The excerpt sentences closest to a sentence (the premises of the NLI stage, engine/knowledge/claim_nli.py): ranked
     by the share of its content words they hold plus the share of its numbers and codes; at most count, best first.
-    context: each one with that many sentences of its excerpt before and after it.
+    context: each one with that many sentences of its excerpt before and after it. ties_only: only the sentences tied
+    with the best score (equally close: which one comes first is only the excerpts' order).
     """
     tokens = tokens_of(sentence)
     words = {_key(t) for t in tokens if _content(t)}
@@ -396,6 +398,8 @@ def closest_sentences(sentence: str, views: list[ExcerptView], count: int, conte
             if shared or tied:
                 scored.append((shared + tied, view, position))
     scored.sort(key=lambda item: -item[0])                       # stable: equal scores keep the excerpts' order
+    if ties_only and scored:
+        scored = [item for item in scored if item[0] >= scored[0][0] - 1e-9]
     found = []
     for _, view, position in scored[:max(0, count)]:
         first, last = max(0, position - context), min(len(view.sentences) - 1, position + context)

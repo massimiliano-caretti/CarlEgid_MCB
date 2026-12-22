@@ -86,8 +86,8 @@ def test_the_verdict_rule():
     assert claim_nli.judge([], ENTAILED) is None
     assert claim_nli.judge([ENTAILED, ENTAILED], ENTAILED) is None
     neutral = [0.05, 0.9, 0.05]
-    assert claim_nli.judge([CONTRADICTED, ENTAILED], neutral) == claim_nli.CONTRADICTED    # the closest says otherwise
-    assert claim_nli.judge([ENTAILED, CONTRADICTED], neutral) is None       # only the second closest: a neighbour fact
+    assert claim_nli.judge([CONTRADICTED], neutral) == claim_nli.CONTRADICTED              # the closest says otherwise
+    assert claim_nli.judge([ENTAILED, CONTRADICTED], neutral) == claim_nli.CONTRADICTED    # one of two tied closest
     assert claim_nli.judge([ENTAILED, CONTRADICTED], ENTAILED) is None      # the passage entails it: another fact
     assert claim_nli.judge([[0.3, 0.2, 0.5]], [0.3, 0.4, 0.3]) is None      # contradiction too weak
     assert claim_nli.judge([[0.0, 0.35, 0.65]], [0.5, 0.4, 0.1]) is None    # no margin over the passage's entailment
@@ -104,6 +104,24 @@ def test_two_pairs_a_claim_the_closest_sentence_alone_then_the_passage():
     assert "accounting notes" in passage                                    # a neighbour of the closest sentence
     window = claim_support.closest_sentences(SWAPPED, views, 1, context=1)[0]
     assert window.startswith("Supplier invoices") and window.endswith("printing paper.")    # one sentence each side
+
+
+def test_only_the_closest_sentence_is_read_alone_or_every_one_tied_with_it():
+    """A less close sentence is a neighbouring fact (never read alone); equally close ones are all read."""
+    views, _ = claim_support.views_of([EXCERPTS[0].text])
+    assert claim_support.closest_sentences(SWAPPED, views, 3, ties_only=True) == \
+        claim_support.closest_sentences(SWAPPED, views, 1)                  # one closest: the second is not read
+    pairs, owners = claim_nli.pairs_of([(4, SWAPPED)], views)
+    assert owners == [(4, False), (4, True)]
+    tied = [Excerpt(1, "a.md", "The monthly rent is 920 euros.\nFrom July the monthly rent is 950 euros.\n"
+                               "The deposit is 2,760 euros.")]
+    views, _ = claim_support.views_of([tied[0].text])
+    claim = "The monthly rent is 980 euros."                                # its number in neither: a tie
+    alone = claim_support.closest_sentences(claim, views, 3, ties_only=True)
+    assert alone == ["The monthly rent is 920 euros.", "From July the monthly rent is 950 euros."]
+    pairs, owners = claim_nli.pairs_of([(0, claim)], views)
+    assert owners == [(0, False), (0, False), (0, True)]                    # both tied sentences, then the passage
+    assert [premise for premise, _ in pairs[:2]] == alone
 
 
 def test_the_document_check_asks_the_stage_only_when_its_switch_is_on(monkeypatch):

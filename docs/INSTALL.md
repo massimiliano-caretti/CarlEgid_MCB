@@ -189,8 +189,8 @@ a document answer is read with its closest excerpt sentences by `mDeBERTa-v3-bas
 Face `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`, about 560 MB), so a name swapped for another one of
 the documents is flagged too. Put the folder `mDeBERTa-v3-base-xnli-multilingual` in your models folder (or point
 `knowledge.claim_nli_model` at it; CarlEgid never downloads it) and set `knowledge.claim_nli: true`. It runs on the
-CPU only (well under a second per answer on a busy 20-thread CPU, about 5 s for its first start), and the check stays
-as before, with the reason in the log, when the environment or the model is missing.
+CPU only (about half a second per answer on a busy 20-thread CPU, 1.2 s at the 95th percentile, about 5 s for its
+first start), and the check stays as before, with the reason in the log, when the environment or the model is missing.
 
 ## Optional: a shared vector store (PostgreSQL + pgvector)
 

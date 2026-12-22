@@ -5,13 +5,16 @@ The lexical and number checks (grounding.py, claim_support.py) see a number out 
 a name swapped for another one of the same documents ("approved by Nordic Paper" for "by Giulia Martini"). A
 multilingual NLI cross-encoder (mDeBERTa-v3-base-xnli-multilingual, MIT; never downloaded by CarlEgid) reads each
 claim against its excerpts (claim_support.closest_sentences) and says entailment, neutral or contradiction. Two
-pairs per claim: its closest excerpt sentence alone (does it contradict it?) and its two closest sentences with their
-neighbouring sentences joined (does the passage entail it? a claim that puts two sentences together, or a table
-row under its heading, is entailed only by the passage). It only ADDS evidence: a claim the earlier checks flagged stays
-flagged and is not read, a claim they passed may be flagged now:
-  contradicted   the closest sentence's contradiction reaches CONTRADICTION_MIN and beats the passage's entailment
-                 by CONTRADICTION_MARGIN (only the closest one: the second closest is often a neighbouring fact, e.g.
-                 a sentence about October read as contradicting a true launch date);
+pairs per claim, three or four when sentences tie: its closest excerpt sentence alone (does it contradict it?), each
+one alone when several are equally close (at most READ_ALONE), and its two closest sentences with their neighbouring
+sentences joined (does the passage entail it? a claim that puts two sentences together, or a table row under its
+heading, is entailed only by the passage). It only ADDS evidence: a claim the earlier checks flagged stays flagged and
+is not read, a claim they passed may be flagged now:
+  contradicted   a closest sentence's contradiction reaches CONTRADICTION_MIN and beats the passage's entailment
+                 by CONTRADICTION_MARGIN (only the closest ones: a less close sentence is often a neighbouring fact,
+                 e.g. a sentence about October read as contradicting a true launch date; but of sentences tied as
+                 closest each one counts, since which one ranks first is only the excerpts' order: an old rent and
+                 the new one, or a heading and the sentence that names the owner, share the claim's words alike);
   unsupported    the passage's entailment under ENTAILMENT_MIN with no contradiction (frozen at 0, i.e. never: on
                  the development split every positive value flagged true sentences and caught nothing more).
 Premises and thresholds were frozen on the development split of scripts/eval/grounding_perturbations.py (the odd
@@ -59,12 +62,13 @@ CONTRADICTED, UNSUPPORTED = "contradicted", "unsupported"
 # --------------------------------------------------------------------------- #
 # Frozen on the development split (scripts/eval/grounding_perturbations.py --nli --split dev)
 # --------------------------------------------------------------------------- #
-READ_ALONE = 1                 # closest excerpt sentences per claim read alone (contradiction): the closest only
+READ_ALONE = 3                 # excerpt sentences per claim read alone (contradiction): the closest, or those tied
+                               # with it (2026-12-22: dev +1 caught, 0 new false flags; 2 and 3 measure the same)
 SENTENCES = 2                  # closest excerpt sentences per claim in the passage (entailment)...
 CONTEXT = 1                    # ...with this many neighbouring sentences each, joined
 CLAIM_CHARS = 400
 PREMISE_CHARS = 900
-MAX_PAIRS = 20                 # per answer (2 a claim, so 10 claims): the claims past it are not read
+MAX_PAIRS = 20                 # per answer (2 a claim, 3-4 with ties; 10 claims): the claims past it are not read
 MAX_TOKENS = 400               # a pair's tokens (the premise is cut first)
 CONTRADICTION_MIN = 0.6        # the plateau on the development split was 0.5-0.7
 CONTRADICTION_MARGIN = 0.2
@@ -122,14 +126,14 @@ def request_timeout(pairs: int) -> float:
 
 def judge(sentences: list[list[float]], passage: list[float]) -> str | None:
     """
-    sentences: [entailment, neutral, contradiction] of the claim against its closest sentences alone, closest first
-    (only the first decides a contradiction); passage: against the closest sentences with their neighbours, joined.
-    CONTRADICTED, UNSUPPORTED or None.
+    sentences: [entailment, neutral, contradiction] of the claim against its closest sentence alone, or each of the
+    sentences tied as closest (the strongest contradiction decides); passage: against the closest sentences with
+    their neighbours, joined. CONTRADICTED, UNSUPPORTED or None.
     """
     if not sentences or not passage:
         return None
     entailment = passage[0]
-    contradiction = sentences[0][2]
+    contradiction = max(scores[2] for scores in sentences)
     if contradiction >= CONTRADICTION_MIN and contradiction - entailment >= CONTRADICTION_MARGIN:
         return CONTRADICTED
     if entailment < ENTAILMENT_MIN and contradiction < CONTRADICTION_MIN:
@@ -145,7 +149,7 @@ def pairs_of(claims: list[tuple[int, str]], views: list) -> tuple[list[tuple[str
     pairs: list[tuple[str, str]] = []
     owners: list[tuple[int, bool]] = []
     for index, claim in claims:
-        sentences = claim_support.closest_sentences(claim, views, READ_ALONE)
+        sentences = claim_support.closest_sentences(claim, views, READ_ALONE, ties_only=True)
         if not sentences or len(pairs) + len(sentences) + 1 > MAX_PAIRS:
             continue
         windows = claim_support.closest_sentences(claim, views, SENTENCES, CONTEXT)
