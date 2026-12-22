@@ -244,6 +244,8 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         self.tool_log.append((call["name"], result.ok))
         from engine.agents.loop import edit_claims
         edit_claims.observe(self, call, result, denied)
+        from engine.coding.assist import decode_diet
+        decode_diet.after_call(self, call, result, denied)   # agent.decode_diet (off): the note on a bloated edit
         if edited:
             self.edit_log_indexes.add(len(self.tool_log) - 1)   # read by the review evidence (evidence_port.py)
         if result.enable_tools:          # find_tools (in a turn fitted to a small context: what was enabled, swapped, left off)

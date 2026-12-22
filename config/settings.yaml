@@ -826,6 +826,10 @@ agent:
   second_opinion_time_share: 0.6       # of the seconds left of the turn: the call's slice and wall time
   second_opinion_max_s: 180            # the slice at most (also without a deadline)
   second_opinion_tokens: 600           # the answer at most
+  decode_diet: "off"                   # coding (CODE-SPEED): fewer generated tokens on a small model, no schema change:
+                                       # the editing tip asks for old_text with only the changed lines plus one unique
+                                       # line and no narration before a tool call; an edit that re-sent 8+ unchanged
+                                       # lines gets a short note (twice a turn at most). off until a GPU trial | auto | on
   coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,
                                        # editor, finish) and a short static method, every deterministic guard kept, a stuck
                                        # watch: off | auto (size class small) | on. Off until the paired A/B lean vs full

@@ -201,3 +201,10 @@ under 600 lines (`engine/coding/assist/loop_hooks.py`: 596).
 - v2/24's bug wording is still not detected. It is left alone so that the clean test stays clean.
 - The OpenHands slow window (2.5-3.5 tokens/s on v2/15-22) is still unexplained. The rematch's fairness line will show
   whether it repeats.
+
+## 6. Follow-up: the decode diet
+
+Decode was 69% of CarlEgid's wall time. `docs/research/2026-12-22-decode-diet.md` splits the generated tokens of the
+same 12 tuning tasks by kind (`scripts/bench/decode_diet.py`). 7,099 tokens (18.8 s per task) were edit lines written
+twice, and 1,071 tokens were one-line narration. Both are cut behind `agent.decode_diet` (OFF), which is judged by
+`eval/plans/ca0-diet.yaml` (not launched).

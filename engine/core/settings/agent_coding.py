@@ -315,6 +315,13 @@ class CodingReviewSettings:
     second_opinion_time_share: float = 0.6
     second_opinion_max_s: float = 180.0
     second_opinion_tokens: int = 600
+    # decode_diet (engine/coding/assist/decode_diet.py, CODE-SPEED; docs/research/2026-12-22-decode-diet.md): fewer
+    # generated tokens on a coding turn, with no tool schema changed. The editing tip (edit_format.py) gets one sentence:
+    # old_text holds only the lines that change plus one unique line next to them, new_text the same lines as they must
+    # become, and no narration before a tool call; an edit_file / multi_edit that re-sent 8+ unchanged lines gets a
+    # short note (at most twice a turn). Night trial ca0-new3arm-r1: 7,099 of 65,589 generated tokens (225 s) were edit
+    # lines written twice. off (until a GPU run) | auto (small models) | on
+    decode_diet: str = "off"
     # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
     # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
     # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,

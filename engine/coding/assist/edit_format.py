@@ -58,7 +58,8 @@ EDIT_BLOCK_NOTE = (
     "You may also write an edit as plain text instead of a JSON call: a fenced block opening with ```edit path/to/file, "
     "then <<<<<<< SEARCH, the exact lines to replace, =======, the new lines, >>>>>>> REPLACE, and the closing ```."
 )
-EDIT_BLOCK_NOTE_ALONE = "[Editing tip for this model] " + EDIT_BLOCK_NOTE
+NOTE_PREFIX = "[Editing tip for this model] "
+EDIT_BLOCK_NOTE_ALONE = NOTE_PREFIX + EDIT_BLOCK_NOTE
 
 
 @dataclass(frozen=True)
@@ -99,6 +100,10 @@ def choose_format(profile: ModelProfile, stats: EditStats | None = None, setting
     note = BLOCK_NOTE.format(lines=SMALL_FILE_LINES) if chosen == BLOCK else ""
     if text_edit_blocks_wanted(profile, stats, settings):
         note = f"{note} {EDIT_BLOCK_NOTE}" if note else EDIT_BLOCK_NOTE_ALONE
+    from engine.coding.assist.decode_diet import prompt_note
+    diet = prompt_note(profile, settings)                 # agent.decode_diet (off): lean edits, no narration
+    if diet:
+        note = f"{note} {diet}" if note else f"{NOTE_PREFIX}{diet}"
     return EditFormat(chosen, tuple(tools), note, reason)
 
 

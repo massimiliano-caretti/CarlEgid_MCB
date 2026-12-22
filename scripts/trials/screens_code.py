@@ -71,6 +71,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.second_opinion", "elsewhere", "a larger local model's one-step second opinion when the small "
                 "model is stuck (TODO CODE-SECOND) is judged by eval/plans/ca0-second.yaml against the rematch's "
                 "CarlEgid arm, not by the screens"),
+    NotTrialled("agent.decode_diet", "elsewhere", "fewer generated tokens on a small model (lean edits, no narration; "
+                "TODO CODE-SPEED) is judged by eval/plans/ca0-diet.yaml against the rematch's CarlEgid arm, not by the "
+                "screens"),
     NotTrialled("lab.learned_localization", "elsewhere", "LAB-4's ranking learned from the user's own verified fixes "
                 "of a project: a fresh copy has no fixes, so a screen would compare two identical rankings; judged per "
                 "project on its held-out fixes (learned.measure) and by the lab's A/B (TODO EV-AB: LAB-1 ab.py on the "
