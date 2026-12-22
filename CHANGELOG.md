@@ -7,6 +7,28 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0783 - 2026-12-22
+
+- Coding, new and off until a GPU trial decides (`agent.test_evidence`): when you ask CarlEgid to write tests, before
+  the first step it runs the code you want tested in the sandbox (network off, project read only) on inputs taken from
+  the code itself (both sides of every limit, empty and unknown values) and shows the model the real results in the
+  test's own syntax, so expected values come from running the code, not from guessing. It also tells the model which
+  test runner the project uses, the exact import line, which assertions that runner has, and to write the tests in
+  small batches run at once. Failures of JavaScript tests now show the expected and actual value and the line, as
+  Python's already did. New tests that must pass on the current code are reported as "not yet green, fix the test",
+  never as "do not weaken them". No model call; 0.1-0.3 s. In the night trial every arm (CarlEgid, OpenHands and the
+  minimal loop) lost the three test-writing tasks on guessed values; offline, the results this note shows tell apart
+  every hidden mutant of those tasks. Its trial plan is `eval/plans/ca0-testwrite.yaml` (not run yet).
+- Coding fix: a request whose sentence is broken over two lines ("The tests" on one line, "must pass on the current
+  code" on the next) is now read as one sentence, so CarlEgid no longer asks to write failing tests first when the
+  tests must pass on the code as it is.
+- Chat: a click on the round context ring now opens a "Context usage" panel instead of compacting at once. It shows
+  the model, the tokens in use out of the window and the percentage, a grid of 100 squares coloured by part (system
+  prompt, tool definitions, memories, documents, the turn's context, conversation, tool results, free space and the
+  room kept for the answer) with a legend in tokens and percent, the archived part of the chat, and whether the total
+  was measured by the model or estimated. The "Compact" button is now inside the panel. The ring itself and the chat
+  bar look exactly as before; Esc or a click outside closes the panel.
+
 ## G:001.0782 - 2026-12-22
 
 - Coding speed, new and off until a GPU trial decides (`agent.prompt_diet`): on a coding turn the prompt leaves out
