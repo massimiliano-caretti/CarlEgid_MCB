@@ -416,7 +416,11 @@ a respondent's page never loads it.
   document   Markdown with headings, tables, code, math; rendered as a styled, printable page with an editor in the
              page ("Edit": rich text over contenteditable, toolbar for styles, lists, checklist, quote, code, link,
              table, image from the artifact's files, undo / redo, word count; Save writes Markdown back, assets/
-             md_convert.js); headings 1-6; find and replace (Ctrl+F / Ctrl+H: a count of the matches, match case,
+             md_convert.js); headings 1-6; Google Docs' keys (Ctrl+Alt+0..6 text / headings, Ctrl+Shift+7 / 8 / 9
+             numbered / bulleted / checklist, Alt+Shift+5 strikethrough, Ctrl+K link, named in the tooltips); Markdown
+             typed at a line's start ("# ", "- ", "1. ", "> ", "[ ] ", "[x] ", "```") becomes its block; a list or a
+             heading made from a line keeps the caret where it was; the Checklist button turns the line into an item;
+             find and replace (Ctrl+F / Ctrl+H: a count of the matches, match case,
              whole word, replace one or all, Replace all undone in one step); a table menu (rows above / below,
              columns left / right, delete, a column's alignment; the Table button in a table, the small button over
              it or a right click); Insert: a horizontal line, a page break (\pagebreak, a new page when printed),

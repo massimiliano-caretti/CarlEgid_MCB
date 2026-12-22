@@ -122,10 +122,13 @@ def _toolbar() -> str:
                       for value, label in BLOCKS)
     groups = (
         button("undo", "Undo", "undo") + button("redo", "Redo", "redo"),
-        f'<select data-act="block" data-t-title="Text style" title="Text style">{options}</select>',
-        "".join(button("", label, name, extra=f' data-cmd="{command}"', pressed=False) for command, label, name in (
-            ("bold", "Bold", "bold"), ("italic", "Italic", "italic"), ("underline", "Underline", "underline"),
-            ("strikeThrough", "Strikethrough", "strike"))) + button("highlight", "Highlight", "highlight")
+        '<select data-act="block" data-t-title="Text style" data-t-keys="Ctrl+Alt+0…6" title="Text style (Ctrl+Alt+0…6)"'
+        f' aria-keyshortcuts="Control+Alt+0 Control+Alt+1 Control+Alt+2 Control+Alt+3">{options}</select>',
+        "".join(button("", label, name, keys=keys, extra=f' data-cmd="{command}"', pressed=False)
+                for command, label, name, keys in (
+            ("bold", "Bold", "bold", "Ctrl+B"), ("italic", "Italic", "italic", "Ctrl+I"),
+            ("underline", "Underline", "underline", "Ctrl+U"),
+            ("strikeThrough", "Strikethrough", "strike", "Alt+Shift+5"))) + button("highlight", "Highlight", "highlight")
         + button("code", "Inline code", "code"),
         button("text-colour", "Text colour", "text-color", extra=' aria-haspopup="dialog" disabled')
         + button("fill-colour", "Highlight colour", "fill", extra=' aria-haspopup="dialog" disabled'),
@@ -134,11 +137,12 @@ def _toolbar() -> str:
                        extra=f' data-align="{how}" aria-keyshortcuts="Control+Shift+{key} Alt+Shift+{key}" disabled')
                 for how, label, key in (("left", "Align left", "L"), ("center", "Align center", "E"),
                                         ("right", "Align right", "R"), ("justify", "Justify", "J"))),
-        button("", "Bulleted list", "list", extra=' data-cmd="insertUnorderedList"', pressed=False)
-        + button("", "Numbered list", "list-ordered", extra=' data-cmd="insertOrderedList"', pressed=False)
-        + button("checklist", "Checklist", "checklist"),
+        button("", "Bulleted list", "list", keys="Ctrl+Shift+8", extra=' data-cmd="insertUnorderedList"', pressed=False)
+        + button("", "Numbered list", "list-ordered", keys="Ctrl+Shift+7", extra=' data-cmd="insertOrderedList"',
+                 pressed=False)
+        + button("checklist", "Checklist", "checklist", keys="Ctrl+Shift+9"),
         button("quote", "Quote", "quote") + button("codeblock", "Code block", "code-block"),
-        button("link", "Link", "link") + button("table", "Table", "table") + button("image", "Image", "image")
+        button("link", "Link", "link", keys="Ctrl+K") + button("table", "Table", "table") + button("image", "Image", "image")
         + button("insert", "Insert", "plus") + button("find", "Find and replace", "search"),
     )
     tools = "".join(f'<span class="group">{group}</span>' for group in groups)

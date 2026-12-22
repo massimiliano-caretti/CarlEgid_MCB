@@ -42,7 +42,7 @@ CUT = """(selector) => [...document.querySelectorAll(selector)].filter(s => s.ge
 
 
 def _page(chrome, index, width=1280, height=860, scheme="light"):
-    page = chrome.new_page(viewport={"width": width, "height": height}, color_scheme=scheme)
+    page = chrome.new_page(viewport={"width": width, "height": height}, color_scheme=scheme, locale="en-US")
     errors = watch_errors(page)
     page.add_init_script(BRIDGE)
     page.goto(index.as_uri())

@@ -28,12 +28,50 @@
     doc.focus();
     if (!live) restoreRange();
   }
+  // a block's command (a list, a heading, an indent) keeps the caret where it was in the text: Chrome puts it at the
+  // start of the line, and the next Enter then made an empty item above the text
+  var BLOCK_COMMANDS = /^(insertOrderedList|insertUnorderedList|formatBlock|indent|outdent)$/;
+  function textOffset(block, node, offset) {           // the caret as a count of the block's characters before it
+    var r = document.createRange();
+    r.setStart(block, 0);
+    r.setEnd(node, offset);
+    return r.toString().length;
+  }
+  function caretAt(block, count) {                     // and back: the caret after that many characters
+    var walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT), node;
+    while ((node = walk.nextNode())) {
+      if (count <= node.length) { caret(node, count); return; }
+      count -= node.length;
+    }
+  }
   function command(name, value) {
     caretBack();
+    var s = root.getSelection(), block = s.rangeCount && s.isCollapsed && BLOCK_COMMANDS.test(name) && blockOf(s.anchorNode);
+    var at = block ? textOffset(block, s.anchorNode, s.anchorOffset) : -1;
     document.execCommand(name, false, value === undefined ? null : value);
     changed();
+    var now = at >= 0 && s.rangeCount && blockOf(s.anchorNode);
+    if (now && textOffset(now, s.anchorNode, s.anchorOffset) !== at) caretAt(now, at);
   }
   function insert(html) { command("insertHTML", html); }
+  // the Checklist button (and Ctrl+Shift+9): the paragraph the caret is in becomes a checklist item, its text and the
+  // caret kept (as a list button does); a selection or an empty line, an item of its own
+  function checklist() {
+    caretBack();
+    var s = root.getSelection(), block = s.rangeCount && s.isCollapsed && blockOf(s.anchorNode);
+    if (!block || block.nodeName !== "P" || block.closest("li, td, th") || !block.textContent.trim()) {
+      insert('<ul class="checklist"><li><input type="checkbox"> ' + escapeHtml(savedRange && savedRange.toString() || t("To do")) + "</li></ul>");
+      return;
+    }
+    var at = textOffset(block, s.anchorNode, s.anchorOffset), whole = document.createRange();
+    whole.selectNodeContents(block);
+    s.removeAllRanges();
+    s.addRange(whole);
+    document.execCommand("insertHTML", false, '<ul class="checklist"><li><input type="checkbox"> ' + block.innerHTML + "</li></ul>");
+    changed();
+    var item = blockOf(s.anchorNode);
+    if (item && item.nodeName === "LI") caretAt(item, at + 1);
+  }
   function changed() { unnest(); hooks.changed.forEach(function (fn) { fn(); }); control.changed(); count(); state(); }
   // one action made of several native edits (replace all): undone and redone as one, while the page is as it left it
   function group(n) { if (n > 1) groups.push({ n: n, html: doc.innerHTML }); redos = []; }
@@ -105,6 +143,10 @@
       var list = blockOf(root.getSelection().anchorNode);
       list = list && list.parentNode;
       if (list && list.nodeName === "OL" && +m[1] !== 1) list.setAttribute("start", String(+m[1]));
+    }],
+    [/^\[([ xX]?)\] $/, function (m) {
+      document.execCommand("insertHTML", false, '<ul class="checklist"><li><input type="checkbox"' + (m[1].trim() ? " checked" : "")
+                                                 + '>&nbsp;</li></ul>');
     }],
     [/^> $/, function () { document.execCommand("formatBlock", false, "blockquote"); }],
     [/^```$/, function () { document.execCommand("formatBlock", false, "pre"); }]
@@ -236,6 +278,21 @@
     if (ctrl && (event.key === "u" || event.key === "U")) { event.preventDefault(); command("underline"); }
     var key = event.key.toLowerCase();
     if (ctrl && !event.altKey && (key === "z" || key === "y")) { event.preventDefault(); history(key === "y" || event.shiftKey ? "redo" : "undo"); return; }
+    // Google Docs' keys: Ctrl+Alt+0..6 normal text / headings, Ctrl+Shift+7 / 8 / 9 numbered, bulleted, checklist,
+    // Alt+Shift+5 strikethrough (by the key's place: a layout's shifted digit is not a digit)
+    var digit = /^Digit(\d)$/.exec(event.code || "");
+    if (digit && ctrl && event.altKey && !event.shiftKey && +digit[1] <= 6) {
+      event.preventDefault();
+      command("formatBlock", +digit[1] ? "h" + digit[1] : "p");
+      return;
+    }
+    if (digit && ctrl && event.shiftKey && !event.altKey && "789".indexOf(digit[1]) >= 0) {
+      event.preventDefault();
+      if (digit[1] === "9") bar.querySelector('[data-act="checklist"]').click();
+      else command(digit[1] === "7" ? "insertOrderedList" : "insertUnorderedList");
+      return;
+    }
+    if (digit && digit[1] === "5" && event.altKey && event.shiftKey && !ctrl) { event.preventDefault(); command("strikeThrough"); return; }
     var block = blockOf(root.getSelection().anchorNode);
     if (event.key === "Tab" && !ctrl && !event.altKey) {
       var cell = cellOf(root.getSelection().anchorNode);
@@ -391,7 +448,7 @@
     else if (act === "code") {
       var text = savedRange ? savedRange.toString() : "";
       insert("<code>" + escapeHtml(text || "code") + "</code>​");
-    } else if (act === "checklist") insert('<ul class="checklist"><li><input type="checkbox"> ' + escapeHtml(savedRange && savedRange.toString() || t("To do")) + "</li></ul>");
+    } else if (act === "checklist") checklist();
     else if (act === "link") linkPop();
     else if (act === "table") { if (!(acts["table-menu"] && acts["table-menu"](b))) tablePop(); }
     else if (act === "image") imagePop();

@@ -35,7 +35,7 @@ RATIO = """(selector) => {
 
 
 def _ratios(chrome, index, selector, scheme, script="", prepare=None):
-    page = chrome.new_page(viewport={"width": 1280, "height": 860}, color_scheme=scheme)
+    page = chrome.new_page(viewport={"width": 1280, "height": 860}, color_scheme=scheme, locale="en-US")
     errors = watch_errors(page)
     page.add_init_script(script or BRIDGE)
     page.goto(index.as_uri())
