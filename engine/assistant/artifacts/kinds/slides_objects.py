@@ -18,11 +18,12 @@ slides.md, in a slide after its text (in the order they are stacked, the last on
                                                          accent, ink, muted, surface, none, a colour name or #hex;
                                                          rot: degrees clockwise about its middle (0-359.9; not for
                                                          a line or an arrow, whose two ends say where they point)
-In a quoted value % " > and a new line are written %25 %22 %3E %0A.
+build=appear | fade | fly on either: it comes in by a click in the presentation (slides_motion.py), after the
+slide's text boxes. In a quoted value % " > and a new line are written %25 %22 %3E %0A.
 slides.json, a slide's "objects": [{"chart": "column", "x", "y", "w", "h", "title", "stacked", "x_title", "y_title",
 "data": [[header], [row], ...]}, {"shape": "arrow", "x", "y", "w", "h", "stroke"}, {"shape": "rect", ..., "rot"}] (a
 chart's data may also be {"labels": [...], "series": [{"name", "values"}]}; "charts" and "shapes" lists are read too).
-stacked, x_title, y_title and rot are in an object only when set.
+stacked, x_title, y_title, rot and build are in an object only when set.
 
   split(lines) -> (lines left, objects)    a slide's ```chart blocks and shape lines taken out of its Markdown
   from_json(item) -> objects               markdown(objects) -> text      to_json(objects) -> list
@@ -33,6 +34,8 @@ from __future__ import annotations
 
 import math
 import re
+
+from engine.assistant.artifacts.kinds.slides_motion import clean_effect
 
 CHART_TYPES = ("column", "bar", "line", "pie", "donut")
 STACKING = ("column", "bar")                  # the charts that may be stacked (normal, percent)
@@ -203,6 +206,13 @@ def chart(kind, item: dict) -> dict | None:
         if found:
             made[key] = found
     made["data"] = _rows(item.get("data"))
+    return _built(made, item)
+
+
+def _built(made: dict, item: dict) -> dict:
+    effect = clean_effect(item.get("build"))
+    if effect:
+        made["build"] = effect
     return made
 
 
@@ -218,7 +228,7 @@ def shape(kind, item: dict) -> dict | None:
     turned = 0.0 if line else rotation(item.get("rot"))
     if turned:
         made["rot"] = turned
-    return made
+    return _built(made, item)
 
 
 # ----- slides.md ---------------------------------------------------------------------------------------------- #
@@ -299,14 +309,16 @@ def markdown(objects: list[dict]) -> str:
         place = f"x={num(item['x'])} y={num(item['y'])} w={num(item['w'])} h={num(item['h'])}"
         if "chart" in item:
             head = (f"```chart {item['chart']} {place}" + (f" stacked={item['stacked']}" if item.get("stacked") else "")
-                    + "".join(f' {key}="{encode(item[key])}"' for key in ("title", "x_title", "y_title") if item.get(key)))
+                    + "".join(f' {key}="{encode(item[key])}"' for key in ("title", "x_title", "y_title") if item.get(key))
+                    + (f" build={item['build']}" if item.get("build") else ""))
             rows = [", ".join(_cell_out(value) for value in row) for at, row in enumerate(item["data"]) if at == 0 or any(row)]
             parts.append("\n".join([head, *rows, "```"]))
             continue
         paints = (f" stroke={item['stroke']}" if item["shape"] in LINES
                   else f" fill={item['fill']} stroke={item['stroke']}") + (f" rot={num(item['rot'])}" if item.get("rot") else "")
         text = f' text="{encode(item["text"])}"' if item["text"] and item["shape"] not in LINES else ""
-        parts.append(f"<!-- shape: {item['shape']} {place}{paints}{text} -->")
+        built = f" build={item['build']}" if item.get("build") else ""
+        parts.append(f"<!-- shape: {item['shape']} {place}{paints}{text}{built} -->")
     return "\n\n".join(parts)
 
 
@@ -335,7 +347,7 @@ def to_json(objects: list[dict]) -> list[dict]:
         place = {key: _json_number(item[key]) for key in ("x", "y", "w", "h")}
         if "chart" in item:
             made = {"chart": item["chart"], **place}
-            for key in ("title", "stacked", "x_title", "y_title"):
+            for key in ("title", "stacked", "x_title", "y_title", "build"):
                 if item.get(key):
                     made[key] = item[key]
             made["data"] = [row if at == 0 else [row[0], *[_json_number(number(value)) if number(value) is not None
@@ -350,5 +362,7 @@ def to_json(objects: list[dict]) -> list[dict]:
                 made["rot"] = _json_number(item["rot"])
             if item["text"] and item["shape"] not in LINES:
                 made["text"] = item["text"]
+            if item.get("build"):
+                made["build"] = item["build"]
         out.append(made)
     return out

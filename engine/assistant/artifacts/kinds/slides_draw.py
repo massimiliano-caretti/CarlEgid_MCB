@@ -371,4 +371,7 @@ def object_html(item: dict) -> str:
 
 
 def objects_html(objects: list[dict]) -> str:
-    return f'<div class="sl-objects">{"".join(object_html(item) for item in objects)}</div>' if objects else ""
+    """The slide's objects; one that comes in by a click (build) carries data-build (slides_motion.py)."""
+    drawn = [object_html(item).replace(' class="sl-obj ', f' data-build="{item["build"]}" class="sl-obj ', 1)
+             if item.get("build") else object_html(item) for item in objects]
+    return f'<div class="sl-objects">{"".join(drawn)}</div>' if objects else ""

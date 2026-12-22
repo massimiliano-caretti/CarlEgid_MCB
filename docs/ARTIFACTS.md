@@ -497,6 +497,21 @@ a respondent's page never loads it.
              dragged with a mouse (a finger from its grip), arrows to choose, Alt+arrows to move, Enter or a second
              click opens it. Presenting, L (or the bar's button) turns on a laser pointer: a red dot follows the
              mouse or the finger, and a click on the slide points instead of going on.
+             Motion, as Google Slides (kinds/slides_motion.py): a slide's transition (<!-- transition: fade -->:
+             none, fade, slide, zoom) and its builds (<!-- build: title appear, body fly each -->: the text boxes
+             that come in one click at a time, in that order, appear / fade / fly in from the bottom, "each" a
+             paragraph or list item at a time; build=fade on a chart's or a shape's line: it comes in after the text
+             boxes; "transition" / "build" in slides.json). Set from the toolbar's "Transitions and animations"
+             popover (owner or editor only, in the editor's lazily loaded file: a slide's transition, "Apply to all
+             slides", the effect of the text box, chart or shape last clicked, one paragraph at a time, the order with
+             a text box moved up or down, Preview; each change one undo step; the strip marks a slide that moves).
+             Presenting, a key, a click or a swipe brings the next step, back takes the last one away, a slide reached
+             going back shows whole; the transition runs the new slide over the old one (0.5 s); prefers-reduced-
+             motion keeps the steps and drops every movement. The deck, print, pdf and png show every slide whole.
+             The .pptx carries them as PowerPoint's own: <p:transition> (fade, push, zoom) and entrance animations in
+             <p:timing> (presets appear 1, fade 10, fly in 2 from the bottom; a paragraph each with build="p"; a
+             chart as one graphic), checked by reopening the XML and by LibreOffice's own reading of it. The reader's
+             page pays 1.7 kB compressed for playing it (the popover is 3 kB in the editor's file).
              Charts and free shapes on a slide (kinds/slides_objects.py reads them, slides_draw.py draws them):
              a chart is a fenced block, ```chart column x=10 y=26 w=80 h=64 title="Sales"``` (column, bar, line,
              pie, donut; x / y / w / h in % of the slide) holding its data as CSV (first row: the series' names,

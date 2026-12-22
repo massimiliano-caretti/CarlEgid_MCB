@@ -17,6 +17,8 @@ is the slide's title; `Note:` / `Notes:` / `???` starts its speaker notes. Optio
   <!-- background: #1f3a5f -->   the slide's own background colour (its text turns light or dark to stay readable)
   <!-- style: title color=#b91c1c size=2, body size=-1 -->   a text box's colour and size (-2..3), per region
   <!-- theme: dark -->     <!-- accent: #2a78d6 -->                     (the deck, on any slide)
+  <!-- transition: fade --> <!-- build: title appear, body fly each -->   the slide's motion in the presentation
+                           (slides_motion.py: a transition, and its text boxes coming in one click at a time)
   <!-- column -->          the split of a two-column slide's left and right
   ```chart column x=10 y=26 w=80 h=64 title="..."  and  <!-- shape: arrow x=10 y=50 w=30 h=0 -->   a chart and a
                            shape placed on the slide, after its text (slides_objects.py; "objects" in slides.json;
@@ -28,7 +30,8 @@ the number, the rest the caption. A slide without a layout line: the first slide
 plain lines, a slide with only a title (after the first) a section, else content.
 slides.json: {"title", "theme", "accent", "system", "slides": [{"layout", "title", "subtitle", "body", "bullets",
 "left", "right" (or "columns": [a, b]), "image", "image_alt", "quote", "attribution", "number", "caption", "notes",
-"align", "size", "fit", "background", "styles": {"title": {"color": "#b91c1c", "size": 2}}}]} or the bare list (a string is a body); a slide without layout gets one from what it holds.
+"align", "size", "fit", "background", "styles": {"title": {"color": "#b91c1c", "size": 2}}, "transition",
+"build"}]} or the bare list (a string is a body); a slide without layout gets one from what it holds.
 """
 
 from __future__ import annotations
@@ -36,7 +39,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from engine.assistant.artifacts.kinds import lenient, slides_objects
+from engine.assistant.artifacts.kinds import lenient, slides_motion, slides_objects
 from engine.assistant.artifacts.kinds.base import Source, text_of
 
 MARKDOWN_ENTRY = "slides.md"
@@ -62,7 +65,7 @@ MIN_SIZE, MAX_SIZE = -2, 3
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _NOTES = re.compile(r"^\s*(?:notes?:|\?\?\?)\s*(.*)$", re.I)
 _TITLE = re.compile(r"^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$")
-_DIRECTIVE = re.compile(r"^\s*<!--\s*((?:layout|theme|accent|align|size|fit|background|style)\s*:[^>]*?)\s*-->\s*$",
+_DIRECTIVE = re.compile(r"^\s*<!--\s*((?:layout|theme|accent|align|size|fit|background|style|transition|build)\s*:[^>]*?)\s*-->\s*$",
                         re.I)
 _STYLE = re.compile(r"^\s*([a-z]+)\s+(.*)$", re.I)
 _COLUMN = re.compile(r"^\s*<!--\s*column\s*-->\s*$", re.I)
@@ -95,6 +98,8 @@ class Slide:
     background: str = ""                # the slide's own background colour (#hex), "" for the theme's
     styles: dict[str, dict] = field(default_factory=dict)      # region -> {"color": "#hex", "size": -2..3}
     objects: list[dict] = field(default_factory=list)          # charts and shapes placed on it (slides_objects.py)
+    transition: str = ""                                        # how it comes on screen (slides_motion.py)
+    builds: list[dict] = field(default_factory=list)           # its text boxes coming in: [{region, effect, each?}]
 
     def text(self, region: str) -> str:
         return self.regions.get(region, "")
@@ -356,7 +361,9 @@ def _from_markdown(source: Source) -> Deck:
         deck.slides.append(Slide(layout, regions, image, alt, notes, clean_align(directives.get("align")),
                                  clean_size(directives.get("size")), clean_fit(directives.get("fit")),
                                  clean_accent(directives.get("background")).lower(),
-                                 clean_styles(directives.get("style", "")), objects))
+                                 clean_styles(directives.get("style", "")), objects,
+                                 slides_motion.clean_transition(directives.get("transition")),
+                                 slides_motion.clean_builds(directives.get("build", ""), LAYOUTS[layout])))
     return deck
 
 
@@ -396,7 +403,9 @@ def _json_slide(item, index: int) -> Slide | None:
     return Slide(layout, regions, image, str(item.get("image_alt") or item.get("alt") or "")[:300],
                  _text(item.get("notes")), clean_align(item.get("align")), clean_size(item.get("size")),
                  clean_fit(item.get("fit")), clean_accent(item.get("background")).lower(),
-                 clean_styles(item.get("styles")), slides_objects.from_json(item))
+                 clean_styles(item.get("styles")), slides_objects.from_json(item),
+                 slides_motion.clean_transition(item.get("transition")),
+                 slides_motion.clean_builds(item.get("build") or item.get("builds") or "", LAYOUTS[layout]))
 
 
 def _from_json(source: Source) -> Deck:
@@ -464,6 +473,10 @@ def deck_markdown(deck: Deck) -> str:
             settings.append(f"background: {slide.background}")
         if slide.styles:
             settings.append(f"style: {styles_text(slide.styles)}")
+        if slide.transition:
+            settings.append(f"transition: {slide.transition}")
+        if slide.builds:
+            settings.append(f"build: {slides_motion.builds_text(slide.builds)}")
         if index == 0 and deck.theme != DEFAULT_THEME:
             settings.append(f"theme: {deck.theme}")
         if index == 0 and deck.accent:
@@ -505,6 +518,10 @@ def deck_json(deck: Deck) -> dict:
             item["styles"] = slide.styles
         if slide.objects:
             item["objects"] = slides_objects.to_json(slide.objects)
+        if slide.transition:
+            item["transition"] = slide.transition
+        if slide.builds:
+            item["build"] = slides_motion.builds_text(slide.builds)
         slides.append(item)
     out: dict = {"title": deck.title, "theme": deck.theme}
     if deck.accent:

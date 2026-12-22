@@ -131,6 +131,30 @@
   font-variant-numeric: tabular-nums; }
 .sl-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #2a2926; }
 .sl-progress-bar { height: 100%; width: 0; background: var(--sl-accent); transition: width .2s; }
+/* motion in the presentation only (slides_motion.py): a transition over the slide before, the builds one step at a
+   time; reduced motion keeps the steps and drops the movement */
+.sl-show-stage > .slide { grid-area: 1 / 1; }
+.sl-show-stage > .sl-leaving { pointer-events: none; }
+.sl-show-stage .sl-wait { visibility: hidden; }
+.sl-show-stage .sl-in[data-fx="fade"] { animation: sl-fade .5s ease-out both; }
+.sl-show-stage .sl-in[data-fx="fly"] { animation: sl-fly .5s cubic-bezier(.2, .7, .25, 1) both; }
+.sl-tr-fade { animation: sl-fade .5s ease both; }
+.sl-tr-zoom { animation: sl-zoom .5s cubic-bezier(.2, .7, .25, 1) both; }
+.sl-out-zoom { animation: sl-fade .5s ease reverse both; }
+.sl-tr-slide { animation: sl-in-right .5s cubic-bezier(.3, .7, .25, 1) both; }
+.sl-out-slide { animation: sl-out-left .5s cubic-bezier(.3, .7, .25, 1) both; }
+.sl-tr-slide.sl-back { animation-name: sl-in-left; }
+.sl-out-slide.sl-back { animation-name: sl-out-right; }
+@keyframes sl-fade { from { opacity: 0; } }
+@keyframes sl-fly { from { translate: 0 60cqw; opacity: 0; } 30% { opacity: 1; } }
+@keyframes sl-zoom { from { scale: .82; opacity: 0; } }
+@keyframes sl-in-right { from { translate: 100% 0; } }
+@keyframes sl-in-left { from { translate: -100% 0; } }
+@keyframes sl-out-left { to { translate: -100% 0; } }
+@keyframes sl-out-right { to { translate: 100% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sl-show-stage .sl-in, .sl-show-stage > .slide { animation: none !important; }
+}
 .sl-muted { color: var(--of-muted); }
 /* the presenter view: here (split) or in its own window */
 .sl-show.split { grid-template-rows: 1fr; }

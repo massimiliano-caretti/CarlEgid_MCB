@@ -9,7 +9,7 @@
 //   CarlEgidSlideModel.toMarkdown(deck) / toJSON(deck)        the outline text (regions' Markdown in slide.md)
 // A slide: {id, layout, align, size, fit ("contain" | "cover"), image, image_alt, md: {region: Markdown}, html: {region: safe HTML}, notes,
 // notesHtml, stale: {region: true}, objects: [chart or shape (slides_objects.py), its html the engine's markup until
-// it changes]}; html comes from the engine's render (or the user's own typing), md is written
+// it changes], transition, builds: [{region, effect, each?}] (slides_motion.py)}; html comes from the engine's render (or the user's own typing), md is written
 // again only for the stale regions (md_convert.js), so an untouched region keeps its Markdown as it was.
 // Pure apart from element(): runs in node for the tests.
 (function (root) {
@@ -39,8 +39,22 @@
       size: item.size | 0, fit: item.fit === "cover" ? "cover" : "contain", image: item.image || "", image_alt: item.image_alt || "", md: clone(item.md || {}),
       html: clone(item.html || {}), notes: item.notes || "", notesHtml: item.notesHtml || "", stale: {},
       background: HEX.test(item.background || "") ? item.background.toLowerCase() : "", styles: cleanStyles(item.styles),
-      objects: clone(item.objects || [])
+      objects: clone(item.objects || []), transition: TRANSITIONS[item.transition] ? item.transition : "",
+      builds: cleanBuilds(item.builds, item.layout)
     };
+  }
+  // ----- motion (slides_motion.py): a slide's transition, its text boxes coming in one click at a time ----------
+  var TRANSITIONS = { fade: 1, slide: 1, zoom: 1 }, EFFECTS = { appear: 1, fade: 1, fly: 1 };
+  function cleanBuilds(list, layout) {
+    var seen = {}, regions = LAYOUTS[layout] || LAYOUTS.content;
+    return (Array.isArray(list) ? list : []).filter(function (item) {
+      if (!item || !EFFECTS[item.effect] || regions.indexOf(item.region) < 0 || seen[item.region]) return false;
+      seen[item.region] = 1;
+      return true;
+    }).map(function (item) { return item.each ? { region: item.region, effect: item.effect, each: true } : { region: item.region, effect: item.effect }; });
+  }
+  function buildsText(builds) {
+    return builds.map(function (item) { return item.region + " " + item.effect + (item.each ? " each" : ""); }).join(", ");
   }
   // a text box's own colour and size (slides_model.py clean_styles): {region: {color: "#hex", size: -2..3}}, only set ones
   var HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -97,8 +111,10 @@
       slide.html[name] = slide.html[from] || "";
       if (slide.stale[from]) slide.stale[name] = true;
       delete slide.md[from]; delete slide.html[from]; delete slide.stale[from];
+      (slide.builds || []).forEach(function (item) { if (item.region === from) item.region = name; });
     });
     slide.layout = layout;
+    slide.builds = cleanBuilds(slide.builds, layout);
     return slide;
   }
 
@@ -146,12 +162,13 @@
       var place = "x=" + num(item.x) + " y=" + num(item.y) + " w=" + num(item.w) + " h=" + num(item.h);
       if (item.chart) {
         var head = "```chart " + item.chart + " " + place + (item.stacked ? " stacked=" + item.stacked : "") +
-          ["title", "x_title", "y_title"].map(function (key) { return item[key] ? " " + key + '="' + encode(item[key]) + '"' : ""; }).join("");
+          ["title", "x_title", "y_title"].map(function (key) { return item[key] ? " " + key + '="' + encode(item[key]) + '"' : ""; }).join("") +
+          (EFFECTS[item.build] ? " build=" + item.build : "");
         return [head].concat(item.data.filter(filledRow).map(function (row) { return row.map(cellOut).join(", "); }), ["```"]).join("\n");
       }
       var paints = (LINES[item.shape] ? " stroke=" + item.stroke : " fill=" + item.fill + " stroke=" + item.stroke) + (item.rot ? " rot=" + num(item.rot) : "");
       var words = item.text && !LINES[item.shape] ? ' text="' + encode(item.text) + '"' : "";
-      return "<!-- shape: " + item.shape + " " + place + paints + words + " -->";
+      return "<!-- shape: " + item.shape + " " + place + paints + words + (EFFECTS[item.build] ? " build=" + item.build : "") + " -->";
     }).join("\n\n");
   }
   function objectsJSON(objects) {
@@ -159,7 +176,7 @@
       var made = item.chart ? { chart: item.chart } : { shape: item.shape };
       ["x", "y", "w", "h"].forEach(function (key) { made[key] = item[key]; });
       if (item.chart) {
-        ["title", "stacked", "x_title", "y_title"].forEach(function (key) { if (item[key]) made[key] = item[key]; });
+        ["title", "stacked", "x_title", "y_title", "build"].forEach(function (key) { if (item[key]) made[key] = item[key]; });
         made.data = item.data.filter(filledRow).map(function (row, at) {
           return at === 0 ? row.slice() : [row[0]].concat(row.slice(1).map(function (cell) { return NUMBER.test(cell.trim()) ? Number(cell) : cell; }));
         });
@@ -168,6 +185,7 @@
         made.stroke = item.stroke;
         if (item.rot) made.rot = item.rot;
         if (item.text && !LINES[item.shape]) made.text = item.text;
+        if (EFFECTS[item.build]) made.build = item.build;
       }
       return made;
     });
@@ -182,6 +200,8 @@
       if (slide.fit === "cover" && slide.image) settings.push("fit: cover");
       if (slide.background) settings.push("background: " + slide.background);
       if (slide.styles && Object.keys(slide.styles).length) settings.push("style: " + stylesText(slide.styles));
+      if (slide.transition) settings.push("transition: " + slide.transition);
+      if ((slide.builds || []).length) settings.push("build: " + buildsText(slide.builds));
       if (index === 0 && deck.theme && deck.theme !== "warm") settings.push("theme: " + deck.theme);
       if (index === 0 && deck.accent) settings.push("accent: " + deck.accent);
       var lines = [];
@@ -212,6 +232,8 @@
       if (slide.background) item.background = slide.background;
       if (slide.styles && Object.keys(slide.styles).length) item.styles = clone(slide.styles);
       if ((slide.objects || []).length) item.objects = objectsJSON(slide.objects);
+      if (slide.transition) item.transition = slide.transition;
+      if ((slide.builds || []).length) item.build = buildsText(slide.builds);
       return item;
     });
     return out;
@@ -226,6 +248,7 @@
     section.setAttribute("data-align", slide.align || "left");
     section.setAttribute("data-size", String(slide.size | 0));
     section.setAttribute("data-fit", slide.fit === "cover" ? "cover" : "contain");
+    if (TRANSITIONS[slide.transition]) section.setAttribute("data-transition", slide.transition);
     if (slide.background) {                         // slides_layouts.py background_attributes
       var ink = onColour(slide.background);
       section.setAttribute("data-bg", slide.background);
@@ -246,6 +269,12 @@
       var style = (slide.styles || {})[name];
       if (style && style.size) region.setAttribute("data-rsize", String(style.size));
       if (style && style.color) region.style.color = style.color;
+      (slide.builds || []).forEach(function (item, at) {
+        if (item.region !== name) return;
+        region.setAttribute("data-build", item.effect);
+        region.setAttribute("data-build-at", String(at + 1));
+        if (item.each) region.setAttribute("data-build-each", "");
+      });
       if (options.placeholder) region.setAttribute("data-ph", options.placeholder(name));
       if (options.editable) {
         region.setAttribute("contenteditable", "true");
@@ -274,6 +303,10 @@
       var draw = root.CarlEgidSlideObjects;
       layer.className = "sl-objects";
       layer.innerHTML = slide.objects.map(function (item) { return item.html || (draw ? draw.html(item) : ""); }).join("");
+      slide.objects.forEach(function (item, at) {
+        var drawn = layer.children[at];
+        if (drawn && EFFECTS[item.build]) drawn.setAttribute("data-build", item.build); else if (drawn) drawn.removeAttribute("data-build");
+      });
       section.appendChild(layer);
     }
     var notes = doc.createElement("aside");
@@ -286,7 +319,7 @@
   var api = { LAYOUTS: function () { return LAYOUTS; }, INLINE: function () { return INLINE; }, create: create,
               blank: blank, copy: copy, setLayout: setLayout, toMarkdown: toMarkdown, toJSON: toJSON,
               bodyMarkdown: bodyMarkdown, element: element, own: own, cleanStyles: cleanStyles, onColour: onColour,
-              num: num };
+              num: num, cleanBuilds: cleanBuilds, TRANSITIONS: TRANSITIONS, EFFECTS: EFFECTS };
   root.CarlEgidSlideModel = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

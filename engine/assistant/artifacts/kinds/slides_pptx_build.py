@@ -4,8 +4,9 @@ is installed): each layout's boxes where the page puts them, the theme's backgro
 deck's accent colour and an imported design system's included), bold / italic runs, bullet and numbered lists with
 their levels, Markdown tables as real tables (a header row in the accent, the columns' alignment kept), the slide's
 alignment and text size, the image of an image-text slide (a file of the version, an asset given to the export, or a
-data: image) shown whole or filling its frame (cropped) as the slide says, the speaker notes, and the slide's charts
-and shapes as native PowerPoint charts, shapes and connectors (slides_pptx_objects.py).
+data: image) shown whole or filling its frame (cropped) as the slide says, the speaker notes, the slide's charts
+and shapes as native PowerPoint charts, shapes and connectors (slides_pptx_objects.py), and its transition and
+builds as PowerPoint's own (slides_pptx_motion.py: the shapes each region and object was drawn as are kept for it).
 
   draw(deck, colours, title, source) -> bytes
 """
@@ -27,6 +28,7 @@ from pptx.util import Emu, Inches, Pt
 from engine.assistant.artifacts.kinds import font_metrics
 from engine.assistant.artifacts.kinds.slides_layouts import on_colour
 from engine.assistant.artifacts.kinds.slides_model import Deck, Slide
+from engine.assistant.artifacts.kinds import slides_pptx_motion
 from engine.assistant.artifacts.kinds.slides_pptx_objects import draw as draw_objects
 
 WIDE, HIGH = Emu(12192000), Emu(6858000)          # 13.333 x 7.5 in, PowerPoint's own 16:9
@@ -245,9 +247,21 @@ class _Painter:
         self.deck, self.colours, self.source = deck, colours, source
         self.head, self.body = _font(colours.get("head", "")), _font(colours.get("body", ""))
 
-    def text(self, page, slide: Slide, markdown: str, box: tuple, size: float, colour: str = "", head: bool = False,
-             italic: bool = False, bold: bool = False, anchor=MSO_ANCHOR.TOP, lists: bool = True,
-             title: bool = False) -> None:
+    def text(self, page, slide: Slide, markdown: str, box: tuple, size: float, *args, title: bool = False,
+             **options) -> None:
+        """_text(), the shapes it drew kept under the region's name (the motion of the slide)."""
+        before = {shape.shape_id for shape in page.shapes}
+        self._text(page, slide, markdown, box, size, *args, title=title, **options)
+        region = getattr(markdown, "region", "")
+        if region and markdown.strip():
+            made = [shape.shape_id for shape in page.shapes if shape.shape_id not in before]
+            if title and page.shapes.title is not None:
+                made.insert(0, page.shapes.title.shape_id)
+            self.made.setdefault(region, []).extend(made)
+
+    def _text(self, page, slide: Slide, markdown: str, box: tuple, size: float, colour: str = "", head: bool = False,
+              italic: bool = False, bold: bool = False, anchor=MSO_ANCHOR.TOP, lists: bool = True,
+              title: bool = False) -> None:
         if not markdown.strip():
             return
         parts = _segments(markdown) if lists and not title else [("text", markdown)]
@@ -379,6 +393,8 @@ class _Painter:
     def slide(self, deck_pages, slide: Slide) -> None:
         page = deck_pages.add_slide(self.layout)
         c = self.colours
+        self.made: dict[str, list[int]] = {}
+        drawn: list[list[int]] = []
 
         def get(name: str) -> _Region:
             return _region(slide.text(name), name)
@@ -435,8 +451,13 @@ class _Painter:
                 paints = {**c, "ink": ink, "ink2": _mix(ink, slide.background, .78), "bg": slide.background,
                           "surface": slide.background}
                 tones = "dark" if ink == "#ffffff" else "warm"
-            draw_objects(page, slide.objects, paints, tones)
+            for item in slide.objects:
+                before = {shape.shape_id for shape in page.shapes}
+                draw_objects(page, [item], paints, tones)
+                drawn.append([shape.shape_id for shape in page.shapes if shape.shape_id not in before])
         self._drop_empty_title(page)
+        if slide.transition or slide.builds or any(item.get("build") for item in slide.objects):
+            slides_pptx_motion.apply(page, slide, self.made, drawn)
         if slide.notes:
             page.notes_slide.notes_text_frame.text = _LINK.sub(r"\1", _MARKS.sub("", slide.notes.replace("**", "")))
 

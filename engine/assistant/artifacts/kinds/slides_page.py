@@ -10,8 +10,8 @@ The page's scripts: office.js (save, Ask CarlEgid, newer version), md_convert.js
 Markdown), slides_model.js (a slide's markup, slides.md / slides.json written back), slides_editor.js,
 slides_show.js (presentation, presenter view), slides_fit.js (a slide's text made smaller when it is taller than the
 slide); the export page carries slides_show.js and slides_fit.js only. The tools for charts and
-shapes (insert, move, resize, the data grid: slides_objects.js, slides_chart_grid.js, slides_objects_edit.js) are not
-in the page: edit_kit's boot loads them after the page, for the owner or an editor only (`marker`, slides.render); a
+shapes (insert, move, resize, the data grid: slides_objects.js, slides_chart_grid.js, slides_objects_edit.js) and the
+motion popover (transitions and animations, slides_motion_edit.js) are not in the page: edit_kit's boot loads them after the page, for the owner or an editor only (`marker`, slides.render); a
 reader's page shows the charts and shapes the engine drew (slides_draw.py).
 """
 
@@ -32,7 +32,7 @@ from engine.core.i18n import mark
 
 EDITOR_SCRIPTS = ("office.js", "md_convert.js", "slides_model.js", "slides_show.js", "slides_fit.js", "slides_editor.js",
                   "slides_tools.js")
-OBJECT_SCRIPTS = ("slides_objects.js", "slides_chart_grid.js", "slides_objects_edit.js")
+OBJECT_SCRIPTS = ("slides_objects.js", "slides_chart_grid.js", "slides_objects_edit.js", "slides_motion_edit.js")
 OBJECT_STYLES = ("slides_objects_edit.css",)
 OBJECT_LABELS = (
     mark("Insert a chart or a shape"), mark("Chart"), mark("Shape"), mark("Column chart"),
@@ -49,6 +49,13 @@ OBJECT_LABELS = (
     mark("Stacking"), mark("Side by side"), mark("Stacked"), mark("Stacked to 100%"), mark("X axis title"),
     mark("Y axis title"), mark("Rotation (degrees)"), mark("Rotation: {degrees}°"),
     mark("] and [ turn it by 15° ({ and }: by 1°); the round handle turns it, Shift in steps of 15°"),
+    # motion (slides_motion_edit.js)
+    mark("Transitions and animations"), mark("Slide transition"), mark("No transition"), mark("Fade"),
+    mark("Slide in"), mark("Zoom"), mark("Apply to all slides"), mark("Every slide: {name}"), mark("Animation"),
+    mark("Animation: {name}"), mark("Click a text box, a chart or a shape first"), mark("No animation"),
+    mark("Appear"), mark("Fade in"), mark("Fly in"), mark("One paragraph at a time"), mark("Order on this slide"),
+    mark("Preview"), mark("Move up"), mark("Move down"), mark("Subtitle"), mark("Text"), mark("Left column"),
+    mark("Right column"), mark("Quote"), mark("Who said it"), mark("Big number"), mark("Caption"),
 )
 # a text box's colour presets (slides_tools.js has the same list; slides_model.clean_styles keeps any #hex and -2..3)
 TEXT_COLOURS = {"": mark("Default colour"), "#1a1714": mark("Black"), "#ffffff": mark("White"), "#b91c1c": mark("Red"),
@@ -190,7 +197,9 @@ def page_data(deck: Deck, images: tuple[str, ...]) -> dict:
     """The editor's island: the deck's settings and each slide's Markdown regions (their HTML is the deck's)."""
     slides = [{"layout": slide.layout, "align": slide.align, "size": slide.size, "fit": slide.fit, "image": slide.image,
                "image_alt": slide.image_alt, "md": dict(slide.regions), "notes": slide.notes,
-               "background": slide.background, "styles": slide.styles, **({"objects": slide.objects} if slide.objects else {})}
+               "background": slide.background, "styles": slide.styles, **({"objects": slide.objects} if slide.objects else {}),
+               **({"transition": slide.transition} if slide.transition else {}),
+               **({"builds": slide.builds} if slide.builds else {})}
               for slide in deck.slides]
     return {"title": deck.title, "theme": deck.theme, "accent": deck.accent, "format": deck.format,
             "system": deck.system, "layouts": {name: list(regions) for name, regions in LAYOUTS.items()},

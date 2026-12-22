@@ -17,6 +17,7 @@ from html import escape
 
 from engine.assistant.artifacts.kinds.markdown import render_inline, render_markdown
 from engine.assistant.artifacts.kinds.slides_draw import objects_html
+from engine.assistant.artifacts.kinds.slides_motion import region_attributes, section_attributes
 from engine.assistant.artifacts.kinds.slides_model import INLINE, LAYOUTS, Deck, Slide
 from engine.assistant.artifacts.kinds.slides_objects import on_colour  # noqa: F401  (this module's API too)
 
@@ -103,14 +104,15 @@ def slide_html(slide: Slide, index: int) -> str:
     parts = []
     for name in LAYOUTS[slide.layout]:
         tag = "h1" if name == "title" else "div"
-        parts.append(f'<{tag} class="sl-r sl-{name}" data-region="{name}"{region_style(slide.styles.get(name))}>'
+        parts.append(f'<{tag} class="sl-r sl-{name}" data-region="{name}"{region_style(slide.styles.get(name))}'
+                     f'{region_attributes(slide.builds, name)}>'
                      f'{region_html(name, slide.text(name))}</{tag}>')
     if slide.layout == "image-text":
         image = (f'<img src="{_a(slide.image)}" alt="{_a(slide.image_alt)}">' if slide.image else "")
         parts.append(f'<figure class="sl-figure" data-region="image">{image}</figure>')
     notes = render_markdown(slide.notes)[0] if slide.notes else ""
-    return (f'<section class="slide" data-layout="{slide.layout}" data-align="{slide.align}" data-size="{slide.size}" data-fit="{slide.fit}" '
-            f'{background_attributes(slide.background)}aria-label="{label}" aria-roledescription="slide">\n<div class="slide-inner">{"".join(parts)}</div>\n'
+    return (f'<section class="slide" data-layout="{slide.layout}" data-align="{slide.align}" data-size="{slide.size}" data-fit="{slide.fit}"'
+            f'{section_attributes(slide.transition)} {background_attributes(slide.background)}aria-label="{label}" aria-roledescription="slide">\n<div class="slide-inner">{"".join(parts)}</div>\n'
             f'{objects_html(slide.objects)}<aside class="notes">{notes}</aside>\n</section>')
 
 

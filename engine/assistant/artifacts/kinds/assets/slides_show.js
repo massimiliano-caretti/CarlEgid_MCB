@@ -13,6 +13,12 @@
 // window is a small page of its own (a blob: address with this file's presenterView and the page's styles) that
 // shows what the deck posts to it ({carlegidSlides: 1, state}) and posts back the keys and buttons pressed; each side
 // takes messages only from the other window. No window (a blocked popup, no answer within 2 s): the split view here.
+// Motion (kinds/slides_motion.py): a slide with data-transition comes in faded, slid or zoomed over the one before
+// (from the left going back); its elements with data-build come in one per step (a click, a key, a swipe on), in
+// their data-build-at order, data-build-each a paragraph (a list's item) at a time, then its charts and shapes; going
+// back takes the last one away, and a slide reached going back shows whole. prefers-reduced-motion: the same steps,
+// nothing moves. Only the presentation plays them: the deck, its print and its pictures show every slide whole.
+//   CarlEgidSlideShow.steps(section) -> [element]   what comes in, in order
 (function (root) {
   "use strict";
   var office = root.CarlEgidOffice || { t: function (text, params) {
@@ -44,6 +50,26 @@
     if (key === "Escape" || key === "Esc") return { toggle: "exit" };
     return null;
   }
+  function steps(section) {
+    var out = [], regions = Array.prototype.slice.call(section.querySelectorAll(".slide-inner > [data-build]"));
+    regions.sort(function (a, b) { return (+a.getAttribute("data-build-at") || 0) - (+b.getAttribute("data-build-at") || 0); });
+    regions.forEach(function (node) {
+      var parts = [];
+      if (node.hasAttribute("data-build-each")) {
+        Array.prototype.forEach.call(node.children, function (child) {
+          if (/^[OU]L$/.test(child.tagName)) Array.prototype.push.apply(parts, child.children);
+          else parts.push(child);
+        });
+      }
+      (parts.length ? parts : [node]).forEach(function (part) { part.setAttribute("data-fx", node.getAttribute("data-build")); out.push(part); });
+    });
+    Array.prototype.forEach.call(section.querySelectorAll(".sl-objects > [data-build]"), function (node) {
+      node.setAttribute("data-fx", node.getAttribute("data-build"));
+      out.push(node);
+    });
+    return out;
+  }
+  function still() { return !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches); }
   function clock(seconds) {
     var minutes = Math.floor(seconds / 60), hours = Math.floor(minutes / 60);
     var two = function (n) { return String(n).padStart(2, "0"); };
@@ -133,20 +159,44 @@
     var counter = shell.querySelector(".sl-show-count"), bar = shell.querySelector(".sl-progress-bar");
     var live = shell.querySelector(".sl-show-live"), deckRoot = document.querySelector(".sl-root");
     var slides = options.slides(), at = Math.min(Math.max(options.start || 0, 0), Math.max(slides.length - 1, 0));
-    var digits = "", digitTimer = 0, touchX = null;
+    var digits = "", digitTimer = 0, touchX = null, plan = [], built = 0, moveTimer = 0, MOVE_MS = 520;
     var popup = null, popupReady = false, readyTimer = 0, address = "", split = null, ticker = 0;
     var started = Date.now(), paused = 0, pausedAt = 0;
     var labels = {};
     PRESENTER_LABELS.forEach(function (label) { labels[label] = t(label); });
 
     function elapsed() { return Math.max(0, Math.floor(((pausedAt || Date.now()) - started - paused) / 1000)); }
-    function show(box, slide) {
-      box.textContent = "";
-      if (!slide) return;
-      var made = slide.cloneNode(true);
+    function show(box, slide, direction) {
+      var leaving = Array.prototype.slice.call(box.children);
+      var made = slide ? slide.cloneNode(true) : null, kind = made && made.getAttribute("data-transition");
+      clearTimeout(moveTimer);
+      if (!made || !kind || !direction || !leaving.length || still()) {
+        box.textContent = "";
+        if (made) box.appendChild(made);
+      } else {                        // the transition: the new slide over the old one, which goes when it is done
+        leaving.forEach(function (old) {
+          old.className = old.className.replace(/\bsl-(?:tr|out)-\w+|\bsl-back\b/g, "").trim() + " sl-leaving sl-out-" + kind + (direction < 0 ? " sl-back" : "");
+          old.setAttribute("aria-hidden", "true");
+        });
+        made.classList.add("sl-tr-" + kind);
+        if (direction < 0) made.classList.add("sl-back");
+        box.appendChild(made);
+        moveTimer = setTimeout(function () {
+          leaving.forEach(function (old) { old.remove(); });
+          made.classList.remove("sl-tr-" + kind, "sl-back");
+        }, MOVE_MS);
+      }
+      if (!made) return null;
       made.classList.add("current");
       made.removeAttribute("aria-hidden");
-      box.appendChild(made);
+      return made;
+    }
+    function stepTo(count, animate) {        // the slide's first `count` steps in, the others waiting
+      built = Math.max(0, Math.min(count, plan.length));
+      plan.forEach(function (node, index) {
+        node.classList.toggle("sl-wait", index >= built);
+        node.classList.toggle("sl-in", animate && index === built - 1 && !still());
+      });
     }
     function notesHtml(slide) {
       var notes = slide && slide.querySelector(".notes");
@@ -173,8 +223,9 @@
         try { popup.postMessage({ carlegidSlides: 1, state: state() }, "*"); } catch (error) { endPresenter(); }
       }
     }
-    function paint() {
-      show(stage, slides[at]);
+    function paint(direction) {
+      var shown = direction === undefined ? stage.lastElementChild : show(stage, slides[at], direction);
+      if (direction !== undefined) { plan = shown ? steps(shown) : []; stepTo(direction < 0 ? plan.length : 0, false); }
       counter.textContent = (at + 1) + " / " + slides.length;
       bar.style.width = (slides.length > 1 ? at / (slides.length - 1) * 100 : 100) + "%";
       live.textContent = t("Slide {number} of {count}", { number: at + 1, count: slides.length });
@@ -182,10 +233,15 @@
       paintPresenter();
     }
     function go(target) {
+      if (target === "next" && built < plan.length) { stepTo(built + 1, true); paintPresenter(); return; }
+      if (target === "prev" && built > 0) { stepTo(built - 1, false); paintPresenter(); return; }
       var next = target === "next" ? at + 1 : target === "prev" ? at - 1 : target === "first" ? 0
         : target === "last" ? slides.length - 1 : target;
-      at = Math.min(Math.max(next, 0), slides.length - 1);
-      paint();
+      next = Math.min(Math.max(next, 0), slides.length - 1);
+      if (next === at && (target === "next" || target === "prev")) return;
+      var direction = target === "prev" ? -1 : next < at ? -2 : 1;          // -1: back a step, the slide whole
+      at = next;
+      paint(direction === -2 ? 1 : direction);
     }
 
     // ----- the presenter view --------------------------------------------------------------------------------
@@ -335,7 +391,8 @@
     shell.addEventListener("touchend", onTouchEnd, { passive: true });
     shell.addEventListener("pointermove", onPoint);
     shell.addEventListener("pointerdown", onPoint);
-    paint();
+    stage.textContent = "";
+    paint(0);
     if (options.presenter) togglePresenter();
     shell.focus();
     return { go: go, close: close, at: function () { return at; }, togglePresenter: togglePresenter,
@@ -359,7 +416,8 @@
     api.present = start;
   }
 
-  var api = { open: open, keyAction: keyAction, standalone: standalone, clock: clock, presenterView: presenterView };
+  var api = { open: open, keyAction: keyAction, standalone: standalone, clock: clock, presenterView: presenterView,
+              steps: steps };
   root.CarlEgidSlideShow = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

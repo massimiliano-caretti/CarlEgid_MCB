@@ -62,3 +62,17 @@
    stays on its row at 1280 px (test_slides_page) */
 @media (max-width: 1500px) { .sl-bar button { padding: 0 6px; } }
 @media (max-width: 760px) { .sl-work.sl-has-panel { grid-template-columns: 1fr; } }
+/* the motion popover (slides_motion_edit.js) and the strip's mark of a slide that moves */
+.sl-motion-pop { display: grid; gap: 6px; width: min(340px, calc(100vw - 16px)); }
+.sl-pop .sl-mo-choice[aria-pressed="true"] { background: var(--of-accent); color: var(--of-on-accent); border-color: var(--of-accent); }
+.sl-pop .sl-mo-choice:disabled { opacity: .55; cursor: default; }
+.sl-pop .sl-mo-all { justify-self: start; }
+.sl-mo-order { margin: 0; padding: 0 0 0 1.4em; display: grid; gap: 4px; font: 13px/1.3 system-ui, sans-serif;
+  color: var(--of-ink); }
+.sl-mo-order li { display: flex; align-items: center; gap: 4px; }
+.sl-mo-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sl-pop .sl-mo-move { min-width: 28px; padding: 2px 6px; }
+.sl-thumb-item:has(.slide[data-transition], [data-build]) .sl-thumb-number::after { content: " \2726"; color: var(--of-accent-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  .sl-pop .sl-mo-choice { transition: background-color .15s, color .15s; }
+}

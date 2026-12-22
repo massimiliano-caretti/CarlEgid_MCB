@@ -88,6 +88,10 @@
       if (found) made[key] = found;
     });
     made.data = rows(item.data);
+    return built(made, item);
+  }
+  function built(made, item) {           // comes in by a click in the presentation (slides_motion.py)
+    if (item.build === "appear" || item.build === "fade" || item.build === "fly") made.build = item.build;
     return made;
   }
   function shape(kind, item) {
@@ -99,7 +103,7 @@
     made.text = line ? "" : String(item.text || "").replace(/\r/g, "").slice(0, MAX_TEXT).trim();
     var turned = line ? 0 : rotation(item.rot);
     if (turned) made.rot = turned;
-    return made;
+    return built(made, item);
   }
 
   // ----- the chart (slides_draw.py) -------------------------------------------------------------------------------
