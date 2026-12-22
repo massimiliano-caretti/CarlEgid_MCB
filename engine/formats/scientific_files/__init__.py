@@ -16,8 +16,9 @@ description say about them (the tool layer is engine/tools/formats/scientific_fi
   slides.py       whole-slide images (.svs, .ndpi, .mrxs, .scn, .vms, pyramidal TIFF / OME-TIFF): levels, microns
                   per pixel, objective, thumbnail, tissue fraction, H&E stain check. Health data: label / macro
                   images never read unless asked; identifiers in the slide properties masked
-  instruments.py  ANDI chromatography / MS (.cdf, its own netCDF 3 reader), mzML and XRDML: the trace (TIC,
-                  detector signal, diffractogram), its metadata and a plot; chem_analyze reads them as x-y data
+  instruments.py  ANDI chromatography / MS (.cdf, its own netCDF 3 reader), mzML, XRDML and a Bruker TopSpin
+                  processed 1D NMR spectrum (1r + procs): the trace (TIC, detector signal, diffractogram, spectrum
+                  in ppm), its metadata and a plot; chem_analyze reads them as x-y data
   plot.py         Pillow line plots (spectra) and image saving for the previews
   describe.py     one entry point per use: describe(path) for inspect_file, short_description(path) for uploads
 

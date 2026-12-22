@@ -12,6 +12,12 @@ Open instrument formats of the analytical laboratory, read without any library b
                m/z for chem_analyze msms_match
   XRDML        PANalytical X-ray diffraction XML: the 2Theta positions (start / end or a list) and the counts or
                intensities of the first scan
+  Bruker 1r    the processed real 1D NMR spectrum of a TopSpin experiment (<expno>/pdata/<procno>/1r) with the procs
+               parameters next to it: SI points, int32 (DTYPP 0, scaled by 2^NC_proc) or float64 (DTYPP 2), byte
+               order BYTORDP (0 little-endian); the ppm axis runs from OFFSET down by SW_p / SF / SI per point (the
+               layout nmrglue and TopSpin's own documentation describe); the nucleus from ../../acqus, the title
+               file next to it. Written to that published layout and checked on synthetic folders: no TopSpin
+               folder of a real instrument was available (a 2D 2rr and a raw fid are not read)
 
 read_trace(path) gives {"x", "y", "x_label", "y_label", "source", "metadata", "notes"}: chem_analyze reads these
 files like a two-column table (chromatogram, peaks), and describe() / short_description() are what inspect_file and
@@ -357,10 +363,67 @@ def read_xrdml(path: Path) -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# Bruker TopSpin processed 1D spectrum (pdata/<procno>/1r + procs)
+# --------------------------------------------------------------------------- #
+
+BRUKER_PARAMETER = re.compile(r"^##\$?([A-Za-z0-9_]+)=\s*(.*)$")
+
+
+def bruker_parameters(path: Path) -> dict[str, str]:
+    """The ##$KEY= value lines of a TopSpin parameter file (procs, acqus); array values "(0..n)" are skipped."""
+    found: dict[str, str] = {}
+    if not path.is_file() or path.stat().st_size > MAX_HEADER_BYTES:
+        return found
+    for line in path.read_text(encoding="latin-1").splitlines():
+        match = BRUKER_PARAMETER.match(line.strip())
+        if match and not match.group(2).startswith("("):
+            found[match.group(1)] = match.group(2).strip().strip("<>")
+    return found
+
+
+def is_bruker_1r(path: Path) -> bool:
+    path = Path(path)
+    return path.name == "1r" and (path.parent / "procs").is_file()
+
+
+def read_bruker_1r(path: Path) -> dict:
+    path = Path(path)
+    procs = bruker_parameters(path.parent / "procs")
+    try:
+        size, offset = int(float(procs["SI"])), float(procs["OFFSET"])
+        width, frequency = float(procs["SW_p"]), float(procs["SF"])
+        kind, order = int(float(procs.get("DTYPP", "0"))), int(float(procs.get("BYTORDP", "0")))
+        exponent = int(float(procs.get("NC_proc", "0")))
+    except (KeyError, ValueError) as exc:
+        raise ScienceError(f"{path.name}: the procs file lacks or garbles {exc}") from None
+    if kind not in (0, 2) or size < 2 or frequency <= 0 or width <= 0:
+        raise ScienceError(f"{path.name}: unsupported procs values (DTYPP {kind}, SI {size}, SF {frequency})")
+    dtype = ("<" if order == 0 else ">") + ("i4" if kind == 0 else "f8")
+    points = path.stat().st_size // np.dtype(dtype).itemsize
+    if points != size:
+        raise ScienceError(f"{path.name}: {points:,} values for SI {size:,} (a 2D spectrum, or 1r and procs do not "
+                           "belong together)")
+    y = np.fromfile(path, dtype=dtype).astype(float) * (2.0 ** exponent if kind == 0 else 1.0)
+    x = offset - np.arange(size) * width / frequency / size
+    acqus = bruker_parameters(path.parent.parent.parent / "acqus")
+    meta = {"nucleus": acqus.get("NUC1", ""), "spectrometer frequency (MHz)": f"{frequency:g}",
+            "spectral width (Hz)": f"{width:g}", "points": f"{size:,}", "solvent": acqus.get("SOLVENT", ""),
+            "pulse program": acqus.get("PULPROG", "")}
+    title = path.parent / "title"
+    if title.is_file() and title.stat().st_size < 65536:
+        meta["title"] = " ".join(title.read_text(encoding="latin-1").split())[:120]
+    return {"x": x, "y": y, "x_label": "chemical shift (ppm)", "y_label": "intensity",
+            "source": "Bruker TopSpin processed 1D NMR spectrum (1r)",
+            "metadata": {key: value for key, value in meta.items() if value}, "notes": []}
+
+
+# --------------------------------------------------------------------------- #
 # Entry points
 # --------------------------------------------------------------------------- #
 
 def instrument_kind(path: Path, head: bytes) -> str | None:
+    if is_bruker_1r(path):
+        return "bruker_1r"
     suffix = Path(path).suffix.lower()
     if suffix == ".mzml":
         return "mzml" if b"<mzML" in head or b"<indexedmzML" in head else None
@@ -376,9 +439,10 @@ def read_trace(path: Path) -> dict:
     if path.stat().st_size > MAX_FILE_BYTES:
         raise ScienceError(f"{path.name} is larger than {MAX_FILE_BYTES // 1024 ** 3} GB")
     suffix = path.suffix.lower()
-    reader = {".cdf": read_andi, ".mzml": read_mzml, ".xrdml": read_xrdml}.get(suffix)
+    reader = read_bruker_1r if is_bruker_1r(path) else \
+        {".cdf": read_andi, ".mzml": read_mzml, ".xrdml": read_xrdml}.get(suffix)
     if reader is None:
-        raise ScienceError(f"{path.name}: not an ANDI, mzML or XRDML file")
+        raise ScienceError(f"{path.name}: not an ANDI, mzML, XRDML or Bruker 1r file")
     trace = reader(path)
     if trace["x"].size < 2:
         raise ScienceError(f"{path.name}: fewer than 2 points")
@@ -396,7 +460,8 @@ def describe(path: Path, outputs: Path | None, plot_px: int) -> tuple[str, list[
              f"y: {trace['y_label']}, {float(y.min()):.4g} - {float(y.max()):.4g}; highest at x = {float(x[top]):.4g}"]
     lines += [f"{key}: {value}" for key, value in list(trace["metadata"].items())[:12]]
     lines += [f"({note})" for note in trace["notes"]]
-    lines.append("Peaks, areas, plates and resolution: chem_analyze chromatogram or peaks on this file")
+    lines.append("Peaks: chem_analyze peaks on this file" if trace["x_label"].startswith("chemical shift") else
+                 "Peaks, areas, plates and resolution: chem_analyze chromatogram or peaks on this file")
     files: list[Path] = []
     if outputs is not None:
         stem = re.sub(r"[^\w\-]+", "_", path.stem)[:60] or "trace"

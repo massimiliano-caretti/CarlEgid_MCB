@@ -99,7 +99,7 @@ def read_xy(path: Path, x_column: str | int | None = None, y_column: str | int |
     path = Path(path)
     if not path.is_file():
         raise SignalError(f"file not found: {path}")
-    if path.suffix.lower() in (".cdf", ".mzml", ".xrdml"):        # ANDI / mzML / XRDML: the instrument's trace
+    if path.suffix.lower() in (".cdf", ".mzml", ".xrdml") or path.name == "1r":   # ANDI / mzML / XRDML / Bruker
         from engine.formats.scientific_files import ScienceError
         from engine.formats.scientific_files.instruments import read_trace
 

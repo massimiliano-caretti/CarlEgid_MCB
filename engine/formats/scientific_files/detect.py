@@ -14,8 +14,8 @@ otherwise:
               extension, magic 0a0afefe), .csv / .txt / .dat / .xy / .prn with two numeric columns whose first runs
               monotonically through the mid-infrared (400-4000 cm-1)
   slide       .svs .ndpi .mrxs .scn .vms .vmu .bif, and .tif / .tiff / .btf (OME-TIFF too) only when pyramidal
-  instrument  ANDI .cdf (netCDF 3 with chromatography / MS variables), .mzML ("<mzML"), .xrdml ("xrdMeasurements"):
-              engine/formats/scientific_files/instruments.py
+  instrument  ANDI .cdf (netCDF 3 with chromatography / MS variables), .mzML ("<mzML"), .xrdml ("xrdMeasurements"),
+              a Bruker TopSpin "1r" with its "procs" next to it: engine/formats/scientific_files/instruments.py
   genomics    bigWig / bigBed (BBI magic), .2bit (magic), bedGraph / WIG, GFA ("S" / "L" records), HMMER .hmm
               ("HMMER" first line) and --tblout / --domtblout tables, multiqc*.json, BLAST tabular (12 typed columns;
               .m8 .b6 .blast6 .outfmt6 .blast*, and .tsv / .txt only with exactly that layout): see
@@ -232,6 +232,8 @@ def science_family(path: Path | str) -> str | None:
     except OSError:
         return None
     suffix, codec = plain_suffixes(path)
+    if path.name == "1r":                      # Bruker TopSpin processed spectrum: its procs file sits next to it
+        return "instrument" if (path.parent / "procs").is_file() else None
     if suffix in SEQUENCE_SUFFIXES:
         return "sequence" if _is_sequence(decompressed_head(path)) else None
     if suffix == ".sam" and not codec:
