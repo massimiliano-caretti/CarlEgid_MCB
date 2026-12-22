@@ -7,6 +7,27 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0785 - 2026-12-22
+
+- AppliCE: a React or Tailwind page that has no colours of its own now follows your theme, dark included (the
+  "Settings panel" example stayed white in the dark theme). A page that sets its own colours for a light background
+  still stays light, so nothing becomes unreadable.
+- GPU helpers: every model outside the chat engine that can use the graphics card now follows the same rule as the
+  voices and Parakeet: it takes the GPU only when it fits beside the chat model, gives the memory back when you chat,
+  and otherwise works on the processor.
+  - Granite-Docling (the reader of difficult PDFs) is capped at 2.5 GB on the GPU and stops after 2 idle minutes;
+    a page that does not fit is read the usual way.
+  - faster-whisper (speech recognition) accepts `auto` for its device (default stays the processor).
+  - The reranker server, the formula reader and the biology helpers no longer take the card behind the chat's back.
+  - A rare freeze, when a transcription inside the media studio met a waiting generation, is fixed.
+  - New settings, all with safe defaults: `knowledge.granite_docling_gpu_budget_mb`,
+    `knowledge.granite_docling_gpu_idle_s`, `speech.stt_gpu_idle_s`.
+- Coding: version 2 of the test-writing helper (`agent.test_evidence`, still off) builds real inputs: objects of the
+  project's own classes, dates and times on both sides of a limit, parsed texts, repeated calls on one object. Measured
+  once on the 8 tasks it never saw: 37 of 91 hidden mistakes told apart (was 13). It stays off until a trial shows it
+  helps.
+- The test replays no longer leave cache folders inside the benchmark tasks.
+
 ## G:001.0784 - 2026-12-22
 
 - Coding benchmark: a new frozen set of 8 test-writing tasks never seen while designing CarlEgid's helpers
