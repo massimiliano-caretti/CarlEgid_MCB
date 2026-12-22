@@ -7,6 +7,50 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0780 - 2026-12-22
+
+- Coding, new and off until a GPU trial decides (`agent.second_opinion`): when the local model is stuck on a coding
+  turn (the same error after two fixes, edits going back and forth, verification failing twice) while a test is
+  still red, CarlEgid asks a larger local model once for a diagnosis and a small edit, on the processor so the chat
+  model stays on the graphics card. The call fits the time left or is not made at all; the edit is applied only when
+  `agent.candidate_fixes` is on and it passes the tests in a separate copy, otherwise it is shown as a note. The
+  larger model is never downloaded. A trial plan is ready (eval/plans/ca0-second.yaml); it runs only with the
+  owner's go.
+- An honest scoreboard for coding: 16 new programming tasks (12 Python, 4 JavaScript, two requests in Italian),
+  frozen on 2026-12-22 before any agent ran on them, never used to tune CarlEgid nor to train it, and reported apart
+  (bench/heldout/code_unseen16, plan eval/plans/code-unseen16.yaml, at most 3.7 hours, run only with the owner's go).
+- Coding, new and off until a GPU trial decides (`agent.decode_diet`): on a small model CarlEgid asks for edits with
+  only the lines that change (plus one line to place them) and no narration before each action, and leaves a short
+  note after an edit that re-sent many unchanged lines. Nothing is refused or changed. In the night trial the model
+  spent about 19 seconds per task rewriting unchanged lines (once 91 seconds for a 48-character change). Trial plan
+  eval/plans/ca0-diet.yaml; it runs only with the owner's go.
+- Fixed: the speech recogniser (Parakeet) could take most of the graphics card's memory after a voice command (6.2 GB
+  of 8 measured) and push the chat model onto the processor, making every answer up to ten times slower. Now a
+  helper (speech recognition, PDF reading) uses the graphics card only when there is room for the chat model too,
+  otherwise it runs on the processor; on the graphics card it is capped (1.5 GB by default,
+  `speech.parakeet_gpu_budget_mb`), frees its memory after each request, stops after two idle minutes
+  (`speech.parakeet_gpu_idle_s`) and gives way as soon as the chat model needs the memory.
+- The same rule now covers every other helper that can use the graphics card: saved voices (Chatterbox,
+  WhisperSpeech, Qwen3-TTS), `speak_with_voice`, audio separation, the local reranker and speaker diarization. Each
+  takes the graphics card only when the chat model still fits, is capped where it runs in its own process, never
+  stops in the middle of a sentence or a job, and gives way to the chat model; a saved-voice worker stops after two
+  idle minutes on the graphics card (`speech.voice_gpu_idle_s`).
+- Fixed, Desktop mode: a message of several steps ("Apri Firefox. Clicca su ... . Apri ...") is now done in order.
+  The steps CarlEgid can do alone run at once without the model; an app name that does not exist gets "Intendevi
+  ...?" instead of a guess; "Firefox" finds "Firefox Web Browser"; for the remaining steps the model gets only the
+  desktop tools (screenshot, click, typing, keys, open), never files, git or the working memory, with no
+  complex-task planning. Before, the same request took six minutes, tried to write the plan into a file and
+  produced one step out of four. A failed step stops the list and the rest is reported as not done.
+- Faster Desktop mode: when every step of a desktop request goes through, the answer is written from the steps
+  without asking the model again; on a small model the steps are written without "thinking" (kept after a failed
+  step); a desktop request skips the memory and document lookups and the final rewrite round. Estimated from the
+  owner's slow turn of today: about 3 seconds plus the actions themselves at normal speed, instead of 17-22.
+- Coding trials: a night can now compare several CarlEgid variants against one OpenHands run, and an arm already
+  measured can be reused only when everything matches exactly (model, image, tasks, order, time limit, grader,
+  CarlEgid's version and settings); a reused arm is always marked "not paired in time". New optional plan
+  eval/plans/ca0-ablations.yaml (candidate fixes and the decode diet in one night after the rematch, 4.5 hours at
+  most); it runs only with the owner's go.
+
 ## G:001.0779 - 2026-12-22
 
 - Coding, new and off until a GPU trial decides (`agent.candidate_fixes`): when a bug is reproduced and there is time
