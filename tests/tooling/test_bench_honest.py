@@ -7,7 +7,9 @@ BENCH-HONEST (TODO 1.0 item 6): the coding comparison measures every arm the sam
     every arm calls and tokens > 0, false done for every arm from the same extractor, and the checker x hidden-tests
     2 x 2 table;
   - the checker's recall on bench/claims_fp's labelled false claims;
-  - the new plan ca0-new3arm: valid, the 4 lean-mode tuning tasks out, its dry run prints whether it fits 5 h.
+  - the new plan ca0-new3arm: valid, the 4 lean-mode tuning tasks out, its dry run prints whether it fits 5 h;
+  - the rematch ca0-rematch (study 2026-12-22): the same 19 tasks, two arms, the OFF settings under trial as
+    frozen.carlegid_sets written into the staging copy, the 12 studied tasks named as tuning, 4.3 h at most.
 """
 
 from __future__ import annotations
@@ -159,3 +161,55 @@ def test_the_new_three_arm_plan_and_its_dry_run():
     cut = campaign.estimate(campaign.first_tasks(plan, 12))
     assert cut["caps_only_s"] == 3 * 3600 and cut["longest_s"] <= campaign.OWNER_LIMIT_S
     assert campaign.first_tasks(plan, 12)["stopping"]["looks"] == [8, 12]
+
+
+def test_the_rematch_plan_its_settings_and_its_dry_run():
+    plan = plans.load("ca0-rematch")
+    assert plans.problems(plan, "ca0-rematch") == []
+    order = plan["stopping"]["task_order"]
+    assert order == plans.load("ca0-new3arm")["stopping"]["task_order"] and plan["stopping"]["looks"] == [12, 19]
+    assert campaign.plan_arms(plan) == ("carlegid", "openhands") and campaign.primary_pair(plan) == ("carlegid",
+                                                                                                    "openhands")
+    sets = campaign.plan_sets(plan)
+    assert sets == ('agent.finish_when_green=true', 'agent.acceptance_minimal="auto"',
+                    'agent.kept_behaviour_check="auto"')
+    assert campaign.plan_sets(plans.load("ca0-new3arm")) == ()
+    found = campaign.estimate(plan)
+    assert found["caps_only_s"] == 19 * 2 * 300 and found["longest_s"] == 240 + 19 * 2 * 300 + 19 * (120 + 90)
+    assert found["longest_s"] <= campaign.OWNER_LIMIT_S
+    text = campaign.format_estimate(found)
+    assert "the very longest run fits" in text and "agent.kept_behaviour_check=\"auto\"" in text
+    for bad in (["finish_when_green=true"], ["agent.finish_when_green"], "agent.x=1", ['agent.escalation="on"'],
+                ["agent.a=1", "agent.a=2"]):
+        try:
+            campaign.plan_sets({"frozen": {"carlegid_sets": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted {bad!r}")
+
+
+def test_the_staging_copy_gets_the_plans_settings(tmp_path, monkeypatch):
+    import yaml
+
+    seen, extra = {}, ("agent.finish_when_green=true",)
+
+    def fake_run(command, **kwargs):
+        seen["command"] = command
+        config: dict = {}
+        for item in command[command.index("--set") + 1::2]:          # the staging tool writes every --set
+            key, _, raw = item.partition("=")
+            *parents, last = key.split(".")
+            node = config
+            for part in parents:
+                node = node.setdefault(part, {})
+            node[last] = yaml.safe_load(raw)
+        path = tmp_path / "settings.yaml"
+        path.write_text(yaml.safe_dump(config), encoding="utf-8")
+        report = {"config": str(path), "engine": {"url": "http://127.0.0.1:8783"}}
+        return type("Done", (), {"returncode": 0, "stdout": json.dumps(report), "stderr": ""})()
+
+    monkeypatch.setattr(campaign.subprocess, "run", fake_run)
+    services = campaign.Services(tmp_path, "k", lambda line: None)
+    services.start_staging(extra)
+    sets = seen["command"][seen["command"].index("--set") + 1::2]
+    assert sets == [*campaign.STAGING_SETS, *extra] and services.engine == "http://127.0.0.1:8783"

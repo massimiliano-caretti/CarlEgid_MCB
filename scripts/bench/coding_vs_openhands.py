@@ -28,6 +28,8 @@ The arms are the plan's conditions: carlegid and openhands (ca0-*), or with carl
 then sends off): eval/plans/ca0-lean3.yaml. Without an openhands arm no proxy or container is started and the image is
 not checked. The analysis compares the first condition that is not the baseline with the baseline (the stopping rule's
 interval); every other pair is described beside it.
+frozen.carlegid_sets (a list of "dotted.key=VALUE", VALUE in YAML) are written into the staging copy's configuration
+beside the bench's own (eval/plans/ca0-rematch.yaml: the OFF coding settings under trial as CarlEgid's arm).
 --dry-run prints the plan's blocks, the cap per task, the context and the longest the run can take, and starts nothing.
 
 Fairness (docs/BENCH_OPENHANDS.md): both arms are graded on the working copy as it was at the cap (cap_snapshot.py:
@@ -43,6 +45,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -162,8 +165,9 @@ class Services:
         self.container = False
         self.engine, self.env, self.config_digest = "", dict(os.environ), ""
 
-    def start_staging(self) -> None:
-        arm = staging.Arm(("PC-1.3",), MODEL, (), STAGING_SETS)
+    def start_staging(self, extra_sets: tuple[str, ...] = ()) -> None:
+        sets = (*STAGING_SETS, *extra_sets)                # frozen.carlegid_sets: the plan's settings under trial
+        arm = staging.Arm(("PC-1.3",), MODEL, (), sets)
         empty = self.root / "empty_data"
         empty.mkdir(parents=True, exist_ok=True)
         self.stage = f"pc13-{datetime.now().strftime('%Y%m%d_%H%M%S')}"
@@ -175,7 +179,7 @@ class Services:
         report = json.loads(started.stdout[started.stdout.index("{"):])
         config_path = Path(report["config"])
         config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-        missing = staging.missing_sets(config, STAGING_SETS)
+        missing = staging.missing_sets(config, sets)
         if missing:
             raise RuntimeError(f"the staging configuration does not hold {missing}")
         self.config_digest = ledger.digest_named([(config_path.name, config_path.read_bytes())])
@@ -277,6 +281,20 @@ def plan_num_ctx(plan: dict) -> int | None:
     return int(value)
 
 
+SET_ITEM = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)+=\S.*$")
+
+
+def plan_sets(plan: dict) -> tuple[str, ...]:
+    """frozen.carlegid_sets: the staging copy's extra settings ("dotted.key=VALUE"); () when the plan names none."""
+    items = (plan.get("frozen") or {}).get("carlegid_sets") or []
+    if not isinstance(items, list) or not all(isinstance(item, str) and SET_ITEM.match(item) for item in items):
+        raise ValueError(f"frozen.carlegid_sets {items!r}: a list of 'dotted.key=VALUE'")
+    keys = [item.partition("=")[0] for item in (*STAGING_SETS, *items)]
+    if len(keys) != len(set(keys)):
+        raise ValueError("frozen.carlegid_sets: a key the bench already sets, or one given twice")
+    return tuple(items)
+
+
 def estimate(plan: dict, budget_s: float | None = None) -> dict:
     """The blocks, the cap of each task and the longest the run can take (every task on every arm to its cap).
 
@@ -294,7 +312,7 @@ def estimate(plan: dict, budget_s: float | None = None) -> dict:
         looks.append({"look": index + 1, "tasks": block, "cap_s": sorted(set(caps)), "longest_s": round(longest),
                       "cumulative_s": round(total)})
     return {"plan": plan["id"], "tasks": len(plan["stopping"]["task_order"]), "budget_s": budget, "arms": list(arms),
-            "num_ctx": plan_num_ctx(plan), "start_s": START_S, "looks": looks, "longest_s": round(total),
+            "num_ctx": plan_num_ctx(plan), "carlegid_sets": list(plan_sets(plan)), "start_s": START_S, "looks": looks, "longest_s": round(total),
             "caps_only_s": round(sum(len(arms) * float(budget or tasks[t].time_budget_s) for t in tasks))}
 
 
@@ -306,6 +324,8 @@ def format_estimate(found: dict) -> str:
     lines = [f"plan {found['plan']}: {found['tasks']} tasks, {len(arms)} arms ({', '.join(arms)}), cap {cap} per "
              "task and arm, num_ctx "
              f"{found['num_ctx'] or 'not fixed (CarlEgid its own, the proxy 32768)'}"]
+    if found.get("carlegid_sets"):
+        lines.append(f"  CarlEgid's staging copy also sets: {', '.join(found['carlegid_sets'])}")
     for look in found["looks"]:
         lines.append(f"  look {look['look']}: {len(look['tasks'])} tasks ({', '.join(look['tasks'])}); at most "
                      f"{hours(look['longest_s'])}, {hours(look['cumulative_s'])} from the start")
@@ -398,7 +418,7 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
         return 2
     state.update(phase="starting services")
     num_ctx = plan_num_ctx(plan)
-    services.start_staging()
+    services.start_staging(plan_sets(plan))
     if num_ctx:
         services.set_context(num_ctx)
     if with_openhands:
