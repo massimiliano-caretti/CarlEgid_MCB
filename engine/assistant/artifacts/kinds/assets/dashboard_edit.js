@@ -6,6 +6,8 @@
 // columns, how rows are combined, stacked, trend line, unit, full width) added, reordered, duplicated and deleted;
 // the filters (a date range or a category on a column). Renaming a column renames it in the charts and filters.
 // A chart with axes (bars, line, area, points) has its x and y axis titles. The data grids: dashboard_edit_grid.js.
+// While editing, every chart card of the view also has its own type buttons (bars, line, area, pie, table), as a
+// chart's quick menu in Google Sheets: one click changes it there, the same change as the panel's Chart type.
 // The connector sources and the db collections are kept as they are: their charts edit only their layout, and the
 // panel says so. Saved as dashboard.json plus the data files that changed, each in its own format (CSV or JSON).
 (function (root) {
@@ -151,6 +153,54 @@
     });
     model.filters.forEach(function (f) { if (f.column === before) f.column = after; });
   }
+  function retype(model, c, v) {                        // the columns a chart of that type needs, kept or chosen
+    c.type = v;
+    var names = columnsOf(model, c), tb = c.data ? tableOf(model, c.data) : null, nums = tb ? numeric(tb) : [];
+    if ((v === "pie" || v === "kpi") && c.y.length > 1) c.y = c.y.slice(0, 1);
+    if (v !== "kpi" && v !== "table" && !c.x) c.x = names.filter(function (n) { return nums.indexOf(n) < 0; })[0] || names[0] || "";
+    if (v === "kpi" && !c.agg) c.agg = "sum";
+    if (!c.y.length && v !== "table" && nums.length) c.y = [nums[0]];
+  }
+  // ----- the type buttons on the view's chart cards --------------------------------------------------------------
+  var QUICK = [["bar", "Bars", "M5 20v-8M10 20V5M15 20v-6M20 20V9M3 20h18"], ["line", "Line", "M3 17l5-6 4 3 8-9M3 21h18"],
+               ["area", "Area", "M3 20v-4l5-6 4 3 8-8v15z"], ["pie", "Pie", "M12 3a9 9 0 1 0 9 9h-9z"],
+               ["table", "Table", "M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"]];
+  function quickTypes(model) {
+    Array.prototype.forEach.call(document.querySelectorAll("main.dashboard figure[data-chart]"), function (fig) {
+      var i = +fig.getAttribute("data-chart"), c = model.charts[i], old = fig.querySelector(".de-types");
+      if (old) old.remove();
+      if (!c || c.type === "kpi") return;
+      var group = el("div", "de-types");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", t("Chart type"));
+      QUICK.forEach(function (q) {
+        var b = el("button", "de-type");
+        b.type = "button";
+        b.setAttribute("data-type", q[0]);
+        b.setAttribute("aria-pressed", c.type === q[0] ? "true" : "false");
+        b.title = t(q[1]);
+        b.setAttribute("aria-label", t(q[1]));
+        b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+          'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + q[2] + '"/></svg>';
+        b.addEventListener("click", function (event) {
+          event.stopPropagation();
+          var chart = ed.model.charts[i];
+          if (!chart || chart.type === q[0]) return;
+          retype(ed.model, chart, q[0]);
+          ed.changed();
+          ed.redraw();
+          ed.say(t("Chart type") + ": " + t(q[1]));
+          requestAnimationFrame(function () {          // the view is drawn again: the focus to the same button
+            var again = document.querySelector('main.dashboard figure[data-chart="' + i + '"] .de-type[data-type="' + q[0] + '"]');
+            if (again) again.focus();
+          });
+        });
+        group.appendChild(b);
+      });
+      var caption = fig.querySelector("figcaption");
+      fig.insertBefore(group, caption ? caption.nextSibling : fig.firstChild);
+    });
+  }
   function problemOf(model, c) {
     if (c.type === "table") return "";
     return !c.y.length && c.agg !== "count" ? t("Choose the values of this chart") : "";
@@ -193,6 +243,7 @@
     });
     var charts = model.charts.map(function (c, i) { var made = chartJson(c); made.index = i; return made; });
     root.CarlEgidDashboard.reconfigure({ charts: charts, filters: specOf(model).filters || [], rows: rows });
+    quickTypes(model);
   }
   // the data views under the charts, drawn again for the files that changed, after the editor is closed
   function dataViews(model) {
@@ -292,12 +343,7 @@
     node.appendChild(head);
     var row = el("div", "ce-cols");
     row.appendChild(choice(t("Chart type"), key + "-type", TYPES.map(function (x) { return [x[0], t(x[1])]; }), c.type, function (v) {
-      c.type = v;
-      var names = columnsOf(model, c), tb = c.data ? tableOf(model, c.data) : null, nums = tb ? numeric(tb) : [];
-      if ((v === "pie" || v === "kpi") && c.y.length > 1) c.y = c.y.slice(0, 1);
-      if (v !== "kpi" && v !== "table" && !c.x) c.x = names.filter(function (n) { return nums.indexOf(n) < 0; })[0] || names[0] || "";
-      if (v === "kpi" && !c.agg) c.agg = "sum";
-      if (!c.y.length && v !== "table" && nums.length) c.y = [nums[0]];
+      retype(model, c, v);
       ed.changed();
       ed.redraw(key + "-type");
     }));
@@ -457,7 +503,7 @@
   // a click on a chart of the view opens its card in the panel
   document.querySelector("main.dashboard").addEventListener("click", function (event) {
     var fig = event.target.closest && event.target.closest("figure[data-chart]");
-    if (!fig || !ed.isEditing() || event.target.closest("details, .card-menu, .card-menu-button")) return;
+    if (!fig || !ed.isEditing() || event.target.closest("details, .card-menu, .card-menu-button, .de-types")) return;
     var input = document.querySelector('[data-k="c' + fig.getAttribute("data-chart") + '-title"]');
     if (input) { input.focus(); input.scrollIntoView({ block: "nearest" }); }
   });
@@ -466,6 +512,7 @@
                      opened: function () {
                        var cell = fresh && document.querySelector('[data-k="t0-r0-c0"]');      // a blank: its first cell
                        if (cell) { fresh = false; cell.focus(); cell.select(); }
+                       quickTypes(ed.model);
                        Array.prototype.forEach.call(document.querySelectorAll("main.dashboard > .data-view"), function (node) { node.setAttribute("data-ce-hidden", ""); }); },
                      closed: function () { dataViews(ed.model); } });
 })(window);

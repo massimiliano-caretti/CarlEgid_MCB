@@ -37,3 +37,13 @@
 .de-table .ce-add { margin-top: 10px; }
 body.ce-editing main.dashboard figure[data-chart] { cursor: pointer; }
 @media (max-width: 600px) { .ce-host .de-grid input[type=text] { width: 7em; } }
+/* a chart card's own type buttons while editing (dashboard_edit.js quickTypes) */
+.de-types { display: none; gap: 2px; margin: -2px 0 8px; padding: 2px; width: max-content; max-width: 100%; flex-wrap: wrap;
+  border: 1px solid var(--border); border-radius: 9px; background: var(--code-bg); }
+body.ce-editing .de-types { display: flex; }
+.de-type { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; padding: 0;
+  border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.de-type:hover { color: var(--ink); background: var(--surface); }
+.de-type[aria-pressed="true"] { background: var(--accent-fill); color: #fff; }
+.de-type:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media print { .de-types { display: none !important; } }

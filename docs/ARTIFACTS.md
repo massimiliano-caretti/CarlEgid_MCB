@@ -562,7 +562,8 @@ a respondent's page never loads it.
              separated, they fill the grid from the cell), the charts and KPIs (type, title, data file, x, the value
              columns, how rows are combined, stacked, trend line, unit, full width: added, moved, duplicated, deleted),
              the filters; the charts are drawn again as you type and a renamed column is renamed in the charts and
-             filters. Saved as dashboard.json plus only the data files that changed, each in its own format (CSV or a
+             filters. While editing, every chart has a row of type buttons under its title (bar, line, area, pie,
+             table; the editor only, keyboard reachable): a click changes the type in place, one undo step. Saved as dashboard.json plus only the data files that changed, each in its own format (CSV or a
              JSON list). "sources" and the charts on a connector or a collection keep their data: only their layout is
              edited, and the panel says so. The blank (blanks.py, untouched) opens on its first cell.
              Cross-filtering: a click (or Enter / Space on the focused mark) on a bar, a slice or a point filters
