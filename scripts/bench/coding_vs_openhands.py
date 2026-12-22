@@ -308,6 +308,18 @@ def plan_suite(plan: dict) -> str:
     return suite
 
 
+def plan_extra_models(plan: dict) -> dict[str, str]:
+    """frozen.extra_models: the other models CarlEgid's arm may call (name -> 12-character Ollama digest), checked at
+    the start like the main model's and recorded with the result; {} when the plan names none."""
+    items = (plan.get("frozen") or {}).get("extra_models") or {}
+    if not isinstance(items, dict) or not all(isinstance(k, str) and k and isinstance(v, str) and
+                                              re.fullmatch(r"[0-9a-f]{12}", v) for k, v in items.items()):
+        raise ValueError(f"frozen.extra_models {items!r}: model name -> 12-character digest")
+    if MODEL in items:
+        raise ValueError("frozen.extra_models: the main model is frozen.digests.model")
+    return dict(items)
+
+
 def estimate(plan: dict, budget_s: float | None = None) -> dict:
     """The blocks, the cap of each task and the longest the run can take (every task on every arm to its cap).
 
@@ -325,7 +337,8 @@ def estimate(plan: dict, budget_s: float | None = None) -> dict:
         looks.append({"look": index + 1, "tasks": block, "cap_s": sorted(set(caps)), "longest_s": round(longest),
                       "cumulative_s": round(total)})
     return {"plan": plan["id"], "tasks": len(plan["stopping"]["task_order"]), "budget_s": budget, "arms": list(arms),
-            "num_ctx": plan_num_ctx(plan), "carlegid_sets": list(plan_sets(plan)), "start_s": START_S, "looks": looks, "longest_s": round(total),
+            "num_ctx": plan_num_ctx(plan), "carlegid_sets": list(plan_sets(plan)), "start_s": START_S, "looks": looks,
+            "longest_s": round(total), "extra_models": plan_extra_models(plan),
             "caps_only_s": round(sum(len(arms) * float(budget or tasks[t].time_budget_s) for t in tasks))}
 
 
@@ -339,6 +352,9 @@ def format_estimate(found: dict) -> str:
              f"{found['num_ctx'] or 'not fixed (CarlEgid its own, the proxy 32768)'}"]
     if found.get("carlegid_sets"):
         lines.append(f"  CarlEgid's staging copy also sets: {', '.join(found['carlegid_sets'])}")
+    if found.get("extra_models"):
+        lines.append("  CarlEgid's arm may also call: " + ", ".join(f"{name} ({digest}, checked at the start)"
+                                                               for name, digest in found["extra_models"].items()))
     for look in found["looks"]:
         lines.append(f"  look {look['look']}: {len(look['tasks'])} tasks ({', '.join(look['tasks'])}); at most "
                      f"{hours(look['longest_s'])}, {hours(look['cumulative_s'])} from the start")
@@ -429,6 +445,10 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     if digest != plan["frozen"]["digests"]["model"] or (with_openhands and image != plan["frozen"]["openhands_image"]):
         log(f"refused: frozen facts differ (model {digest}, image {image})")
         return 2
+    extra = {name: ollama_digest(name) for name in plan_extra_models(plan)}
+    if extra != plan_extra_models(plan):
+        log(f"refused: frozen extra models differ ({extra})")
+        return 2
     state.update(phase="starting services")
     num_ctx = plan_num_ctx(plan)
     services.start_staging(plan_sets(plan))
@@ -502,7 +522,7 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
                         "complete": analysis["resolved"].get("n") == len(done)}}
     results = {**summary, "rows": {arm: {task: {key: row.get(key) for key in (*ROW_KEYS, "tokens") if key in row}
                                          for task, row in rows[arm].items()} for arm in arms}}
-    models = {MODEL: plan["frozen"]["digests"]["model"],
+    models = {MODEL: plan["frozen"]["digests"]["model"], **plan_extra_models(plan),
               **({IMAGE: plan["frozen"]["openhands_image"]} if with_openhands else {})}
     origin = ledger.record(plan_id, run, results, summary, models)
     log(f"recorded {plan_id}/{run} at commit {origin['commit']}: {json.dumps(summary['thresholds_met'])}")

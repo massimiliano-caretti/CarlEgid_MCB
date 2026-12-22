@@ -10,7 +10,9 @@ BENCH-HONEST (TODO 1.0 item 6): the coding comparison measures every arm the sam
   - the new plan ca0-new3arm: valid, the 4 lean-mode tuning tasks out, its dry run prints whether it fits 5 h;
   - the rematch ca0-rematch (study 2026-12-22): the same 19 tasks, two arms, the OFF settings under trial as
     frozen.carlegid_sets written into the staging copy, the 12 studied tasks named as tuning, 4.3 h at most;
-  - ca0-nbest (CODE-NBEST): the rematch plus agent.candidate_fixes, the rematch itself unchanged.
+  - ca0-nbest (CODE-NBEST): the rematch plus agent.candidate_fixes, the rematch itself unchanged;
+  - ca0-second (CODE-SECOND): the rematch plus agent.second_opinion and its model, whose digest is frozen
+    (frozen.extra_models), checked at the start and recorded; the rematch itself unchanged.
 """
 
 from __future__ import annotations
@@ -200,6 +202,32 @@ def test_the_candidate_fixes_plan_is_the_rematch_plus_one_setting():
     assert {k: v for k, v in plan["frozen"].items() if k != "carlegid_sets"} == \
         {k: v for k, v in rematch["frozen"].items() if k != "carlegid_sets"}
     assert campaign.estimate(plan)["longest_s"] == campaign.estimate(rematch)["longest_s"] <= campaign.OWNER_LIMIT_S
+
+
+def test_the_second_opinion_plan_is_the_rematch_plus_its_setting_and_a_frozen_second_model():
+    """CODE-SECOND: a separate optional plan; the second model's digest is frozen and shown in the dry run."""
+    plan, rematch = plans.load("ca0-second"), plans.load("ca0-rematch")
+    assert plans.problems(plan, "ca0-second") == []
+    assert campaign.plan_arms(plan) == campaign.plan_arms(rematch) == ("carlegid", "openhands")
+    assert plan["stopping"] == rematch["stopping"] and plan["sets"] == rematch["sets"]
+    assert campaign.plan_sets(plan) == (*campaign.plan_sets(rematch), 'agent.second_opinion="auto"',
+                                        'agent.second_opinion_model="qwen3.6:35b-a3b"')
+    assert not any("second_opinion" in item for item in campaign.plan_sets(rematch))
+    other = ("carlegid_sets", "extra_models", "carlegid_setup")         # the setup text names the second model
+    assert {k: v for k, v in plan["frozen"].items() if k not in other} == \
+        {k: v for k, v in rematch["frozen"].items() if k not in other}
+    assert "qwen3.6:35b-a3b is called only for the second opinion" in " ".join(plan["frozen"]["carlegid_setup"].split())
+    assert campaign.plan_extra_models(plan) == {"qwen3.6:35b-a3b": "789edc743b83"}
+    assert campaign.plan_extra_models(rematch) == {}
+    found = campaign.estimate(plan)
+    assert found["longest_s"] == campaign.estimate(rematch)["longest_s"] <= campaign.OWNER_LIMIT_S
+    assert "may also call: qwen3.6:35b-a3b (789edc743b83, checked at the start)" in campaign.format_estimate(found)
+    for bad in ({"m": "short"}, ["qwen3.6:35b-a3b"], {"m": 789}, {campaign.MODEL: "56671c2ab938"}):
+        try:
+            campaign.plan_extra_models({"frozen": {"extra_models": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted {bad!r}")
 
 
 def test_the_staging_copy_gets_the_plans_settings(tmp_path, monkeypatch):
