@@ -6,8 +6,8 @@ threads), as the reranker's llama-server with GPU layers takes part in the GPU c
     ComfyUI generation, a generation waits for it; a stopped turn ends the wait; the CPU takes nothing;
   - a worker never starts on the GPU while a fine-tuning run holds a lease, nor ("auto") under a generation: the CPU;
   - on the GPU it is a release hook: a generation stops the idle worker first, the next request starts it again;
-  - a chat turn whose model is not whole in VRAM stops the workers idle on the GPU (chat_priority.make_room), never
-    one with a request in progress; without an engine nothing is coordinated.
+  - a chat turn whose model is not whole in VRAM stops the workers on the GPU (chat_priority.make_room), however
+    recently used, never one with a request in progress; without an engine nothing is coordinated.
 
 Fake helpers only (the JSON-lines protocol of both workers): no model, no torch, no GPU.
 """
@@ -319,10 +319,11 @@ def test_a_chat_turn_whose_model_is_not_whole_stops_the_idle_gpu_workers(tmp_pat
         worker._lease.last_used -= chat_priority.IDLE_S + 1
         assert await room(services) == [] and worker.running                   # the chat model whole: it stays
         services.ollama = FakeOllama(4 * GB, 1 * GB)                           # split
-        worker._lease.last_used = time.monotonic()
-        assert await room(services) == [] and worker.running                   # just used
-        worker._lease.last_used -= chat_priority.IDLE_S + 1
-        assert await room(services) == ["stopped Parakeet speech worker"]
+        worker._in_use = True                                                  # a transcription is being read
+        assert await room(services) == [] and worker.running                   # never cut
+        worker._in_use = False
+        worker._lease.last_used = time.monotonic()                             # used a moment ago (found live
+        assert await room(services) == ["stopped Parakeet speech worker"]      # 2026-12-22): it goes all the same
         assert not worker.running and helper_gpu.holding() == []
 
     try:

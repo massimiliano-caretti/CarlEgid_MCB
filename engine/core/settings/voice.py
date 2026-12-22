@@ -24,7 +24,9 @@ class SpeechSettings:
     stt_parakeet: str = "off"
     parakeet_python: str = ""             # "" = ~/miniforge3/envs/carlegid_vllm/bin/python
     parakeet_model: str = ""              # "" = <paths.models_dir>/parakeet-tdt-0.6b-v3
-    parakeet_device: str = "auto"         # auto (the GPU when it has room now, else the CPU) | cpu | cuda
+    parakeet_device: str = "auto"         # auto (the GPU only with room beside the chat model, else the CPU) | cpu | cuda
+    parakeet_gpu_budget_mb: int = 1536    # on the GPU its CUDA memory is capped at this (the chat model comes first)
+    parakeet_gpu_idle_s: float = 120      # on the GPU it stops after this long unused (0 = speech.stt_fast_idle_s only)
     tts_idle_s: float = 900               # a Piper voice is freed after this long unused (0 = kept loaded)
     tts_default_voice: str = "paola"
     tts_voices: dict[str, Path] = field(default_factory=dict)

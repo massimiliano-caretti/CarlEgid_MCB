@@ -2703,7 +2703,9 @@ speech:
   stt_parakeet: both                   # NVIDIA Parakeet-TDT-0.6B-v3 (CC-BY-4.0, 25 European languages) instead of faster-whisper for: off | fast | accurate | both; falls back to faster-whisper on any failure
   parakeet_python: ""                  # its environment (torch + transformers >= 5.22 with the Parakeet classes); "" = ~/miniforge3/envs/carlegid_vllm/bin/python
   parakeet_model: ""                   # its local folder (model.safetensors, config.json, tokenizer files; never downloaded); "" = <paths.models_dir>/parakeet-tdt-0.6b-v3
-  parakeet_device: auto                # auto (the GPU when it has 2.5 GB free now, else the CPU) | cpu | cuda
+  parakeet_device: auto                # auto (the GPU only when its free VRAM covers the chat model's planned footprint plus the worker's budget, else the CPU: as fast for a spoken request) | cpu | cuda
+  parakeet_gpu_budget_mb: 1536         # on the GPU its CUDA memory is capped at this many MB and given back after every request; a request out of it is read on the CPU
+  parakeet_gpu_idle_s: 120             # on the GPU the worker stops after this many seconds unused, its VRAM back to the chat model (0 = only stt_fast_idle_s)
   tts_idle_s: 900                      # a Piper voice is freed after this long unused (0 = kept loaded)
   tts_default_voice: paola
   wake_word_model: ~/vosk-model-small-it-0.22   # Vosk model for the wake word

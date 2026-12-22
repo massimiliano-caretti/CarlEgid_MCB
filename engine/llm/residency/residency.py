@@ -197,6 +197,11 @@ class ResidencyPolicy(AuxJobs):
         else:
             self._entry_prefix.pop(model_name, None)
 
+    def latest_chat_model(self) -> str | None:
+        """The model a chat turn runs on now, else the one the latest chat turn ran on (helper_gpu.chat_models)."""
+        running = [name for name, count in self._chat_turns.items() if count]
+        return running[-1] if running else max(self._chat_last, key=self._chat_last.get, default=None)
+
     def chat_turn_running(self, model_name: str | None) -> bool:
         """A chat turn runs on this model now (a background sub-agent waits for it between its steps)."""
         return bool(model_name and self._chat_turns.get(model_name))

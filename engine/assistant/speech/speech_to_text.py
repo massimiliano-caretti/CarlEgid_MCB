@@ -256,7 +256,9 @@ class SpeechToText:
             self._parakeet = module.ParakeetWorker(
                 resolve_executable(python) if python else module.PYTHON,
                 Path(folder).expanduser() if folder else module.model_dir(self._models_dir),
-                idle_s=self._fast_idle_s(), device=str(getattr(self._settings, "parakeet_device", "auto") or "auto"))
+                idle_s=self._fast_idle_s(), device=str(getattr(self._settings, "parakeet_device", "auto") or "auto"),
+                gpu_budget_mb=float(getattr(self._settings, "parakeet_gpu_budget_mb", 0) or module.GPU_BUDGET_MB),
+                gpu_idle_s=float(getattr(self._settings, "parakeet_gpu_idle_s", module.GPU_IDLE_S) or 0))
         return self._parakeet
 
     def engine(self, quality: str = FAST) -> str:

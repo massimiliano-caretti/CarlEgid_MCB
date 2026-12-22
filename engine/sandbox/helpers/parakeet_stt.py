@@ -3,13 +3,23 @@ Helper run in the "carlegid_vllm" environment (torch + transformers >= 5 with th
 with NVIDIA Parakeet-TDT-0.6B-v3 (CC-BY-4.0, 25 European languages, punctuation and capitals, its language detected
 by itself) from a local Hugging Face folder (model.safetensors, config.json, tokenizer and processor files).
 
-    python parakeet_stt.py --serve <model folder> [cpu|cuda]
+    python parakeet_stt.py --serve <model folder> [cpu|cuda] [GPU budget in MB]
 
 Keeps the model loaded and answers the requests that arrive on stdin, one JSON object per line
 ({"audio": path of raw float32 mono samples at 16 kHz, "chunk_s"?}), with a line "@@RESULT {json}" each:
 {"ok": true, "segments": [{"start", "end", "text", "words": [[start, end, word], ...]}], "seconds": work time} or
-{"ok": false, "error"}. The first line it prints is "@@RESULT {"ready": true, "device"}" (or {"ready": false, "error"}).
-It exits when stdin is closed.
+{"ok": false, "error", "out_of_memory"?}. The first line it prints is "@@RESULT {"ready": true, "device"}" (or
+{"ready": false, "error"}). It exits when stdin is closed.
+
+On the GPU it shares the card with the chat model, so its memory is bounded (found live 2026-12-22: unbounded, it held
+6.2 GB of 8 and the chat model loaded 23% on the GPU, 6.9 tokens/s instead of 76):
+  - the CUDA caching allocator is capped at the budget (torch.cuda.set_per_process_memory_fraction; default 1536 MB:
+    the bf16 weights are ~1.2 GB) and given back after every request (torch.cuda.empty_cache);
+  - the audio is read in pieces of at most CUDA_CHUNK_S (the encoder's attention grows with the square of a piece);
+    a piece that still runs out of the budget is read again in halves down to MIN_CUDA_CHUNK_S, then the request
+    answers "out_of_memory" (the engine's worker then reads it on the CPU);
+  - a model that does not even load within the budget answers {"ready": false, "out_of_memory": true}: the worker
+    starts it again on the CPU (a fresh process: no CUDA context left on the card).
 
 The log-mel features are computed here (the same recipe as transformers' ParakeetFeatureExtractor: pre-emphasis,
 Hann window of 400 samples, FFT 512, hop 160, Slaney mel filters, log, per-utterance normalisation) because that class
@@ -31,6 +41,10 @@ EPSILON = 1e-5
 LOG_ZERO_GUARD = 2 ** -24
 SUBSAMPLING = 8                         # encoder frames are 8 feature frames (the processor's subsampling_factor)
 CHUNK_S = 300.0                         # longer audio is read in pieces cut at a quiet moment (encoder attention memory)
+CUDA_CHUNK_S = 30.0                     # ... at most this long on the GPU (its memory is capped: module docstring)
+MIN_CUDA_CHUNK_S = 8.0                  # a piece out of the GPU budget is halved down to this, then out_of_memory
+GPU_BUDGET_MB = 1536                    # the default cap of its CUDA memory (speech.parakeet_gpu_budget_mb)
+MB = 1024 * 1024
 SEARCH_S = 10.0                         # ... looked for in the last seconds before each cut
 CPU_THREADS = 8                         # at most, on the CPU
 SENTENCE_END =(".", "?", "!", "…")
@@ -143,6 +157,23 @@ def segments_of(words: list[list]) -> list[dict]:
     return segments
 
 
+class OutOfMemory(RuntimeError):
+    """The model, or a piece of audio even at MIN_CUDA_CHUNK_S, does not fit in the GPU budget."""
+
+
+def out_of_memory(torch, exc: BaseException) -> bool:
+    error = getattr(getattr(torch, "cuda", None), "OutOfMemoryError", None)
+    return (isinstance(error, type) and isinstance(exc, error)) or "out of memory" in str(exc).lower()
+
+
+def cap_gpu_memory(torch, budget_mb: float) -> float:
+    """The CUDA caching allocator of this process limited to budget_mb (the fraction of the card it is)."""
+    total = torch.cuda.get_device_properties(0).total_memory
+    fraction = max(0.01, min(1.0, budget_mb * MB / total)) if total else 1.0
+    torch.cuda.set_per_process_memory_fraction(fraction, 0)
+    return fraction
+
+
 def tokens_only(vocab_size: int):
     """A logits processor that lets greedy search pick a TOKEN: the TDT joint's output is the token scores followed
     by the duration scores, and generate() takes the argmax of the whole row (a duration index read as a token id
@@ -158,7 +189,7 @@ def tokens_only(vocab_size: int):
 
 
 class Recognizer:
-    def __init__(self, folder: str, device: str):
+    def __init__(self, folder: str, device: str, budget_mb: float = GPU_BUDGET_MB):
         import torch
         from transformers import AutoTokenizer, ParakeetForTDT
 
@@ -168,10 +199,17 @@ class Recognizer:
             # as fast as every core on an idle CPU (measured 2026-12-08: 1.22 s vs 1.26 s for 9 s of audio), and
             # three times faster than every core when the CPU is busy (oversubscription: 16 s vs 46 s)
             torch.set_num_threads(min(CPU_THREADS, torch.get_num_threads()))
+        else:
+            cap_gpu_memory(torch, budget_mb)
         self.torch, self.device = torch, device
         self.dtype = torch.bfloat16 if device == "cuda" else torch.float32
         self.tokenizer = AutoTokenizer.from_pretrained(folder)
-        self.model = ParakeetForTDT.from_pretrained(folder, dtype=self.dtype).to(device).eval()
+        try:
+            self.model = ParakeetForTDT.from_pretrained(folder, dtype=self.dtype).to(device).eval()
+        except Exception as exc:                        # not within the budget: the worker starts it on the CPU
+            if device == "cuda" and out_of_memory(torch, exc):
+                raise OutOfMemory(f"the model does not load within {budget_mb:.0f} MB of GPU memory") from exc
+            raise
         self.options = feature_options(folder)
         self.features = Features(torch, self.options)
         self.frame_s = self.options["hop_length"] * SUBSAMPLING / SAMPLE_RATE
@@ -179,6 +217,11 @@ class Recognizer:
         if getattr(self.model.generation_config, "decoder_start_token_id", None) is None:
             self.model.generation_config.decoder_start_token_id = self.blank      # the decoder starts from blank
         self.tokens_only = tokens_only(self.model.config.vocab_size)
+
+    def release(self) -> None:
+        """After every request on the GPU: the cached blocks go back to the card (the chat model may need them)."""
+        if self.device == "cuda":
+            self.torch.cuda.empty_cache()
 
     def _piece(self, samples, offset_s: float) -> list[list]:
         torch = self.torch
@@ -200,20 +243,41 @@ class Recognizer:
         return words_of(self.tokenizer, ids, starts, spans, self.frame_s, offset_s)
 
     def transcribe(self, samples, chunk_s: float) -> list[dict]:
+        if self.device == "cuda":
+            chunk_s = min(chunk_s, CUDA_CHUNK_S)
+        return segments_of(self._pieces(samples, chunk_s, 0))
+
+    def _pieces(self, samples, chunk_s: float, first: int) -> list[list]:
+        """The words of samples (offset `first` samples in the request), read in pieces of at most chunk_s."""
         cuts = cut_points(samples, chunk_s)
         words: list[list] = []
         for begin, end in zip(cuts, cuts[1:]):
-            if end - begin >= SAMPLE_RATE // 10:          # a sliver at the end carries no word
-                words += self._piece(samples[begin:end], begin / SAMPLE_RATE)
-        return segments_of(words)
+            if end - begin < SAMPLE_RATE // 10:           # a sliver at the end carries no word
+                continue
+            try:
+                words += self._piece(samples[begin:end], (first + begin) / SAMPLE_RATE)
+            except Exception as exc:
+                if self.device != "cuda" or not out_of_memory(self.torch, exc):
+                    raise
+                self.torch.cuda.empty_cache()
+                half = (end - begin) / SAMPLE_RATE / 2
+                if half < MIN_CUDA_CHUNK_S:
+                    raise OutOfMemory(f"{(end - begin) / SAMPLE_RATE:.0f} s of audio do not fit in the GPU "
+                                      "budget") from exc
+                words += self._pieces(samples[begin:end], half, first + begin)
+        return words
 
 
-def serve(folder: str, device: str) -> None:
+def serve(folder: str, device: str, budget_mb: float = GPU_BUDGET_MB, recognizer_class=None) -> None:
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
     os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")   # less fragmentation in the cap
     try:
         import numpy as np
-        recognizer = Recognizer(folder, device)
+        recognizer = (recognizer_class or Recognizer)(folder, device, budget_mb)
+    except OutOfMemory as exc:                          # the engine's worker starts it again on the CPU
+        answer({"ready": False, "error": f"OutOfMemory: {exc}", "out_of_memory": True})
+        return
     except Exception as exc:                            # no transformers Parakeet, model not in the folder
         answer({"ready": False, "error": f"{type(exc).__name__}: {exc}"})
         return
@@ -227,12 +291,23 @@ def serve(folder: str, device: str) -> None:
             started = time.monotonic()
             segments = recognizer.transcribe(samples, float(request.get("chunk_s") or CHUNK_S)) if samples.size else []
             answer({"ok": True, "segments": segments, "seconds": round(time.monotonic() - started, 3)})
+        except OutOfMemory as exc:
+            answer({"ok": False, "error": f"OutOfMemory: {exc}", "out_of_memory": True})
         except Exception as exc:                        # one bad request never stops the worker
             answer({"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        finally:
+            recognizer.release()
+
+
+def budget_argument(argv: list[str]) -> float:
+    try:
+        return float(argv[4]) if len(argv) > 4 and float(argv[4]) > 0 else GPU_BUDGET_MB
+    except ValueError:
+        return GPU_BUDGET_MB
 
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "--serve":
-        serve(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "cpu")
+        serve(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "cpu", budget_argument(sys.argv))
     else:
-        sys.exit("usage: parakeet_stt.py --serve <model folder> [cpu|cuda]")
+        sys.exit("usage: parakeet_stt.py --serve <model folder> [cpu|cuda] [GPU budget in MB]")

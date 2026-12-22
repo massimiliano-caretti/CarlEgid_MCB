@@ -21,7 +21,8 @@ After every model call of the agent loop (engine/agents/loop/model_call.py):
      comes back on the CPU while the VRAM is tight: performance.embedding_device, ollama_client.py). When
      CarlEgid's own llama-server of another model holds GPU memory (contention.py does not report CarlEgid's own
      programs), the diagnosis names it, and an idle one is stopped while the model is split (llamacpp.yield_to_ollama,
-     backend_yield.py), so the re-planned load gets its VRAM;
+     backend_yield.py), so the re-planned load gets its VRAM; so do the helper workers on the GPU (Granite-Docling,
+     Parakeet: helper_gpu.py) that are not in the middle of a request;
   3. a short note tells the user, once per turn and model.
 Every call joins the recent speeds, the slow ones too: the 90th percentile ignores a passing slow mode, while a lasting
 change of the machine becomes its new normal after about RECENT_KEPT calls.
@@ -30,6 +31,7 @@ change of the machine becomes its new normal after about RECENT_KEPT calls.
 from __future__ import annotations
 
 import logging
+import sys
 from dataclasses import dataclass
 from typing import Any
 
@@ -181,9 +183,20 @@ async def handle(services: ModelAccess, slow: SlowCall, model_info: Any = None) 
             await _free_embedding_vram(services, slow.model)
         except Exception as exc:
             logger.debug("Embedding model not unloaded: %s", exc)
+    helpers: list[str] = []
+    if percent is not None and percent < 100:
+        workers = sys.modules.get("engine.llm.residency.helper_gpu")   # imported at a helper worker's first request
+        try:                                         # a helper worker on the GPU never keeps the chat model split
+            helpers = await workers.give_way(slow.model, "slow mode") if workers is not None else []
+            if helpers:
+                reason += f", {', '.join(helpers)} stopped"
+        except Exception as exc:
+            logger.debug("Helper workers not stopped: %s", exc)
     logger.warning("Slow mode of %s: %s%s", slow.model, reason, "; GPU planned again at the next turn" if replanned else "")
     data = {"model": slow.model, "speed": round(slow.speed, 2), "usual": round(slow.usual, 2), "ratio": slow.ratio,
             "vram_percent": percent, "replanned": replanned}
     if holder is not None:
         data["llama_server"] = {"model": holder[0], "vram_mb": holder[1], "stopped": holder[2]}
+    if helpers:
+        data["helpers_stopped"] = helpers
     return _note(slow, diagnosis, replanned, holder), data

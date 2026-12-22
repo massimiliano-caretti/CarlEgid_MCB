@@ -475,9 +475,15 @@ Parakeet-TDT-0.6B-v3 (25 European languages, Italian included; punctuation, capi
 `faster-whisper` for either mode: `speech.stt_parakeet: off | fast | accurate | both` (off by default). It runs in its
 own worker with the `carlegid_vllm` environment (`speech.parakeet_python`: torch and transformers 5.22 or later)
 from the local folder `speech.parakeet_model` (default `<paths.models_dir>/parakeet-tdt-0.6b-v3`: `model.safetensors`,
-`config.json`, the tokenizer and processor files; never downloaded), on the GPU when it has 2.5 GB free at the start
-(`speech.parakeet_device: auto | cpu | cuda`; never while a ComfyUI generation or a fine-tuning run holds the GPU, and
-a generation stops it first), and stops after `speech.stt_fast_idle_s` unused. A language outside its
+`config.json`, the tokenizer and processor files; never downloaded). The chat model comes first on the GPU:
+`speech.parakeet_device: auto` starts it there only when the free VRAM covers the chat model's planned footprint plus
+the worker's own (its budget `speech.parakeet_gpu_budget_mb`, 1536 by default, plus the CUDA context), otherwise on the
+CPU (measured here: 1.22 s on the CPU vs 1.26 s on the GPU for 9 s of audio; `cpu` and `cuda` force one). Never
+while a ComfyUI generation or a fine-tuning run holds the GPU. On the GPU its memory is capped at the budget and given back after every request, long
+audio is read in 30-second pieces, and a request that still does not fit is read on the CPU; a generation, a chat
+model's load that does not fit beside it, a chat turn whose model is not whole in VRAM, or a slow mode while the model
+is split stops it first (never in the middle of a transcription). It stops after `speech.parakeet_gpu_idle_s` unused
+on the GPU (120 s), after `speech.stt_fast_idle_s` on the CPU. A language outside its
 25, a missing environment or folder, or any failure sends that request to `faster-whisper` (logged once; after three
 failures in a row it is left aside until the engine restarts). Compare the engines on your own recordings with
 `scripts/bench/stt_compare.py`. Code: `engine/assistant/speech/speech_to_text.py`, `parakeet_worker.py`, helper

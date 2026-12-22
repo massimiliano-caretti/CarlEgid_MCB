@@ -5,11 +5,11 @@ default (knowledge.granite_docling). A page image becomes Markdown with its tabl
 The model runs in the "carlegid_media" environment (transformers >= 5.23, docling-core: requirements/media.txt)
 through engine/sandbox/helpers/granite_docling.py: one worker kept loaded while pages arrive and stopped after
 IDLE_S without one (a start that failed is not tried again for START_RETRY_S: the usual reader meanwhile); the
-engine never imports torch for it. It uses the GPU when GPU_MIN_FREE_MB of VRAM are free
-when it starts (the chat model keeps its memory), else the CPU (knowledge.granite_docling_device). On the GPU it takes
-part in the engine's GPU coordination (engine/llm/residency/helper_gpu.py): never started there while a generation or
-a fine-tuning run holds it, each page a shared GPU use, stopped first when a generation (or, idle, a chat turn's
-model) needs the VRAM.
+engine never imports torch for it. It uses the GPU when GPU_MIN_FREE_MB of VRAM are free beside the chat model's planned
+footprint when it starts (helper_gpu.room: the chat model comes first; without a running engine the free VRAM alone),
+else the CPU (knowledge.granite_docling_device). On the GPU it takes part in the engine's GPU coordination
+(engine/llm/residency/helper_gpu.py): never started there while a generation or a fine-tuning run holds it, each page
+a shared GPU use, stopped first when a generation or a chat model's load needs the VRAM (never during a page).
 
 Two users, both behind the same switch, both falling back to today's path on any failure (logged once):
   engine/knowledge/loaders/documents/pdf.py   knowledge.pdf_extractor: granite_docling (every page), or auto with the
@@ -203,7 +203,7 @@ class GraniteDoclingWorker:
             self._lease = helper_gpu.HelperLease("Granite-Docling worker", self.yield_gpu)
         if not self.running:
             self._refuse_retry()
-        device = self.device if self.running else self._start_device(helper_gpu.refused)
+        device = self.device if self.running else self._start_device(helper_gpu.refused, helper_gpu.room)
         with self._lease.use(device):
             with self._state:
                 self._in_use = True
@@ -213,14 +213,21 @@ class GraniteDoclingWorker:
                 with self._state:
                     self._in_use = False
 
-    def _start_device(self, refused) -> str:
-        """The setting's device (auto: the GPU with GPU_MIN_FREE_MB free), the CPU while the GPU is taken."""
+    def _start_device(self, refused, room=None) -> str:
+        """The setting's device (auto: the GPU with GPU_MIN_FREE_MB free beside the chat model's plan), the CPU while
+        the GPU is taken. room(MB): "" = room, else why not, None = no running engine (the free VRAM alone)."""
         setting = self._device_setting if self._device_setting in DEVICES else "auto"
         why = refused(setting)
         if why:
             logger.info("Granite-Docling starts on the CPU: %s", why)
             return "cpu"
-        return pick_device(setting)
+        why = room(GPU_MIN_FREE_MB) if setting == "auto" and room is not None else None
+        if why is None:
+            return pick_device(setting)
+        if why:
+            logger.info("Granite-Docling starts on the CPU (the GPU is the chat model's): %s", why)
+            return "cpu"
+        return "cuda"
 
     def _refuse_retry(self) -> None:
         if self._start_failed and time.monotonic() - self._start_failed[0] < START_RETRY_S:

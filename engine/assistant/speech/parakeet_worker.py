@@ -13,9 +13,18 @@ computer (speech.parakeet_model, else model_dir(): <paths.models_dir>/parakeet-t
                                 back to faster-whisper)
   ParakeetWorker.device         the device the running worker uses ("" before it starts)
 
-On the GPU it takes part in the engine's GPU coordination (engine/llm/residency/helper_gpu.py): never started there
-while a generation or a fine-tuning run holds it, each transcription (its start included) a shared GPU use, stopped
-first when a generation (or, idle, a chat turn's model) needs the VRAM.
+The chat model comes first on the GPU (found live 2026-12-22: started on the GPU with 2.5 GB free, the worker held
+6.2 GB of 8, the chat model then loaded 23% on the GPU and wrote at 6.9 tokens/s instead of 76):
+  - "auto" starts it on the GPU only when the free VRAM covers the chat model's planned footprint PLUS the worker's
+    own (helper_gpu.room: its capped budget speech.parakeet_gpu_budget_mb + the CUDA context); else the CPU, which is
+    as fast for a spoken request (1.22 s vs 1.26 s for 9 s of audio, parakeet_stt.py). Without a running engine (a
+    script) the free VRAM alone decides, as before;
+  - on the GPU its memory is capped at that budget and given back after every request (parakeet_stt.py); a request
+    or a start out of the budget is read again on the CPU;
+  - it takes part in the engine's GPU coordination (engine/llm/residency/helper_gpu.py): never started there while a
+    generation or a fine-tuning run holds it, each transcription (its start included) a shared GPU use, stopped first
+    when a generation, a chat model's load or a chat turn whose model is not whole in VRAM needs the VRAM (never in
+    the middle of a transcription); on the GPU it also stops after speech.parakeet_gpu_idle_s unused.
 """
 
 from __future__ import annotations
@@ -49,7 +58,10 @@ RESULT_PREFIX = "@@RESULT "
 START_TIMEOUT_S = 180.0
 MIN_REQUEST_TIMEOUT_S = 120.0
 REQUEST_SECONDS_PER_AUDIO_SECOND = 2.0   # generous: the CPU reads it faster than real time
-MIN_FREE_VRAM_MB = 2500                  # bfloat16 weights (~1.2 GB) + the encoder's attention on a 5-minute piece
+MIN_FREE_VRAM_MB = 2500                  # without an engine (a script): "auto" takes the GPU with this much free
+GPU_BUDGET_MB = 1536                     # its CUDA memory cap (speech.parakeet_gpu_budget_mb): bf16 weights ~1.2 GB
+CUDA_CONTEXT_MB = 500                    # what the CUDA runtime takes beyond the allocator's cap (context, kernels)
+GPU_IDLE_S = 120.0                       # on the GPU it stops after this long unused (speech.parakeet_gpu_idle_s)
 CHUNK_S = 300.0                          # longer audio is read in pieces (the helper cuts at a quiet moment)
 SAMPLE_RATE = 16000
 
@@ -113,10 +125,13 @@ def choose_device(setting: str, free_vram: Callable[[], int | None] = _free_vram
 
 class ParakeetWorker:
     def __init__(self, python: Path = PYTHON, folder: Path | None = None, helper: Path = HELPER,
-                 idle_s: float = 900.0, device: str = "auto", free_vram: Callable[[], int | None] = _free_vram_mb):
+                 idle_s: float = 900.0, device: str = "auto", free_vram: Callable[[], int | None] = _free_vram_mb,
+                 gpu_budget_mb: float = GPU_BUDGET_MB, gpu_idle_s: float = GPU_IDLE_S):
         self._python, self._helper = Path(python), Path(helper)
         self._folder = Path(folder) if folder is not None else model_dir()   # None: <paths.models_dir>/MODEL_FOLDER
         self._idle_s, self._device_setting, self._free_vram = idle_s, device, free_vram
+        self._gpu_budget_mb = float(gpu_budget_mb) if gpu_budget_mb and gpu_budget_mb > 0 else GPU_BUDGET_MB
+        self._gpu_idle_s = float(gpu_idle_s or 0)
         self._process: subprocess.Popen | None = None
         self._lock = threading.Lock()
         self._timer: threading.Timer | None = None
@@ -136,6 +151,11 @@ class ParakeetWorker:
     def running(self) -> bool:
         return bool(self._process and self._process.poll() is None)
 
+    @property
+    def gpu_need_mb(self) -> float:
+        """The VRAM it takes on the GPU: its capped budget plus the CUDA context."""
+        return self._gpu_budget_mb + CUDA_CONTEXT_MB
+
     def transcribe(self, samples: np.ndarray, chunk_s: float = CHUNK_S) -> list[dict[str, Any]]:
         reason = self.missing()
         if reason:
@@ -143,14 +163,12 @@ class ParakeetWorker:
         with self._lock:
             self._cancel_timer()
             try:
-                with self._request() as device, tempfile.TemporaryDirectory(prefix="carlegid_parakeet_") as folder:
-                    self._ensure_started(device)
-                    audio = Path(folder) / "audio.f32"
-                    np.asarray(samples, dtype=np.float32).tofile(audio)
-                    self._process.stdin.write(json.dumps({"audio": str(audio), "chunk_s": float(chunk_s)}) + "\n")
-                    self._process.stdin.flush()
-                    seconds = samples.size / SAMPLE_RATE
-                    result = self._read_result(max(MIN_REQUEST_TIMEOUT_S, seconds * REQUEST_SECONDS_PER_AUDIO_SECOND))
+                result = self._ask(samples, chunk_s)
+                if result.get("out_of_memory") and self.device == "cuda":
+                    logger.warning("Parakeet: the request does not fit in its GPU budget (%.0f MB): read on the CPU",
+                                   self._gpu_budget_mb)
+                    self._stop()
+                    result = self._ask(samples, chunk_s, "cpu")
                 if not result.get("ok"):
                     raise ParakeetError(result.get("error") or "transcription failed")
                 segments = result.get("segments")
@@ -162,6 +180,17 @@ class ParakeetWorker:
                 raise ParakeetError(f"Parakeet worker not responding: {exc!r}") from exc
             finally:
                 self._schedule_stop()
+
+    def _ask(self, samples: np.ndarray, chunk_s: float, device: str | None = None) -> dict:
+        """One request to the worker (started on `device`, else the chosen one, when it is not running)."""
+        with self._request(device) as device, tempfile.TemporaryDirectory(prefix="carlegid_parakeet_") as folder:
+            self._ensure_started(device)
+            audio = Path(folder) / "audio.f32"
+            np.asarray(samples, dtype=np.float32).tofile(audio)
+            self._process.stdin.write(json.dumps({"audio": str(audio), "chunk_s": float(chunk_s)}) + "\n")
+            self._process.stdin.flush()
+            seconds = samples.size / SAMPLE_RATE
+            return self._read_result(max(MIN_REQUEST_TIMEOUT_S, seconds * REQUEST_SECONDS_PER_AUDIO_SECOND))
 
     def warm(self) -> bool:
         """Starts the worker ahead of a dictation (the microphone was pressed); True when it is ready."""
@@ -179,14 +208,14 @@ class ParakeetWorker:
                 self._schedule_stop()
 
     @contextmanager
-    def _request(self) -> Iterator[str]:
+    def _request(self, device: str | None = None) -> Iterator[str]:
         """One request, its start included (the lock held): its share of the GPU (helper_gpu) and the mark that keeps
-        a release for the GPU away from it. Yields the device a start uses."""
+        a release for the GPU away from it. Yields the device a start uses (`device` when given)."""
         from engine.llm.residency import helper_gpu
 
         if self._lease is None:
             self._lease = helper_gpu.HelperLease("Parakeet speech worker", self.yield_gpu)
-        device = self.device if self.running else self._start_device(helper_gpu.refused)
+        device = self.device if self.running else (device or self._start_device(helper_gpu.refused, helper_gpu.room))
         with self._lease.use(device):
             with self._state:
                 self._in_use = True
@@ -196,13 +225,23 @@ class ParakeetWorker:
                 with self._state:
                     self._in_use = False
 
-    def _start_device(self, refused) -> str:
-        """The setting's device (auto: the GPU with room now), the CPU while the GPU is taken."""
-        why = refused(str(self._device_setting or "auto").strip().lower())
+    def _start_device(self, refused, room) -> str:
+        """The setting's device (auto: the GPU only with room beside the chat model's plan), the CPU while the GPU is
+        taken. room(MB): "" = room, else why not, None = no running engine (the free VRAM alone decides)."""
+        setting = str(self._device_setting or "auto").strip().lower()
+        why = refused(setting)
         if why:
             logger.info("Parakeet starts on the CPU: %s", why)
             return "cpu"
-        return choose_device(self._device_setting, self._free_vram)
+        if setting in ("cpu", "cuda"):
+            return setting
+        why = room(self.gpu_need_mb)
+        if why is None:
+            return choose_device(setting, self._free_vram)
+        if why:
+            logger.info("Parakeet starts on the CPU (the GPU is the chat model's): %s", why)
+            return "cpu"
+        return "cuda"
 
     def _ensure_started(self, device: str) -> None:
         if self.running:
@@ -211,13 +250,18 @@ class ParakeetWorker:
         from engine.core.temporary_scope import outside
         with outside():                                 # it serves every chat: never a temporary chat's folders
             self._process = subprocess.Popen(
-                [str(self._python), str(self._helper), "--serve", str(self._folder), device],
+                [str(self._python), str(self._helper), "--serve", str(self._folder), device,
+                 str(int(self._gpu_budget_mb))],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                 encoding="utf-8", bufsize=1)
         started = time.monotonic()
         ready = self._read_result(START_TIMEOUT_S)
         if not ready.get("ready"):
             self._stop()
+            if ready.get("out_of_memory") and device == "cuda":
+                logger.warning("Parakeet does not load within its GPU budget (%.0f MB): it starts on the CPU",
+                               self._gpu_budget_mb)
+                return self._ensure_started("cpu")
             raise ParakeetError(ready.get("error") or "the Parakeet worker did not start")
         self.device = str(ready.get("device") or device)
         if self._lease is not None:
@@ -243,9 +287,16 @@ class ParakeetWorker:
                                 else "the Parakeet worker has exited")
         return found
 
+    def _idle_limit(self) -> float:
+        """Seconds unused before it stops (0 = kept): on the GPU at most speech.parakeet_gpu_idle_s."""
+        if self.device == "cuda" and self._gpu_idle_s > 0:
+            return min(self._idle_s, self._gpu_idle_s) if self._idle_s > 0 else self._gpu_idle_s
+        return self._idle_s
+
     def _schedule_stop(self) -> None:
-        if self._idle_s > 0 and self.running:
-            self._timer = threading.Timer(self._idle_s, self.stop)
+        idle = self._idle_limit()
+        if idle > 0 and self.running:
+            self._timer = threading.Timer(idle, self.stop)
             self._timer.daemon = True
             self._timer.start()
 

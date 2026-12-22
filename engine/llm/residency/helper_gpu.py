@@ -4,16 +4,24 @@ The GPU lease of the helper workers: Granite-Docling (engine/knowledge/granite_d
 by default. Imported at their first request only: a switched-off feature costs nothing at start-up.
 
 Like the reranker's llama-server with GPU layers (engine/knowledge/reranker_server.py) they take part in the engine's
-GPU coordination (engine/llm/residency/gpu_coordinator.py):
+GPU coordination (engine/llm/residency/gpu_coordinator.py). The chat model comes first: a helper never pushes it off the
+GPU (found live 2026-12-22: Parakeet on the GPU held 6.2 GB of 8, the chat model loaded 23% on it, 6.9 tokens/s
+instead of 76).
   start      refused()     a worker never loads on the GPU while a background job (a fine-tuning run, an engine
                            calibration) holds a lease, nor, with device "auto", while a ComfyUI generation holds or
                            awaits the GPU: the CPU then ("cuda" waits for the generation instead: use())
+             room()        with device "auto" it loads on the GPU only when the free VRAM covers the chat model's
+                           planned footprint (the memory planner's estimate at its decided context; 0 when it is
+                           already whole in VRAM) PLUS the worker's own need PLUS the planner's reserve; never while a
+                           loaded model is split between GPU and CPU. Asked on the engine's loop from the worker's thread
   requests   use()         on the GPU each request, its start included, is a shared GPU use taken from the worker's
                            thread: a generation waits for it, it waits for a generation (it never loads under one);
                            a stopped turn or indexing ends the wait (ProcessCancelled)
   release    holding()     while a worker runs on the GPU it is a release hook: a generation that takes the GPU stops
                            it first (no request runs then: each holds a shared use); release_idle() stops those unused
-                           for a while when a chat turn's model is not whole in VRAM (chat_priority.make_room)
+                           when a chat turn's model is not whole in VRAM (chat_priority.make_room), when a model's
+                           load would not fit beside them (backend_yield: the planner's plan, OllamaClient.before_load)
+                           and when the chat model writes in slow mode split (slow_mode); never during a request
 Without a running engine (a script, the tests) nothing is coordinated: as before.
 """
 
@@ -32,6 +40,8 @@ from engine.llm.residency.gpu_coordinator import engine_coordinator, shared_use
 logger = logging.getLogger(__name__)
 
 WAIT_POLL_S = 0.25                  # a thread waiting for the GPU looks this often whether its work was stopped
+ROOM_TIMEOUT_S = 15.0               # room(): the engine's answer (nvidia-smi, Ollama's /api/ps) awaited this long
+MB = 1024 * 1024
 
 _HOLDING: set["HelperLease"] = set()             # the workers running on the GPU now
 _HOLDING_LOCK = threading.Lock()
@@ -54,6 +64,89 @@ def refused(setting: str) -> str:
     return ""
 
 
+def room(need_mb: float, timeout_s: float = ROOM_TIMEOUT_S) -> str | None:
+    """From a worker's thread, about to start with device "auto": "" when the GPU has room for need_mb beside the chat
+    model (module docstring), else why not; None without a running engine (the caller decides as before)."""
+    found = engine_coordinator()
+    services = getattr(found[0], "engine_services", None) if found is not None else None   # backend_yield.install
+    if found is None or services is None or _on_loop(found[1]):
+        return None
+    try:
+        future = asyncio.run_coroutine_threadsafe(chat_room(services, need_mb), found[1])
+    except RuntimeError:                         # the loop closed meanwhile
+        return None
+    try:
+        return future.result(timeout_s)
+    except Exception as exc:                     # not measurable: the chat model first, the CPU
+        future.cancel()
+        return f"the GPU room could not be measured ({type(exc).__name__}: {exc})"
+
+
+async def chat_room(services, need_mb: float) -> str:
+    """On the engine's loop: "" when the free VRAM covers the chat model's planned footprint + need_mb + the planner's
+    reserve, else why not."""
+    from engine.llm.residency.residency import SPLIT_THRESHOLD
+
+    planner = getattr(services, "memory_planner", None)
+    if planner is not None:
+        gpu = await planner.gpu(fresh=True)
+    else:
+        from engine.llm.residency.gpu_memory import query_gpu_memory
+        gpu = await query_gpu_memory()
+    if not gpu.available:
+        return "no GPU memory information"
+    loaded: dict[str, dict] = {}
+    ollama = getattr(services, "ollama", None)
+    for entry in (await ollama.loaded_models(max_age=0) if ollama is not None else []):
+        name = str(entry.get("name") or entry.get("model") or "")
+        size, in_vram = int(entry.get("size") or 0), int(entry.get("size_vram") or 0)
+        if size and 0 < in_vram < size * SPLIT_THRESHOLD:
+            return f"{name} is split between GPU and CPU ({round(100 * in_vram / size)}% in VRAM)"
+        loaded[name] = entry
+    holder = getattr(getattr(services, "llamacpp", None), "gpu_holder", None)
+    served = holder() if callable(holder) else None
+    planned, chat = 0, ""
+    for name in chat_models(services):
+        if name in loaded or (served and served[0] == name):
+            continue                             # in VRAM already: the free VRAM is what is left beside it
+        need = await _planned_mb(services, planner, name)
+        if need is None:
+            return f"the VRAM {name} needs is not known"
+        if need > planned:
+            planned, chat = need, name
+    reserve_of = getattr(planner, "_vram_reserve_mb", None)          # what the planner keeps free on the card
+    reserve = int(reserve_of(gpu)) if callable(reserve_of) else 0
+    if gpu.free_mb < planned + need_mb + reserve:
+        return (f"{gpu.free_mb} MB free < {int(need_mb)} MB for it + {planned} MB planned for "
+                f"{chat or 'the chat model'} + {reserve} MB of reserve")
+    return ""
+
+
+def chat_models(services) -> list[str]:
+    """The models a chat turn loads next: the default model and the one the latest chat turn ran on."""
+    names = [str(getattr(getattr(getattr(services, "settings", None), "ollama", None), "default_model", "") or "")]
+    latest = getattr(getattr(services, "residency", None), "latest_chat_model", None)
+    names.append(str(latest() or "") if callable(latest) else "")
+    return [name for index, name in enumerate(names) if name and name not in names[:index]]
+
+
+async def _planned_mb(services, planner, name: str) -> int | None:
+    """The VRAM the planner expects `name` to take when it loads at its decided context; 0 for a model that is not a
+    local one (nothing loads on this GPU); None when its size is unknown."""
+    models = getattr(services, "models", None)
+    info = await models.get(name) if models is not None else None
+    if info is None:
+        return 0
+    size = int(getattr(info, "size_bytes", 0) or 0)
+    if not size:
+        return None
+    if planner is None:
+        return int(size / MB * 1.2)
+    decided = planner.context_decisions().get(name, {})
+    context = int(decided.get("num_ctx") or getattr(getattr(services.settings, "ollama", None), "num_ctx", 0) or 0)
+    return int((await planner.fit_estimate(info, context)).get("needed_mb") or 0)
+
+
 def holding() -> list[str]:
     """The names of the workers running on the GPU now."""
     with _HOLDING_LOCK:
@@ -68,6 +161,14 @@ async def release_idle(min_idle_s: float) -> list[str]:
     for lease in leases:
         if time.monotonic() - lease.last_used >= min_idle_s and await asyncio.to_thread(lease.release):
             stopped.append(lease.name)
+    return stopped
+
+
+async def give_way(model: str, reason: str) -> list[str]:
+    """Every worker on the GPU stops for `model`'s load (none in the middle of a request); the names of those stopped."""
+    stopped = await release_idle(0.0)
+    if stopped:
+        logger.info("GPU: %s stopped to give the VRAM to %s (%s)", ", ".join(stopped), model, reason)
     return stopped
 
 
@@ -159,4 +260,4 @@ class HelperLease:
             logger.info("GPU: the %s stopped for a generation", self.name)
 
 
-__all__ = ["HelperLease", "holding", "refused", "release_idle"]
+__all__ = ["HelperLease", "chat_models", "chat_room", "give_way", "holding", "refused", "release_idle", "room"]
