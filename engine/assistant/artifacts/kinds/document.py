@@ -88,6 +88,8 @@ DOCUMENT_CSS = """main.document { max-width: 46rem; margin: 0 auto; padding: 2.5
 main.document h1:first-child { margin-top: 0; }
 main.document li > p { margin: .2em 0; }
 main.document input[type=checkbox] { margin-right: .4em; }
+main.document ul:not(.checklist) > li:has(> input[type=checkbox]:first-child,
+  > p:first-child > input[type=checkbox]:first-child) { list-style: none; margin-left: calc(1.2em - 40px); }
 main.document nav.toc { border: 1px solid var(--border); border-radius: 10px; padding: .6em 1.2em; margin: 1.2em 0; }
 main.document nav.toc ol { margin: 0; padding-left: 1.2em; }
 main.document nav.toc .toc-3 { margin-left: 1.2em; } main.document nav.toc .toc-4 { margin-left: 2.4em; }

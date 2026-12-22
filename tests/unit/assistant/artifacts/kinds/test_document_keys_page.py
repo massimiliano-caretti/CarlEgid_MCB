@@ -6,7 +6,8 @@ The document editor's keys and lists, typed in headless Chrome (assets/doc_edito
   - Ctrl+Alt+0..6 normal text and headings, Ctrl+Shift+7 / 8 / 9 numbered, bulleted and checklist, Alt+Shift+5
     strikethrough; the toolbar's tooltips name them;
   - the Checklist button turns the line the caret is in into a checklist item (it added a "To do" item beside it);
-  - "[ ] " and "[x] " typed at the start of a line make a checklist item, as "- " makes a bulleted one.
+  - "[ ] " and "[x] " typed at the start of a line make a checklist item, as "- " makes a bulleted one;
+  - a checklist item is drawn with its box where the bullet would be, and no bullet beside it.
 """
 
 from __future__ import annotations
@@ -150,5 +151,29 @@ def test_a_checklist_on_an_empty_line_is_an_empty_item_with_the_caret_in_it(tmp_
         try:
             assert _typed(chrome, index, by_button) == "- [ ] call the bank\n\nafter"
             assert _typed(chrome, index, by_key) == "- [ ] pay rent\n- [ ] book flights\n\nafter"
+        finally:
+            chrome.close()
+
+
+def test_a_checklist_item_has_its_box_and_no_bullet(tmp_path):
+    index = render(tmp_path / "page", "document",
+                   {"index.md": "# Trip\n\n- [ ] tickets\n- [x] passport\n\n- plain item\n\n1. first\n\n"
+                                "- [ ] loose one\n\n- [ ] loose two\n"}, "Trip")
+    with playwright.sync_playwright() as p:
+        chrome = browser(p)
+        try:
+            page = chrome.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+            page.goto(index.as_uri())
+            styles = page.evaluate("""() => [...document.querySelectorAll('main.document li')].map(li => {
+              const box = li.querySelector('input[type=checkbox]'), item = li.getBoundingClientRect();
+              return [li.textContent.trim(), getComputedStyle(li).listStyleType,
+                      box ? box.getBoundingClientRect().left : null, item.left]; })""")
+            kinds = {text: style for text, style, _, _ in styles}
+            assert kinds == {"tickets": "none", "passport": "none", "plain item": "disc", "first": "decimal",
+                             "loose one": "none", "loose two": "none"}, kinds
+            plain_text_left = next(left for text, _, _, left in styles if text == "plain item")
+            for text, _, box_left, _ in styles:
+                if box_left is not None:                     # the box sits where a bullet is, left of a plain text
+                    assert box_left < plain_text_left, (text, box_left, plain_text_left)
         finally:
             chrome.close()
