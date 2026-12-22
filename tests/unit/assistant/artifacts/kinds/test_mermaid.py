@@ -24,7 +24,9 @@ def test_validate():
 
 def test_render_ships_mermaid_and_the_diagram(parse_html):
     files = kinds.render("mermaid", {"diagram.mmd": FLOW}, title="Flow")
-    assert set(files) == {"index.html", "diagram.mmd", "_vendor/mermaid.min.js"}
+    built = {path for path in files if path.startswith("_build/")}           # the owner's source editor and its data
+    assert sorted(path.split(".")[0] for path in built) == ["_build/mermaid-data", "_build/mermaid-edit"]
+    assert set(files) - built == {"index.html", "diagram.mmd", "_vendor/mermaid.min.js", vendored.path_of("codemirror")}
     assert files["_vendor/mermaid.min.js"] == vendored.data("mermaid")
     page = parse_html(files["index.html"])
     assert [found.get("src") for name, found in page.tags if name == "script" and found.get("src")] == \

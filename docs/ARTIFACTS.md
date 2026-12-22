@@ -403,9 +403,10 @@ declared) and `window.fs.readFile(name, {encoding})` is carlegid.files.read (whe
 
 ## 5. Kinds / templates
 
-The in-page editors of the quiz, timeline, tracker, code, form and dashboard (2026-12-16) share kinds/edit_kit.py and
-assets/edit_core.js: an Edit button, an editing bar (Undo, Redo, the status, the unsaved dot, Save, Done), Save and
-Ctrl+S, an autosave 20 s after the last change, the draft kept per viewer (the storage capability) and offered back on
+The in-page editors of the quiz, timeline, tracker, code, form and dashboard (2026-12-16) and of the mermaid kind
+(2026-12-22) share kinds/edit_kit.py and assets/edit_core.js: an Edit button, an editing bar (Undo, Redo, the status,
+the unsaved dot, Save, Done), Save and Ctrl+S, an autosave 20 s after the last change (a kind's hold() keeps it
+waiting: a diagram that does not draw), the draft kept per viewer (the storage capability) and offered back on
 the next visit, the newer-version notice, the publish through the bridge; without the bridge Save downloads the source
 file and says so. The page carries only a hidden marker and a few lines (assets/edit_boot.js): the editor's code and
 its data are two files of the version (_build/<kind>-edit.<hash>.js, _build/<kind>-data.<hash>.js) fetched only for
@@ -748,7 +749,17 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              library-based ones and one page per library, offline with every outside request blocked,
              test_react_libs_page.py)
   mermaid    diagram.mmd drawn by the vendored Mermaid (securityLevel strict), light / dark, an SVG button in the page;
-             export .mmd, .html, .svg (through a headless Chrome / Chromium when installed, else the reason)
+             export .mmd, .html, .svg (through a headless Chrome / Chromium when installed, else the reason).
+             The owner or an editor edits the source as in Mermaid Live (2026-12-22, assets/mermaid_edit.js on the
+             edit kit): "Edit source" (top-left; the zoom and download buttons keep the top-right) opens diagram.mmd
+             in CodeMirror (the code kind's bundle, a file of the version fetched only then: line numbers, Mermaid's
+             keywords / arrows / labels / comments coloured, its own undo / redo, search) beside the drawing (below it
+             on a phone), drawn again 250 ms after the typing stops with the readable first view kept (assets/
+             mermaid.js CarlEgidMermaid.draw; a later drawing replaces one still on its way). Code Mermaid cannot read
+             keeps the last good drawing, dimmed, and says why in plain words ("Line 5 stops before it is complete",
+             "a bracket opened here is not closed", "“x” is not expected here", the first line naming no diagram),
+             its line marked in red, Mermaid's own message under a disclosure; Done and the autosave wait for a
+             diagram that draws, Save publishes what is written. A reader's page carries only the boot.
   svg        image.svg shown after sanitising (the engine's SVG sanitiser plus a strict inline pass: SVG
              elements only, no foreignObject, no handler, no external address) in a viewer that never touches the
              drawing: fitted at first (a drawing with its own width and height never blown up), zoom with the

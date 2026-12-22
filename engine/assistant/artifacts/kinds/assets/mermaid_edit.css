@@ -1,0 +1,28 @@
+/* The mermaid kind's source editor (assets/mermaid_edit.js, on code_edit.css's CodeMirror look): the Edit source
+   button in the top-left corner (the drawing's tools keep the top-right one), the editor beside the drawing (below it
+   on a phone), the drawing state chip, the problem in plain words and its line marked, the last good drawing dimmed. */
+body:not(.ce-editing) .ce-bar { position: fixed; top: 10px; left: 12px; z-index: 3; padding: 0; }
+.ce-editing main.diagram { position: relative; padding-top: 3rem; }
+.ce-editing .diagram-tools { position: absolute; top: 6px; }
+.ce-editing #diagram { height: calc(100vh - 7.5rem); }
+.mm-bar { align-items: center; margin-bottom: 8px; }
+.mm-title { font-size: .95em; }
+.mm-chip { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border);
+  color: var(--muted); white-space: nowrap; }
+.mm-chip.mm-ok { color: var(--ink-2); }
+.mm-chip.mm-bad { color: var(--s8); border-color: var(--s8); }
+.mm-editor .cm-editor { min-height: 12rem; max-height: none; height: calc(100vh - 15rem); }
+.mm-editor .tok-operator { color: var(--tk-num); }
+.mm-editor .cm-line.mm-bad-line { background: color-mix(in srgb, var(--s8) 14%, transparent); }
+.mm-editor .cm-line.mm-bad-line::before { color: var(--s8); font-weight: 700; }
+.mm-problem { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--s8);
+  background: color-mix(in srgb, var(--s8) 7%, var(--surface)); font-size: 14px; line-height: 1.45; }
+.mm-problem[hidden] { display: none; }
+.mm-problem strong { display: block; color: var(--ink); }
+.mm-problem .mm-kept { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; }
+.mm-problem summary { cursor: pointer; margin-top: 6px; color: var(--ink-2); font-size: 13px; }
+.mm-problem pre { margin: 6px 0 0; white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--ink-2); max-height: 10rem; overflow: auto; }
+#diagram.mm-stale .diagram-canvas { opacity: .45; filter: grayscale(.6); transition: opacity .2s, filter .2s; }
+@media (max-width: 899px) { .mm-editor .cm-editor { height: 34vh; } .ce-editing #diagram { height: 60vh; } }
+@media (prefers-reduced-motion: reduce) { #diagram.mm-stale .diagram-canvas { transition: none; } }

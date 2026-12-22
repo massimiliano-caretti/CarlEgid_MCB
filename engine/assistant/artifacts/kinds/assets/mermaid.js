@@ -8,6 +8,9 @@
 // draw), the same drawing as the server's svg export; the PNG on white, at twice the size. Where the frame's sandbox
 // starts no download (applice_kit.js downloadable), the page says so. In export mode (the server's headless export)
 // the serialized SVG is left, base64, in #carlegid-svg-out. Errors are shown in #carlegid-error and thrown again.
+// The owner's source editor (mermaid_edit.js, loaded by edit_boot.js) draws through CarlEgidMermaid.draw(code): a
+// promise of null when the code was drawn (the downloads then take it), else of Mermaid's error, the last good drawing
+// kept; a drawing asked later replaces an earlier one still on its way. refit(): the first view again (a new room).
 (function () {
   "use strict";
   var Kit = window.CarlEgidKit;
@@ -19,7 +22,7 @@
   var level = document.querySelector(".zoom-level");
   var scheme = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   var FONT = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif", MIN_ZOOM = 0.2, MAX_ZOOM = 8, PNG_SCALE = 2;
-  var count = 0, view = { x: 0, y: 0, z: 1 }, drag = null, canvas = null, natural = null, fitted = "first";
+  var count = 0, view = { x: 0, y: 0, z: 1 }, drag = null, canvas = null, natural = null, fitted = "first", latest = 0;
   var plain = Boolean(source["export"]);
 
   function dark() {
@@ -75,9 +78,15 @@
 
   function render() {
     if (!window.mermaid) { report(new Error("Mermaid did not load (_vendor/mermaid.min.js missing)")); return; }
+    draw(source.code || "").then(function (error) { if (error) report(error); });
+  }
+  function draw(code) {
+    var token = latest += 1;
     window.mermaid.initialize(options(false));
     count += 1;
-    window.mermaid.render("carlegid-mermaid-" + count, source.code || "").then(function (result) {
+    return window.mermaid.render("carlegid-mermaid-" + count, code).then(function (result) {
+      if (token !== latest) return null;
+      source.code = code;
       out.textContent = "";
       canvas = document.createElement("div");
       canvas.className = "diagram-canvas";
@@ -95,7 +104,8 @@
         done.setAttribute("data-svg", btoa(unescape(encodeURIComponent(serialized()))));
         document.body.appendChild(done);
       }
-    }, report);
+      return null;
+    }, function (error) { return token === latest ? error || new Error("Mermaid") : null; });
   }
 
   // ----- zoom, pan, fit ------------------------------------------------------------------------------------------
@@ -211,5 +221,9 @@
   if (scheme && scheme.addEventListener && !plain) scheme.addEventListener("change", render);
   if (!plain) window.addEventListener("carlegid-theme", render);   // the interface's theme changed (bridge.py)
   window.addEventListener("resize", function () { if (fitted) fit(fitted === "whole"); });
+  window.CarlEgidMermaid = {
+    draw: function (code) { return window.mermaid ? draw(String(code)) : Promise.resolve(new Error("Mermaid did not load")); },
+    refit: function () { if (fitted) fit(fitted === "whole"); }
+  };
   render();
 })();

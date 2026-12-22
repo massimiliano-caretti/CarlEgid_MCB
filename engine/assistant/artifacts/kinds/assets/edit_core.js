@@ -10,6 +10,7 @@
 //                                      the editor (redrawn by spec.update(model)), empty: true to open at once,
 //                                      undo / redo: the kind's own history (a code editor), check(model) -> null
 //                                      or {key, message}: Done waits for that part to be complete or deleted,
+//                                      hold() -> true: the autosave waits (a source that does not draw yet),
 //                                      saved(files): after a publish, the files it sent}
 //   ed.model                           the data being edited (replaced by undo / redo / a restored draft)
 //   ed.changed(key)                    after a change: history (changes with the same key in a row are one step),
@@ -166,7 +167,7 @@
       clearTimeout(draftTimer);
       draftTimer = setTimeout(writeDraft, DRAFT_MS);
       clearTimeout(saveTimer);
-      if (g) saveTimer = setTimeout(save, AUTOSAVE_MS);
+      if (g) saveTimer = setTimeout(function () { if (!(spec.hold && spec.hold())) save(); }, AUTOSAVE_MS);
     }
     function jump(to) {
       if (to < 0 || to >= history.length || to === at) return;

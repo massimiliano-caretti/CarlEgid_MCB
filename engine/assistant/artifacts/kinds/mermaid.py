@@ -5,7 +5,11 @@ pan (drag, the wheel) and fit (the first view readable: assets/readable_view.js)
 portable drawing (light colours, labels as SVG text: the same drawing as the svg export, which Inkscape and office
 programs draw as it is).
 
-  render      {"index.html": the page, "diagram.mmd" kept, "_vendor/mermaid.min.js"}
+  editor      for the owner or an editor only (kinds/edit_kit.py, assets/mermaid_edit.js): "Edit source", the text in
+              CodeMirror beside the drawing, drawn again as it is typed (debounced), an error in plain words with the
+              last good drawing kept; Save publishes diagram.mmd. A reader's page carries only the boot (edit_boot.js)
+  render      {"index.html": the page, "diagram.mmd" kept, "_vendor/mermaid.min.js", the editor's files: _build/
+              mermaid-edit.<sha>.js and mermaid-data.<sha>.js, _vendor/codemirror-*.js (fetched only by the editor)}
   validate    diagram.mmd present and not empty, within the size limit (the syntax is Mermaid's: errors are shown in
               the page)
   EXPORTS     mmd (the text), html (one standalone page, Mermaid inlined, ~2.6 MB), svg (drawn by a headless Chrome /
@@ -21,7 +25,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from engine.assistant.artifacts.kinds import vendored
+from engine.assistant.artifacts.kinds import edit_kit, vendored
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.office_icons import icon
@@ -36,6 +40,14 @@ NO_SVG_TOOL = ("SVG export of a Mermaid diagram needs Google Chrome or Chromium 
 
 LABELS = (mark("Zoom in"), mark("Zoom out"), mark("Zoom to fit"), mark("Download the diagram as SVG"),
           mark("Download the diagram as PNG"), NO_DOWNLOAD)
+EDITOR = "codemirror"                # the source editor's bundle (vendored.py), a file of the version
+EDIT_LABELS = (mark("Edit source"), mark("Diagram source"), mark("Drawn"), mark("Search"),
+               mark("The first line should name the kind of diagram, for example flowchart TD, sequenceDiagram or pie"),
+               mark("Line {line}: a bracket opened here is not closed"), mark("Line {line} stops before it is complete"),
+               mark("Line {line}: “{word}” is not expected here"), mark("Line {line}: Mermaid cannot read this"),
+               mark("The drawing shown is the last one that worked"), mark("Mermaid's own message"))
+EDIT_SCRIPTS = ("mermaid_edit.js",)
+EDIT_STYLES = ("code_edit.css", "mermaid_edit.css")
 MERMAID_CSS = """main.diagram { max-width: 100%; padding: 3.2rem 16px 2rem; display: flex; flex-direction: column;
   align-items: center; gap: 1rem; }
 #diagram { position: relative; width: 100%; height: calc(100vh - 6rem); min-height: 12rem; overflow: hidden;
@@ -71,7 +83,8 @@ def validate(source: Source) -> list[str]:
     return problems + size_problems(source)
 
 
-def render_page(source: Source, title: str = "", for_export: bool = False) -> str:
+def render_page(source: Source, title: str = "", for_export: bool = False, marker: str = "") -> str:
+    """The page; `marker` is the source editor's (edit_kit.editor), left out of the exports."""
     data = json_island(json.dumps({"code": text_of(source, ENTRY), "export": for_export}, ensure_ascii=False))
     def tool(action: str, label: str, inner: str) -> str:
         return (f'<button type="button" data-action="{action}" data-t-title="{label}" data-t-label="{label}" '
@@ -79,19 +92,24 @@ def render_page(source: Source, title: str = "", for_export: bool = False) -> st
     tools = (tool("zoom-out", "Zoom out", icon("minus")) + '<span class="zoom-level" aria-live="polite">100%</span>'
              + tool("zoom-in", "Zoom in", icon("plus")) + tool("fit", "Zoom to fit", icon("fit"))
              + tool("svg", "Download the diagram as SVG", "SVG") + tool("png", "Download the diagram as PNG", "PNG"))
-    body = (f'<main class="diagram">\n<div class="diagram-tools" role="toolbar" aria-label="Diagram">{tools}</div>\n'
+    body = (f'{marker}<main class="diagram">\n<div class="diagram-tools" role="toolbar" aria-label="Diagram">{tools}</div>\n'
             f'<p class="diagram-note" role="status" hidden data-t="{NO_DOWNLOAD}">{NO_DOWNLOAD}</p>\n'
             '<div id="diagram" role="img" aria-label="Diagram"></div>\n'
             '<pre id="carlegid-error" class="carlegid-error" role="alert" hidden></pre>\n</main>\n'
             + island(LABELS, common=False) + vendored.script_tags("mermaid"))
     script = asset("applice_kit.js") + "\n" + asset("readable_view.js") + "\n" + asset("mermaid.js")
+    if marker:
+        script += "\n" + asset(edit_kit.BOOT)
     return page(title.strip() or "Diagram", body, MERMAID_CSS, script, data)
 
 
 def render(source: Source, title: str = "") -> Files:
     files = {path: data for path, data in kept_sources(source).items() if not vendored.is_vendored(path)}
-    files.update(vendored.files("mermaid"))
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    files.update(vendored.files("mermaid", EDITOR))
+    marker, built = edit_kit.editor("mermaid", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
+                                    {"code": text_of(source, ENTRY), "editor": vendored.path_of(EDITOR)})
+    files.update(built)
+    files["index.html"] = render_page(source, title, marker=marker).encode("utf-8")
     return files
 
 
