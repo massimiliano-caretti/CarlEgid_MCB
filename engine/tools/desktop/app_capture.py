@@ -25,6 +25,7 @@ import asyncio
 import json
 import os
 import shutil
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Mapping
@@ -324,7 +325,9 @@ async def _capture(window: dict, found, backend: str, image_problem: str, backgr
     services: PermissionsSandbox = context.services
     title, app = window["title"], window.get("app") or "?"
     target = context.workspace / "outputs" / f"app_window_{datetime.now():%Y%m%d_%H%M%S_%f}.png" if backend else None
-    image_problem = (await capture_image(window, target, backend)) if target else image_problem
+    ink = sys.modules.get("engine.tools.desktop.overlay")          # DESK-05: the frame never holds the ink
+    grabbing = capture_image(window, target, backend) if target else None
+    image_problem = (await (ink.fenced(grabbing) if ink is not None else grabbing)) if target else image_problem
     dump, text_problem = await _read_window(found, window)
     nodes, total, lines = _elements_and_text(dump or {})
     if dump is not None and not lines and not nodes:

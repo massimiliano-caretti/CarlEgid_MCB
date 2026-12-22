@@ -229,6 +229,9 @@
     "js/components/desktop_chip.js",
     "js/components/desktop_chip_notes.js",
     "js/components/desktop_voice.js",
-    "js/components/desktop_chip_mode.js"
+    "js/components/desktop_chip_mode.js",
+    "js/components/desktop_chip_notes.js",
+    "js/components/desktop_overlay.js",
+    "js/components/desktop_ink.js"
   ]
 }

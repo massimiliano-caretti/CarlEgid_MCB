@@ -2654,6 +2654,11 @@ desktop_agent:                         # the real-time desktop agent (DESK; engi
   role_max_ram_mb: 2048                # an extra role model only within this RAM, as DESK-BENCH measured it
   role_max_vram_mb: 0                  # ... and this VRAM (0: never on the GPU, the main model keeps it)
   role_max_load_s: 30                  # ... and this load time
+  overlay: false                       # the overlay: a movable bar (mode, listening / capturing, target, next action) and the ink (pointer, arrows, boxes, notes) over the screen, never taking a click, never in a model's frame (DESK-05)
+  overlay_window: auto                 # auto (the X11 click-through window on X11 sessions) | xwayland (also on XWayland, to try) | interface (only the CarlEgid interface's ink)
+  overlay_speed: balanced              # deliberate | balanced | fast: how long the next action is shown before its input (0.9 s / 0.3 s / none)
+  overlay_keys: "clear=ctrl+alt+k bar=ctrl+alt+b"   # the overlay's shortcuts (clear the ink, show / hide the bar; stop=... too)
+  overlay_tray: true                   # the X11 overlay's tray icon, where the desktop shows one
 
 legaldocs:                             # legal document checks: word_revisions (.docx tracked changes, comments, redline), pdf_redaction_check
   describe_attachments: false          # an uploaded .docx / PDF gets a one-line review note (tracked changes, text under black boxes, metadata...)

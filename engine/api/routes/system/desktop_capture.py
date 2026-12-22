@@ -50,6 +50,7 @@ next to the camera and screen settings. And the chat's Desktop chip (desktop_age
                                          loopback only, with its own token (never the owner's sign-in), only its
                                          scopes, always on the chat the owner bound it to; every request logged.
                                          404 while the switch is off (nothing imported)
+  /api/system/desktop-agent/overlay...  DESK-05's overlay: engine/api/routes/system/desktop_overlay.py
 """
 
 from __future__ import annotations

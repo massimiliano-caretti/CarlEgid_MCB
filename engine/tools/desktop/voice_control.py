@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -85,6 +86,7 @@ class VoiceChat:
         self.finals: list[tuple[float, Decision]] = []
         self._quiet: asyncio.Task | None = None
         self.advisors = roles.advisors(settings)          # DESK-12: the speech role's model (none: the rules)
+        _listening(True)
 
     # ---- the recogniser for this chat
     def recogniser(self, transcribe, mode: str, offline: bool = False) -> Recogniser:
@@ -231,6 +233,7 @@ class VoiceChat:
     # ---- the browser's own signals
     async def mute(self, on: bool) -> None:
         self.muted = bool(on)
+        _listening(not self.muted)
         if self.muted:
             self.speaking = False
             if voice_hold.state(self.chat) == voice_hold.PAUSED and self.paused_by_voice:
@@ -255,10 +258,17 @@ class VoiceChat:
         await self.emit({"event": "resumed"})
 
     def close(self) -> None:
+        _listening(False)
         if voice_hold.state(self.chat) == voice_hold.PAUSED and self.paused_by_voice:
             voice_hold.resume(self.chat, "the microphone was closed")
         if self._quiet is not None and not self._quiet.done():
             self._quiet.cancel()
+
+
+def _listening(on: bool) -> None:
+    ink = sys.modules.get("engine.tools.desktop.overlay")          # DESK-05: "listening" always in view
+    if ink is not None:
+        ink.set_listening(on)
 
 
 __all__ = ["BARGE_INS", "Decision", "UTTERANCES", "VoiceChat", "switched_on"]

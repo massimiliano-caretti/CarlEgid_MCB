@@ -5,6 +5,7 @@ interface shows next to the chat's Desktop chip. Reading the settings only, noth
   desktop_agent     the chip in the chat's top bar (desktop_agent.enabled, DESK-02)
   desktop_voice     the voice next to the chip (desktop_agent.voice, DESK-10): {continuous, reply}, None while off
   desktop_clients   Settings > Desktop clients (desktop_agent.client_interface inside enabled, DESK-14)
+  desktop_overlay   the overlay on the screen: bar, pointer, ink, state (desktop_agent.overlay, DESK-05)
 """
 
 from __future__ import annotations
@@ -24,4 +25,5 @@ def desktop_flags(settings: Any, owner_here: bool) -> dict[str, Any]:
         section = settings.desktop_agent
         voice = {"continuous": section.voice_continuous is True, "reply": section.voice_reply is not False}
     return {"desktop_agent": owner_here and _on(settings, "enabled"), "desktop_voice": voice,
-            "desktop_clients": owner_here and _on(settings, "client_interface")}
+            "desktop_clients": owner_here and _on(settings, "client_interface"),
+            "desktop_overlay": owner_here and _on(settings, "overlay")}

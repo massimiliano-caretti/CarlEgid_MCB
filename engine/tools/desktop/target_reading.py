@@ -12,6 +12,7 @@ import os
 import select
 import shutil
 import subprocess
+import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -149,6 +150,11 @@ class Word:
 
 def _grab(box: tuple[int, int, int, int]) -> bytes:
     """PNG bytes of exactly that box of the screen (in memory, never written), enlarged for small fonts."""
+    ink = sys.modules.get("engine.tools.desktop.overlay")          # DESK-05: the overlay's ink is never read
+    return ink.fenced_sync(lambda: _grab_now(box)) if ink is not None else _grab_now(box)
+
+
+def _grab_now(box: tuple[int, int, int, int]) -> bytes:
     import mss
     from PIL import Image
 

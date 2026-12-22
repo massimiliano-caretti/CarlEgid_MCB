@@ -64,6 +64,8 @@ OPTIONAL = {
     "docling": "PDF layout extraction for the knowledge index, plain pypdf text without it",
     "extract_msg": "Outlook .msg mails in the knowledge index, skipped without it",
     "fitz": "PyMuPDF, a PDF page renderer for read_file(pages=...) when pdftoppm is missing; a text note without it",
+    "cairo": "pycairo of the system Python that runs DESK-05's X11 overlay (tools/desktop/overlay_x11.py, a standalone "
+             "program, never imported by the engine); without it the CarlEgid interface draws the ink",
     "gi": "PyGObject, the AT-SPI accessibility tree of the desktop (tools/desktop/accessibility.py); x, y clicks otherwise",
     "h5py": "single-cell .h5ad / HDF5 reading in the engine when installed (the agent's Python has it)",
     "httpx2": "installed with the mcp SDK (its HTTP client for OAuth discovery); httpx otherwise",

@@ -323,7 +323,10 @@ def test_nothing_of_the_agent_is_imported_at_start_up():
              # DESK-14's surfaces (the CLI's route, the external clients' interface, the headless simulation):
              # imported inside a request with the switches on only (test_desktop_surface_routes.py: off = none)
              "engine.tools.desktop.surface", "engine.tools.desktop.surface_steps",
-             "engine.tools.desktop.surface_clients", "engine.tools.desktop.surface_sim"}
+             "engine.tools.desktop.surface_clients", "engine.tools.desktop.surface_sim",
+             # DESK-05's overlay: imported by the session and the overlay routes only with desktop_agent.overlay on (the
+             # stop, the capture paths and x11.py look it up in sys.modules)
+             "engine.tools.desktop.overlay", "engine.tools.desktop.overlay_window", "engine.tools.desktop.overlay_x11"}
     found = []
     for path in (ROOT / "engine").rglob("*.py"):
         name = ".".join(path.relative_to(ROOT).with_suffix("").parts)

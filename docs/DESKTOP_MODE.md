@@ -33,6 +33,11 @@ modes (`modes.py`), target selection (`targets.py`) and the action set (`actions
 | `desktop_agent.roles` | `{}` | role -> `ollama:<model>`, `vllm:<model>`, `strata:<model>` or `llamacpp:<loopback url>[#<model>]` (the brain is always the chat's model) |
 | `desktop_agent.role_timeout_s` | `2` | a role model's answer after this long is not waited for: the rules decide (three failures in a row: not asked again) |
 | `desktop_agent.role_max_ram_mb`, `role_max_vram_mb`, `role_max_load_s` | `2048`, `0`, `30` | the costs a role model's record may show at most (VRAM 0: never on the GPU) |
+| `desktop_agent.overlay` | `false` | the overlay: a floating bar (mode, listening / capturing, target, next action, Clear, Stop, the execution speed) and the ink (virtual pointer, arrows, boxes, circles, highlights, notes) in the CarlEgid window and, on X11, on the screen (DESK-05, see below); off: nothing of it is imported, no route answers, the steps exactly as before |
+| `desktop_agent.overlay_window` | `auto` | where the ink is drawn on the screen itself: `auto` (X11 only; on a Wayland desktop the CarlEgid interface draws it), `xwayland` (try the X11 window on XWayland too), `interface` (never a window on the screen) |
+| `desktop_agent.overlay_speed` | `balanced` | the execution speed a session starts with: `deliberate` (each next action shown 0.9 s before it is done), `balanced` (0.3 s), `fast` (no pause); the bar changes it for the running session; never the model choice |
+| `desktop_agent.overlay_keys` | `clear=ctrl+alt+k bar=ctrl+alt+b` | the overlay's shortcuts (`clear`, `bar`, `stop`): grabbed on X11 while the window runs, and in the CarlEgid window |
+| `desktop_agent.overlay_tray` | `true` | with the X11 window, a tray icon (AppIndicator) with Stop / Clear / Show the bar, where the desktop shows one |
 
 ## What each state does
 
@@ -460,6 +465,50 @@ The whole bench takes 0.7 s and 50 MB.
 Run 2 with the GPU free or not: the role model never touches it (its VRAM is measured: anything above
 `role_max_vram_mb` refuses it). A model already in Ollama works the same way (`--assign decide=ollama:<model>`, CPU
 only); a vLLM / Strata / llama-server one already running needs `--server-pid` and `--server-load-ms` for its costs.
+## The overlay: bar, pointer, ink, state (DESK-05)
+
+With `desktop_agent.enabled` and `desktop_agent.overlay` on (off by default), the desktop agent shows what it is
+doing and where. No model-facing tool is added and no tool schema changes: the ink comes from the steps the session
+already runs (`engine/tools/desktop/overlay.py`, hooked on `session.after_step` and on the pause before an input).
+
+- **The bar.** In the CarlEgid window a floating bar (`interface/js/components/desktop_overlay.js`, never the
+  composer), movable by its grip, its place remembered; on X11 the same bar on the screen (GTK 3, undecorated, kept
+  above, never takes the focus, dragged anywhere), with a tray icon where the desktop shows one. Always in view while
+  the chat's chip is on: the mode, **listening** (the Desktop voice's microphone), **capturing** (the continuous
+  capture), the **target**, the **next action** and what happened last; the **execution speed** (deliberate /
+  balanced / fast, apart from the model choice); the ink's items, each with its own clear button; Clear all; Stop.
+- **The ink.** A virtual pointer, arrows, boxes, circles, highlights and notes. In **Guida** it shows where to click
+  ("Clicca “Invia”" on the target, an arrow from the previous point) and what to type or press; in the other modes the
+  target and the next action, shown for the speed's pause (0.9 / 0.3 / 0 s) BEFORE the input, the target identified
+  again after the pause. Every stop (the button, Escape twice, the voice, the watchdog) clears the ink first, before
+  the inputs are released (`stop.py`).
+- **Never a click.** X11: one override-redirect window over the screen with a 32-bit ARGB visual and an EMPTY input
+  shape (X Shape extension, `engine/tools/desktop/overlay_x11.py`, a standalone program run by the system Python with
+  pycairo): every click, wheel and key reaches the window under it; no window manager sees it. With no compositing
+  manager (rare today) its bounding shape is the ink itself and the top-level windows are redirected automatically
+  while it runs. The interface's ink is an SVG layer with `pointer-events: none` over the shared screen's preview.
+  The overlay's windows are never a target (`x11.py` skips them).
+- **Never in a frame.** Before every frame grabbed for a model (take_screenshot, the window capture, the helper's
+  screenshot, the continuous capture, the target reading, XGetImage) the X11 window is unmapped and the X server
+  synchronised, its acknowledgement awaited (0.25 s at most), and the interface hides its layer and says so (a
+  "fence", 0.2 s at most, only while it says its ink is shown); the ink comes back after the grab. The interface's
+  frames are drawn from the video track itself, never from the page.
+- **Where.** X11: the screen window and the interface. **GNOME on Wayland**: the interface's ink only, over the shared
+  screen (its own path waits for the owner's decision DESK-D1, no portal is opened); `overlay_window: xwayland` starts
+  the X11 window on XWayland too (see below).
+
+Routes, local owner only (404 while off; from the network 401 / 403): `GET /api/system/desktop-agent/overlay`
+(`?since=&wait=` long poll, `&lang=` the bar's language), `DELETE .../overlay/ink`, `DELETE .../overlay/ink/{id}`,
+`PUT .../overlay/speed`, `PUT .../overlay/bar`, `POST .../overlay/stop`, `PUT .../overlay/view`.
+
+Measured 2026-12-22 (load average ~4, a private Xvfb 1280x720, a static GTK 4 app, the real overlay program): a draw
+acknowledged in 2.1-3.3 ms median (the first one 13-20 ms: the fonts), a hide (the frame's fence) in 0.9-2.4 ms, a stop clears
+the board in 0.08 ms and the X server shows no ink 2.6 ms after it; idle CPU 0.00 % (no timer, no animation: the program sleeps on its input and the X socket;
+the interface's long poll waits up to 25 s); memory of the X11 program with its GTK 3 bar 117 MiB RSS, 60 MiB PSS
+(the shared GTK libraries counted by their share). On the owner's GNOME 50 / XWayland (`overlay_window: xwayland`, a
+2 s probe with no bar and no shortcut): the window maps (IsViewable, override-redirect, depth 32, Mutter composites),
+the first draw 40 ms then 0.4-0.7 ms, a hide 0.3 ms. Whether Mutter shows it above the Wayland windows and passes the
+clicks through could not be checked from here without a portal screenshot (DESK-D1): the owner sees it live.
 
 ## Between turns: the desktop is free again
 
@@ -678,3 +727,9 @@ sent, the headless simulation).
 load time, the client's timeout and fallback, the monotone advisors), `test_desktop_roles_seams.py` (each role's seam on
 the real planner path and the voice), `tests/tooling/test_desktop_roles_bench.py` (the whole task set with one model, on
 the CPU with the fake model, byte for byte DESK-00 with no model, a started CPU server measured and stopped).
+`test_overlay.py` (DESK-05 offline: off imports nothing, the ink in Guide, the speeds, stop, the fence),
+`test_overlay_live.py` (the private Xvfb with the real overlay program: the model's frame byte for byte the same with
+the ink on and off while the raw screen holds it; a click through the ink reaches the app; the shortcut clears; the
+numbers), `tests/unit/api/routes/system/test_desktop_overlay_routes.py`, `tests/interface/
+test_desktop_overlay_interface.py` (headless Chromium: the model's frame identical, a click through the ink reaches
+the preview, the bar never in the composer).

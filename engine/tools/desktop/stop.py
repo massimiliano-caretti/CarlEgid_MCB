@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import sys
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -227,6 +228,9 @@ class StopSwitch:
             self._queue.clear()
             live = [task for task in self._tasks if not task.done()]
             self._pending = set(live)
+        ink = sys.modules.get("engine.tools.desktop.overlay")       # DESK-05: the ink cleared at once, first
+        if ink is not None:
+            ink.stopped(self.desktop)
         for task in live:
             loop = task.get_loop()
             if loop.is_closed():

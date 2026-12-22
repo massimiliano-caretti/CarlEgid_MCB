@@ -10,6 +10,7 @@ program started, nothing written, no input of any kind. Imported on use only, ne
 from __future__ import annotations
 
 import ctypes
+import sys
 
 from engine.tools.desktop.x11 import X11Unavailable, _Connection
 
@@ -46,6 +47,12 @@ def screen_size() -> tuple[int, int]:
 
 def grab(x: int, y: int, width: int, height: int):
     """The rectangle (screen coordinates) as a PIL RGB image, clipped to the screen (None when nothing is left)."""
+    ink = sys.modules.get("engine.tools.desktop.overlay")          # DESK-05: the frame never holds the ink
+    return ink.fenced_sync(lambda: raw_grab(x, y, width, height)) if ink is not None else raw_grab(x, y, width, height)
+
+
+def raw_grab(x: int, y: int, width: int, height: int):
+    """grab() as the screen shows it now (the overlay's ink included, if any)."""
     from PIL import Image
 
     with _Connection() as connection:

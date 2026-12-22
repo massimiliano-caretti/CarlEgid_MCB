@@ -444,6 +444,23 @@ class DesktopClientCapabilities(Contract):
     never: list[str]
 
 
+class DesktopOverlay(Contract):
+    """GET /api/system/desktop-agent/overlay and its changes (engine/tools/desktop/overlay.py, DESK-05): the ink drawn
+    over the screen and the state always in view; the interface waits on `version` (long poll)."""
+
+    version: int
+    items: list[dict[str, Any]]              # {id, kind: pointer|arrow|box|circle|highlight|note, x, y, w, h, x2, y2, r,
+                                             # label|text: {key, params}} in screen pixels
+    status: dict[str, Any]                   # mode, listening, capturing, target, next, last ({key, params[, prefix]}),
+                                             # speed, chat, bar
+    screen: list[int] | None = None          # the X screen's size (the ink's coordinates), when known
+    fence: int = 0                           # > 0: a frame is being grabbed, the interface hides its ink and says so
+    speeds: list[str] = []                   # deliberate | balanced | fast
+    x11: bool = False                        # the X11 click-through window runs
+    x11_why: str = ""                        # why it does not ("" = it does, or not tried yet)
+    keys: dict[str, str] = {}                # the shortcuts: clear / bar / stop -> "ctrl+alt+k" (desktop_agent.overlay_keys)
+
+
 class SecurityLine(Contract):
     """One line of the Security status (engine/maintenance/security_status.py, SR26-38): never a secret value."""
 

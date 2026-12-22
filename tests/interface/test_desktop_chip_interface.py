@@ -171,10 +171,11 @@ def test_the_mode_picker_sits_next_to_the_chip_never_in_the_composer():
     composer_css = (INTERFACE / "css" / "composer.css").read_text(encoding="utf-8")
     assert "desktop-mode" not in composer_css
     page = json.loads((INTERFACE / "i18n" / "pages" / "desktop_agent" / "it.json").read_text(encoding="utf-8"))
-    assert [page[key] for key in ("Guide", "Simulation", "In background", "Direct")] == \
+    startup = json.loads((INTERFACE / "i18n" / "it.json").read_text(encoding="utf-8"))
+    # the four modes' names are also the engine's (DESK-05's X11 bar, engine/tools/desktop/overlay.py): main catalog
+    assert [startup[key] for key in ("Guide", "Simulation", "In background", "Direct")] == \
         ["Guida", "Simulazione", "In background", "Diretta"]
     assert page["Direct (not available)"] == "Diretta (non disponibile)"
-    startup = json.loads((INTERFACE / "i18n" / "it.json").read_text(encoding="utf-8"))
     assert "Direct (not available)" not in startup
 
 

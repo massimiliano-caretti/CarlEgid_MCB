@@ -39,6 +39,7 @@ Backends (choose_backend(); capture_backends.py, screen_portal.py):
 from __future__ import annotations
 
 import asyncio
+import sys
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -264,7 +265,9 @@ class CaptureStream:
             self.layout, force = layout, True
         self.private.screen = layout.screen
         box, rects = await asyncio.to_thread(self.private.prepare)
-        grab = await self.backend.grab(box, force or self._force, layout)
+        ink = sys.modules.get("engine.tools.desktop.overlay")      # DESK-05: the frame never holds the ink
+        grabbing = self.backend.grab(box, force or self._force, layout)
+        grab = await (ink.fenced(grabbing) if ink is not None else grabbing)
         if grab is None:
             self.stats.unchanged += 1
             return None
@@ -334,6 +337,7 @@ class CaptureStream:
         self._task = asyncio.ensure_future(self.run())
         self.session.release_hooks.append(self._on_session_end)
         self.session.capture_stream = self
+        _capturing(True)
         return self
 
     def _on_session_end(self) -> None:
@@ -343,6 +347,7 @@ class CaptureStream:
         if self.state == ENDED:
             return
         self.state, self.end_reason = ENDED, reason
+        _capturing(False)
         self.ring.clear()
         self.private.revoke()
         closing = getattr(self.private.secrets, "close", None)
@@ -376,6 +381,12 @@ class CaptureStream:
 # --------------------------------------------------------------------------- #
 # Opening a stream for a session
 # --------------------------------------------------------------------------- #
+
+def _capturing(on: bool) -> None:
+    ink = sys.modules.get("engine.tools.desktop.overlay")          # DESK-05: "capturing" always in view
+    if ink is not None:
+        ink.set_capturing(on)
+
 
 def choose_backend(preference: str = "auto", env: dict | None = None) -> str:
     """The backend for this desktop: X11 / XWayland windows -> deskd (or x11 without the helper); a native GNOME

@@ -154,6 +154,7 @@ class StepRecord:
     app: str = ""                         # the program of its target ("" unknown), its kind and keys (DESK-13)
     kind: str = ""
     keys: str = ""
+    planned: PlannedStep | None = None    # DESK-05: what the overlay draws (where to click, the next action)
 
 
 # --------------------------------------------------------------------------- #
@@ -288,7 +289,7 @@ class DesktopSession:
         if planned is None:
             record.status = "nothing"
             return record
-        record.notices = planner.notices
+        record.notices, record.planned = planner.notices, planned
         target = planned.action.target
         record.app, record.kind, record.keys = (target.app if target else ""), planned.action.kind, planned.action.keys
         outside = self._in_scope(planned.action)
@@ -336,7 +337,7 @@ class DesktopSession:
                 record.status, record.refusal = "not_confirmed", refusal
                 return record
         self.check_alive()
-        await _voice_hold(self)                           # again right before the input: its target checked after
+        await _voice_hold(self, planned)                  # again right before the input: its target checked after
         stale = await self._stale(planned, phases)
         if stale:
             record.status, record.refusal = "stale", stale
@@ -433,7 +434,10 @@ class DesktopSession:
             desktop_confirm.BROKER.close(card.id, desktop_confirm.DENIED)
 
 
-async def _voice_hold(session: DesktopSession) -> None:
+async def _voice_hold(session: DesktopSession, planned: PlannedStep | None = None) -> None:
+    ink = sys.modules.get("engine.tools.desktop.overlay")        # DESK-05: the next action shown, then its pace
+    if ink is not None and planned is not None:
+        await session._stoppable(ink.before_input(session, planned))
     hold = sys.modules.get("engine.tools.desktop.voice_hold")    # loaded by the desktop voice only (DESK-10)
     if hold is not None:
         await hold.wait(session)
@@ -524,6 +528,9 @@ async def open_session(settings, requester: Requester, scope: SessionScope, *, e
 
     session.after_step = app_context.step_hook(settings)
     session.advisors = roles.advisors(settings)
+    if getattr(section, "overlay", False):                # DESK-05 (off: never imported)
+        from engine.tools.desktop import overlay
+        overlay.attach(session, settings)
     desktop_stop.start_paths(session, section, env)
     return session
 

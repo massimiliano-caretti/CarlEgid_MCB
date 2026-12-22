@@ -11970,6 +11970,81 @@
     "title": "DesktopNotes",
     "type": "object"
    },
+   "DesktopOverlay": {
+    "additionalProperties": true,
+    "description": "GET /api/system/desktop-agent/overlay and its changes (engine/tools/desktop/overlay.py, DESK-05): the ink drawn\nover the screen and the state always in view; the interface waits on `version` (long poll).",
+    "properties": {
+     "fence": {
+      "default": 0,
+      "title": "Fence",
+      "type": "integer"
+     },
+     "items": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "keys": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Keys",
+      "type": "object"
+     },
+     "screen": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Screen"
+     },
+     "speeds": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Speeds",
+      "type": "array"
+     },
+     "status": {
+      "additionalProperties": true,
+      "title": "Status",
+      "type": "object"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     },
+     "x11": {
+      "default": false,
+      "title": "X11",
+      "type": "boolean"
+     },
+     "x11_why": {
+      "default": "",
+      "title": "X11 Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "items",
+     "status"
+    ],
+    "title": "DesktopOverlay",
+    "type": "object"
+   },
    "DesktopScopesBody": {
     "properties": {
      "scopes": {
@@ -15640,6 +15715,11 @@
      "desktop_clients": {
       "default": false,
       "title": "Desktop Clients",
+      "type": "boolean"
+     },
+     "desktop_overlay": {
+      "default": false,
+      "title": "Desktop Overlay",
       "type": "boolean"
      },
      "desktop_voice": {
@@ -22616,6 +22696,50 @@
      "label"
     ],
     "title": "OutputStyleBody",
+    "type": "object"
+   },
+   "OverlayBarBody": {
+    "properties": {
+     "show": {
+      "title": "Show",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "show"
+    ],
+    "title": "OverlayBarBody",
+    "type": "object"
+   },
+   "OverlaySpeedBody": {
+    "properties": {
+     "speed": {
+      "title": "Speed",
+      "type": "string"
+     }
+    },
+    "required": [
+     "speed"
+    ],
+    "title": "OverlaySpeedBody",
+    "type": "object"
+   },
+   "OverlayViewBody": {
+    "properties": {
+     "fence": {
+      "default": 0,
+      "title": "Fence",
+      "type": "integer"
+     },
+     "visible": {
+      "title": "Visible",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "visible"
+    ],
+    "title": "OverlayViewBody",
     "type": "object"
    },
    "OverrideRequest": {
@@ -79204,6 +79328,300 @@
      }
     },
     "summary": "Edit Desktop Note",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/desktop-agent/overlay": {
+   "get": {
+    "operationId": "desktop_overlay_api_system_desktop_agent_overlay_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "since",
+      "required": false,
+      "schema": {
+       "default": -1,
+       "title": "Since",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "wait",
+      "required": false,
+      "schema": {
+       "default": 0.0,
+       "title": "Wait",
+       "type": "number"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lang",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Lang",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOverlay"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Desktop Overlay",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/desktop-agent/overlay/bar": {
+   "put": {
+    "operationId": "set_desktop_overlay_bar_api_system_desktop_agent_overlay_bar_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OverlayBarBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOverlay"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Desktop Overlay Bar",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/desktop-agent/overlay/ink": {
+   "delete": {
+    "operationId": "clear_desktop_overlay_api_system_desktop_agent_overlay_ink_delete",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOverlay"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Clear Desktop Overlay",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/desktop-agent/overlay/ink/{item_id}": {
+   "delete": {
+    "operationId": "clear_desktop_overlay_item_api_system_desktop_agent_overlay_ink__item_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOverlay"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Clear Desktop Overlay Item",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/desktop-agent/overlay/speed": {
+   "put": {
+    "operationId": "set_desktop_overlay_speed_api_system_desktop_agent_overlay_speed_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OverlaySpeedBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOverlay"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Desktop Overlay Speed",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/desktop-agent/overlay/stop": {
+   "post": {
+    "description": "The bar's Stop: the desktop's priority stop (stop.py, source \"button\"), the ink cleared first.",
+    "operationId": "stop_desktop_overlay_api_system_desktop_agent_overlay_stop_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOverlay"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Stop Desktop Overlay",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/desktop-agent/overlay/view": {
+   "put": {
+    "operationId": "desktop_overlay_view_api_system_desktop_agent_overlay_view_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OverlayViewBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOverlay"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Desktop Overlay View",
     "tags": [
      "system"
     ]

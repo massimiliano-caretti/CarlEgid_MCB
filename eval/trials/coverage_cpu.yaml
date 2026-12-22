@@ -68,6 +68,7 @@ switches:
   desktop_agent.visual_handoff: cpu-opt-in-checks
   desktop_agent.client_interface: cpu-opt-in-checks
   desktop_agent.role_models: cpu-opt-in-checks
+  desktop_agent.overlay: cpu-opt-in-checks
   interface.notebook_browser_kernel: cpu-opt-in-checks
   interface.notebook_widgets: cpu-opt-in-checks
   integrations.mcp_bridge.destructive_hint_confirms: cpu-opt-in-checks

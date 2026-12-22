@@ -182,7 +182,7 @@ class TakeScreenshotTool(Tool):
         if "engine.tools.desktop.session" in sys.modules:   # a desktop session may carry the helper (DESK-06)
             from engine.tools.desktop import deskd_screenshot
 
-            fast = await deskd_screenshot.capture(context)
+            fast = await _no_ink(deskd_screenshot.capture(context))
             if fast is not None:
                 target, size = fast
                 question = str(arguments.get("question") or "") or "Describe in detail what is on the screen."
@@ -197,11 +197,14 @@ class TakeScreenshotTool(Tool):
 
         # microseconds in the name: two screenshots of the same second never overwrite each other
         target = context.workspace / "outputs" / f"screenshot_{datetime.now():%Y%m%d_%H%M%S_%f}.png"
-        try:
+
+        def grab():
             with mss.mss() as grabber:
-                monitor = grabber.monitors[0]          # all the screens together
-                shot = grabber.grab(monitor)
-                mss.tools.to_png(shot.rgb, shot.size, output=str(target))
+                return grabber.grab(grabber.monitors[0])          # all the screens together
+
+        try:
+            shot = await _no_ink(asyncio.to_thread(grab)) if _ink() is not None else grab()
+            mss.tools.to_png(shot.rgb, shot.size, output=str(target))
         except Exception as exc:                   # no graphical session, Wayland without XWayland, macOS permission
             return ToolResult.failure(f"the screen could not be captured: {type(exc).__name__}: {exc}"
                                       + (" (macOS: allow Screen Recording for CarlEgid)" if sys.platform == "darwin" else ""))
@@ -221,12 +224,22 @@ class TakeScreenshotTool(Tool):
         from engine.tools.desktop.window_capture import capture_active_window
 
         target = context.workspace / "outputs" / f"window_{datetime.now():%Y%m%d_%H%M%S_%f}.png"
-        outcome = await capture_active_window(target)
+        outcome = await _no_ink(capture_active_window(target))
         if not outcome.ok:
             return ToolResult.failure(f"the front window could not be captured: {outcome.error} The whole screen: "
                                       "take_screenshot without window.")
         question = str(arguments.get("question") or "") or "Describe in detail what is in this window."
         return await self._described(context, target, question, f"Window screenshot saved ({outcome.backend})")
+
+
+def _ink():
+    return sys.modules.get("engine.tools.desktop.overlay")        # DESK-05 (desktop_agent.overlay): loaded only then
+
+
+async def _no_ink(grabbing):
+    """A frame grabbed with the overlay's ink withdrawn (it never reaches the model); as before without it."""
+    ink = _ink()
+    return await (ink.fenced(grabbing) if ink is not None else grabbing)
 
 
 class MouseClickTool(Tool):

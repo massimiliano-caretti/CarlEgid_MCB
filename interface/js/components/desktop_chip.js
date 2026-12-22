@@ -8,7 +8,9 @@
  * it, while it is on, the mode picker (#desktop-mode, desktop_chip_mode.js): Guida / Simulazione / In background /
  * Diretta, the owner's choice only. Next to them, with desktop_voice in the config (desktop_agent.voice, DESK-10), the
  * Desktop voice (#desktop-voice, desktop_voice.js, imported only then); after it the Notes button (#desktop-notes,
- * desktop_chip_notes.js, DESK-13): the owner's desktop instructions and notes per program.
+ * desktop_chip_notes.js, DESK-13): the owner's desktop instructions and notes per program. With the overlay on
+ * (desktop_overlay in the config: desktop_agent.overlay), its floating bar and ink (desktop_overlay.js,
+ * DESK-05, imported only then) while the chat's chip is on.
  */
 
 import { t } from "../i18n/index.js";
@@ -43,7 +45,23 @@ export function startDesktopChip(client, ensureConversation, controller = null) 
   /** @type {any} */
   let voice = null;
   let voiceLoading = false;
+  /** @type {any} */
+  let overlay = null;
+  /** @type {Promise<any> | null} */
+  let overlayProbe = null;
+  const followOverlay = () => {                                  // DESK-05: asked once (404 = off), loaded only then
+    if (overlay) { overlay.update({ on: on && enabled() }); return; }
+    if (!on || !enabled() || !appState.get("config")?.desktop_overlay) return;
+    overlayProbe ||= client.request("/api/system/desktop-agent/overlay").catch(() => null);
+    overlayProbe.then(async (first) => {
+      if (typeof first?.version !== "number" || !Array.isArray(first?.items)) return;   // not the overlay's answer
+      const module = await import("./desktop_overlay.js");
+      overlay ||= module.startDesktopOverlay(client, first);
+      overlay.update({ on: on && enabled() });
+    }).catch(() => {});
+  };
   const followVoice = () => {
+    followOverlay();
     const chat = appState.get("currentConversationId") || "";
     if (voice) voice.update({ on: on && enabled(), chat });
     else if (on && controller && appState.get("config")?.desktop_voice && !voiceLoading) {
@@ -104,7 +122,7 @@ export function startDesktopChip(client, ensureConversation, controller = null) 
   button.addEventListener("click", toggle);
   appState.on("currentConversationId", refresh);
   appState.on("config", refresh);
-  const rerender = () => { render(); picker?.render(); voice?.render(); notes?.render(); };
+  const rerender = () => { render(); picker?.render(); voice?.render(); notes?.render(); overlay?.render(); };
   loadPageCatalog("desktop_agent").then(rerender, rerender);   // its few strings: never in the start-up catalog
   render();
   refresh();

@@ -26,6 +26,7 @@ import ctypes
 import ctypes.util
 import os
 import select
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -252,6 +253,9 @@ def _children(connection: _Connection, window: int) -> list[int]:
 
 
 def _attributes(connection: _Connection, window: int) -> _Attributes | None:
+    ink = sys.modules.get("engine.tools.desktop.overlay")          # DESK-05: its windows are never a target nor a cover
+    if ink is not None and window in ink.ink_windows():
+        return None
     attributes = _Attributes()
     if not connection.x11.XGetWindowAttributes(connection.display, window, ctypes.byref(attributes)):
         return None

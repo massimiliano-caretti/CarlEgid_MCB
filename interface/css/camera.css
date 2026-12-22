@@ -161,3 +161,37 @@
 .desktop-client-scope { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .desktop-client-scope[data-scope="act"] span { font-weight: 600; }
 .desktop-client-log ul { margin: 6px 0; padding-left: 18px; font-size: 12px; }
+
+/* DESK-05: the desktop agent's overlay (components/desktop_overlay.js, desktop_ink.js): a floating bar, never the
+   composer, and the ink over the shared screen's preview, which never takes a click */
+.desktop-overlay-bar {
+  position: fixed; top: 64px; right: 20px; z-index: 56; display: grid; gap: 4px;
+  width: min(440px, calc(100vw - 32px)); padding: 6px 8px; font-size: 12.5px;
+  background: var(--bg-elevated); border: 1px solid var(--carlegid-ring, var(--border)); border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+}
+.desktop-overlay-bar[hidden] { display: none; }
+.desktop-overlay-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.desktop-overlay-grip { cursor: grab; touch-action: none; padding: 0 2px; color: var(--text-muted); user-select: none; }
+.desktop-overlay-status { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; flex: 1; min-width: 0; }
+.desktop-overlay-flag { color: var(--text-muted); white-space: nowrap; }
+.desktop-overlay-flag::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 4px;
+  border-radius: 50%; background: var(--border); vertical-align: middle; }
+.desktop-overlay-flag[data-on="true"] { color: var(--text); }
+.desktop-overlay-flag[data-on="true"]::before { background: var(--success); }
+.desktop-overlay-speed { font-size: 12px; max-width: 110px; }
+.desktop-overlay-lines { display: grid; gap: 2px; }
+.desktop-overlay-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desktop-overlay-line.next { font-weight: 600; color: #b86a00; }
+.desktop-overlay-items { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.desktop-overlay-items li { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 8px; max-width: 100%;
+  border: 1px solid var(--border-soft, var(--border)); border-radius: 999px; }
+.desktop-overlay-items li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.camera-video-wrap { position: relative; }
+.desktop-ink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.desktop-ink .ink-stroke { fill: none; stroke: #ff9e1c; stroke-width: 3; vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 1.5px #111); }
+.desktop-ink .ink-highlight { fill: rgba(255, 158, 28, 0.22); }
+.desktop-ink .ink-fill { fill: #ff9e1c; stroke: #111; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.desktop-ink .ink-note { fill: #fff; stroke: #111; stroke-width: 3; vector-effect: non-scaling-stroke; paint-order: stroke;
+  font-weight: 700; font-family: sans-serif; }

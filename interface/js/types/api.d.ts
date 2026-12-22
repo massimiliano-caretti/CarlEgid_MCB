@@ -2754,6 +2754,20 @@ export type DesktopNotes = {
   [key: string]: any;
 };
 
+/** GET /api/system/desktop-agent/overlay and its changes (engine/tools/desktop/overlay.py, DESK-05): the ink drawn over the screen and the state always in view; the interface waits on `version` (long poll). */
+export type DesktopOverlay = {
+  fence?: number;
+  items: Array<Record<string, any>>;
+  keys?: Record<string, any>;
+  screen?: Array<number> | null;
+  speeds?: Array<string>;
+  status: Record<string, any>;
+  version: number;
+  x11?: boolean;
+  x11_why?: string;
+  [key: string]: any;
+};
+
 export type DesktopScopesBody = {
   scopes: Array<string>;
   [key: string]: any;
@@ -3646,6 +3660,7 @@ export type InterfaceConfig = {
   default_voice: string;
   desktop_agent?: boolean;
   desktop_clients?: boolean;
+  desktop_overlay?: boolean;
   desktop_voice?: Record<string, any> | null;
   engine_selector?: boolean;
   entity_avatar?: boolean;
@@ -5272,6 +5287,22 @@ export type OutputStyleBody = {
   directives?: string;
   id?: string | null;
   label: string;
+  [key: string]: any;
+};
+
+export type OverlayBarBody = {
+  show: boolean;
+  [key: string]: any;
+};
+
+export type OverlaySpeedBody = {
+  speed: string;
+  [key: string]: any;
+};
+
+export type OverlayViewBody = {
+  fence?: number;
+  visible: boolean;
   [key: string]: any;
 };
 
