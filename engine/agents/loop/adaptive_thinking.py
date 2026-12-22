@@ -21,11 +21,13 @@ a person's included; agent.program_request_thinking): it gets the coding policy,
 
 Prefix-cache contract: `think` is a request flag, not part of the messages. The thinking text of earlier steps is
 never put back into the history (transcripts / context_builder send only content and tool calls), so the messages of
-a step stay a byte-exact prefix extension of the previous one whatever the flags are. On the backend side the flag
-only changes the generation prompt after the last message (Ollama's qwen3.5 / qwen3-vl-thinking / qwen3-coder
-renderers and llama.cpp's enable_thinking): the cached prefix is reused. A custom template that wrote "/think" or
-"/no_think" into the last user message would cost a re-read from that message on a switch (none of the installed
-models does; adaptive_thinking: false in the settings turns the switching off).
+a step stay a byte-exact prefix extension of the previous one whatever the flags are. The rendered PROMPT is not
+always: Ollama's qwen3.5 renderer draws an empty think block before every assistant message after the last user
+message only when the request thinks, so a switch re-reads the history from the first such message (measured on the
+night trial ca0-new3arm-r1: 28 of 141 steps, docs/research/2026-12-22-prefix-reuse.md). agent.stable_prefix
+(stable_prefix.py, off by default) closes a thinking step's request with a short user note so nothing changes. A custom
+template that wrote "/think" or "/no_think" into the last user message would cost a re-read from that message on a
+switch (none of the installed models does; adaptive_thinking: false in the settings turns the switching off).
 """
 
 from __future__ import annotations

@@ -830,6 +830,10 @@ agent:
                                        # the editing tip asks for old_text with only the changed lines plus one unique
                                        # line and no narration before a tool call; an edit that re-sent 8+ unchanged
                                        # lines gets a short note (twice a turn at most). off until a GPU trial | auto | on
+  stable_prefix: "off"                 # prompt-prefix reuse (CODE-SPEED): a thinking step whose request does not end with a
+                                       # user message gets one short note, so Ollama's qwen3.5 renderer draws the history the
+                                       # same with thinking on and off (no re-read after a switch; no schema or order
+                                       # change). off until a GPU trial | auto (coding turns) | on (every turn)
   coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,
                                        # editor, finish) and a short static method, every deterministic guard kept, a stuck
                                        # watch: off | auto (size class small) | on. Off until the paired A/B lean vs full

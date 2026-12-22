@@ -208,3 +208,13 @@ Decode was 69% of CarlEgid's wall time. `docs/research/2026-12-22-decode-diet.md
 same 12 tuning tasks by kind (`scripts/bench/decode_diet.py`). 7,099 tokens (18.8 s per task) were edit lines written
 twice, and 1,071 tokens were one-line narration. Both are cut behind `agent.decode_diet` (OFF), which is judged by
 `eval/plans/ca0-diet.yaml` (not launched).
+
+## 7. Follow-up: prompt-prefix reuse
+
+`docs/research/2026-12-22-prefix-reuse.md` (`scripts/bench/prefix_reuse.py`) checks what each step of the same 12
+tuning tasks read again from the prompt cache. CarlEgid's requests were already a perfect prefix chain. But Ollama's
+qwen3.5 renderer draws think blocks on the history only when the current request thinks, so 28 steps re-read 27,000
+cached tokens after a thinking switch (20.3 s). One more step re-read the whole prompt after a reload (13.3 s). The
+fix is behind `agent.stable_prefix` (OFF): a short note closes a thinking step's request. It saves about 1.7 s per
+task and is judged by `eval/plans/ca0-prefix.yaml` (not launched). The four context reloads (83 s) were already fixed
+by `performance.grow_when_needed`.

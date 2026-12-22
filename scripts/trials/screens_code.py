@@ -74,6 +74,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.decode_diet", "elsewhere", "fewer generated tokens on a small model (lean edits, no narration; "
                 "TODO CODE-SPEED) is judged by eval/plans/ca0-diet.yaml against the rematch's CarlEgid arm, not by the "
                 "screens"),
+    NotTrialled("agent.stable_prefix", "elsewhere", "the history rendered the same with thinking on and off (a short "
+                "note closes a thinking step's request; TODO CODE-SPEED) is judged by eval/plans/ca0-prefix.yaml against "
+                "the rematch's CarlEgid arm, not by the screens"),
     NotTrialled("lab.learned_localization", "elsewhere", "LAB-4's ranking learned from the user's own verified fixes "
                 "of a project: a fresh copy has no fixes, so a screen would compare two identical rankings; judged per "
                 "project on its held-out fixes (learned.measure) and by the lab's A/B (TODO EV-AB: LAB-1 ab.py on the "

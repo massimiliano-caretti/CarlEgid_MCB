@@ -257,6 +257,8 @@ class ModelCallMixin:
         model = self._config.model
         tools = None if text_tools else self._tool_schemas()
         think = self._step_think()
+        from engine.agents.loop import stable_prefix         # agent.stable_prefix: the history renders the same
+        stable_prefix.before_call(self, messages, think)     # with thinking on and off (off by default)
         turn = ModelTurn(estimated_tokens=sum(estimate_tokens(m) for m in messages) + (0 if text_tools else self._tools_tokens()))
         raw_calls: list[dict] = []
         final: dict = {}

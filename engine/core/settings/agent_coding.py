@@ -322,6 +322,13 @@ class CodingReviewSettings:
     # short note (at most twice a turn). Night trial ca0-new3arm-r1: 7,099 of 65,589 generated tokens (225 s) were edit
     # lines written twice. off (until a GPU run) | auto (small models) | on
     decode_diet: str = "off"
+    # stable_prefix (engine/agents/loop/stable_prefix.py, CODE-SPEED; docs/research/2026-12-22-prefix-reuse.md): a
+    # thinking step whose request does not end with a user message gets one short user note (kept as a step note), so
+    # Ollama's qwen3.5 renderer, which draws think blocks on the assistant messages after the last user message only
+    # when the request thinks, renders the history the same whatever the flag. Night trial ca0-new3arm-r1: 28 steps of
+    # 141 read again 27,000 cached tokens (20 s), one more re-read the whole prompt after a reload (13 s).
+    # off (until a GPU run) | auto (coding turns) | on (every turn)
+    stable_prefix: str = "off"
     # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
     # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
     # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,
