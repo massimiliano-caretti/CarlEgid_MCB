@@ -81,9 +81,9 @@ def _new_client(owner, chat: str, scopes=None, name: str = "editor") -> str:
 # Off: 404, nothing imported
 # --------------------------------------------------------------------------- #
 
-def test_off_every_new_route_answers_404_and_nothing_is_imported(isolated_settings):
-    for name in DESKTOP_MODULES:
-        sys.modules.pop(name, None)
+def test_off_every_new_route_answers_404_and_nothing_is_imported(isolated_settings, monkeypatch):
+    for name in DESKTOP_MODULES:      # put back at the end: a module imported earlier (surface_steps) keeps its classes
+        monkeypatch.delitem(sys.modules, name, raising=False)
     with _client() as owner:
         chat = _ok(owner.post("/api/conversations", json={}))["id"]
         assert _ok(owner.get("/api/config"))["desktop_clients"] is False

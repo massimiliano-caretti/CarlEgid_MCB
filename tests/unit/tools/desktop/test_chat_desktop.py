@@ -174,7 +174,7 @@ def journal_statuses() -> list[str]:
 # --------------------------------------------------------------------------- #
 
 def test_with_the_desktop_agent_off_the_tools_are_exactly_as_before(fixture, monkeypatch):
-    sys.modules.pop("engine.tools.desktop.chat_desktop", None)
+    monkeypatch.delitem(sys.modules, "engine.tools.desktop.chat_desktop", raising=False)   # put back after the test
     settings = make_settings(fixture.tmp_path, enabled=False)
     context = make_context(settings)
     tool = tools().click
@@ -493,11 +493,11 @@ def opener(monkeypatch, fixture):
     return seen
 
 
-def test_open_path_with_the_chip_off_and_with_the_agent_off_is_as_before(fixture, opener):
+def test_open_path_with_the_chip_off_and_with_the_agent_off_is_as_before(fixture, opener, monkeypatch):
     context = make_context(fixture.settings)
     assert opener.tool.permission_plan({"target": opener.target}, context) is None
     assert asyncio.run(opener.tool.run({"target": opener.target}, context)).output == f"Opened: {opener.target}"
-    sys.modules.pop("engine.tools.desktop.chat_desktop", None)
+    monkeypatch.delitem(sys.modules, "engine.tools.desktop.chat_desktop", raising=False)   # put back after the test
     off = make_context(make_settings(fixture.tmp_path, enabled=False))
     assert opener.tool.permission_plan({"target": opener.target}, off) is None
     assert asyncio.run(opener.tool.run({"target": opener.target}, off)).ok
