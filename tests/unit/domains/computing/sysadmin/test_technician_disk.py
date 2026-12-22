@@ -96,10 +96,14 @@ def test_full_root_ranks_what_takes_the_space_and_never_touches_user_files(tmp_p
     assert case.top.cause == "journal_large" and case.outcome == DIAGNOSED
     assert set(causes) >= {"journal_large", "apt_cache", "snap_revisions", "autoremove", "user_data", "logs_large"}
     assert case.top.action["command"] == "sudo journalctl --vacuum-size=500M" and case.top.action["needs_root"]
-    assert "CarlEgid does not run it" in case.next_step and case.data["failed_check"] == "space"
+    assert 'call sys_fix {"action": "vacuum_journal", "size": "500M"}' in case.next_step
+    assert "system's own password dialog (polkit" in case.next_step and case.data["failed_check"] == "space"
     assert causes["apt_cache"].action["command"] == "sudo apt-get clean"
+    assert causes["apt_cache"].action["via_args"] == {"action": "clean_package_cache", "manager": "apt"}
     assert "technician's kit is kept apart" in causes["apt_cache"].action["undo"]
     assert causes["snap_revisions"].action["command"] == "sudo snap remove firefox --revision=4173"
+    assert causes["snap_revisions"].action["via_args"] == {"action": "remove_package", "manager": "snap",
+                                                           "package": "firefox", "revision": "4173"}
     user = causes["user_data"]
     assert user.action is None and any("never deleted" in text for text in user.against)
     assert any("the trash: 3.0 GB" in text or "the trash: 3.0 GiB" in text for text in user.evidence)
@@ -116,7 +120,8 @@ def test_boot_full_of_old_kernels_proposes_the_simulated_autoremove(tmp_path, ru
     case, _ = _run(tmp_path, "/boot is full and the update fails")
     assert case.data["mount"] == "/boot" and case.top.cause == "autoremove" and case.top.score == 85
     action = case.top.action
-    assert action["command"] == "sudo apt-get autoremove"
+    assert action["command"] == "sudo apt-get autoremove --purge -y"      # what sys_fix autoremove_packages runs
+    assert action["via_args"] == {"action": "autoremove_packages", "manager": "apt"}
     assert action["undo"] == "sudo apt-get install linux-image-6.8.0-31-generic linux-modules-6.8.0-31-generic"
     assert "old kernels among them" in " ".join(case.top.evidence)
 

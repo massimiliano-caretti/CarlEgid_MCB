@@ -10,8 +10,8 @@ evidence for and against it, the check that tells it apart and, when there is on
   dummy_output     the server runs but offers no output of the card ("Dummy Output"): the session manager
   muted            the default output is muted (system_volume unmute, which asks)
   volume_zero      the default output's volume is 0 (system_volume set, which asks)
-  alsa_muted       the card's own mixer switch (Speaker / Headphone / Master) is off below the server
-  wrong_output     the sound goes to another output than the one the owner named (HDMI instead of headphones...)
+  alsa_muted       the card's own mixer switch (Speaker / Headphone / Master) is off below the server (sys_fix)
+  wrong_output     the sound goes to another output than the one the owner named (sys_fix audio_output)
   output_missing   the owner named an output (Bluetooth, USB headphones) that the server does not list at all
   port_unplugged   the default output's port is not available (headphones selected, jack unplugged)
   busy             another program holds the card (JACK, an app using hw: directly), or the server says busy

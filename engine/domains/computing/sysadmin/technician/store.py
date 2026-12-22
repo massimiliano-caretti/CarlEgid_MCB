@@ -55,14 +55,15 @@ def save(data_dir: Path | str, conversation_id: str, state: dict) -> None:
         pass
 
 
-def note_applied(data_dir: Path | str, conversation_id: str, arguments: dict, outcome: str) -> bool:
-    """sys_fix ran the case's proposed action: kept, so the next check verifies instead of proposing it again."""
+def note_applied(data_dir: Path | str, conversation_id: str, arguments: dict, outcome: str, undo: str = "") -> str:
+    """sys_fix ran the case's proposed action: kept with its undo, so the next check verifies instead of proposing it
+    again. The case's kind ("" when the call was not the case's action)."""
     from engine.domains.computing.sysadmin.technician import actions
 
     state = load(data_dir, conversation_id)
     action = state.get("action") or {}
     if not state or not actions.matches(action, arguments):
-        return False
-    state["applied"] = {"action": action.get("kind", ""), "outcome": outcome, "at": time.time()}
+        return ""
+    state["applied"] = {"action": action.get("kind", ""), "outcome": outcome, "undo": undo[:300], "at": time.time()}
     save(data_dir, conversation_id, state)
-    return True
+    return str(state.get("kind") or "case")

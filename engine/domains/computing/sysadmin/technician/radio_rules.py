@@ -9,15 +9,15 @@ its evidence, the check that tells it apart and, when there is one, the typed fi
   firmware          the kernel could not load the adapter's firmware: the package of this release
   secure_boot       an out-of-tree wireless module refused by the module signature check (only with that evidence)
   rfkill_hard       the radio is switched off in hardware (a switch, an Fn key, the BIOS): no command turns it on
-  rfkill_soft       the radio is switched off in software: rfkill unblock (the owner's command; root only when
-                    /dev/rfkill is closed to this user)
-  nm_down           Wi-Fi: NetworkManager is not running (restart: the owner's command, root)
-  nm_radio_off      Wi-Fi: NetworkManager's Wi-Fi switch is off while no rfkill block exists
+  rfkill_soft       the radio is switched off in software: sys_fix rfkill_unblock (root only when /dev/rfkill is
+                    closed to this user)
+  nm_down           Wi-Fi: NetworkManager is not running (sys_fix restart_service; root)
+  nm_radio_off      Wi-Fi: NetworkManager's Wi-Fi switch is off while no rfkill block exists (sys_fix radio_on)
   unmanaged         Wi-Fi: NetworkManager does not manage the device (netplan / a configuration says so)
   unavailable       Wi-Fi: the device is unavailable (wpa_supplicant not running, or the driver not ready)
   not_connected     Wi-Fi: the adapter works but no network is connected (choosing one is the owner's)
   service_down      Bluetooth: the bluetooth service is not running (restart: root), or BlueZ is not installed
-  powered_off       Bluetooth: the adapter is powered off (bluetoothctl power on: the owner's command)
+  powered_off       Bluetooth: the adapter is powered off (sys_fix radio_on)
 """
 
 from __future__ import annotations

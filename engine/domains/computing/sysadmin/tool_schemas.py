@@ -67,14 +67,13 @@ CONFIG_SCHEMA = {"type": "object", "properties": {
 # --------------------------------------------------------------------------- #
 
 FIX_DESCRIPTION = (
-    "Applies ONE typed fix from a closed list to this computer, after a diagnosis tool found the problem: services "
-    "(restart / start / stop / enable / disable), packages (install / update / remove, clean the cache, autoremove, "
-    "release a stale lock, repair dpkg), the journal size, the DNS cache, DHCP renewal, a network connection, ending "
-    "a process, Windows system-file repair, or one exact text replacement in a configuration file. The user "
-    "confirms each fix with its preview (command, what changes, undo, risk); administrator rights come only from "
-    "the OS's own dialog, else the command is returned for the user to run. Refused outside an interactive chat "
-    "turn and when sysadmin.fixes is off. The diagnosis is re-run after: FIXED only when that re-check passes. "
-    "Arguments per action: find_tools 'sys_fix <action>'.")
+    "Applies ONE typed fix from a closed list to this computer, after a diagnosis tool found the problem: services, "
+    "packages (incl. cache, autoremove, stale lock, dpkg repair), journal size, DNS cache, DHCP, a connection, ending "
+    "a process, Windows file repair, one exact text replacement in a config file; the Linux technician's sound, "
+    "radio and systemd fixes. The user confirms each fix with its preview (command, what changes, undo, risk); "
+    "administrator rights come only from the OS's own dialog, else the command is returned for the user to run. "
+    "Refused outside an interactive chat turn and when sysadmin.fixes is off. The diagnosis is re-run after: FIXED "
+    "only when that re-check passes. Arguments per action: find_tools 'sys_fix <action>'.")
 _SERVICE = {"type": "string", "description": "service actions: the service name; flush_dns: the host name looked up "
                                              "after the flush (omitted: example.com)"}
 _SCOPE = {"type": "string", "default": "system",
@@ -89,6 +88,8 @@ _INTERFACE = {"type": "string", "description": "renew_dhcp / reload_connection: 
                                                "eth0, en0, Wi-Fi"}
 _CONNECTION = {"type": "string", "description": "reload_connection: the NetworkManager profile, Windows adapter or "
                                                 "macOS network service (or give interface)"}
+_RADIO = {"type": "string", "enum": ["wifi", "bluetooth"], "description": "the radio"}
+_UNIT = {"type": "string", "description": "the systemd unit, e.g. nginx.service"}
 _PID = {"type": "integer", "description": "end_process: the process id (from sys_overview)"}
 _FORCE = {"type": "boolean", "default": False, "description": "end_process: kill at once instead of asking it to end"}
 _PATH = {"type": "string", "description": "edit_config: the configuration file"}
@@ -97,7 +98,7 @@ _FIND = {"type": "string", "minLength": 1,
 _REPLACE = {"type": "string", "description": "edit_config: the new text"}
 FIX_SCHEMA: dict[str, Any] = {"type": "object", "properties": {
     "action": {"type": "string", "enum": list(ACTIONS), "description": "The fix"},
-    "name": {"type": "string", "description": "Service"},
+    "name": {"type": "string", "description": "Service / unit / sink / switch / radio"},
     "scope": {"type": "string", "description": "system or user"},
     "package": {"type": "string", "description": "Package"},
     "manager": {"type": "string", "description": "Package manager"},
@@ -135,6 +136,16 @@ _ARGS: dict[str, dict[str, Any]] = {
     "repair_packages": _flat(),
     "repair_system": _flat(),
     "edit_config": _flat({"path": _PATH, "find": _FIND, "replace": _REPLACE}, ("path", "find", "replace")),
+    "audio_output": _flat({"name": {"type": "string", "description": "the sink name (pactl) or node id (wpctl) the "
+                                                                      "sound case listed"}}, ("name",)),
+    "alsa_unmute": _flat({"name": {"type": "string", "enum": ["Master", "Speaker", "Headphone", "PCM", "Front"],
+                                   "description": "the switch of the default output's card"}}, ("name",)),
+    "rfkill_unblock": _flat({"name": _RADIO}, ("name",)),
+    "radio_on": _flat({"name": _RADIO}, ("name",)),
+    "reset_service": _flat({"name": _UNIT, "scope": _SCOPE}, ("name",)),
+    "unmask_service": _flat({"name": _UNIT, "scope": _SCOPE}, ("name",)),
+    "daemon_reload": _flat({"name": {"type": "string", "description": "the unit whose NeedDaemonReload is yes"},
+                            "scope": _SCOPE}, ("name",)),
 }
 FIX_OPERATIONS = {action: OperationSpec(summary, _ARGS[action]) for action, summary in ACTIONS.items()}
 FIX_ANNOTATIONS = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False,

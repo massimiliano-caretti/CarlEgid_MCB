@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 from engine.domains.computing.sysadmin.fixes.common import (
-    SERVICE_ACTIONS, PACKAGE_ACTIONS, ACTIONS, FixError, Plan,
+    SERVICE_ACTIONS, PACKAGE_ACTIONS, ACTIONS, TECHNICIAN_ACTIONS, FixError, Plan,
 )
 from engine.domains.computing.sysadmin.fixes.software import (
     _service_plan, _package_plan,
@@ -31,6 +31,10 @@ def plan(os_name: str, action: str, args: dict, workspace: Path | None = None) -
         return _service_plan(os_name, action, args)
     if action in PACKAGE_ACTIONS:
         return _package_plan(os_name, action, args)
+    if action in TECHNICIAN_ACTIONS:                   # the technician's fixes: imported only when one is asked
+        from engine.domains.computing.sysadmin.technician import fix_plans
+
+        return fix_plans.plan(os_name, action, args)
     builders = {"vacuum_journal": _vacuum_plan, "release_lock": _lock_plan, "flush_dns": _dns_plan,
                 "renew_dhcp": _dhcp_plan, "reload_connection": _reload_plan, "end_process": _kill_plan,
                 "repair_packages": _repair_packages_plan, "repair_system": _repair_system_plan}

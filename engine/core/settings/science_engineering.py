@@ -282,9 +282,9 @@ class SysadminSettings:
     scan_seconds: float = 15.0               # time budget of a folder-size scan (sys_disks)
     log_hours: float = 2.0                   # default window of sys_logs
     technician: bool = False                 # DI26: the Linux technician's cases (webcam, sound, disk space,
-                                             # services, Wi-Fi / Bluetooth) in the sysadmin diagnosis tools;
-                                             # root fixes of a chat with an open case are never run (the owner's
-                                             # command); OFF
+                                             # services, Wi-Fi / Bluetooth) in the sysadmin diagnosis tools and
+                                             # sys_fix's technician actions; with a case open, root only for its
+                                             # own allowed fix, through the system's dialog; OFF
 
 
 @dataclass

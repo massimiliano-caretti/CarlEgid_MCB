@@ -1,6 +1,6 @@
 """
 The technician's cases after the webcam, end to end through the tools that already exist (DI26 extensions: no new
-tool, no schema change), all recorded: commands.run replaced, recorded /sys and /proc trees, no model.
+tool; the schemas are the same with the switch on or off), all recorded: commands.run replaced, recorded /sys and /proc trees, no model.
 
   - the switch off: sys_disks / sys_services / sys_network / sys_overview answer as before (no case), and no tool
     schema changes with the switch;
@@ -8,7 +8,9 @@ tool, no schema change), all recorded: commands.run replaced, recorded /sys and 
     the ranked causes, the typed fix, the offline kit's package names (nothing downloaded);
   - a failed user service through sys_services: restart_service (scope user) proposed, refused by sys_fix without the
     explicit confirmation, run after it; the next check is "resolved and verified" (the unit runs again);
-  - a disk cleanup that needs root while the case is open: the owner's sudo command, never run;
+  - a disk cleanup that needs root while the case is open: only the case's own proposed fix runs, after the
+    confirmation (the space it frees first) and through the system's own dialog (pkexec); any other root fix, or
+    no graphical session for the dialog, is the owner's sudo command, never run;
   - the narrower uses of the tools (sys_disks folders, sys_network with a target) are not cases;
   - sys_overview names the tool of the request's case; a case of another kind in the same chat is not verified.
 """
@@ -124,21 +126,50 @@ def test_sound_through_sys_hardware(services, machine):
     assert any("checking the sound" in text for text in statuses)
 
 
-def test_disk_space_through_sys_disks_and_root_stays_the_owners(services, machine):
+def test_disk_space_through_sys_disks_root_only_for_its_own_fix_and_through_the_system_dialog(services, machine,
+                                                                                               monkeypatch):
     machine.runner.table = disk_table() + [("pkexec", "", 0)]
     (machine.root / "var/log").mkdir(parents=True)
+    monkeypatch.setenv("DISPLAY", ":0")
     dialogs = Dialogs(services, destructive="confirm_destructive")
     context = _context(services, dialogs, "il disco è pieno, aiutami a liberare spazio")
     result = _call("sys_disks", {}, context)
     assert "[technician case: disk" in result.output and "OUTCOME: DIAGNOSED" in result.output
-    assert "sudo " in result.output and "never deleted" in result.output
-    assert "--profile disk" in result.output
+    assert 'call sys_fix {"action": "vacuum_journal", "size": "500M"}' in result.output
+    assert "never deleted" in result.output and "--profile disk" in result.output
+
+    # a root fix that is not the open case's proposed action: the owner's command, never run, no dialog
+    other = _call("sys_fix", {"action": "clean_package_cache", "manager": "apt"}, context)
+    assert other.output.startswith("NOT RUN") and "sudo apt-get clean" in other.output
+    assert "never by CarlEgid while a technician case is open" in other.output
+    assert not any(call.startswith("pkexec") for call in machine.runner.calls) and not dialogs.asked(True)
+
+    # the case's own fix: the confirmation first (the space it frees on top), then the system's own dialog
     fixed = _call("sys_fix", {"action": "vacuum_journal", "size": "500M"}, context)
-    assert fixed.output.startswith("NOT RUN") and "sudo journalctl --vacuum-size=500M" in fixed.output
-    assert not any(call.startswith("pkexec") for call in machine.runner.calls)
+    (card,) = dialogs.asked(True)
+    assert "frees about 3.4 GB: the oldest archived journal files" in json.dumps(card.data, ensure_ascii=False)
+    assert "pkexec /usr/bin/journalctl --vacuum-size=500M" in machine.runner.calls
+    assert "Administrator rights: pkexec (polkit administrator dialog)" in fixed.output
+    assert "Technician: this was the disk case's fix" in fixed.output
+    kept = store.load(services.settings.paths.data_dir, context.conversation_id)
+    assert kept["applied"]["action"] == "vacuum_journal" and kept["applied"]["undo"].startswith("not reversible")
     plain = _call("sys_disks", {"mode": "folders", "path": str(machine.root)},
                   _context(services, Dialogs(services), "il disco è pieno"))
     assert "technician case" not in plain.output
+
+
+def test_without_the_system_dialog_the_cases_root_fix_is_the_owners_command(services, machine, monkeypatch):
+    machine.runner.table = disk_table() + [("pkexec", "", 0)]
+    (machine.root / "var/log").mkdir(parents=True)
+    for name in ("DISPLAY", "WAYLAND_DISPLAY"):
+        monkeypatch.delenv(name, raising=False)
+    dialogs = Dialogs(services, destructive="confirm_destructive")
+    context = _context(services, dialogs, "il disco è pieno, aiutami a liberare spazio")
+    _call("sys_disks", {}, context)
+    result = _call("sys_fix", {"action": "vacuum_journal", "size": "500M"}, context)
+    assert result.output.startswith("NOT RUN") and "sudo journalctl --vacuum-size=500M" in result.output
+    assert "no graphical session for its dialog" in result.output and "frees about 3.4 GB" in result.output
+    assert not any(call.startswith(("pkexec", "journalctl --vacuum")) for call in machine.runner.calls)
 
 
 def test_wifi_through_sys_network(services, machine):

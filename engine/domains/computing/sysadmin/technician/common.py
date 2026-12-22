@@ -32,14 +32,17 @@ def next_step(top: Hypothesis) -> str:
     action = top.action
     if not action:
         return f"{top.title}: {top.tells_apart}" if top.tells_apart else top.title
+    if action.get("via"):
+        root = (" and administrator rights come only from the system's own password dialog (polkit; without it "
+                "sys_fix gives the owner the command)") if action.get("needs_root") else ""
+        return (f"{top.title}. Explain the fix in one sentence, then call {action['via']}: it runs `{action['command']}`"
+                f" only after the owner confirms in its dialog{root} (undo: {action['undo']})"
+                + (f"; after it: {action['after']}" if action.get("after") else "") + "; then run the check again")
     if action.get("needs_root"):
         return (f"{top.title}. The fix needs administrator rights, so CarlEgid does not run it: give the owner "
                 f"`{action['command']}` (why: {action['effect']}; undo: {action['undo']})"
                 + (f"; after it: {action['after']}" if action.get("after") else "")
                 + "; then ask for the check again")
-    if action.get("via"):
-        return (f"{top.title}. Explain the fix in one sentence, then call {action['via']}: it runs `{action['command']}`"
-                f" only after the owner confirms in its dialog (undo: {action['undo']}); then run the check again")
     return (f"{top.title}. The owner runs `{action['command']}` in a terminal (no administrator rights; no typed fix "
             f"of CarlEgid runs it yet; undo: {action['undo']})" + (f"; after it: {action['after']}"
                                                                   if action.get("after") else ""))

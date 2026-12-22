@@ -1,5 +1,6 @@
 """
-Where the technician meets the chat, through tools that already exist (no new tool, no schema change):
+Where the technician meets the chat, through tools that already exist (no new tool; sys_fix has the technician's
+action values since 2026-12-22, the owner's OK):
 
   run_case()          the diagnosis tool of the case's area (sys_hardware: webcam, sound, Wi-Fi / Bluetooth;
                       sys_disks: disk space; sys_services: a service; sys_network: Wi-Fi / Bluetooth), in a sysadmin
@@ -8,9 +9,12 @@ Where the technician meets the chat, through tools that already exist (no new to
                       existing permission dialog), the ranked causes, the typed fix, and on a later check of the same
                       chat the verification. The case is kept (store.py) and audited.
   hint()              sys_overview's one line naming the tool that runs the request's case
-  holds_root(...)     sys_fix asks it: while a chat has an open case, a fix that needs administrator rights is never
-                      run (not even through pkexec): it is returned as the command for the owner, with why
-  note_fix(...)       sys_fix tells it the case's proposed action ran (the next check verifies it)
+  holds_root(...)     sys_fix asks it: while a chat has an open case, a fix that needs administrator rights is not run
+                      (not even through pkexec): it is returned as the command for the owner, with why; the one
+                      exception is the case's own proposed action of a kind the owner allowed (actions.ROOT_BY_OWNER,
+                      2026-12-22), which gets root only from the system's own administrator dialog
+  review(...)         sys_fix asks it for the plan of a disk cleanup: the space it frees, measured first
+  note_fix(...)       sys_fix tells it the case's proposed action ran, with its undo (the next check verifies it)
 
 Called only when sysadmin.technician is on (sys_hardware / sys_fix read the switch first, without importing this).
 """
@@ -231,19 +235,37 @@ def _open_case(context) -> dict:
     return state if state.get("cause") and not state.get("resolved") else {}
 
 
-def holds_root(context) -> bool:
-    """A chat with an open case: no fix with administrator rights runs; it is the owner's command."""
+def holds_root(context, arguments: dict | None = None) -> bool:
+    """A chat with an open case: no fix with administrator rights runs (it is the owner's command), except the case's
+    own proposed action when its kind is one the owner allowed (actions.ROOT_BY_OWNER)."""
+    from engine.domains.computing.sysadmin.technician import actions
+
     try:
-        return bool(_open_case(context))
+        case = _open_case(context)
     except Exception:
         return True                                      # unsure: never elevate
+    if not case:
+        return False
+    proposed = case.get("action") or {}
+    return not (arguments is not None and proposed.get("kind") in actions.ROOT_BY_OWNER
+                and actions.matches(proposed, arguments))
 
 
-def note_fix(context, arguments: dict, outcome: str) -> None:
+def review(os_name: str, plan, arguments: dict):
+    """The plan of a disk cleanup with the space it frees first (fix_plans.review); other plans as they are."""
+    from engine.domains.computing.sysadmin.technician import fix_plans
+
+    return fix_plans.review(os_name, plan, arguments)
+
+
+def note_fix(context, arguments: dict, outcome: str, undo: str = "") -> str:
+    """The case's kind when the fix was the open case's proposed action ("" otherwise)."""
     from engine.domains.computing.sysadmin.technician import store
 
     try:
         services: SettingsView = context.services
-        store.note_applied(services.settings.paths.data_dir, context.conversation_id, arguments, outcome)
+        return store.note_applied(services.settings.paths.data_dir, context.conversation_id, arguments, outcome,
+                                  undo)
     except Exception as exc:
         logger.debug("Technician fix not noted: %s", exc)
+        return ""

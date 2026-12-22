@@ -4,22 +4,23 @@ not run, each with its evidence (the unit's state, its exit status, its journal 
 it apart and, when there is one, the typed fix.
 
   not_found          no unit of that name (system or user): the units with a similar name are the owner's check
-  masked             the unit is masked: it can never start (unmask: the owner's command)
+  masked             the unit is masked: it can never start (sys_fix unmask_service)
   unit_file_error    systemd refused the unit file (bad-setting / error): read it (sys_config), edit_config
-  needs_reload       the unit file changed on disk and systemd has not re-read it (daemon-reload)
+  needs_reload       the unit file changed on disk and systemd has not re-read it (sys_fix daemon_reload)
   program_missing    the program ExecStart names is not there (203/EXEC): the package that ships it, reinstalled
   port_in_use        the journal says the address is in use, and who listens on that port
   config_error       the journal names a configuration error: the file, read with sys_config, fixed with edit_config
   permission         the journal says permission denied (a file or a port below 1024 for a user service)
   bad_user           the User= of the unit does not exist (217/USER)
   dependency         a unit it needs failed first: that unit is the one to look at
-  start_limit        it failed too often in a row and systemd stopped trying (reset-failed, then restart)
+  start_limit        it failed too often in a row and systemd stopped trying (sys_fix reset_service)
   oom                the kernel killed it for memory
   crashed            it ended on a signal or dumped core
   exit_failure       it exited with an error and nothing more specific is known: a restart, then its journal
 
-A system unit's fix needs administrator rights: it is the owner's command (CarlEgid never runs it); a user unit's
-restart / stop runs through sys_fix after the owner's confirmation.
+Restart, reset-failed, unmask and daemon-reload run through sys_fix after the owner's confirmation; for a system unit
+they need administrator rights, which come only from the system's own dialog (else the owner's command). Stopping a
+system service that holds a port and reinstalling a package stay the owner's commands.
 """
 
 from __future__ import annotations
@@ -104,7 +105,8 @@ def _needs_reload(case: Case, seen: Observations) -> Hypothesis | None:
         return None
     return Hypothesis("needs_reload", f"{_label(seen)}'s unit file changed and systemd has not re-read it", 60,
                       ["NeedDaemonReload=yes"], tells_apart="after daemon-reload the warning is gone",
-                      action=actions.build("daemon_reload", scope=seen.scope or "system").to_dict())
+                      action=actions.build("daemon_reload", scope=seen.scope or "system",
+                                           name=seen.name).to_dict())
 
 
 def _program_missing(case: Case, seen: Observations) -> Hypothesis | None:

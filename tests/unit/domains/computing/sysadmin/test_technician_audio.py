@@ -6,8 +6,8 @@ machine runs, nothing plays), the ranked causes and their typed fixes.
   - parsers: /proc/asound/cards, pactl info / list sinks (mute, volume, ports), wpctl status / get-volume /
     inspect, amixer scontents, the kind of an output, the output the owner names ("instead of" wins);
   - the causes told apart: a muted output (system_volume unmute, which asks), volume 0, the sound server down
-    (restart through sys_fix, scope user), WirePlumber down with only the dummy output, the wrong output (the owner's
-    pactl command with its undo), the card's own Speaker switch off, the SOF firmware missing (the packages of this
+    (restart through sys_fix, scope user), WirePlumber down with only the dummy output, the wrong output (sys_fix
+    audio_output, with its pactl undo), the card's own Speaker switch off, the SOF firmware missing (the packages of this
     release not installed yet, root: the owner's command), a program holding the card (end_process through sys_fix),
     the card closed in an SSH session, the browser on another machine, a healthy system;
   - the verification: "resolved and verified" only when the cause is gone AND the check it rested on passes;
@@ -150,7 +150,8 @@ def test_wrong_output_gives_the_owner_the_exact_pactl_command_and_undo(tmp_path,
     assert top.cause == "wrong_output" and top.score == 80
     assert top.action["command"] == f"pactl set-default-sink {S.ANALOG}"
     assert top.action["undo"] == f"pactl set-default-sink {S.HDMI}" and not top.action["needs_root"]
-    assert "The owner runs" in case.next_step and "sudo" not in case.next_step
+    assert f'call sys_fix {{"action": "audio_output", "name": "{S.ANALOG}"}}' in case.next_step
+    assert "sudo" not in case.next_step and "polkit" not in case.next_step
 
 
 def test_wpctl_alone_is_enough(tmp_path, runner):
@@ -175,6 +176,7 @@ def test_the_cards_own_speaker_switch(tmp_path, runner):
     assert case.state_of("alsa_mixer") == ABSENT and case.top.cause == "alsa_muted"
     assert case.top.action["command"] == "amixer -c 1 -q sset Speaker unmute"
     assert case.top.action["undo"] == "amixer -c 1 -q sset Speaker mute"
+    assert case.top.action["via_args"] == {"action": "alsa_unmute", "name": "Speaker"}
 
 
 def test_missing_sof_firmware_names_the_packages_of_this_release(tmp_path, runner):

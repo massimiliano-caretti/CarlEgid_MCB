@@ -35,7 +35,8 @@ from engine.domains.computing.sysadmin.report import Report
 from engine.storage.output_names import free_file
 
 from engine.domains.computing.sysadmin.fixes.common import (
-    SERVICE_ACTIONS, PACKAGE_ACTIONS, ACTIONS, INTERFACE_PATTERN, CONNECTION_PATTERN, SIZE_PATTERN, MIN_JOURNAL_BYTES,
+    SERVICE_ACTIONS, PACKAGE_ACTIONS, ACTIONS, TECHNICIAN_ACTIONS, INTERFACE_PATTERN, CONNECTION_PATTERN, SIZE_PATTERN,
+    MIN_JOURNAL_BYTES,
     PROTECTED_PROCESSES, ADMIN_MANAGERS, CONFIG_KINDS_EDITABLE, LONG_TIMEOUT_S, FixError, Plan, _wait_until, _ps,
     _manager, _package, _service, free_backup_name,
 )

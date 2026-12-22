@@ -3503,11 +3503,13 @@ sysadmin:                              # System administration agent (engine/dom
   log_hours: 2                         # default window of sys_logs (hours)
   technician: false                    # DI26: the Linux technician in the chat. A sysadmin run whose request is a case ("the webcam is connected but the app does not see
                                        # it") gets from sys_hardware the machine, read-only checks (offline: no program that goes online), the likely causes ranked with
-                                       # their evidence, and the fix as a typed action: run only after your confirmation in sys_fix's dialog, or, when it needs root,
-                                       # shown as the command for you (never run by CarlEgid, pkexec included, while the chat's case is open); the minimal capture test
+                                       # their evidence, and the fix as a typed action: run only after your confirmation in sys_fix's dialog; root only for the case's
+                                       # own disk cleanup / rfkill / systemd fix, from the system's own password dialog (polkit), any other root fix shown as the
+                                       # command for you; the minimal capture test
                                        # only with your consent, frames discarded; the case kept per chat for the verification. The cases: webcam, sound
                                        # (sys_hardware), disk space (sys_disks: safe typed cleanups, your files never deleted), a failed service (sys_services),
-                                       # Wi-Fi and Bluetooth (sys_network / sys_hardware). No new tool, no schema change; OFF
+                                       # Wi-Fi and Bluetooth (sys_network / sys_hardware). No new tool; sys_fix's technician actions (default output, ALSA switch,
+                                       # rfkill, radio on, reset-failed, unmask, daemon-reload) are refused while this is off; OFF
 
 mlresearch:                            # AI / ML Research domain agent (engine/domains/science/mlresearch): registry, seed statistics, GPU budgets, training jobs, datasets
   registry_dir: mlruns                 # experiment registry inside the project, MLflow file-store layout (mlflow ui can open it)

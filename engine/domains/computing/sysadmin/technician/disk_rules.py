@@ -3,17 +3,19 @@ The disk space case, part 2: the rules. From the observations (disk.py) to what 
 scored by how much of the space NEEDED (down to 90% used) it gives back, with its typed cleanup when one exists.
 
   deleted_open      deleted files still held open by a program: the space returns when it closes them
-  journal_large     the system journal (journalctl --vacuum-size: the owner's command, root)
-  apt_cache         apt's downloaded .deb files (apt-get clean: the owner's command, root)
-  autoremove        packages nothing needs any more, old kernels first (apt-get autoremove: root; /boot full)
-  snap_revisions    disabled snap revisions (snap remove --revision: root)
+  journal_large     the system journal (sys_fix vacuum_journal; root)
+  apt_cache         apt's downloaded .deb files (sys_fix clean_package_cache; root)
+  autoremove        packages nothing needs any more, old kernels first (sys_fix autoremove_packages; root; /boot full)
+  snap_revisions    disabled snap revisions (sys_fix remove_package with the revision; root)
   core_dumps        core dumps of crashed programs (listed: the owner decides)
   logs_large        a log file in /var/log grown huge (a noisy program: named, not deleted)
   user_data         the user's own folders, the trash, ~/.cache: LISTED for the owner, never deleted, never a fix
   inodes_full       no free inodes (many small files) even with free bytes
   docker            Docker's images and containers on the full file system (the owner's `docker system df`)
 
-Every cleanup proposed is of system caches; user files are only listed. Fixed rules: the model explains them.
+Every cleanup proposed is of system caches; user files are only listed. A cleanup runs through sys_fix after the
+owner's confirmation, which shows the space it frees first; root only from the system's own administrator dialog
+(else it is the owner's command). Fixed rules: the model explains them.
 """
 
 from __future__ import annotations

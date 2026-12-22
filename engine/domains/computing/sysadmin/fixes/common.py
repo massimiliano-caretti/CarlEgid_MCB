@@ -36,7 +36,18 @@ ACTIONS: dict[str, str] = {
     "repair_packages": "finish interrupted package installs (dpkg --configure -a; apt-get install -f)",
     "repair_system": "repair Windows system files (DISM /RestoreHealth, then sfc /scannow)",
     "edit_config": "replace one exact text in a configuration file (path, find, replace): diff shown, backup kept",
+    # the Linux technician's fixes (sysadmin.technician on; owner's OK 2026-12-22): each name validated against what
+    # the technician's read-only probes find now
+    "audio_output": "make a sound output the default (name: the sink name with pactl, the node id with wpctl)",
+    "alsa_unmute": "turn on an ALSA mixer switch of the default output's card (name: the control, e.g. Speaker)",
+    "rfkill_unblock": "turn a radio's software switch (rfkill) on (name: wifi or bluetooth)",
+    "radio_on": "turn NetworkManager's Wi-Fi radio or the Bluetooth adapter on (name: wifi or bluetooth)",
+    "reset_service": "forget a failed unit's failed starts and start it again (name; scope system|user)",
+    "unmask_service": "unmask a masked unit so it may start again (name; scope)",
+    "daemon_reload": "make systemd re-read the changed unit files (name: the unit that needs it; scope)",
 }
+TECHNICIAN_ACTIONS = ("audio_output", "alsa_unmute", "rfkill_unblock", "radio_on", "reset_service", "unmask_service",
+                      "daemon_reload")
 INTERFACE_PATTERN = re.compile(r"^(?!-)[A-Za-z0-9._:\- ]{1,64}$")         # no leading "-": never an option (review 2026-10-29)
 CONNECTION_PATTERN = re.compile(r"^(?!-)[^\x00-\x1f'\"`$\\]{1,100}$")
 SIZE_PATTERN = re.compile(r"^(\d{1,6})([KMG])$", re.I)

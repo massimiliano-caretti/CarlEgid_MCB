@@ -4,12 +4,16 @@ exact command, what it changes, its undo and whether it needs administrator righ
 command: an invalid parameter is an ActionError, and there is no kind that runs an arbitrary command line.
 
 How an action runs:
-  via sys_fix     the kinds that need no administrator rights map to an existing sys_fix action (end_process,
-                  restart_service / stop_service scope user): it runs only after the owner's explicit confirmation in
-                  sys_fix's dialog, with its preview, audit row and re-check (no new tool, no schema change)
+  via sys_fix     the kinds with a sys_fix action (end_process, the services, the default output, the ALSA switch,
+                  rfkill, the Wi-Fi radio / Bluetooth power, the disk cleanups): it runs only after the owner's
+                  explicit confirmation in sys_fix's dialog, with its preview, undo, audit row and re-check. The ones
+                  that need root (ROOT_BY_OWNER, the owner's OK of 2026-12-22) get it only from the system's own
+                  administrator dialog (polkit's pkexec: the owner types the password there, never to CarlEgid);
+                  without that dialog sys_fix returns the command for the owner
   via a tool      the output's mute and volume map to system_volume (unmute / set), which asks every time
-  for the owner   a kind that needs root is NEVER run by CarlEgid: the command is shown for the owner's terminal with
-                  why; a kind no typed fix runs yet (the flatpak permissions) is shown the same way, without sudo
+  for the owner   the other kinds that need root (a kernel module, a group, a snap interface, a package install) are
+                  NEVER run by CarlEgid: the command is shown for the owner's terminal with why; a kind no typed fix
+                  runs yet (the flatpak permissions) is shown the same way, without sudo
 """
 
 from __future__ import annotations
@@ -29,6 +33,11 @@ SINK = re.compile(r"^(?!-)[A-Za-z0-9_.:@+\-]{1,200}$")                  # a Pipe
 CONTROL = re.compile(r"^[A-Za-z][A-Za-z0-9 _\-]{0,40}$")                  # an ALSA simple mixer control
 SIZE = re.compile(r"^(\d{1,5})([MG])$")
 RADIO = ("wifi", "wlan", "bluetooth")
+# the kinds that need root which sys_fix may run for the open case's proposed action, through the system's own
+# administrator dialog after the owner's confirmation (owner 2026-12-22: "Sì, amplialo ora")
+ROOT_BY_OWNER = frozenset({"restart_service", "reset_and_restart", "unmask_service", "daemon_reload",
+                           "clean_package_cache", "vacuum_journal", "autoremove_packages", "remove_snap_revision",
+                           "rfkill_unblock"})
 RELOGIN = ("log out and in again (or reboot) so the new group applies to the session, then restart CarlEgid; "
            "ask for the check again afterwards")
 
@@ -183,7 +192,8 @@ def _set_default_sink(sink: str, previous: str, backend: str = "pactl", label: s
     return TypedAction("set_default_sink", {"sink": sink, "previous": previous, "backend": backend},
                        label or sink, f"the sound goes to {label or sink} instead of {previous_label or previous}",
                        [[*verb, str(sink)]], " ".join([*verb, str(previous)]), needs_root=False,
-                       after="restart the app if it keeps playing to the old output")
+                       after="restart the app if it keeps playing to the old output",
+                       **_via({"action": "audio_output", "name": str(sink)}))
 
 
 def _alsa_unmute(card: int, control: str) -> TypedAction:
@@ -193,7 +203,8 @@ def _alsa_unmute(card: int, control: str) -> TypedAction:
     return TypedAction("alsa_unmute", {"card": card, "control": control}, f"card {card} {control}",
                        f"the {control} switch of sound card {card} is turned on (the driver's own mixer, below the "
                        "sound server)", [["amixer", "-c", str(card), "-q", "sset", control, "unmute"]],
-                       f"amixer -c {card} -q sset {commands.display([control])} mute", needs_root=False)
+                       f"amixer -c {card} -q sset {commands.display([control])} mute", needs_root=False,
+                       **_via({"action": "alsa_unmute", "name": control}))
 
 
 # ---- services (service.py) ----
@@ -203,11 +214,12 @@ def _service_kind(kind: str, verb: str, name: str, scope: str, effect: str, undo
         raise ActionError(f"invalid service {str(name)[:60]!r} or scope {scope!r}")
     user = scope == "user"
     argv = [["systemctl", *(["--user"] if user else []), verb, name]]
-    via_args = {"action": f"{verb}_service", "name": name, "scope": "user"} if user and verb in (
-        "restart", "stop", "start") else {}
+    fix = {"restart_service": "restart_service", "stop_service": "stop_service", "reset_and_restart": "reset_service",
+           "unmask_service": "unmask_service"}.get(kind, "")
+    via_args = {"action": fix, "name": name, "scope": scope} if fix and (user or kind in ROOT_BY_OWNER) else {}
     return TypedAction(kind, {"name": name, "scope": scope}, f"{name} ({scope})", effect, argv,
                        undo if not user else undo.replace("sudo systemctl", "systemctl --user"), needs_root=not user,
-                       via=f"sys_fix {_json(via_args)}" if via_args else "", via_args=via_args)
+                       **_via(via_args))
 
 
 def _restart_service(name: str, scope: str = "system") -> TypedAction:
@@ -234,14 +246,14 @@ def _unmask_service(name: str, scope: str = "system") -> TypedAction:
                          f"sudo systemctl mask {name}")
 
 
-def _daemon_reload(scope: str = "system") -> TypedAction:
-    if scope not in ("system", "user"):
-        raise ActionError(f"invalid scope {scope!r}")
+def _daemon_reload(scope: str = "system", name: str = "") -> TypedAction:
+    if scope not in ("system", "user") or not SERVICE.match(str(name or "")):
+        raise ActionError(f"invalid scope {scope!r} or unit {str(name)[:60]!r}")
     user = scope == "user"
-    return TypedAction("daemon_reload", {"scope": scope}, f"systemd ({scope})",
-                       "systemd reads the changed unit files again", [["systemctl", *(["--user"] if user else []),
-                                                                       "daemon-reload"]],
-                       "nothing to undo", needs_root=not user)
+    return TypedAction("daemon_reload", {"scope": scope, "name": name}, f"systemd ({scope})",
+                       f"systemd reads the changed unit files again ({name} needs it)",
+                       [["systemctl", *(["--user"] if user else []), "daemon-reload"]], "nothing to undo",
+                       needs_root=not user, **_via({"action": "daemon_reload", "name": name, "scope": scope}))
 
 
 def _reinstall_package(package: str) -> TypedAction:
@@ -261,7 +273,8 @@ def _clean_package_cache(manager: str = "apt") -> TypedAction:
     return TypedAction("clean_package_cache", {"manager": manager}, "/var/cache/apt/archives",
                        "the downloaded .deb files of apt's cache are deleted (no installed program changes)",
                        [["apt-get", "clean"]], "not reversible: apt downloads them again when needed (offline: the "
-                       "technician's kit is kept apart and is not touched)", needs_root=True)
+                       "technician's kit is kept apart and is not touched)", needs_root=True,
+                       **_via({"action": "clean_package_cache", "manager": "apt"}))
 
 
 def _vacuum_journal(size: str) -> TypedAction:
@@ -272,7 +285,8 @@ def _vacuum_journal(size: str) -> TypedAction:
     return TypedAction("vacuum_journal", {"size": size}, "the system journal",
                        f"the oldest archived journal files are deleted until the journal takes at most {size}",
                        [["journalctl", f"--vacuum-size={size}"]], "not reversible: the old log entries are gone "
-                       "(system logs, not user files)", needs_root=True)
+                       "(system logs, not user files)", needs_root=True,
+                       **_via({"action": "vacuum_journal", "size": size}))
 
 
 def _autoremove_packages(packages: list[str]) -> TypedAction:
@@ -280,9 +294,10 @@ def _autoremove_packages(packages: list[str]) -> TypedAction:
     if not names or not all(PACKAGE.match(name) and "=" not in name for name in names):
         raise ActionError("autoremove_packages: the package names apt's simulation listed")
     return TypedAction("autoremove_packages", {"packages": names}, ", ".join(names[:8]),
-                       f"apt removes {len(names)} packages nothing needs any more (old kernels included): "
-                       + ", ".join(names[:8]) + ("…" if len(names) > 8 else ""), [["apt-get", "autoremove"]],
-                       f"sudo apt-get install {' '.join(names[:12])}", needs_root=True)
+                       f"apt removes {len(names)} packages nothing needs any more (old kernels included) and their "
+                       "system configuration: " + ", ".join(names[:8]) + ("…" if len(names) > 8 else ""),
+                       [["apt-get", "autoremove", "--purge", "-y"]], f"sudo apt-get install {' '.join(names[:12])}",
+                       needs_root=True, **_via({"action": "autoremove_packages", "manager": "apt"}))
 
 
 def _remove_snap_revision(snap: str, revision: str) -> TypedAction:
@@ -291,7 +306,9 @@ def _remove_snap_revision(snap: str, revision: str) -> TypedAction:
     return TypedAction("remove_snap_revision", {"snap": snap, "revision": str(revision)}, f"{snap} rev {revision}",
                        f"the disabled revision {revision} of {snap} is removed (the current one stays)",
                        [["snap", "remove", snap, f"--revision={revision}"]],
-                       "not reversible (an older, disabled revision)", needs_root=True)
+                       "not reversible (an older, disabled revision)", needs_root=True,
+                       **_via({"action": "remove_package", "manager": "snap", "package": snap,
+                               "revision": str(revision)}))
 
 
 # ---- Wi-Fi and Bluetooth (radio.py) ----
@@ -302,17 +319,20 @@ def _rfkill_unblock(radio: str, needs_root: bool = False) -> TypedAction:
     return TypedAction("rfkill_unblock", {"radio": radio}, radio,
                        f"the {radio} radio's software switch (rfkill) is turned on",
                        [["rfkill", "unblock", radio]], f"{'sudo ' if needs_root else ''}rfkill block {radio}",
-                       needs_root=bool(needs_root))
+                       needs_root=bool(needs_root),
+                       **_via({"action": "rfkill_unblock", "name": "wifi" if radio == "wlan" else radio}))
 
 
 def _wifi_radio_on() -> TypedAction:
     return TypedAction("wifi_radio_on", {}, "Wi-Fi", "NetworkManager turns the Wi-Fi radio on",
-                       [["nmcli", "radio", "wifi", "on"]], "nmcli radio wifi off", needs_root=False)
+                       [["nmcli", "radio", "wifi", "on"]], "nmcli radio wifi off", needs_root=False,
+                       **_via({"action": "radio_on", "name": "wifi"}))
 
 
 def _bluetooth_power_on() -> TypedAction:
     return TypedAction("bluetooth_power_on", {}, "the Bluetooth adapter", "the Bluetooth adapter is powered on",
-                       [["bluetoothctl", "power", "on"]], "bluetoothctl power off", needs_root=False)
+                       [["bluetoothctl", "power", "on"]], "bluetoothctl power off", needs_root=False,
+                       **_via({"action": "radio_on", "name": "bluetooth"}))
 
 
 KINDS = {"end_process": _end_process, "restart_user_service": _restart_user_service,
@@ -359,6 +379,11 @@ def _int(value, what: str) -> int:
 def _flatpak(app: str) -> None:
     if not FLATPAK_APP.match(str(app or "")):
         raise ActionError(f"invalid flatpak application id {str(app)[:60]!r}")
+
+
+def _via(arguments: dict) -> dict:
+    """The TypedAction fields of the sys_fix call that runs it ({} = none)."""
+    return {"via": f"sys_fix {_json(arguments)}" if arguments else "", "via_args": dict(arguments)}
 
 
 def _json(arguments: dict) -> str:

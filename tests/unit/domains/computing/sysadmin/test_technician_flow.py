@@ -1,5 +1,5 @@
 """
-The Linux technician end to end through the tools that already exist (DI26: no new tool, no schema change), all
+The Linux technician end to end through the tools that already exist (DI26: no new tool), all
 recorded: commands.run replaced, a recorded /sys tree, no model, no camera.
 
   - the switch off: sys_hardware answers as before, no case, no dialog; the tool schemas are the same either way;
@@ -7,8 +7,8 @@ recorded: commands.run replaced, a recorded /sys tree, no model, no camera.
     after the owner's consent in the permission dialog), proposes end_process through sys_fix; sys_fix refuses the
     fix without the explicit confirmation (nothing killed), runs it after it; the next check verifies: "resolved and
     verified" only when the first failing check and the capture pass;
-  - root is never run while a case is open: sys_fix returns the owner's sudo command (no pkexec, no dialog), and
-    without an open case it behaves as before;
+  - root is never run while a case is open for a fix that is not the case's own allowed proposal: sys_fix returns
+    the owner's sudo command (no pkexec, no dialog), and without an open case it behaves as before;
   - resumed after a reboot: the verification runs, the fix is never run again;
   - unattended or network user: no consent asked, no capture, the limit said;
   - ChatRunner, multi-turn: with the switch on, an unrelated turn is byte-identical to the switch off and the
