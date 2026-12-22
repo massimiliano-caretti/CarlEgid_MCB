@@ -15,6 +15,13 @@ answering each with a line "@@RESULT {json}". It is used to read the answers alo
 voice (engine/assistant/speech/cloned_voice.py) and exits when stdin is closed. Chatterbox always applies
 its audio watermark.
 
+On the GPU the saved-voice workers share the card with the chat model, so their memory is bounded (the three helpers,
+this one, whisperspeech_tts.py and qwen3tts_tts.py, use the functions below): with the engine's budget in
+CARLEGID_GPU_BUDGET_MB the CUDA caching allocator is capped at it before the model loads (cap_gpu_memory) and given
+back after every request (free_gpu_cache); a model that does not load within it answers
+{"ready": false, "out_of_memory": true}, a request out of it {"ok": false, "out_of_memory": true}: the engine's worker
+then starts again on the CPU.
+
 Offline at run time: the Hugging Face hub is put in offline mode (HF_HUB_OFFLINE=1 unless the caller sets it), so the
 model comes from the local cache only; a missing model is reported instead of being downloaded silently (the one-time
 download is the user's choice: run once with HF_HUB_OFFLINE=0).
@@ -28,6 +35,58 @@ import sys
 MAX_CHARS_PER_PIECE = 280
 RESULT_PREFIX = "@@RESULT "
 DEFAULT_LANGUAGE = "en"
+GPU_BUDGET_ENV = "CARLEGID_GPU_BUDGET_MB"
+MB = 1024 * 1024
+
+
+def gpu_budget_mb() -> float:
+    """The engine's cap of this worker's CUDA memory (0 = none)."""
+    try:
+        return max(0.0, float(os.environ.get(GPU_BUDGET_ENV) or 0))
+    except ValueError:
+        return 0.0
+
+
+def cap_gpu_memory(device: str, torch=None) -> "float | None":
+    """On cuda with a budget: the CUDA caching allocator of this process limited to it, before the model loads; the
+    fraction of the card it is (None: no cap)."""
+    budget = gpu_budget_mb()
+    if budget <= 0 or not str(device).startswith("cuda"):
+        return None
+    if torch is None:
+        import torch
+    total = torch.cuda.get_device_properties(0).total_memory
+    fraction = max(0.01, min(1.0, budget * MB / total)) if total else 1.0
+    torch.cuda.set_per_process_memory_fraction(fraction, 0)
+    return fraction
+
+
+def prepare_gpu_budget() -> None:
+    """Before torch starts CUDA: fewer fragments inside the cap."""
+    if gpu_budget_mb() > 0:
+        os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+
+
+def out_of_memory(exc: BaseException) -> bool:
+    return "out of memory" in str(exc).lower() or type(exc).__name__ == "OutOfMemoryError"
+
+
+def free_gpu_cache() -> None:
+    """The cached CUDA blocks go back to the card (the chat model may need them); nothing without CUDA."""
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:                          # nothing to free
+        pass
+
+
+def failure(exc: BaseException, key: str = "ok") -> dict:
+    """The answer of a start (key "ready") or a request that failed; out_of_memory set when it ran out of the GPU."""
+    found = {key: False, "error": f"{type(exc).__name__}: {exc}"[:300]}
+    if out_of_memory(exc):
+        found["out_of_memory"] = True
+    return found
 
 
 def split_text(text: str) -> list[str]:
@@ -78,13 +137,24 @@ def cfg_for(exaggeration: float) -> float:
     return 0.5 if exaggeration <= 0.5 else round(0.5 - (exaggeration - 0.5) * 0.4, 3)
 
 
-def serve(device: str) -> None:
+def load_model(device: str):
+    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+
+    cap_gpu_memory(device)
+    return ChatterboxMultilingualTTS.from_pretrained(device=device)
+
+
+def serve(device: str, loader=load_model) -> None:
     """Persistent mode: one request per stdin line, one "@@RESULT" line per answer."""
     offline_hub()
-    import torchaudio
-    from chatterbox.mtl_tts import SUPPORTED_LANGUAGES, ChatterboxMultilingualTTS
-
-    model = ChatterboxMultilingualTTS.from_pretrained(device=device)
+    prepare_gpu_budget()
+    try:
+        import torchaudio
+        from chatterbox.mtl_tts import SUPPORTED_LANGUAGES
+        model = loader(device)
+    except Exception as exc:       # noqa: BLE001 - not installed, not in the cache, or out of the GPU budget
+        print(RESULT_PREFIX + json.dumps(failure(exc, "ready")), flush=True)
+        return
     print(RESULT_PREFIX + json.dumps({"ready": True, "device": device}), flush=True)
     for line in sys.stdin:
         try:
@@ -96,7 +166,10 @@ def serve(device: str) -> None:
             torchaudio.save(request["output"], audio.cpu(), model.sr)
             print(RESULT_PREFIX + json.dumps({"ok": True}), flush=True)
         except Exception as exc:       # noqa: BLE001 - every failure is reported to the engine, the worker survives
-            print(RESULT_PREFIX + json.dumps({"ok": False, "error": str(exc)[:300]}), flush=True)
+            print(RESULT_PREFIX + json.dumps(failure(exc)), flush=True)
+        finally:
+            if device.startswith("cuda"):
+                free_gpu_cache()
 
 
 def main() -> None:

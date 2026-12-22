@@ -2714,6 +2714,7 @@ speech:
   voice_python: ""                     # interpreter of the custom-voice environment (Chatterbox); "" = ~/miniforge3/envs/carlegid_voice/bin/python
   whisperspeech_python: ""             # interpreter of the WhisperSpeech environment (second engine of the saved voices); "" = ~/miniforge3/envs/carlegid_whisperspeech/bin/python
   qwen3tts_python: ""                  # interpreter of the Qwen3-TTS environment (default engine of new saved voices); "" = ~/miniforge3/envs/carlegid_qwen3tts/bin/python
+  voice_gpu_idle_s: 120                # a saved-voice worker (Chatterbox, WhisperSpeech, Qwen3-TTS) on the GPU stops after this many seconds unused, its VRAM back to the chat model; it takes the GPU only with room beside the chat model's planned footprint, else the CPU (0 = only its usual 5 idle minutes)
   record_chunk_s: 30                   # record mode (meetings, lectures): seconds of audio per uploaded chunk (live transcript)
   record_max_minutes: 180              # a recording stops by itself after this long
   record_accurate_pass: true           # at the end, re-read with stt_model_accurate only if it is already on disk (never downloaded)

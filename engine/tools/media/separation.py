@@ -16,8 +16,8 @@ first separation of each account returns the full warning, every result a short 
 "Separate" action and the music agent show it too (docs/THIRD_PARTY_NOTICES.md).
 
 The core (run_separation) is synchronous and takes the program runner of its caller: the separate_audio tool below
-(the GPU when it is free, else the CPU; status lines while it works) and the music agent's stems / karaoke
-(engine/domains/arts/music/tools/audio.py) run the same code. A failed, timed-out or stopped run removes the new
+(the GPU only with room beside the chat model, else the CPU; status lines while it works) and the music agent's stems /
+karaoke (engine/domains/arts/music/tools/audio.py) run the same code. A failed, timed-out or stopped run removes the new
 folder it made (only that folder: nothing of the user is ever touched). The tool opens its own ProcessScope, nested
 in its caller's (a model's turn, or invoke_tool for the Media studio and the scheduled calls: engine/agents/loop/
 invoke.py), so that a stopped separation ends its program before its shared GPU use is given back (up to an hour of
@@ -29,6 +29,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -42,6 +43,8 @@ from engine.core.platform.processes import ProcessScope
 from engine.core.service_views import ModelAccess, SettingsView
 from engine.tools.framework.base import PATH_SCOPE_READ, Tool, ToolContext, ToolResult, resolve_target
 from engine.tools.framework.definition import ToolAnnotations
+
+logger = logging.getLogger(__name__)
 
 HELPER = Path(__file__).resolve().parents[2] / "sandbox" / "helpers" / "audio_separation.py"
 DEFAULT_PYTHON = "~/miniforge3/envs/carlegid_media/bin/python"
@@ -240,9 +243,10 @@ def first_licence_notice(settings, user_id: str | None) -> bool:
 async def choose_device(services: ModelAccess, model: Model) -> tuple[str, contextlib.AbstractAsyncContextManager]:
     """
     ("cuda", shared GPU use) when the GPU may take the job, else ("cpu", nothing held). auto: the GPU only when no
-    generation holds or awaits it, no background job (a fine-tuning run) leases it and it has model.vram_mb free
-    beside what is loaded: a separation never evicts the chat's model. Shared use (GpuCoordinator.shared) keeps a
-    ComfyUI generation from taking the VRAM under it, as for the chat's own model calls.
+    generation holds or awaits it, no background job (a fine-tuning run) leases it and its free VRAM covers the chat
+    model's planned footprint plus model.vram_mb plus the planner's reserve (helper_gpu.room_here; never beside a split
+    model; without the engine's services the free VRAM alone): a separation never evicts the chat's model. Shared use
+    (GpuCoordinator.shared) keeps a ComfyUI generation from taking the VRAM under it, as for the chat's own model calls.
     """
     wanted = str(getattr(_audio(services.settings), "separation_device", "auto") or "auto").lower()
     gpu = getattr(getattr(services, "ollama", None), "gpu", None)
@@ -255,6 +259,13 @@ async def choose_device(services: ModelAccess, model: Model) -> tuple[str, conte
     memory = await query_gpu_memory()
     if not memory.available or (wanted == "auto" and memory.free_mb < model.vram_mb):
         return "cpu", contextlib.nullcontext()
+    if wanted == "auto":
+        from engine.llm.residency import helper_gpu
+
+        why = await helper_gpu.room_here(model.vram_mb)
+        if why:
+            logger.info("Separation on the CPU (the GPU is the chat model's): %s", why)
+            return "cpu", contextlib.nullcontext()
     return "cuda", gpu.shared()
 
 

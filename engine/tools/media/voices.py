@@ -7,7 +7,9 @@ Custom voices (speech synthesis from a reference sample, multilingual Chatterbox
   speak_with_voice  creates an audio file with a saved voice (wav/mp3)
 
 The model runs in a separate Python environment (carlegid_voice; its interpreter is the setting
-speech.voice_python). It uses the GPU only if there is enough free VRAM, otherwise the CPU (slower).
+speech.voice_python). It uses the GPU only when the free VRAM covers the chat model's planned footprint plus its own
+need (engine/llm/residency/helper_gpu.py: the chat model comes first, never while a generation or a fine-tuning run
+holds the GPU), otherwise the CPU (slower); on the GPU the synthesis is a shared GPU use (a generation waits for it).
 A voice cloned in the voice studio for Qwen3-TTS or WhisperSpeech small / medium ("engine" in its .json) is spoken
 with that engine when it is on this computer (engine/assistant/speech/clone_engines.py), else with Chatterbox; when
 that engine fails, Chatterbox reads.
@@ -38,6 +40,19 @@ VOICE_PYTHON = Path.home() / "miniforge3" / "envs" / "carlegid_voice" / "bin" / 
 MIN_FREE_VRAM_FOR_GPU_MB = 4000
 SYNTHESIS_TIMEOUT_S = 1800
 MP3_TIMEOUT_S = 300
+
+
+async def synthesis_device(need_mb: float = MIN_FREE_VRAM_FOR_GPU_MB) -> str:
+    """cuda only with room beside the chat model (module docstring); without a running engine the free VRAM alone."""
+    from engine.llm.residency import helper_gpu
+
+    why = helper_gpu.refused("auto")
+    if not why:
+        why = await helper_gpu.room_here(need_mb)
+        if why is None:
+            gpu = await query_gpu_memory()
+            return "cuda" if gpu.available and gpu.free_mb >= need_mb else "cpu"
+    return "cpu" if why else "cuda"
 
 
 def voice_python(settings) -> Path:
@@ -232,8 +247,7 @@ class SpeakWithVoiceTool(Tool):
         wav = unique_output(context.workspace / "outputs", f"voice_{stamp}", ".wav")
         text_file.write_text(text, encoding="utf-8")
         try:
-            gpu = await query_gpu_memory()
-            device = "cuda" if gpu.available and gpu.free_mb >= MIN_FREE_VRAM_FOR_GPU_MB else "cpu"
+            device = await synthesis_device()
             if device == "cuda":
                 await context.status(msg("Synthesizing with the voice '{voice}' (GPU)", voice=reference.stem))
             else:
@@ -243,16 +257,20 @@ class SpeakWithVoiceTool(Tool):
             if helper.name == "qwen3tts_tts.py":                    # its clip and transcript, made once
                 spoken_from, extra = await self._qwen3tts_reference(context, reference)
             last = extra if helper != HELPER else [str(expressiveness_of(arguments))]
-            code, output = await run_process([str(python), str(helper), str(text_file), str(spoken_from), str(wav),
-                                              language, device, *last], context.workspace, SYNTHESIS_TIMEOUT_S)
-            settings_view: SettingsView = context.services
-            chatterbox = voice_python(settings_view.settings)
-            if (code != 0 or not wav.exists()) and helper != HELPER and chatterbox.exists():
-                # the engine the voice was saved for failed: Chatterbox reads (as everywhere else)
-                code, output = await run_process([str(chatterbox), str(HELPER),
-                                                  str(text_file), str(reference), str(wav), language, device,
-                                                  str(expressiveness_of(arguments))], context.workspace,
+            from engine.llm.residency.helper_gpu import HelperLease
+
+            async with HelperLease("speak_with_voice", lambda: 0).use_async(device):     # a generation waits for it
+                code, output = await run_process([str(python), str(helper), str(text_file), str(spoken_from),
+                                                  str(wav), language, device, *last], context.workspace,
                                                  SYNTHESIS_TIMEOUT_S)
+                settings_view: SettingsView = context.services
+                chatterbox = voice_python(settings_view.settings)
+                if (code != 0 or not wav.exists()) and helper != HELPER and chatterbox.exists():
+                    # the engine the voice was saved for failed: Chatterbox reads (as everywhere else)
+                    code, output = await run_process([str(chatterbox), str(HELPER),
+                                                      str(text_file), str(reference), str(wav), language, device,
+                                                      str(expressiveness_of(arguments))], context.workspace,
+                                                     SYNTHESIS_TIMEOUT_S)
         finally:
             text_file.unlink(missing_ok=True)           # scratch input of the helper
         if code != 0 or not wav.exists():

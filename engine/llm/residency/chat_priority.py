@@ -8,10 +8,11 @@ until it was unloaded by hand.
 
 At the start of a turn, before its model is loaded or used (engine/agents/chat/runner.py), nothing else in between:
   1. an idle llama-server of ANOTHER model (no request running for IDLE_S) is stopped: its VRAM goes to the chat;
-     so are the helper workers on the GPU (Granite-Docling, Parakeet: engine/llm/residency/helper_gpu.py), however
-     recently used, when the chat model is not whole in VRAM (not loaded, or split): a page or a transcription in
-     progress is never touched, and nothing is imported or asked while no such worker runs on the GPU (found live
-     2026-12-22: Parakeet, used for the request a moment before, kept 6.2 GB and the chat model ran 23% on the GPU);
+     so are the helper workers on the GPU (Granite-Docling, Parakeet, the saved-voice workers, the local reranker,
+     pyannote: engine/llm/residency/helper_gpu.py), however recently used, when the chat model is not whole in VRAM
+     (not loaded, or split): a page, a transcription or a sentence in progress is never touched, and nothing is
+     imported or asked while no such worker runs on the GPU (found live 2026-12-22: Parakeet, used for the request a
+     moment before, kept 6.2 GB and the chat model ran 23% on the GPU);
   2. the chat model, when Ollama holds it split between GPU and CPU (residency.SPLIT_THRESHOLD) and the GPU now has
      room for the part in RAM (with RELOAD_MARGIN), is unloaded so the turn's first request loads it whole. Without
      GPU information (no nvidia-smi: Apple, AMD, CPU only) nothing is unloaded: the room cannot be measured.

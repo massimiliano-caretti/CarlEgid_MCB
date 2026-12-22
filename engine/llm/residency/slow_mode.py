@@ -22,7 +22,7 @@ After every model call of the agent loop (engine/agents/loop/model_call.py):
      CarlEgid's own llama-server of another model holds GPU memory (contention.py does not report CarlEgid's own
      programs), the diagnosis names it, and an idle one is stopped while the model is split (llamacpp.yield_to_ollama,
      backend_yield.py), so the re-planned load gets its VRAM; so do the helper workers on the GPU (Granite-Docling,
-     Parakeet: helper_gpu.py) that are not in the middle of a request;
+     Parakeet, the saved voices...: helper_gpu.py) that are not in the middle of a request;
   3. a short note tells the user, once per turn and model.
 Every call joins the recent speeds, the slow ones too: the 90th percentile ignores a passing slow mode, while a lasting
 change of the machine becomes its new normal after about RECENT_KEPT calls.

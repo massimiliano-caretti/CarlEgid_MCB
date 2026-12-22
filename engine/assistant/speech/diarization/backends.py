@@ -6,7 +6,12 @@ Diarization engines, chosen at run time, always OFFLINE while they run.
                          Models are two files under speech.diarization_models_dir (default <data>/models/diarization).
   pyannote.audio         optional, higher quality (MIT code; the free models are downloaded ONCE by the user through a
                          Hugging Face account): used only when the library is installed AND the pipeline is already on
-                         disk (Hugging Face cache or a local folder); GPU when one is there (speech.diarization_device).
+                         disk (Hugging Face cache or a local folder). speech.diarization_device auto: the GPU only
+                         when its free VRAM covers the chat model's planned footprint plus PYANNOTE_GPU_MB
+                         (helper_gpu.room; without a running engine when CUDA is there, as before), else the CPU. On
+                         the GPU (helper_gpu.GpuResident) each run is a shared GPU use and the pipeline is dropped when
+                         a generation, a chat model's load or a chat turn needs the VRAM (never during a run) and after
+                         PYANNOTE_GPU_IDLE_S unused; the next run loads it again.
 
 speech.diarization_backend: auto (pyannote when ready, else sherpa-onnx) | sherpa-onnx | pyannote | off.
 
@@ -50,6 +55,8 @@ DEFAULT_PYANNOTE_PIPELINE = "pyannote/speaker-diarization-3.1"
 DEFAULT_PYANNOTE_EMBEDDING = "pyannote/wespeaker-voxceleb-resnet34-LM"
 OFFLINE_VARIABLES = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_DATASETS_OFFLINE")
 
+PYANNOTE_GPU_MB = 1500            # the pyannote pipeline on the GPU with its working memory
+PYANNOTE_GPU_IDLE_S = 120.0       # on the GPU it is dropped after this long unused
 MIN_EMBED_TURN_S = 1.0            # turns shorter than this give noisy embeddings
 MAX_EMBED_TURNS = 8               # per speaker: the longest turns are embedded and averaged
 MAX_EMBED_TURN_S = 20.0
@@ -279,6 +286,38 @@ def _sherpa_diarizer(settings: Any, num_speakers: int | None):
     return _cached(key, build)
 
 
+_resident_of: list = []                 # the helper_gpu.GpuResident of the pyannote pipeline, made at its first run
+
+
+def _resident():
+    if not _resident_of:
+        from engine.llm.residency.helper_gpu import GpuResident
+        _resident_of.append(GpuResident("pyannote diarization", _drop_pyannote, PYANNOTE_GPU_IDLE_S))
+    return _resident_of[0]
+
+
+def _drop_pyannote() -> None:
+    """The GPU is wanted: the pyannote pipelines are forgotten (the next run loads one again)."""
+    with _engines_lock:
+        for key in [key for key in _engines if key[0] == PYANNOTE and key[1] != "embedder"]:
+            del _engines[key]
+
+
+def pyannote_device(device: str, torch, room=None) -> str:
+    """cuda | cpu for a pipeline about to load (the module docstring). room(MB): helper_gpu.room."""
+    if device == "cpu" or not torch.cuda.is_available():
+        return "cpu"
+    if device == "cuda":
+        return "cuda"
+    from engine.llm.residency import helper_gpu
+
+    why = helper_gpu.refused("auto") or (room or helper_gpu.room)(PYANNOTE_GPU_MB)
+    if why:
+        logger.info("pyannote runs on the CPU (the GPU is the chat model's): %s", why)
+        return "cpu"
+    return "cuda"                                                    # room, or no running engine: as before
+
+
 def _pyannote_pipeline(settings: Any):
     name = pyannote_pipeline_name(settings)
     device = str(getattr(_speech(settings), "diarization_device", "auto") or "auto").lower()
@@ -290,12 +329,15 @@ def _pyannote_pipeline(settings: Any):
             pipeline = Pipeline.from_pretrained(name)
         if pipeline is None:
             raise DiarizationUnavailable(f"the pyannote pipeline {name} could not be loaded from the local files")
+        used = "cpu"
         try:
             import torch
-            use_cuda = device == "cuda" or (device == "auto" and torch.cuda.is_available())
-            pipeline.to(torch.device("cuda" if use_cuda else "cpu"))
+            used = pyannote_device(device, torch)
+            pipeline.to(torch.device(used))
         except Exception as exc:                                     # CPU is always fine
             logger.info("pyannote stays on the CPU: %s", exc)
+            used = "cpu"
+        _resident().placed(used)
         return pipeline
     return _cached((PYANNOTE, name, device), build)
 
@@ -309,11 +351,13 @@ def _turns_sherpa(samples: np.ndarray, settings: Any, num_speakers: int | None) 
 def _turns_pyannote(samples: np.ndarray, settings: Any, num_speakers: int | None) -> list[tuple[float, float, int]]:
     import torch
 
-    pipeline = _pyannote_pipeline(settings)
+    resident = _resident()
     options = {"num_speakers": num_speakers} if num_speakers else {}
-    with forced_offline():
-        output = pipeline({"waveform": torch.from_numpy(np.asarray(samples, dtype=np.float32))[None],
-                           "sample_rate": SAMPLE_RATE}, **options)
+    with resident.counted():                                         # never dropped for the GPU during a run
+        pipeline = _pyannote_pipeline(settings)
+        with resident.lease.use("cuda" if resident.on_gpu else "cpu"), forced_offline():
+            output = pipeline({"waveform": torch.from_numpy(np.asarray(samples, dtype=np.float32))[None],
+                               "sample_rate": SAMPLE_RATE}, **options)
     annotation = getattr(output, "speaker_diarization", output)     # pyannote 4 wraps it, 3.x returns it
     labels: dict[str, int] = {}
     turns = []

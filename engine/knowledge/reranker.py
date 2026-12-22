@@ -13,8 +13,12 @@ Backends, detected and never downloaded (`knowledge.reranker: auto` tries them i
            Qwen3-Reranker-0.6B Q8_0, idle CPU), so only `knowledge.reranker: llamacpp` uses it.
   local    sentence-transformers (CrossEncoder) or FlagEmbedding (FlagReranker) installed in the engine's Python,
            with a reranker model ALREADY on disk: `knowledge.reranker_model` (name or folder) or a bge-reranker /
-           cross-encoder found in the Hugging Face cache. It runs on the GPU only when the free VRAM is enough,
-           otherwise on the CPU (fewer candidates, shorter excerpts) so it never pushes the main model out.
+           cross-encoder found in the Hugging Face cache. It runs on the GPU only when the free VRAM covers the chat
+           model's planned footprint plus its own (helper_gpu.room_here; without the engine's services the free VRAM
+           alone), otherwise on the CPU (fewer candidates, shorter excerpts) so it never pushes the chat model out.
+           On the GPU (helper_gpu.GpuResident) each rerank is a shared GPU use and the model is dropped when a
+           generation, a chat model's load or a chat turn needs the VRAM (never during a rerank) and after
+           LOCAL_GPU_IDLE_S unused; the next rerank loads it again.
   ollama   an installed Ollama model with "rerank" in its name (e.g. a Qwen3-Reranker build), asked "yes"/"no"
            per excerpt; used only when it fits next to the loaded models (engine/llm/residency/residency.py).
   none     the fused order stays (search() is unchanged).
@@ -41,6 +45,7 @@ MAX_PASSAGE_CHARS = 1600
 CPU_MAX_CANDIDATES = 16
 CPU_MAX_PASSAGE_CHARS = 900
 GPU_HEADROOM_MB = 600
+LOCAL_GPU_IDLE_S = 120.0                  # the local model on the GPU is dropped after this long unused
 DETECT_TTL_S = 300
 FAILURE_COOLDOWN_S = 600
 LLAMACPP_CPU_MAX_CANDIDATES = 16          # llama-server on the CPU (scripts/bench/reranker_live_check.py); fewer when
@@ -128,6 +133,7 @@ class Reranker:
         self._model = None                      # loaded local model
         self._local_device = ""                 # where it was loaded (cpu | cuda)
         self._load_lock = asyncio.Lock()
+        self._resident = None                   # helper_gpu.GpuResident of the local model, made at its first load
 
     # ------------------------------------------------------------------ #
     # Detection
@@ -216,7 +222,19 @@ class Reranker:
         except Exception:
             return "cpu"
         need = 1200 if "large" in (self._status.model if self._status else "").lower() else 700
-        return "cuda" if gpu.available and gpu.free_mb >= need + GPU_HEADROOM_MB else "cpu"
+        if not gpu.available or gpu.free_mb < need + GPU_HEADROOM_MB:
+            return "cpu"
+        from engine.llm.residency import helper_gpu
+
+        why = helper_gpu.refused("auto") or await helper_gpu.room_here(need)     # the reserve is its headroom
+        if why:
+            logger.info("Local reranker on the CPU (the GPU is the chat model's): %s", why)
+            return "cpu"
+        return "cuda"
+
+    def _drop_local(self) -> None:
+        """The GPU is wanted (helper_gpu.GpuResident.release): the local model is forgotten, loaded again later."""
+        self._model, self._local_device = None, ""
 
     def _load_local(self, model: str, device: str):
         if importlib.util.find_spec("sentence_transformers") is not None:
@@ -231,19 +249,26 @@ class Reranker:
         return FlagReranker(model, use_fp16=device == "cuda", devices=[device])
 
     async def _local_scores(self, query: str, passages: list[str]) -> list[float]:
-        async with self._load_lock:
-            if self._model is None:
-                self._local_device = await self._device()
-                self._model = await asyncio.to_thread(self._load_local, self._status.model, self._local_device)
-            self._status.device = self._local_device
-        cpu = self._local_device == "cpu"
-        limit = CPU_MAX_PASSAGE_CHARS if cpu else MAX_PASSAGE_CHARS
-        pairs = [[query, passage[:limit]] for passage in passages]
-        model = self._model
-        if hasattr(model, "predict"):
-            scores = await asyncio.to_thread(model.predict, pairs)
-        else:
-            scores = await asyncio.to_thread(model.compute_score, pairs)
+        if self._resident is None:
+            from engine.llm.residency.helper_gpu import GpuResident
+            self._resident = GpuResident("local reranker", self._drop_local, LOCAL_GPU_IDLE_S)
+        with self._resident.counted():                        # never dropped for the GPU during a rerank
+            async with self._load_lock:
+                if self._model is None:
+                    device = await self._device()
+                    self._model = await asyncio.to_thread(self._load_local, self._status.model, device)
+                    self._local_device = device
+                    self._resident.placed(device)
+                self._status.device = self._local_device
+            cpu = self._local_device == "cpu"
+            limit = CPU_MAX_PASSAGE_CHARS if cpu else MAX_PASSAGE_CHARS
+            pairs = [[query, passage[:limit]] for passage in passages]
+            model = self._model
+            async with self._resident.lease.use_async(self._local_device):     # a generation waits for it
+                if hasattr(model, "predict"):
+                    scores = await asyncio.to_thread(model.predict, pairs)
+                else:
+                    scores = await asyncio.to_thread(model.compute_score, pairs)
         return [float(score) for score in (scores if hasattr(scores, "__iter__") else [scores])]
 
     async def _ollama_scores(self, query: str, passages: list[str]) -> list[float] | None:

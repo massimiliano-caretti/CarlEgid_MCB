@@ -15,12 +15,12 @@ starting (LlamaCppBackend.reclaimable_vram_mb):
     call's context do not fit in the free VRAM (memory_planner.fit_estimate). A small call that fits beside the
     server (a title, an embedding) leaves it running. A call with num_gpu 0 (the CPU lane, the second opinion) loads
     nothing on the GPU, so nothing gives way for it.
-The helper workers on the GPU (Granite-Docling, Parakeet: engine/llm/residency/helper_gpu.py) give way at the same
-two points, before the server: at the planner when its plan is tight (layers left on the CPU, a context that barely
-holds the prompt), at a call when the model is not loaded and does not fit (found live 2026-12-22: Parakeet held 6.2 GB
-of 8 and the chat model loaded 23% on the GPU). A worker in the middle of a request is never stopped; the next request
-starts it again, on the CPU while the GPU has no room beside the chat model (helper_gpu.room). Nothing is imported
-while no such worker has run.
+The helper workers on the GPU (Granite-Docling, Parakeet, the saved voices...: engine/llm/residency/helper_gpu.py) give
+way at the same two points, before the server: at the planner when its plan is tight (layers left on the CPU, a context
+that barely holds the prompt), at a call when the model is not loaded and does not fit (found live 2026-12-22:
+Parakeet held 6.2 GB of 8 and the chat model loaded 23% on the GPU). A worker in the middle of a request is never
+stopped; the next request starts it again, on the CPU while the GPU has no room beside the chat model
+(helper_gpu.room). Nothing is imported while no such worker has run.
 Errors are logged and never stop the call.
 """
 

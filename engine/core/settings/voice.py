@@ -49,6 +49,8 @@ class SpeechSettings:
     # Interpreter of the Qwen3-TTS environment, the default engine of new saved voices (clone_engines.py);
     # "" = ~/miniforge3/envs/carlegid_qwen3tts/bin/python. Missing: Qwen3-TTS is not offered, Chatterbox is the default
     qwen3tts_python: str = ""
+    # A saved-voice worker on the GPU stops after this long unused (cloned_voice.py; 0 = only its usual idle time)
+    voice_gpu_idle_s: float = 120
     # Record mode (meetings and lectures, engine/assistant/speech/recording.py): the browser uploads a chunk every record_chunk_s
     # seconds (transcribed at once with the fast model); a recording stops after record_max_minutes. When it ends, the
     # accurate model re-reads it only if it is already on disk (record_accurate_pass), then the notes are written

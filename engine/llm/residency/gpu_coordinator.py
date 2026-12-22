@@ -25,7 +25,8 @@ is also counted per runtime (ollama, colibri, vllm, strata, rerank, helpers) and
 unloaded or stopped under a running answer; off (runtime None) shared_use is shared() exactly.
 
 The engine binds its coordinator to its event loop at the start (bind, engine/app/main.py): the helper workers driven
-from threads (Granite-Docling, Parakeet: engine/llm/residency/helper_gpu.py) reach it through engine_coordinator().
+from threads or the loop (Granite-Docling, Parakeet, the saved voices...: engine/llm/residency/helper_gpu.py) reach it
+through engine_coordinator().
 """
 
 from __future__ import annotations

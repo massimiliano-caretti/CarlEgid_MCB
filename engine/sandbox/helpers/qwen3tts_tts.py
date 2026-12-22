@@ -15,8 +15,9 @@ The clone prompt of a clip (its speech codes and speaker embedding) is computed 
 --serve keeps the model loaded and synthesises the requests that arrive on stdin, one JSON object per line
 ({"text", "reference", "output", "language", "reference_text" optional}), answering each with a line
 "@@RESULT {json}" ({"ok": true, "mode": "icl" | "xvector"} or {"ok": false, "error"}); the first line is
-"@@RESULT {"ready": true}" (or {"ready": false, "error"}). It exits when stdin is closed. A request that runs out of
-GPU memory frees the cache and fails (the engine then reads with Chatterbox): the chat model is never pushed out.
+"@@RESULT {"ready": true}" (or {"ready": false, "error"}). It exits when stdin is closed. On the GPU its memory is
+capped at the engine's budget and given back after every request (voice_clone.cap_gpu_memory); a start or a request
+out of it answers "out_of_memory" and the engine's worker starts again on the CPU: the chat model is never pushed out.
 
 Offline at run time: HF_HUB_OFFLINE=1 unless the caller sets it; the model comes from the local Hugging Face cache
 only (the one-time download is the user's choice: TO_DO_INSTAL).
@@ -27,9 +28,10 @@ import os
 import sys
 
 try:                                   # run as a script: the helpers folder is on sys.path
-    from voice_clone import split_text
+    from voice_clone import cap_gpu_memory, failure, free_gpu_cache, out_of_memory, prepare_gpu_budget, split_text
 except ImportError:                    # imported by the engine's tests
-    from engine.sandbox.helpers.voice_clone import split_text
+    from engine.sandbox.helpers.voice_clone import (cap_gpu_memory, failure, free_gpu_cache, out_of_memory,
+                                                    prepare_gpu_budget, split_text)
 
 RESULT_PREFIX = "@@RESULT "
 MODEL = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
@@ -63,12 +65,14 @@ def answer(data: dict) -> None:
 
 def load_model(device: str):
     offline_hub()
+    prepare_gpu_budget()
     import torch
     from huggingface_hub import snapshot_download
     from qwen_tts import Qwen3TTSModel
 
     source = snapshot_download(MODEL, local_files_only=True)
     if device.startswith("cuda"):
+        cap_gpu_memory(device, torch)
         dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
         device = "cuda:0" if device == "cuda" else device
     else:
@@ -123,19 +127,6 @@ def write_wav(path: str, audio, rate: int) -> None:
         target.writeframes(pcm.tobytes())
 
 
-def out_of_memory(exc: Exception) -> bool:
-    return "out of memory" in str(exc).lower() or type(exc).__name__ == "OutOfMemoryError"
-
-
-def free_gpu_cache() -> None:
-    try:
-        import torch
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-    except Exception:                          # nothing to free
-        pass
-
-
 def handle(model, prompts: Prompts, request: dict) -> dict:
     transcript = str(request.get("reference_text") or "").strip()
     prompt = prompts.get(str(request["reference"]), transcript)
@@ -144,13 +135,13 @@ def handle(model, prompts: Prompts, request: dict) -> dict:
     return {"ok": True, "mode": "icl" if transcript else "xvector"}
 
 
-def serve(device: str) -> None:
+def serve(device: str, loader=None) -> None:
     sys.stdout = sys.stderr                     # warnings and prints of the libraries never mix with answers
     try:
-        model = load_model(device)
+        model = (loader or load_model)(device)
         prompts = Prompts(model)
-    except Exception as exc:                    # not installed, or the model not in the cache
-        answer({"ready": False, "error": f"{type(exc).__name__}: {exc}"[:300]})
+    except Exception as exc:                    # not installed, the model not in the cache, out of the GPU budget
+        answer(failure(exc, "ready"))
         return
     answer({"ready": True, "device": device})
     for line in sys.stdin:
@@ -159,9 +150,10 @@ def serve(device: str) -> None:
         try:
             answer(handle(model, prompts, json.loads(line)))
         except Exception as exc:                # one bad request never stops the worker
-            if out_of_memory(exc):
+            answer(failure(exc))
+        finally:
+            if device.startswith("cuda"):
                 free_gpu_cache()
-            answer({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]})
 
 
 def main(argv: list[str]) -> None:

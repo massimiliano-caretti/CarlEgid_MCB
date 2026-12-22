@@ -138,7 +138,7 @@ def test_an_abandoned_sentence_stops_the_voice_worker(tmp_path):
     synthesizer = ClonedVoiceSynthesizer(python=python, helper=helper)
     process = FakeProcess()
 
-    async def started():
+    async def started(device="cpu"):
         synthesizer._process = process
 
     synthesizer._ensure_started = started

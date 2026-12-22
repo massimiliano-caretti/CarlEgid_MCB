@@ -16,7 +16,9 @@ mono WAV at 24 kHz.
 --serve keeps the models loaded and synthesises the requests that arrive on stdin, one JSON object per line
 ({"text", "reference", "output", "language", "embedding" optional, "cps" optional}), answering each with a line
 "@@RESULT {json}" ({"ok": true} or {"ok": false, "error"}); the first line is "@@RESULT {"ready": true}" (or
-{"ready": false, "error"}). It exits when stdin is closed.
+{"ready": false, "error"}). It exits when stdin is closed. On the GPU its memory is capped at the engine's budget and
+given back after every request (voice_clone.cap_gpu_memory); a start or a request out of it answers "out_of_memory"
+and the engine's worker starts again on the CPU.
 
 "embedding" is a .npy file next to the saved voice: read when it is newer than the sample, else computed from the sample
 and written there (a plain float array, never a pickle), so a voice is analysed once.
@@ -31,9 +33,10 @@ import sys
 from pathlib import Path
 
 try:                                   # run as a script: the helpers folder is on sys.path
-    from voice_clone import split_text
+    from voice_clone import cap_gpu_memory, failure, free_gpu_cache, prepare_gpu_budget, split_text
 except ImportError:                    # imported by the engine's tests
-    from engine.sandbox.helpers.voice_clone import split_text
+    from engine.sandbox.helpers.voice_clone import (cap_gpu_memory, failure, free_gpu_cache, prepare_gpu_budget,
+                                                    split_text)
 
 RESULT_PREFIX = "@@RESULT "
 SAMPLE_RATE = 24000
@@ -129,6 +132,8 @@ def t2s_ref(name: str = "") -> str:
 
 def load_pipeline(device: str, t2s: str = T2S_REF):
     offline_hub()
+    prepare_gpu_budget()
+    cap_gpu_memory(device)
     from whisperspeech.pipeline import Pipeline
     pipe = Pipeline(t2s_ref=t2s, s2a_ref=S2A_REF, device=device, optimize=True, torch_compile=False)
     if not hasattr(pipe, "t2s") or not hasattr(pipe, "s2a"):
@@ -158,13 +163,13 @@ def write_wav(path: str, audio) -> None:
     sf.write(path, audio, SAMPLE_RATE, subtype="PCM_16")
 
 
-def serve(device: str, t2s: str = T2S_REF) -> None:
+def serve(device: str, t2s: str = T2S_REF, loader=None) -> None:
     sys.stdout = sys.stderr                     # progress bars and prints of the libraries never mix with answers
     try:
-        pipe = load_pipeline(device, t2s)
+        pipe = (loader or load_pipeline)(device, t2s)
         speakers = Speaker(device)
-    except Exception as exc:                        # not installed, or the models not in the cache
-        answer({"ready": False, "error": f"{type(exc).__name__}: {exc}"[:300]})
+    except Exception as exc:                        # not installed, the models not in the cache, out of the budget
+        answer(failure(exc, "ready"))
         return
     answer({"ready": True, "device": device})
     for line in sys.stdin:
@@ -178,7 +183,10 @@ def serve(device: str, t2s: str = T2S_REF) -> None:
             write_wav(str(request["output"]), audio)
             answer({"ok": True})
         except Exception as exc:                    # one bad request never stops the worker
-            answer({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]})
+            answer(failure(exc))
+        finally:
+            if device.startswith("cuda"):
+                free_gpu_cache()
 
 
 def main(argv: list[str]) -> None:
