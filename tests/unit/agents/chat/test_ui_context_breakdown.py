@@ -36,6 +36,7 @@ def test_parts_follow_the_headers_and_add_up():
     assert set(parts) == set(context_usage.PARTS)
     assert parts["tools"] == 900
     assert parts["memories"] > 0 and parts["documents"] > 0 and parts["turn_context"] > 0 and parts["system"] > 0
+    assert parts["tool_results"] == estimate_tokens(messages[3])                       # what the tool gave back
     assert result["total"] == sum(estimate_tokens(m) for m in messages) + 900          # nothing lost or counted twice
     assert result["free"] == 8192 - result["total"]
 

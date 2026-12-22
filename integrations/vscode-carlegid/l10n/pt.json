@@ -735,5 +735,6 @@
  "{file}: the total is a formula with no saved value": "{file}: o total é uma fórmula sem valor guardado",
  "{file}: this count cannot be read from this kind of file": "{file}: esta contagem não pode ser lida deste tipo de ficheiro",
  "passed": "aprovado",
- "failed": "falhou"
+ "failed": "falhou",
+ "Tool results": "Resultados das ferramentas"
 }

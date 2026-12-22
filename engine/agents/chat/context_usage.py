@@ -11,8 +11,13 @@ splits it afterwards, only when the user asks:
   memories        long-term memory index, memories recalled for the request, working memory, project memory
   documents       excerpts of the user's documents, the collection instructions
   turn context    the rest of the note of the turn (time, place, project map, environment, instruction packs...)
-  conversation    every other message of the window (user, assistant, tool results, step notes), plus the summary
-                  of the earlier part of the chat
+  conversation    every other message of the window (user, assistant, step notes), plus the summary of the earlier
+                  part of the chat
+  tool results    what the tools gave back (the messages of role "tool")
+
+The same split (parts_of) goes with the agent loop's estimate before every call of the main model (the
+"breakdown" of the context_usage stream event, engine/agents/loop/recall.py): the context ring's panel shows it
+live, and this route serves it for a chat opened later.
 
 The parts are recognised by the "## " headers the prompt builders write (engine/agents/prompts/prompts.py); a header that
 is not known goes to the part of the zone it is in (system message or turn note). Every number is the token
@@ -34,7 +39,7 @@ from engine.core.ids import utc_now_iso
 from engine.llm.context.context_builder import TURN_NOTE_LABEL, estimate_text_tokens, estimate_tokens, token_factor
 
 MAX_CHATS = 64
-PARTS = ("system", "tools", "memories", "documents", "turn_context", "conversation")
+PARTS = ("system", "tools", "memories", "documents", "turn_context", "conversation", "tool_results")
 
 # "## " headers of the prompt builders and the part they belong to (prefix match)
 SECTION_PARTS: tuple[tuple[str, str], ...] = (
@@ -121,6 +126,8 @@ def _message_parts(message: dict) -> dict[str, int]:
     """Tokens of one message per part; any rounding / per-message overhead goes to the zone's default part."""
     content = message.get("content") or ""
     total = estimate_tokens(message)
+    if message.get("role") == "tool":
+        return {"tool_results": total}
     if message.get("role") == "system":
         parts, default = split_sections(content, "system"), "system"
     elif message.get("role") == "user" and TURN_NOTE_LABEL in content:
@@ -135,12 +142,21 @@ def _message_parts(message: dict) -> dict[str, int]:
     return parts
 
 
+def parts_of(messages: list[dict], tools_tokens: int) -> dict[str, int]:
+    """
+    Estimated tokens of a request per part (every name of PARTS); they add up to the request's estimate (the
+    messages' estimate_tokens plus the tool definitions). Text only: no model call, nothing kept.
+    """
+    totals = {name: 0 for name in PARTS}
+    for message in messages:
+        _add(totals, _message_parts(message))
+    totals["tools"] = int(tools_tokens or 0)
+    return totals
+
+
 def breakdown_of(snapshot: RequestSnapshot) -> dict[str, Any]:
     """The parts of a recorded request, in tokens (estimate), with the context size it was sent with."""
-    totals = {name: 0 for name in PARTS}
-    for message in snapshot.messages:
-        _add(totals, _message_parts(message))
-    totals["tools"] = snapshot.tools_tokens
+    totals = parts_of(snapshot.messages, snapshot.tools_tokens)
     used = sum(totals.values())
     return {
         "available": True,

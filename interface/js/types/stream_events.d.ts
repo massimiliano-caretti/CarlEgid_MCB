@@ -137,6 +137,10 @@ export type ContextUsageEvent = {
   window: number;
   archived_items?: number;
   archived_tokens?: number;
+  measured?: boolean;
+  breakdown?: Record<string, any>;
+  reserve?: number;
+  model?: string;
 };
 
 /** command for the interface's media player */

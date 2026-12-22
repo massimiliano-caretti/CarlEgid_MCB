@@ -36,6 +36,7 @@ const BROWSER_COMMANDS = ["stats", "hooks", "permissions", "library"];   // libr
 const PART_LABELS = {
   system: "System prompt", tools: "Tool definitions", memories: "Memories", documents: "Documents",
   turn_context: "Context of the turn (time, place, project map...)", conversation: "Conversation",
+  tool_results: "Tool results",
 };
 const STATUS_SYMBOLS = { ok: "✔", warn: "!", fail: "✖", info: "·" };
 

@@ -117,7 +117,8 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                               "engine/maintenance/private_files", "engine/maintenance/audit_checkpoint",
                               "engine/maintenance/disk_encryption", "engine/sandbox/core/self_test"),   # SR26-38
                  "setup_check": ("interface/js/components/setup_check", "engine/maintenance/setup_check",
-                                 "engine/maintenance/setup_advice")}                # the Setup check (EV-10)
+                                 "engine/maintenance/setup_advice"),                # the Setup check (EV-10)
+                 "context_panel": ("interface/js/components/context_panel",)}  # the context ring's panel
 
 JS_CALL = re.compile(r"""(?<![\w$.])(?:t|mark)\(\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\$]|\\.)*`)""")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")

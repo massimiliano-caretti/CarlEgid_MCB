@@ -512,6 +512,18 @@
     },
     "archived_tokens": {
      "type": "integer"
+    },
+    "measured": {
+     "type": "boolean"
+    },
+    "breakdown": {
+     "type": "object"
+    },
+    "reserve": {
+     "type": "integer"
+    },
+    "model": {
+     "type": "string"
     }
    },
    "required": [

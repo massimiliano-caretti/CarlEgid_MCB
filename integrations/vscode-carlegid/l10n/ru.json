@@ -735,5 +735,6 @@
  "{file}: the total is a formula with no saved value": "{file}: итог — формула без сохранённого значения",
  "{file}: this count cannot be read from this kind of file": "{file}: это количество нельзя прочитать из файла такого типа",
  "passed": "пройдено",
- "failed": "не пройдено"
+ "failed": "не пройдено",
+ "Tool results": "Результаты инструментов"
 }

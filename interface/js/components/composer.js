@@ -155,7 +155,7 @@ export class Composer {
     this.stopButton = el("button.icon-button.stop-button", { title: t("Stop {assistant}"), "aria-label": t("Stop"), hidden: true }, [icon(ICONS.stopSquare)]);
     this.editBanner = el("div.muted", { hidden: true });
     // Kept as a reference (chat_controller.js updates it): never looked up by id once answers are on screen
-    // A ring that fills with the context in use, only its percentage inside; a click compacts the chat (like Claude's)
+    // A ring that fills with the context in use, only its percentage inside; a click opens its panel (context_panel.js)
     this.contextMeter = el("button.context-meter#context-meter", { type: "button",
       "aria-label": t("Context in use") }, [el("span.context-pct", { text: "0%" })]);
     // Memory clock (memory_clock.js fills it): minutes the model stays loaded, chat warm / cold

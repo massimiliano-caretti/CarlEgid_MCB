@@ -32,12 +32,13 @@ export class ChatController {
   constructor({ client, chatView, composer, sidebar, canvas, permissions, voiceInput, voiceOutput, modelSelector }) {
     Object.assign(this, { client, chatView, composer, sidebar, canvas, permissions, voiceInput, voiceOutput, modelSelector });
     this.liveTurn = null;
-    // The context ring: a click compacts the chat now, like Claude's (the owner, 2026-11-16); not during an answer
-    composer?.contextMeter?.addEventListener?.("click", () => {
-      if (!appState.get("busy") && appState.get("currentConversationId")) {
-        import("./components/compact_chat.js").then((m) => m.compactChat(this.client));
-      }
-    });
+    // The context ring: a click opens the context usage panel, with "Compact" inside (the owner, 2026-12-22; it
+    // compacted at once before): components/context_panel.js, loaded on the first click
+    composer?.contextMeter?.setAttribute?.("aria-haspopup", "dialog");
+    composer?.contextMeter?.addEventListener?.("click", () => import("./components/context_panel.js").then((m) => {
+      this.contextPanel = m;
+      m.toggleContextPanel({ client: this.client, anchor: composer.contextMeter, usage: () => this.lastContextUsage });
+    }));
     // RG-10: a turn started on the phone in the chat on screen (phone_handoff.js) is followed as after a reload
     globalThis.window?.addEventListener?.("carlegid:turn-elsewhere",
       (event) => this.reattachIfBusy(event.detail?.conversationId, this.openSeq, true));
@@ -503,8 +504,12 @@ export class ChatController {
 
   /** Indicator of how much context (memory of the conversation) is in use. */
   updateContextMeter(usage) {
+    // The measured event after a call keeps the split, model and reserve of the estimate just before it (same request)
+    const before = usage?.measured && !usage.breakdown ? this.lastContextUsage : null;
+    if (before?.breakdown) usage = { ...usage, breakdown: before.breakdown, model: before.model, reserve: before.reserve };
     this.lastContextUsage = usage?.window ? usage : null;      // the agents map's root card shows it (AGM-1)
     appState.set({ contextUsage: this.lastContextUsage });       // the status segments of the mods read it (RG-9)
+    this.contextPanel?.updateContextPanel();                     // the open panel follows the turn
     const meter = this.composer.contextMeter;
     if (!meter) return;
     meter.hidden = false;                   // always in the row (the owner, 2026-11-16, evening)
@@ -529,7 +534,7 @@ export class ChatController {
       meter.title += "\n" + t("{count} earlier items (about {tokens} tokens) are archived: CarlEgid recalls them when they are needed.",
         { count: usage.archived_items, tokens: usage.archived_tokens });
     }
-    meter.title += "\n" + t("Click to compact the conversation now");
+    meter.title += "\n" + t("Click for the details and to compact the conversation");
   }
 
   setBusy(busy) {

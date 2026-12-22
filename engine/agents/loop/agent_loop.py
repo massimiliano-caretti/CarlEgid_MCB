@@ -48,7 +48,6 @@ from engine.coding.workspace.checkpoints import BestStateTracker
 from engine.coding.turn.lessons import PendingError
 from engine.core import log_context, stream_events
 from engine.core.ids import new_id
-from engine.llm.context.context_builder import estimate_tokens
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 
 if TYPE_CHECKING:
@@ -330,10 +329,7 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
             self._pending_notes = []
             options = chat_budget.step_options(self, self._take_num_predict_boost(options))  # deadline: a step's share
             if self._config.stream_to_user:
-                await self._ctx.emit(stream_events.StreamEvent("context_usage", {
-                    "used": sum(map(estimate_tokens, messages)) + self._tools_tokens(),
-                    "window": self.ring_window or options["num_ctx"], **self._archive_indicator(),
-                }))
+                await self._ctx.emit(stream_events.StreamEvent("context_usage", self._context_usage(messages, options)))
             model = self._config.model                       # may change mid-turn (escalation to a bigger model)
             message_id = new_id()
             if self._config.stream_to_user:

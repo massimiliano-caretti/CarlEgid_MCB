@@ -219,6 +219,12 @@ class ContextUsageEvent(TypedDict):
     window: int
     archived_items: NotRequired[int]        # the session archive of the virtual context
     archived_tokens: NotRequired[int]
+    measured: NotRequired[bool]             # after the call: `used` is the model's own count (else an estimate)
+    # Before the call only (engine/agents/loop/recall.py _context_usage): the estimate by part (engine/agents/chat/
+    # context_usage.py PARTS -> tokens, adding up to `used`), the room kept for the answer, the model
+    breakdown: NotRequired[dict[str, int]]
+    reserve: NotRequired[int]
+    model: NotRequired[str]
 
 
 class MediaEvent(TypedDict):
@@ -375,7 +381,9 @@ EVENTS: dict[str, EventSpec] = {
     "title": EventSpec(TitleEvent, CHAT, KEPT, "automatic title of the conversation",
                        {"conversation_id": "c1", "title": "Greetings", "provisional": True}),
     "context_usage": EventSpec(ContextUsageEvent, ("chat", "recipe"), KEPT,
-                               "context window used by the next model request", {"used": 1200, "window": 8192}),
+                               "context window used by the next model request",
+                               {"used": 1200, "window": 8192, "breakdown": {"system": 700, "conversation": 500},
+                                "reserve": 1024, "model": "qwen3:8b"}),
     "media": EventSpec(MediaEvent, CHAT, KEPT, "command for the interface's media player",
                        {"id": "x1", "action": "pause", "value": None}),
     "preview": EventSpec(PreviewEvent, ("chat", "recipe"), KEPT, "a page / app preview to show next to the chat",

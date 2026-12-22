@@ -32,6 +32,7 @@ export const CONTEXT_PART_LABELS = {
   documents: mark("Documents"),
   turn_context: mark("Context of the turn (time, place, project map...)"),
   conversation: mark("Conversation"),
+  tool_results: mark("Tool results"),
 };
 
 const isOwner = () => appState.get("config")?.access?.owner !== false;

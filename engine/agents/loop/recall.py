@@ -1,7 +1,7 @@
 """
 Virtual context of the agentic loop (mixin of AgentLoop, engine/agents/virtual_context): the recall_context
 tool offered or hidden at the first request of the turn, the archive indicator and the automatic recall at
-step boundaries (appended as a step note).
+step boundaries (appended as a step note); the context ring's estimate before every call (_context_usage).
 """
 
 from __future__ import annotations
@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 import logging
 
+from engine.agents.chat import context_usage
 from engine.agents.prompts.prompts import PromptParts, without_summary
+from engine.llm.context.context_builder import reply_reserve
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +73,19 @@ class RecallMixin:
     def _archive_indicator(self) -> dict:
         vc = self._virtual_context()
         return vc.indicator(self._ctx.conversation_id) if vc is not None else {}
+
+    def _context_usage(self, messages: list[dict], options: dict) -> dict:
+        """
+        The context_usage event before a call of the main model (the context ring and its panel): `used` is the
+        request's estimate, `breakdown` the same estimate by part (context_usage.parts_of: the parts add up to
+        `used`), `reserve` the room kept for the answer (the window's history budget leaves it free: past it the
+        older part of the chat is summarised), plus the model and the virtual context's archive.
+        """
+        parts = context_usage.parts_of(messages, self._tools_tokens())
+        num_ctx = int(options.get("num_ctx") or 0)
+        return {"used": sum(parts.values()), "window": self.ring_window or num_ctx, "breakdown": parts,
+                "model": self._config.model.name, "reserve": reply_reserve(num_ctx, self._reply_tokens()) if num_ctx else 0,
+                **self._archive_indicator()}
 
     async def _auto_recall(self, parts: PromptParts, options: dict, reserved_tokens: int) -> None:
         """
