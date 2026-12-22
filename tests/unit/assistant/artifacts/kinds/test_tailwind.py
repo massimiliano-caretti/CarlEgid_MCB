@@ -57,7 +57,18 @@ def test_class_names_come_from_every_literal_and_template():
 def test_later_utilities_and_larger_screens_win():
     css = tailwind.stylesheet('<div className="md:p-8 px-2 p-4 sm:p-6 flex"/>')
     assert css.index(".p-4 ") < css.index(".px-2 ") < css.index(r".sm\:p-6") < css.index(r".md\:p-8")
-    assert css.startswith(tailwind.PREFLIGHT) and tailwind.LIGHT_ONLY in css
+    assert css.startswith(tailwind.PREFLIGHT) and tailwind.THEMED_BODY in css and tailwind.LIGHT_ONLY not in css
+
+
+def test_only_a_page_with_its_own_colours_is_kept_light():
+    layout = tailwind.stylesheet('<div className="p-4 flex gap-2 rounded-xl text-sm font-medium"/>')
+    coloured = tailwind.stylesheet('<div className="p-4 flex gap-2 bg-white text-gray-900"/>')
+    arbitrary = tailwind.stylesheet('<div className="p-4 flex gap-2 border-[#ddd]"/>')
+    with_dark = tailwind.stylesheet('<div className="p-4 flex bg-white dark:bg-gray-900"/>')
+    assert tailwind.THEMED_BODY in layout and tailwind.LIGHT_ONLY not in layout       # follows the viewer's theme
+    assert tailwind.LIGHT_ONLY in coloured and tailwind.THEMED_BODY not in coloured   # chosen for a light page
+    assert tailwind.DARK_BODY in with_dark
+    assert tailwind.LIGHT_ONLY in arbitrary or tailwind.stylesheet('<div className="p-4 flex"/>') == ""
 
 
 def test_a_component_without_utilities_keeps_the_carlegid_look(monkeypatch):

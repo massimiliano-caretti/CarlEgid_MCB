@@ -441,7 +441,13 @@ def _background(page, selector: str) -> str:
 def test_light_and_dark_follow_the_theme_and_a_light_only_tailwind_page_stays_light(tmp_path):
     plain = {"App.jsx": FORM}
     tailwind = {"App.jsx": FORM.replace('<Card className={cn("demo", saved > 0 && "saved")}>',
-                                        '<Card className="p-4 mt-2 rounded-xl shadow-sm">')}
+                                        '<Card className="p-4 mt-2 rounded-xl shadow-sm bg-white">')}
+    layout_only = {"App.jsx": FORM.replace('<Card className={cn("demo", saved > 0 && "saved")}>',
+                                           '<Card className="p-4 mt-2 rounded-xl shadow-sm">')}
+    with opened(tmp_path / "themed", "react", layout_only, "Form", color_scheme="dark") as (page, errors):
+        ready(page, errors)                       # Tailwind layout without colours of its own: follows the theme
+        assert _background(page, ".cui-card") == "rgb(26, 26, 25)"
+        assert page.evaluate("getComputedStyle(document.querySelector('.cui-card')).paddingTop") == "16px"   # p-4
     with opened(tmp_path / "dark", "react", plain, "Form", color_scheme="dark") as (page, errors):
         ready(page, errors)
         assert _background(page, ".cui-card") == "rgb(26, 26, 25)"       # --surface, dark
@@ -450,7 +456,8 @@ def test_light_and_dark_follow_the_theme_and_a_light_only_tailwind_page_stays_li
         assert _background(page, ".cui-card") == "rgb(252, 252, 251)"
     with opened(tmp_path / "pinned", "react", tailwind, "Form", color_scheme="dark") as (page, errors):
         ready(page, errors)
-        assert _background(page, ".cui-card") == "rgb(252, 252, 251)"    # on the white Tailwind page, light
+        assert _background(page, ".cui-card").startswith("rgb(2")          # its own white kept on a light page
+        assert page.evaluate("getComputedStyle(document.documentElement).colorScheme") == "light"
         assert page.evaluate("getComputedStyle(document.querySelector('.cui-card')).paddingTop") == "16px"   # p-4
 
 

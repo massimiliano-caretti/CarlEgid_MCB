@@ -110,7 +110,10 @@ def test_the_dialog_close_label_travels_translated():
 
 
 def test_a_light_only_tailwind_page_pins_the_components_light():
-    light = _app('import { Card } from "@/components/ui/card";', '<Card className="p-4 mt-2 rounded-xl">x</Card>')
+    light = _app('import { Card } from "@/components/ui/card";',
+                 '<Card className="p-4 mt-2 rounded-xl bg-white text-gray-900">x</Card>')
+    themed = _app('import { Card } from "@/components/ui/card";', '<Card className="p-4 mt-2 rounded-xl">x</Card>')
+    assert react_ui.LIGHT not in react.plan(themed).ui_css           # no colour of its own: follows the theme
     dark = _app('import { Card } from "@/components/ui/card";', '<Card className="p-4 mt-2 dark:bg-black">x</Card>')
     plain = _app('import { Card } from "@/components/ui/card";', "<Card>x</Card>")
     assert react.plan(light).ui_css.startswith(react_ui.LIGHT) and tailwind.LIGHT_ONLY in react.plan(light).css

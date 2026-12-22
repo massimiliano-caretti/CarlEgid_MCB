@@ -53,6 +53,14 @@ input::placeholder, textarea::placeholder { color: #9ca3af; opacity: 1; }
 """
 LIGHT_ONLY = ":root { color-scheme: light; }\n"
 DARK_BODY = "@media (prefers-color-scheme: dark) { body { background: #030712; color: #f9fafb; } }\n"
+# A page with no colour of its own (layout utilities and the theme's components only) follows the viewer's theme,
+# light or dark: the body and the default borders take the theme's colours instead of Tailwind's light ones
+THEMED_BODY = ("*, ::before, ::after { border-color: var(--border, #e5e7eb); }\n"
+               "body { background: var(--bg, #fff); color: var(--ink, #111827); }\n")
+# a utility that paints a fixed colour (bg-white, text-gray-900, border-[#ddd], from-sky-500, ring-blue-400 ...)
+_FIXED_COLOUR = re.compile(r"(?:^|[;{]\s*)(?:color|background-color|background|border(?:-\w+)?-color|fill|stroke|"
+                           r"outline-color|text-decoration-color|accent-color|caret-color|--tw-(?:from|via|to|"
+                           r"ring-color))\s*:\s*(?:#|rgba?\(|hsla?\()")
 
 _LITERALS = re.compile(r'"([^"\\\n]*)"|\'([^\'\\\n]*)\'|`([^`]*)`')
 _PLACEHOLDER = re.compile(r"\$\{((?:[^{}]|\{[^{}]*\})*)\}")
@@ -504,7 +512,12 @@ def stylesheet(code: str) -> str:
     names = {name for (_, _, _, name), _ in rules}
     animations = "".join(KEYFRAMES[key][1] + "\n" for key in KEYFRAMES
                          if any(name.rsplit(":", 1)[-1] == f"animate-{key}" for name in names))
-    scheme = DARK_BODY if any("dark:" in name for name in names) else LIGHT_ONLY
+    if any("dark:" in name for name in names):
+        scheme = DARK_BODY
+    elif any(_FIXED_COLOUR.search(css) for _, css in rules):
+        scheme = LIGHT_ONLY                     # its own colours were chosen for a light page: kept light
+    else:
+        scheme = THEMED_BODY                    # no colour of its own: light or dark with the viewer
     container = ("".join(f"@media (min-width: {width}px) {{ .container {{ max-width: {width}px; }} }}\n"
                          for width in BREAKPOINTS.values()) if "container" in names else "")
     return PREFLIGHT + scheme + "".join(css for _, css in sorted(rules)) + container + animations
