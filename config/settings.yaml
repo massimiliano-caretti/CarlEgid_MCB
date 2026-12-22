@@ -2107,8 +2107,10 @@ knowledge:                             # private-document search (Documents pane
   granite_docling: false               # Granite-Docling v2 500M for hard documents (tables kept as tables, formulas, scans, layout): auto reads the poor and scanned pages with it, the usual path when it cannot run; needs the carlegid_media environment (docs/INSTALL.md) and the model folder; slow on the CPU (minutes per page; a GPU with 3 GB free is used when there is one)
   granite_docling_python: ""           # its interpreter; "" = ~/miniforge3/envs/carlegid_media/bin/python
   granite_docling_model: ""            # its model folder; "" = <paths.models_dir>/granite-docling-v2-500m (never downloaded by CarlEgid)
-  granite_docling_device: auto         # auto (the GPU when 3 GB of VRAM are free, else the CPU) | cpu | cuda
+  granite_docling_device: auto         # auto (the GPU only when its 3 GB are free beside the chat model's planned footprint, else the CPU) | cpu | cuda
   granite_docling_max_new_tokens: 4096 # cap on the tokens Granite-Docling writes for one page
+  granite_docling_gpu_budget_mb: 2500  # on the GPU its CUDA memory is capped at this (plus ~500 MB of CUDA context); a page beyond it is read by the usual path
+  granite_docling_gpu_idle_s: 120      # on the GPU the worker stops after this many seconds unused, its VRAM back to the chat model (0 = only its usual 5 idle minutes)
   ocr_images: true                     # index images of documents through OCR
   ocr_max_pages: 50                    # scanned pages read per PDF
   ocr_vision_pages_per_run: 40         # pages the vision model reads per indexing run (the rest at the next one)
@@ -2709,8 +2711,9 @@ legaldocs:                             # legal document checks: word_revisions (
 
 speech:
   stt_model: small                     # faster-whisper: tiny | base | small | medium | large-v3
-  stt_device: cpu                      # cpu | cuda
+  stt_device: cpu                      # cpu | auto (the GPU only when the model fits beside the chat model's planned footprint, else the CPU) | cuda
   stt_compute_type: int8
+  stt_gpu_idle_s: 120                  # off the CPU: a faster-whisper model on the GPU is dropped after this many seconds unused, its VRAM back to the chat model (0 = only the idle times below)
   stt_language: ""                     # "" = language of the interface (else Whisper detects it); or a fixed code, e.g. it
   stt_model_fast: ""                   # file transcriptions, fast choice; "" = stt_model. Voice input always uses it
   stt_model_accurate: large-v3         # file transcriptions, accurate choice: local files only (never downloaded)

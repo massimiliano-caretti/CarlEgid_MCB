@@ -2,9 +2,12 @@
 The GPU lease of the helper workers: Granite-Docling (engine/knowledge/granite_docling.py) and Parakeet
 (engine/assistant/speech/parakeet_worker.py), programs in their own environments driven from worker threads, both off
 by default; the saved-voice workers (engine/assistant/speech/cloned_voice.py: Chatterbox, WhisperSpeech, Qwen3-TTS),
-driven from the engine's loop (room_here, use_async, an async release); the local reranker and pyannote, models in the
-engine's own process (engine/knowledge/reranker.py, engine/assistant/speech/diarization/backends.py). Imported at
-their first request only: a switched-off feature costs nothing at start-up.
+driven from the engine's loop (room_here, use_async, an async release); the local reranker, pyannote and faster-whisper
+off the CPU, models in the engine's own process (engine/knowledge/reranker.py, engine/assistant/speech/diarization/
+backends.py, engine/assistant/speech/whisper_gpu.py); the reranker's llama-server with GPU layers asked (a lease
+without its own generation hook: engine/knowledge/reranker_server.py). Imported at their first request only: a
+switched-off feature costs nothing at start-up. The audit of every GPU user: docs/research/2026-12-22-gpu-helpers-
+audit.md.
 
 Like the reranker's llama-server with GPU layers (engine/knowledge/reranker_server.py) they take part in the engine's
 GPU coordination (engine/llm/residency/gpu_coordinator.py). The chat model comes first: a helper never pushes it off the
@@ -215,7 +218,7 @@ class HelperLease:
         self.release = release              # stops the worker unless a request uses it; 1 when it did (blocking,
                                             # run in a thread, or a coroutine function awaited on the loop)
         self.last_used = time.monotonic()
-        self._hooked = None                 # (coordinator, loop) its release hook is registered with
+        self._hooked = None                 # (coordinator, loop, with its release hook) while it holds the GPU
         self._lock = threading.Lock()
 
     async def released(self) -> int:
@@ -277,20 +280,23 @@ class HelperLease:
             if leave:
                 _call_on(loop, leave[0].set)
 
-    def holding(self, on_gpu: bool) -> None:
-        """The worker runs on the GPU now (a generation stops it first) or not any more."""
+    def holding(self, on_gpu: bool, generation_hook: bool = True) -> None:
+        """The worker runs on the GPU now (a generation stops it first) or not any more. generation_hook False: the
+        worker has its own release hook with the coordinator (the reranker's llama-server); only the chat model's
+        releases (release_idle, give_way) reach it through this lease."""
         with self._lock:
             if on_gpu:
                 found = engine_coordinator()
                 if found is None or self._hooked is not None:
                     return
-                self._hooked = found
-                _call_on(found[1], found[0].add_release_hook, self._for_generation)
+                self._hooked = (*found, generation_hook)
+                if generation_hook:
+                    _call_on(found[1], found[0].add_release_hook, self._for_generation)
                 with _HOLDING_LOCK:
                     _HOLDING.add(self)
                 return
             hooked, self._hooked = self._hooked, None
-        if hooked is not None:
+        if hooked is not None and hooked[2]:
             _call_on(hooked[1], hooked[0].remove_release_hook, self._for_generation)
         with _HOLDING_LOCK:
             _HOLDING.discard(self)

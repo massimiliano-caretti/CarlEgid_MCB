@@ -359,8 +359,13 @@ a per-chat "Documents only" switch keeps the answer to the documents. Scanned pa
 (`knowledge.ocr`: Tesseract, else the vision model); a PDF with a poor text layer is read again
 (`knowledge.pdf_extractor`). Hard documents (tables, formulas, scans) can be read by Granite-Docling v2, off by
 default: `knowledge.granite_docling: true` with the optional `carlegid_media` environment and its model
-([INSTALL](../INSTALL.md#optional-the-media-environment-carlegid_media)). On the GPU it never starts while a ComfyUI
-generation or a fine-tuning run holds it (the CPU then), and a generation stops it first. Code: `engine/knowledge/`.
+([INSTALL](../INSTALL.md#optional-the-media-environment-carlegid_media)). The chat model comes first on the GPU:
+`knowledge.granite_docling_device: auto` starts it there only when its need (the CUDA budget
+`knowledge.granite_docling_gpu_budget_mb`, 2500 by default, plus the CUDA context) is free beside the chat model's
+planned footprint, never while a ComfyUI generation or a fine-tuning run holds the GPU (the CPU then). On the GPU its
+memory is capped at the budget and given back after every page (a page beyond it is read by the usual path); a
+generation, a chat model's load or a chat turn stops it first (never in the middle of a page), and it stops after
+`knowledge.granite_docling_gpu_idle_s` unused (120 s). Code: `engine/knowledge/`.
 
 Besides folders, a source can be a mailbox (Add mailbox: the chosen IMAP folders, read-only) or **cloud documents**
 (Add cloud documents): a OneDrive or Google Drive folder, a SharePoint document library or a Confluence space,
@@ -412,7 +417,8 @@ huggingface-cli download ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF qwen3-reranker-0
 ```
 
 Settings (`knowledge:`): `reranker_gpu_layers` (0 = CPU only, the GPUs hidden from the server; -1 = every layer on the
-GPU, then a ComfyUI generation stops it first), `reranker_threads`, `reranker_context` (one 2048-token slot per
+GPU, then a ComfyUI generation, a chat model's load that does not fit or a chat turn whose model is not whole in VRAM
+stops it first, never during a request), `reranker_threads`, `reranker_context` (one 2048-token slot per
 question + excerpt pair; passages are cut to fit), `reranker_idle_s`, `reranker_budget_s` (seconds a rerank may take:
 once the server's speed is measured only the candidates that fit are reranked, at least 4; a CPU too busy for even
 those keeps the fused order; a search waits for the server's start at most 3x this, 15 s at least, then keeps the
@@ -485,7 +491,11 @@ model's load that does not fit beside it, a chat turn whose model is not whole i
 is split stops it first (never in the middle of a transcription). It stops after `speech.parakeet_gpu_idle_s` unused
 on the GPU (120 s), after `speech.stt_fast_idle_s` on the CPU. A language outside its
 25, a missing environment or folder, or any failure sends that request to `faster-whisper` (logged once; after three
-failures in a row it is left aside until the engine restarts). Compare the engines on your own recordings with
+failures in a row it is left aside until the engine restarts). `faster-whisper` runs on the CPU by default
+(`speech.stt_device: cpu`); `auto` takes the GPU only when the model fits beside the chat model's planned footprint
+(else the CPU), `cuda` forces it; on the GPU each transcription is a shared GPU use, and the models are dropped when
+the chat model or a generation needs the VRAM (never during a transcription) and after `speech.stt_gpu_idle_s` unused
+(120 s). Compare the engines on your own recordings with
 `scripts/bench/stt_compare.py`. Code: `engine/assistant/speech/speech_to_text.py`, `parakeet_worker.py`, helper
 `engine/sandbox/helpers/parakeet_stt.py`.
 

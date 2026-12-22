@@ -22,10 +22,14 @@ is chosen for, it transcribes when it is usable here (environment, helper and mo
 asked is one of its 25 (it detects the spoken one by itself); model_name() then names it. Any failure falls back to
 faster-whisper for that request (a warning the first time, debug lines after); after GIVE_UP_AFTER failures in a row it
 is left aside until the engine restarts.
+
+speech.stt_device cpu (the default) | auto | cuda: off the CPU faster-whisper follows the rule of the GPU helpers (the
+chat model first: engine/assistant/speech/whisper_gpu.py).
 """
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import logging
@@ -43,7 +47,7 @@ from engine.core.platform import os_support
 from engine.core.settings import SpeechSettings
 
 if TYPE_CHECKING:
-    from engine.assistant.speech import parakeet_worker
+    from engine.assistant.speech import parakeet_worker, whisper_gpu
 
 logger = logging.getLogger(__name__)
 
@@ -228,6 +232,7 @@ class SpeechToText:
         self._parakeet_failures = 0
         self._parakeet_warned: set[str] = set()      # what was already logged as a warning (once each)
         self._stopping = False                       # the engine's stop ended the worker: no faster-whisper run after
+        self._gpu: whisper_gpu.WhisperGpu | None = None   # faster-whisper off the CPU (speech.stt_device auto | cuda)
 
     # -- models ---------------------------------------------------------------------------------------------------
 
@@ -235,6 +240,35 @@ class SpeechToText:
         if quality == ACCURATE:
             return str(getattr(self._settings, "stt_model_accurate", "") or "").strip()
         return str(getattr(self._settings, "stt_model_fast", "") or "").strip() or self._settings.stt_model
+
+    def _whisper_gpu(self) -> whisper_gpu.WhisperGpu | None:
+        """The GPU side of faster-whisper (whisper_gpu.py); None with speech.stt_device cpu (nothing imported)."""
+        if str(self._settings.stt_device or "cpu").strip().lower() == "cpu":
+            return None
+        if self._gpu is None:
+            from engine.assistant.speech.whisper_gpu import GPU_IDLE_S, WhisperGpu
+
+            self._gpu = WhisperGpu(self._drop_gpu_models,
+                                   float(getattr(self._settings, "stt_gpu_idle_s", GPU_IDLE_S) or 0))
+        return self._gpu
+
+    def _whisper_device(self, name: str, quality: str) -> str:
+        """The device of a faster-whisper model about to load (auto: the GPU only with room beside the chat model)."""
+        device = self._settings.stt_device
+        if self._whisper_gpu() is not None:
+            from engine.assistant.speech.whisper_gpu import device_for
+            device = device_for(device, name, local_model_path(name))
+        logger.info("Loading faster-whisper '%s' (%s, %s, local files only)", name, quality, device)
+        return device
+
+    def _drop_gpu_models(self) -> None:
+        """The GPU is wanted (whisper_gpu.WhisperGpu.resident): the models on it are forgotten, loaded again later."""
+        with self._lock:
+            for quality in self._gpu.forget_gpu():
+                if quality == FAST:
+                    self._model = None
+                else:
+                    self._accurate = None
 
     def model_name(self, quality: str = FAST) -> str:
         """The model a transcription of this quality runs on: Parakeet's name when it is chosen and usable."""
@@ -366,13 +400,11 @@ class SpeechToText:
                 name = self._whisper_name(FAST)
                 if local_model_path(name) is None:
                     raise SpeechModelMissing(name)          # never downloaded without the user's OK (D80)
-                logger.info("Loading faster-whisper '%s' (%s, local files only)", name, self._settings.stt_device)
-                self._model = WhisperModel(
-                    name,
-                    device=self._settings.stt_device,
-                    compute_type=self._settings.stt_compute_type,
-                    local_files_only=True,
-                )
+                device = self._whisper_device(name, FAST)
+                self._model = WhisperModel(name, device=device, compute_type=self._settings.stt_compute_type,
+                                            local_files_only=True)
+                if self._gpu is not None:
+                    self._gpu.loaded(FAST, self._model, device)
         return self._model
 
     def _load_accurate(self):
@@ -387,13 +419,11 @@ class SpeechToText:
 
                 if self._model is not None and is_large_model(self._whisper_name(FAST)):
                     self._model = None                     # at most one large model in memory
-                logger.info("Loading faster-whisper '%s' (%s, local files only)", name, self._settings.stt_device)
-                self._accurate = WhisperModel(
-                    name,
-                    device=self._settings.stt_device,
-                    compute_type=self._settings.stt_compute_type,
-                    local_files_only=True,
-                )
+                device = self._whisper_device(name, ACCURATE)
+                self._accurate = WhisperModel(name, device=device, compute_type=self._settings.stt_compute_type,
+                                               local_files_only=True)
+                if self._gpu is not None:
+                    self._gpu.loaded(ACCURATE, self._accurate, device)
             self._accurate_users += 1
         return self._accurate
 
@@ -497,6 +527,14 @@ class SpeechToText:
     def _run_whisper(self, audio_bytes: bytes, samples: np.ndarray | None, language: str | None, quality: str,
                      word_timestamps: bool) -> list:
         accurate = not self._whisper_uses_fast(quality)
+        with contextlib.ExitStack() as gpu_use:
+            gpu = self._whisper_gpu()
+            if gpu is not None:
+                gpu_use.enter_context(gpu.resident.counted())   # never dropped for the GPU under a transcription
+            return self._whisper_pass(audio_bytes, samples, language, accurate, word_timestamps, gpu, gpu_use)
+
+    def _whisper_pass(self, audio_bytes: bytes, samples: np.ndarray | None, language: str | None, accurate: bool,
+                      word_timestamps: bool, gpu: whisper_gpu.WhisperGpu | None, gpu_use: contextlib.ExitStack) -> list:
         model = self._load_accurate() if accurate else self._load_model()
         if not accurate:
             with self._lock:
@@ -507,6 +545,9 @@ class SpeechToText:
             if samples.size == 0:
                 return []
             processes.check_cancelled()                     # the turn was stopped while decoding: no model run
+            if gpu is not None:                             # on the GPU a shared use: a generation waits for it
+                gpu_use.enter_context(gpu.resident.lease.use("cuda" if gpu.on_gpu(ACCURATE if accurate else FAST)
+                                                             else "cpu"))
             options = {"word_timestamps": True} if word_timestamps else {}     # only the speaker transcript asks
             segments, _ = model.transcribe(
                 samples,

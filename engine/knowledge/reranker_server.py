@@ -12,7 +12,9 @@ CarlEgid, never one already running), a free local port (server_args.free_port),
                    no GPU use; > 0 (or -1 = every layer) offloads layers, then a ComfyUI generation stops it first
                    (gpu_coordinator release hook), and its start and each request are shared GPU uses: it never
                    loads its model under a generation, and a request never asks a server a generation stopped (it
-                   starts again for the next search).
+                   starts again for the next search). The chat model comes first (engine/llm/residency/helper_gpu.py:
+                   a HelperLease without its own generation hook): a chat turn whose model is not whole in VRAM, a
+                   chat model's load that would not fit and a slow mode stop it too (never during a request).
   lazy             started at the first rerank, never at the engine's start, in the background: a search waits for
                    the start at most the request's limit (LlamaRerankConfig.request_limit_s: 3x
                    knowledge.reranker_budget_s, 15 s at least), then keeps the fused order (RerankNotReady) while
@@ -236,6 +238,8 @@ class RerankNotReady(RuntimeError):
 class RerankerServer:
     """One llama-server --reranking child for one GGUF: started on the first request, stopped when idle."""
 
+    _lease = None                                 # helper_gpu.HelperLease with GPU layers asked (made at its start)
+
     def __init__(self, gguf: str, config: LlamaRerankConfig, gpu=None, *, post=None, help_text=None,
                  process_factory=None, port_finder=None, clock=time.monotonic):
         self.gguf, self.config, self._gpu = gguf, config, gpu
@@ -326,6 +330,8 @@ class RerankerServer:
                         Path(self.gguf).name)
             if not self.config.on_cpu and self._gpu is not None:
                 self._gpu.add_release_hook(self.stop)          # a generation takes the whole GPU: stopped first
+                if self._cpu_config is None:                   # layers asked (RT-7's placement: coexistence.py)
+                    self._chat_lease().holding(True, generation_hook=False)
             if self.config.idle_s > 0 and (self._watcher is None or self._watcher.done()):
                 self._watcher = asyncio.create_task(self._watch())
             return process.base_url
@@ -432,7 +438,16 @@ class RerankerServer:
             from engine.llm.residency.gpu_coordinator import shared_use    # counted as "rerank" (runtime coordinator)
 
             async with shared_use(self._gpu, "rerank"):
+                if self._lease is not None:
+                    self._lease.last_used = time.monotonic()
                 yield
+
+    def _chat_lease(self):
+        """Its helper_gpu lease: the chat model's releases (helper_gpu.release_idle / give_way) stop it."""
+        if self._lease is None:
+            from engine.llm.residency.helper_gpu import HelperLease
+            self._lease = HelperLease("reranker llama-server", self.release)
+        return self._lease
 
     def _measured(self, chars: int, seconds: float, slow: bool = False) -> None:
         """Characters scored per second: the mean of this call and the earlier ones; a call that timed out replaces
@@ -492,6 +507,8 @@ class RerankerServer:
             self.config, self._cpu_config = self._cpu_config, None
         if self._gpu is not None:
             self._gpu.remove_release_hook(self.stop)
+        if self._lease is not None:
+            self._lease.holding(False)
         if process is not None:
             await process.stop()
 

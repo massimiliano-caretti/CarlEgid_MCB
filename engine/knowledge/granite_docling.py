@@ -5,11 +5,14 @@ default (knowledge.granite_docling). A page image becomes Markdown with its tabl
 The model runs in the "carlegid_media" environment (transformers >= 5.23, docling-core: requirements/media.txt)
 through engine/sandbox/helpers/granite_docling.py: one worker kept loaded while pages arrive and stopped after
 IDLE_S without one (a start that failed is not tried again for START_RETRY_S: the usual reader meanwhile); the
-engine never imports torch for it. It uses the GPU when GPU_MIN_FREE_MB of VRAM are free beside the chat model's planned
-footprint when it starts (helper_gpu.room: the chat model comes first; without a running engine the free VRAM alone),
-else the CPU (knowledge.granite_docling_device). On the GPU it takes part in the engine's GPU coordination
+engine never imports torch for it. With knowledge.granite_docling_device auto it uses the GPU when its need (its CUDA
+budget knowledge.granite_docling_gpu_budget_mb + CUDA_CONTEXT_MB = GPU_MIN_FREE_MB by default) is free beside the chat
+model's planned footprint when it starts (helper_gpu.room: the chat model comes first; without a running engine the
+free VRAM alone), else the CPU. On the GPU it takes part in the engine's GPU coordination
 (engine/llm/residency/helper_gpu.py): never started there while a generation or a fine-tuning run holds it, each page
-a shared GPU use, stopped first when a generation or a chat model's load needs the VRAM (never during a page).
+a shared GPU use, stopped first when a generation or a chat model's load needs the VRAM (never during a page), and
+after knowledge.granite_docling_gpu_idle_s unused. Its CUDA allocator is capped at the budget and given back after
+every page (the helper); a start out of the budget starts again on the CPU, a page out of it is read by the usual path.
 
 Two users, both behind the same switch, both falling back to today's path on any failure (logged once):
   engine/knowledge/loaders/documents/pdf.py   knowledge.pdf_extractor: granite_docling (every page), or auto with the
@@ -26,6 +29,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import subprocess
 import threading
 import time
@@ -41,6 +45,10 @@ DEFAULT_PYTHON = Path.home() / "miniforge3" / "envs" / "carlegid_media" / "bin" 
 MODEL_FOLDER = "granite-docling-v2-500m"
 RESULT_PREFIX = "@@RESULT "
 GPU_MIN_FREE_MB = 3000             # weights in bf16 (~1.1 GB) + the vision tiles and the KV cache of a dense page
+CUDA_CONTEXT_MB = 500              # what the CUDA runtime takes beyond the allocator's cap (context, kernels)
+GPU_BUDGET_MB = GPU_MIN_FREE_MB - CUDA_CONTEXT_MB   # its CUDA memory cap (knowledge.granite_docling_gpu_budget_mb)
+GPU_IDLE_S = 120.0                 # on the GPU it stops after this long unused (knowledge.granite_docling_gpu_idle_s)
+GPU_BUDGET_ENV = "CARLEGID_GPU_BUDGET_MB"          # read by the helper (voice_clone.cap_gpu_memory)
 START_TIMEOUT_S = 300.0
 START_RETRY_S = 600.0              # a worker that could not start is not started again for this long: the PDF
                                    # extractor asks it for every PDF with a poor page, each start costs seconds
@@ -119,22 +127,25 @@ def gpu_free_mb() -> int | None:
     return found.free_mb if found.available else None
 
 
-def pick_device(setting: str, free_mb=None) -> str:
-    """cpu | cuda: auto takes the GPU only with GPU_MIN_FREE_MB free (a loaded chat model is never pushed out)."""
+def pick_device(setting: str, free_mb=None, need_mb: float = GPU_MIN_FREE_MB) -> str:
+    """cpu | cuda: auto takes the GPU only with need_mb free (a loaded chat model is never pushed out)."""
     setting = setting if setting in DEVICES else "auto"
     if setting != "auto":
         return setting
     free = (free_mb or gpu_free_mb)()
-    return "cuda" if free is not None and free >= GPU_MIN_FREE_MB else "cpu"
+    return "cuda" if free is not None and free >= need_mb else "cpu"
 
 
 class GraniteDoclingWorker:
     def __init__(self, python: Path, model: Path, helper: Path = HELPER, device: str = "auto",
-                 max_new_tokens: int = 4096, idle_s: float = IDLE_S):
+                 max_new_tokens: int = 4096, idle_s: float = IDLE_S, gpu_budget_mb: float = GPU_BUDGET_MB,
+                 gpu_idle_s: float = GPU_IDLE_S):
         self._python, self._model, self._helper = Path(python), Path(model), Path(helper)
         self._device_setting = device
         self.max_new_tokens = max(64, int(max_new_tokens))
         self._idle_s = idle_s
+        self.gpu_budget_mb = float(gpu_budget_mb) if gpu_budget_mb and gpu_budget_mb > 0 else GPU_BUDGET_MB
+        self._gpu_idle_s = float(gpu_idle_s or 0)
         self.device = ""
         self._process: subprocess.Popen | None = None
         self._lock = threading.Lock()
@@ -213,17 +224,22 @@ class GraniteDoclingWorker:
                 with self._state:
                     self._in_use = False
 
+    @property
+    def gpu_need_mb(self) -> float:
+        """The VRAM it takes on the GPU: its capped budget plus the CUDA context."""
+        return self.gpu_budget_mb + CUDA_CONTEXT_MB
+
     def _start_device(self, refused, room=None) -> str:
-        """The setting's device (auto: the GPU with GPU_MIN_FREE_MB free beside the chat model's plan), the CPU while
+        """The setting's device (auto: the GPU with gpu_need_mb free beside the chat model's plan), the CPU while
         the GPU is taken. room(MB): "" = room, else why not, None = no running engine (the free VRAM alone)."""
         setting = self._device_setting if self._device_setting in DEVICES else "auto"
         why = refused(setting)
         if why:
             logger.info("Granite-Docling starts on the CPU: %s", why)
             return "cpu"
-        why = room(GPU_MIN_FREE_MB) if setting == "auto" and room is not None else None
+        why = room(self.gpu_need_mb) if setting == "auto" and room is not None else None
         if why is None:
-            return pick_device(setting)
+            return pick_device(setting, need_mb=self.gpu_need_mb)
         if why:
             logger.info("Granite-Docling starts on the CPU (the GPU is the chat model's): %s", why)
             return "cpu"
@@ -240,15 +256,20 @@ class GraniteDoclingWorker:
         self.device = device
         logger.info("Starting the Granite-Docling worker (%s)", self.device)
         from engine.core.temporary_scope import outside
+        environment = {**os.environ, GPU_BUDGET_ENV: str(int(self.gpu_budget_mb))} if device == "cuda" else None
         with outside():                                  # it serves every indexing: never a temporary chat's folders
             self._process = subprocess.Popen(
                 [str(self._python), str(self._helper), "--serve", self.device, str(self._model),
                  str(self.max_new_tokens)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, text=True, encoding="utf-8", bufsize=1)
+                stderr=subprocess.DEVNULL, text=True, encoding="utf-8", bufsize=1, env=environment)
         try:
             ready = self._read_result(START_TIMEOUT_S)
             if not ready.get("ready"):
                 self._stop()
+                if ready.get("out_of_memory") and device == "cuda":
+                    logger.warning("Granite-Docling does not load within its GPU budget (%.0f MB): it starts on the "
+                                   "CPU", self.gpu_budget_mb)
+                    return self._ensure_started("cpu")
                 raise GraniteDoclingError(ready.get("error") or "the Granite-Docling worker did not start")
         except GraniteDoclingError as exc:
             self._start_failed = (time.monotonic(), str(exc))
@@ -277,9 +298,16 @@ class GraniteDoclingWorker:
                                       else "the Granite-Docling worker has exited")
         return found
 
+    def _idle_limit(self) -> float:
+        """Seconds unused before it stops (0 = kept): on the GPU at most knowledge.granite_docling_gpu_idle_s."""
+        if self.device == "cuda" and self._gpu_idle_s > 0:
+            return min(self._idle_s, self._gpu_idle_s) if self._idle_s > 0 else self._gpu_idle_s
+        return self._idle_s
+
     def _schedule_stop(self) -> None:
-        if self._idle_s > 0 and self._process is not None:
-            self._timer = threading.Timer(self._idle_s, self.stop)
+        idle = self._idle_limit()
+        if idle > 0 and self._process is not None:
+            self._timer = threading.Timer(idle, self.stop)
             self._timer.daemon = True
             self._timer.start()
 
@@ -337,12 +365,15 @@ def worker_for(settings: Any = None) -> GraniteDoclingWorker | None:
     knowledge = _knowledge(settings)
     key = (str(python_path(settings)), str(model_path(settings)),
            str(getattr(knowledge, "granite_docling_device", "auto") or "auto"),
-           int(getattr(knowledge, "granite_docling_max_new_tokens", 4096) or 4096))
+           int(getattr(knowledge, "granite_docling_max_new_tokens", 4096) or 4096),
+           float(getattr(knowledge, "granite_docling_gpu_budget_mb", GPU_BUDGET_MB) or GPU_BUDGET_MB),
+           float(getattr(knowledge, "granite_docling_gpu_idle_s", GPU_IDLE_S) or 0))
     with _WORKERS_LOCK:
         worker = _WORKERS.get(key)
         if worker is None:
             worker = _WORKERS[key] = GraniteDoclingWorker(Path(key[0]), Path(key[1]), device=key[2],
-                                                          max_new_tokens=key[3])
+                                                          max_new_tokens=key[3], gpu_budget_mb=key[4],
+                                                          gpu_idle_s=key[5])
     reason = worker.missing()
     if reason:
         log_once(reason)

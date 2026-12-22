@@ -66,7 +66,9 @@ async def run_helper(context: Any, operation: str, path: Path, args: dict) -> di
     request = {"operation": operation, "path": str(path), "args": args, "outputs": str(outputs)}
     plan = plan_for(context, purpose=PURPOSE_SCRIPT, readable=readable, cwd=context.workspace, network=False,
                     include_project=False, timeout_s=limit)
-    offline = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "MPLBACKEND": "Agg"}
+    # CPU only (Cellpose gpu=False, StarDist's TensorFlow would map the whole card): the GPU is the chat model's even
+    # where the sandbox shows its devices (profile off, limits only)
+    offline = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "MPLBACKEND": "Agg", "CUDA_VISIBLE_DEVICES": ""}
     run = await run_sandboxed(plan, [str(python), "-I", str(HELPER), json.dumps(request, ensure_ascii=False)],
                               context.workspace, limit, extra_env=offline, workspace=context.workspace,
                               label=f"biology {operation}")

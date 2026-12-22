@@ -9,8 +9,9 @@ from pathlib import Path
 @dataclass
 class SpeechSettings:
     stt_model: str = "small"
-    stt_device: str = "cpu"
+    stt_device: str = "cpu"               # cpu | auto (the GPU only with room beside the chat model) | cuda
     stt_compute_type: str = "int8"
+    stt_gpu_idle_s: float = 120           # a faster-whisper model on the GPU is dropped after this long unused
     stt_language: str = ""                # "" = the interface language, else automatic detection
     # File transcriptions (transcribe_audio, subtitles, videos): a fast and an accurate model, asked every time
     stt_model_fast: str = ""              # "" = stt_model (small); voice input always uses this one

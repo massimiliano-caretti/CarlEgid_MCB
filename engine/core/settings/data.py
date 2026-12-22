@@ -155,8 +155,10 @@ class KnowledgeSettings:
     granite_docling: bool = False
     granite_docling_python: str = ""         # carlegid_media interpreter; "" = ~/miniforge3/envs/carlegid_media/bin/python
     granite_docling_model: str = ""          # "" = <paths.models_dir>/granite-docling-v2-500m (never downloaded)
-    granite_docling_device: str = "auto"     # auto (the GPU when 3 GB of VRAM are free, else the CPU) | cpu | cuda
+    granite_docling_device: str = "auto"     # auto (the GPU with 3 GB free beside the chat model's plan, else the CPU) | cpu | cuda
     granite_docling_max_new_tokens: int = 4096   # cap on the DocLang tokens of one page
+    granite_docling_gpu_budget_mb: float = 2500  # its CUDA memory cap on the GPU (+ ~500 MB of CUDA context)
+    granite_docling_gpu_idle_s: float = 120      # on the GPU it stops after this long unused (0 = its usual idle time)
     ocr_images: bool = True                  # index images of documents (photos, scans) through OCR
     ocr_max_pages: int = 50                  # scanned pages read per PDF
     ocr_vision_pages_per_run: int = 40       # pages the vision model reads per indexing run (the rest: next run)

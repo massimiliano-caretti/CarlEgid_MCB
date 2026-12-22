@@ -27,11 +27,18 @@ unloaded or stopped under a running answer; off (runtime None) shared_use is sha
 The engine binds its coordinator to its event loop at the start (bind, engine/app/main.py): the helper workers driven
 from threads or the loop (Granite-Docling, Parakeet, the saved voices...: engine/llm/residency/helper_gpu.py) reach it
 through engine_coordinator().
+
+A shared use is re-entrant within one flow: a shared use taken inside another of the same coordinator (the /v1 audio
+endpoint's slot around a recognizer that takes its own, a media-studio voice around the saved-voice worker) does not
+wait again, it is only counted (holds_shared: a context variable, copied into asyncio.to_thread and the tasks made meanwhile, valid only
+while the outer use lasts). Waiting again would deadlock: a generation queued between the two waits for the outer use,
+and the inner one waits for that generation.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -41,6 +48,13 @@ from engine.llm.speeds.inference_metrics import note_wait
 logger = logging.getLogger(__name__)
 
 _ENGINE: "tuple[GpuCoordinator, asyncio.AbstractEventLoop] | None" = None
+_HELD: contextvars.ContextVar = contextvars.ContextVar("carlegid_gpu_shared_use", default=None)   # [coordinator, live]
+
+
+def holds_shared(gpu) -> bool:
+    """This flow (task or thread) is inside a shared use of gpu now (the module docstring: re-entrant)."""
+    held = _HELD.get()
+    return held is not None and held[0] is gpu and held[1]
 
 
 def engine_coordinator() -> "tuple[GpuCoordinator, asyncio.AbstractEventLoop] | None":
@@ -206,15 +220,27 @@ class GpuCoordinator:
 
     @asynccontextmanager
     async def shared(self):
-        """Shared use: a request to a language model (its wait counts as the call's queue time: inference_metrics)."""
+        """Shared use: a request to a language model (its wait counts as the call's queue time: inference_metrics).
+        Inside a shared use of this flow it does not wait (the module docstring), it is counted all the same: a task
+        made meanwhile may outlive the outer use."""
         began = time.perf_counter()
+        nested = holds_shared(self)
         async with self._condition:
-            await self._condition.wait_for(lambda: not self._exclusive_active and self._exclusive_waiting == 0)
+            if not nested:
+                await self._condition.wait_for(lambda: not self._exclusive_active and self._exclusive_waiting == 0)
             self._shared_users += 1
-        note_wait(time.perf_counter() - began)
+        if not nested:
+            note_wait(time.perf_counter() - began)
+        held = [self, True]
+        token = _HELD.set(held)
         try:
             yield
         finally:
+            held[1] = False                      # a task made meanwhile that outlives the use waits as usual
+            try:
+                _HELD.reset(token)
+            except ValueError:                   # left in another context: its mark is dead already
+                pass
             async with self._condition:
                 self._shared_users -= 1
                 self._condition.notify_all()

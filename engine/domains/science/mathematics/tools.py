@@ -344,7 +344,8 @@ class MathReadFormulaTool(DomainTool):
                         cwd=context.workspace, network=False, include_project=False, timeout_s=limit)
         await context.status(msg("Mathematics: reading the formula"))
         run = await run_sandboxed(plan, [str(python), "-I", str(helper), json.dumps({"image": str(image)})],
-                                  context.workspace, limit, workspace=context.workspace, label="pix2tex")
+                                  context.workspace, limit, workspace=context.workspace, label="pix2tex",
+                                  extra_env={"CUDA_VISIBLE_DEVICES": ""})     # CPU: pix2tex takes CUDA when it sees it
         answer = None
         for line in reversed(run.output.splitlines()):
             if line.startswith(OCR_MARKER):
