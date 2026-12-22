@@ -12,7 +12,8 @@ BENCH-HONEST (TODO 1.0 item 6): the coding comparison measures every arm the sam
     frozen.carlegid_sets written into the staging copy, the 12 studied tasks named as tuning, 4.3 h at most;
   - ca0-nbest (CODE-NBEST): the rematch plus agent.candidate_fixes, the rematch itself unchanged;
   - ca0-second (CODE-SECOND): the rematch plus agent.second_opinion and its model, whose digest is frozen
-    (frozen.extra_models), checked at the start and recorded; the rematch itself unchanged.
+    (frozen.extra_models), checked at the start and recorded; the rematch itself unchanged;
+  - ca0-diet (CODE-SPEED): the rematch plus agent.decode_diet, the rematch itself unchanged.
 """
 
 from __future__ import annotations
@@ -199,6 +200,19 @@ def test_the_candidate_fixes_plan_is_the_rematch_plus_one_setting():
     assert plan["stopping"] == rematch["stopping"] and plan["sets"] == rematch["sets"]
     assert campaign.plan_sets(plan) == (*campaign.plan_sets(rematch), 'agent.candidate_fixes="auto"')
     assert 'agent.candidate_fixes="auto"' not in campaign.plan_sets(rematch)
+    assert {k: v for k, v in plan["frozen"].items() if k != "carlegid_sets"} == \
+        {k: v for k, v in rematch["frozen"].items() if k != "carlegid_sets"}
+    assert campaign.estimate(plan)["longest_s"] == campaign.estimate(rematch)["longest_s"] <= campaign.OWNER_LIMIT_S
+
+
+def test_the_decode_diet_plan_is_the_rematch_plus_one_setting():
+    """CODE-SPEED: a separate optional plan; the rematch's arms and settings are not changed by it."""
+    plan, rematch = plans.load("ca0-diet"), plans.load("ca0-rematch")
+    assert plans.problems(plan, "ca0-diet") == []
+    assert campaign.plan_arms(plan) == campaign.plan_arms(rematch) == ("carlegid", "openhands")
+    assert plan["stopping"] == rematch["stopping"] and plan["sets"] == rematch["sets"]
+    assert campaign.plan_sets(plan) == (*campaign.plan_sets(rematch), 'agent.decode_diet="auto"')
+    assert not any("decode_diet" in item for item in campaign.plan_sets(rematch))
     assert {k: v for k, v in plan["frozen"].items() if k != "carlegid_sets"} == \
         {k: v for k, v in rematch["frozen"].items() if k != "carlegid_sets"}
     assert campaign.estimate(plan)["longest_s"] == campaign.estimate(rematch)["longest_s"] <= campaign.OWNER_LIMIT_S
