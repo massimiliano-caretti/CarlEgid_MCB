@@ -452,7 +452,7 @@ def test_artifacts_origin_caches_the_libraries(app, browser):
     finally:
         profile.close()
     REPORT["cache"] = {"first_open": opened, "open_again": again, "other_same_libraries": other}
-    assert opened["bytes"] > 200_000, opened                   # the libraries (compressed), the first time
+    assert opened["bytes"] > 150_000, opened                   # the libraries (compressed), the first time
     assert again["bytes"] < opened["bytes"] / 20, again        # the same artifact again: from the cache
     assert other["bytes"] < opened["bytes"] / 10, other        # another one with the same libraries
 

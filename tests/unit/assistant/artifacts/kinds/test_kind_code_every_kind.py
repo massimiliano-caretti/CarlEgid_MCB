@@ -85,3 +85,30 @@ def test_the_shared_address_points_every_data_attribute_of_a_tag():
         assert f'="{serving.SHARED_VENDOR}{name}"' in pointed, name
     assert 'data-other="_vendor/carlegid-code.0123456789abcdef.js"' in pointed      # an older page's own copy
     assert serving.shared_vendor('<p>src="_vendor/marked-12.0.2.min.js"</p>') == '<p>src="_vendor/marked-12.0.2.min.js"</p>'
+
+
+# the bytes of an artifact that are its own (its page and its _build/ data, what a second one of the kind downloads)
+# -> before (2026-12-22, the editor and the tools were _build/ files of every artifact) and the limit now
+OWN = {"home_budget": (254_211, 22_000), "solar_system": (335_138, 27_000), "debounce": (131_771, 12_000),
+       "kitchen_renovation": (105_821, 16_000), "planets_quiz": (205_036, 22_000), "coffee_infographic": (130_427, 13_000),
+       "space_race_timeline": (178_778, 20_000), "mortgage_calculator": (254_569, 15_000),
+       "heat_pump_explainer": (152_065, 18_000)}
+
+
+@pytest.mark.parametrize("example", [example for example in EXAMPLES if example.kind in kind_code.SHARED],
+                         ids=lambda example: example.name)
+def test_a_second_artifact_of_a_kind_downloads_its_page_and_data_only(example):
+    files = rendered(example.name)
+    build = [path for path in files if path.startswith("_build/")]
+    assert not [path for path in build if re.search(r"-(?:edit|run|format|save|words)\.", path)], build
+    if example.name in OWN:
+        own = sum(len(files[path]) for path in ["index.html", *build])
+        before, limit = OWN[example.name]
+        assert own < limit, (example.name, own, before)
+
+
+def test_the_code_kinds_editor_library_is_one_address_for_every_page():
+    files = rendered("debounce")
+    page = serving.shared_vendor(files["index.html"].decode("utf-8"))
+    assert f'data-editor="{serving.SHARED_VENDOR}codemirror-' in page
+    assert not any(b"EditorView" in data for path, data in files.items() if path.startswith("_build/"))

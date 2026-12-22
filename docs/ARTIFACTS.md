@@ -152,13 +152,26 @@ race with another save is merged again, at most three times.
     and the exports keep their own relative `_vendor/` copy), and the owner's key's expiry is rounded up to the hour
     (store.view_key: valid 12-13 h), so every open within the hour asks for the same addresses. The same address
     serves KaTeX's fonts (a CodiCEBook's style names them), the file a page fetches by its data-editor attribute (the
-    CodiCEBook's CodeMirror) and the kinds' shared page code (kinds/kind_code.py: the spreadsheet's and the
-    CodiCEBook's scripts, labels in every language and style sheet as `_vendor/carlegid-<kind>.<sha>.js / .css`, the
-    same bytes for every page of the kind; only the current CarlEgid's are served there, an older page loads its own
-    copy): a second notebook or sheet, or a new version of one, downloads its own page only. Measured (2026-12-22,
-    staging copy, headless Chrome in the viewer, median of 3): a second CodiCEBook 380 573 -> 19 298 bytes on the
-    wire, a second sheet 124 496 -> 11 939; the spreadsheet example's page 436 160 -> 21 755 bytes, the CodiCEBook's
-    761 071 -> 39 498; the React settings panel 835 985 -> 245 435 bytes in all (lucide-react 592 740 -> 2 192).
+    CodiCEBook's and the code kind's CodeMirror) and every kind's shared page code (kinds/kind_code.py: its scripts,
+    labels in every language and style sheet as `_vendor/carlegid-<kind>.<sha>.js / .css`, its editor and on-demand
+    tools as `_vendor/carlegid-<kind>-<part>.<sha>.js`, the same bytes for every page of the kind; a kind with
+    variants, the quiz's or the form's, has one file per variant; only the current CarlEgid's are served there, an
+    older page loads its own copy): a second artifact of a kind, or a new version of one, downloads its own page and
+    data only. The files are still part of each version (the page works offline and from an opaque frame, which
+    loads them as its relative copies), a standalone .html export inlines them (kind_code.inline_files), and the
+    live-page visual diff inlines the style sheet (live_pages.entry_html). Measured (2026-12-22, staging copy,
+    headless Chrome in the viewer): a second CodiCEBook 380 573 -> 19 298 bytes on the wire, a second sheet
+    124 496 -> 11 939; the spreadsheet example's page 436 160 -> 21 755 bytes, the CodiCEBook's 761 071 -> 39 498;
+    the React settings panel 835 985 -> 245 435 bytes in all (lucide-react 592 740 -> 2 192). A second artifact of
+    the other kinds: code 188 586 -> 13 596, slides 103 533 -> 15 377, dashboard 82 443 -> 16 368, form 80 364 ->
+    12 690, quiz 65 999 -> 13 003, document 63 569 -> 18 043, timeline 62 587 -> 13 385, design 56 881 -> 15 208,
+    explainer 54 840 -> 13 490, conceptmap 49 979 -> 11 823, infographic 49 281 -> 12 797, board 47 042 ->
+    10 457, whiteboard 46 950 -> 12 366, tracker 42 476 -> 12 657, projectmap 39 335 -> 11 351, audiosummary
+    29 761 -> 13 263, svg 22 599 -> 15 274, mermaid 19 462 -> 9 934, react 20 125 -> 16 132; the first open of a
+    kind costs 2-4 KB more (headers of the separate files). The labels of all 17 languages are about 45 % of the
+    shared code (gzipped); they are not split per language: the page knows its language only once it runs, so a
+    split would add a request in series (or guess from Accept-Language), and the shared file is downloaded once per
+    CarlEgid version.
   - The Run panel's runner (/a/_run/) and the local Pyodide (/a/_pyodide/<version>/) are public code served there
     too, without a key, each under its own policy (§7 "Run").
   - Old links keep working: a browser navigation (Sec-Fetch-Mode: navigate) to `/a/...` at the engine's or the
