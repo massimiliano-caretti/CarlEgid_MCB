@@ -178,6 +178,14 @@ def _coding_switch(services: SettingsView, turn: TurnState, name: str) -> bool:
     return bool(turn.coding_task and getattr(agent_of(services.settings), name, False))
 
 
+def _prompt_diet(services: SettingsView, turn: TurnState) -> bool:
+    """agent.prompt_diet for the turn's model (engine/coding/assist/prompt_diet.py); always False outside coding turns."""
+    if not turn.coding_task:
+        return False
+    from engine.coding.assist.prompt_diet import wanted_for_turn
+    return wanted_for_turn(services, True, turn.model)
+
+
 async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     services, request, conversation_id = turn.services, turn.request, turn.conversation_id
     from engine.agents.chat.turn_phases.prepare import _timed     # every await timed (turn.prepare_s, PHASES)
@@ -404,6 +412,7 @@ async def plan_prompt(runner: "ChatRunner", turn: TurnState) -> None:
             few_shot=turn.few_shot,
             no_personal_context=_coding_switch(services, turn, "coding_no_personal_context"),
             short_coding_method=_coding_switch(services, turn, "coding_short_method"),
+            prompt_diet=_prompt_diet(services, turn),        # agent.prompt_diet (off): no general method
             coding_fragment=coding_fragment_section(getattr(services.settings.agent, "coding_prompt_fragment", ""))
             if turn.coding_task and not turn.lean else "",
             lean=turn.lean,

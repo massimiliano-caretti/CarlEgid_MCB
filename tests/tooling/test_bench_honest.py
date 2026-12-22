@@ -17,6 +17,7 @@ BENCH-HONEST (TODO 1.0 item 6): the coding comparison measures every arm the sam
   - ca0-ablations: nbest's and diet's settings as two CarlEgid arms of one night, the rematch's OpenHands and CarlEgid
     arms reused from its recorded run (4.5 h at most; with the CarlEgid arm run live only 13 tasks fit).
   - ca0-prefix (CODE-SPEED): the rematch plus agent.stable_prefix, the rematch itself unchanged.
+  - ca0-promptdiet (CODE-SPEED): the rematch plus agent.prompt_diet, the rematch itself unchanged.
 """
 
 from __future__ import annotations
@@ -314,3 +315,16 @@ def test_the_staging_copy_gets_the_plans_settings(tmp_path, monkeypatch):
     services.start_staging(extra)
     sets = seen["command"][seen["command"].index("--set") + 1::2]
     assert sets == [*campaign.STAGING_SETS, *extra] and services.engine == "http://127.0.0.1:8783"
+
+
+def test_the_prompt_diet_plan_is_the_rematch_plus_one_setting():
+    """CODE-SPEED: a separate optional plan; the rematch's arms and settings are not changed by it."""
+    plan, rematch = plans.load("ca0-promptdiet"), plans.load("ca0-rematch")
+    assert plans.problems(plan, "ca0-promptdiet") == []
+    assert campaign.plan_arms(plan) == campaign.plan_arms(rematch) == ("carlegid", "openhands")
+    assert plan["stopping"] == rematch["stopping"] and plan["sets"] == rematch["sets"]
+    assert campaign.plan_sets(plan) == (*campaign.plan_sets(rematch), 'agent.prompt_diet="auto"')
+    assert not any("prompt_diet" in item for item in campaign.plan_sets(rematch))
+    assert {k: v for k, v in plan["frozen"].items() if k != "carlegid_sets"} == \
+        {k: v for k, v in rematch["frozen"].items() if k != "carlegid_sets"}
+    assert campaign.estimate(plan)["longest_s"] == campaign.estimate(rematch)["longest_s"] <= campaign.OWNER_LIMIT_S

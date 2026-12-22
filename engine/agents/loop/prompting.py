@@ -569,7 +569,8 @@ class PromptMixin:
         if keep is None or not self._pending_notes:
             return
         notes, self._pending_notes = self._pending_notes, []
-        for note in notes:
+        from engine.coding.assist import prompt_diet
+        for note in prompt_diet.notes(self, notes):  # agent.prompt_diet (off: as they are): kept as they will be sent
             keep(note)
 
 

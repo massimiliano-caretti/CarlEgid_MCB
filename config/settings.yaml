@@ -834,6 +834,11 @@ agent:
                                        # user message gets one short note, so Ollama's qwen3.5 renderer draws the history the
                                        # same with thinking on and off (no re-read after a switch; no schema or order
                                        # change). off until a GPU trial | auto (coding turns) | on (every turn)
+  prompt_diet: "off"                   # coding (CODE-SPEED): the prompt without what the model already has, cut when a
+                                       # text is first sent (the cached prefix stays), no schema change: the general method
+                                       # CODING_MODE replaces, a note's re-quote of the tool result above it, the project
+                                       # root in the notes' paths, the attempts the previous step back listed, pytest's own
+                                       # frames in the pre-fetched failure. off until a GPU trial | auto | on
   coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,
                                        # editor, finish) and a short static method, every deterministic guard kept, a stuck
                                        # watch: off | auto (size class small) | on. Off until the paired A/B lean vs full

@@ -71,6 +71,7 @@ agent.program_request_no_concise: screens-chat
 agent.program_request_small_toolset: screens-chat
 agent.program_request_soft_image_guide: screens-chat
 agent.project_patch_baseline: screens-code
+agent.prompt_diet: screens-code
 agent.readings: screens-chat
 agent.recover_args_only_calls: screens-chat
 agent.repro_finish_gate: screens-code

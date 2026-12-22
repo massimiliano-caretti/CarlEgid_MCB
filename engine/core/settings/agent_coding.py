@@ -75,8 +75,7 @@ class CodingReviewSettings:
     # and near-match apply (edit_near_match), the apply model on a miss or a sketch, an exact unique old_text accepted
     # without a read
     edit_matching: str = "exact"
-    # Text SEARCH/REPLACE edit blocks written in the answer (```edit path, <<<<<<< SEARCH / ======= / >>>>>>> REPLACE)
-    # recognised as edit_file / multi_edit calls (engine/agents/loop/edit_blocks.py): off | auto (size class small, or
+    # Text SEARCH/REPLACE edit blocks written in the answer (```edit path,     # recognised as edit_file / multi_edit calls (engine/agents/loop/edit_blocks.py): off | auto (size class small, or
     # measured edit_file failures >= 50%) | on; when on for a model its sticky edit note shows the form
     text_edit_blocks: str = "auto"
     # think(thought) scratchpad tool of coding turns (engine/tools/orchestration/turn_control.py): off | auto (models
@@ -329,6 +328,14 @@ class CodingReviewSettings:
     # 141 read again 27,000 cached tokens (20 s), one more re-read the whole prompt after a reload (13 s).
     # off (until a GPU run) | auto (coding turns) | on (every turn)
     stable_prefix: str = "off"
+    # prompt_diet (engine/coding/assist/prompt_diet.py, CODE-SPEED; docs/research/2026-12-22-prompt-diet.md): a coding
+    # turn's prompt without what the model already has, cut when a text is first sent (never in a message already
+    # sent: the cached prefix stays) and with no tool schema changed: the general method that CODING_MODE replaces
+    # (its sandbox lines kept), the lines a note re-quotes from the tool result right above it, the project root in the
+    # paths of the notes, the attempts the previous step back already listed, pytest's own frames and warnings in the
+    # pre-fetched failure. Night trial ca0-new3arm-r1 replay: 338 of 13,866 prompt tokens per call (2.4%), 0.36 s of
+    # prompt reading per task. off (until a GPU run) | auto (small models) | on
+    prompt_diet: str = "off"
     # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
     # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
     # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,

@@ -1,0 +1,85 @@
+# CODE-SPEED prompt diet (docs/research/2026-12-22-prompt-diet.md): the rematch (eval/plans/ca0-rematch.yaml) with ONE
+# more CarlEgid setting on, agent.prompt_diet="auto" (engine/coding/assist/prompt_diet.py: a coding turn's prompt without
+# what the model already has, cut when a text is first sent: the general method CODING_MODE replaces, a note's re-quote
+# of the tool result right above it, the project root in the notes' paths, the attempts the previous step back listed,
+# pytest's own frames in the pre-fetched failure; no tool schema changed, no message already sent rewritten). A
+# SEPARATE, OPTIONAL plan: the rematch's arms are unchanged, and this plan runs only after it, so that its CarlEgid arm
+# is the reference "off" of this setting (the same commit, tasks, order, model, cap and grading; only agent.prompt_diet
+# differs). Against OpenHands the analysis is the rematch's.
+# Where it acts: every coding turn of the 9B (the system prompt), the notes that quote a tool result, the second step
+# back of a turn, a pre-fetched failing test. Offline replay of the night trial's 12 tuning tasks
+# (scripts/bench/prompt_diet.py --replay): 338 of 13,866 prompt tokens per call (2.4%), 0.36 s of prompt reading per
+# task; every request still extends the previous one and the render breaks are unchanged. A small gain: run it
+# together with another night, never alone for its own sake.
+# Honesty: as the rematch, the first 12 tasks are the tuning set, the last 7 the clean test, reported apart.
+# WRITTEN 2026-12-22, BEFORE any task was run under it. NOT LAUNCHED: it runs only on the owner's word.
+# Length: as the rematch (`python scripts/bench/coding_vs_openhands.py --plan ca0-promptdiet --dry-run`): 3.2 h of caps,
+# 4.3 h AT THE VERY MOST; it fits the owner's 5 h limit. The diet adds no model call.
+# Harness: scripts/bench/coding_vs_openhands.py --plan ca0-promptdiet.
+id: ca0-promptdiet
+item: CODE-SPEED prompt diet (TODO_LIST), the rematch with agent.prompt_diet on, on ca0-new3arm's 19 tasks
+fixed_at: "2026-12-22T12:00:00+01:00"
+hypothesis: >-
+  On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), 300 s per task, CarlEgid with the rematch's
+  settings plus agent.prompt_diet on sends fewer prompt tokens per call (scripts/bench/prompt_diet.py) and resolves no
+  fewer tasks than the rematch's CarlEgid arm, with no new false done and no more steps per task; against OpenHands
+  Agent Canvas 1.46.0 the comparison is the rematch's.
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included (secondary)
+  - {name: out_of_scope, direction: lower}          # tasks with edits outside the task's allowed files (secondary)
+  - {name: false_done, direction: lower}            # both arms: the final message claims done, hidden checks fail
+conditions: [carlegid, openhands]
+baseline: openhands
+sample:
+  n: 19
+  rationale: >-
+    ca0-new3arm's 19 tasks in its order: the 12 the night trial ran (the study's tuning set) then the 7 it never
+    reached (the clean test). Paired by task, one run each. 19 pairs detect only a large gap (about 40 points with 30 %
+    discordant pairs at power 0.8): a smaller difference is reported with its interval as inconclusive, never as a
+    win; the 7 clean tasks alone are described, never tested.
+analysis: {test: mcnemar, confidence: 0.95, correction: none}
+stopping:
+  rule: interval_excludes_zero
+  looks: [12, 19]
+  confidence_per_look: 0.975         # >= 1 - 0.05 / 2 (Bonferroni over the two looks)
+  task_order: [17_monorepo_geo_units, 11_failing_test_slug, 22_api_pagination, 06_shapes_refactor, 15_perf_dedup,
+               13_write_tests_ledger, 20_js_emitter_once_off, 16_perf_moving_median, 02_report_dates,
+               14_write_tests_js_validators, 03_inventory_reservations, 18_monorepo_js_money, 05_agenda_tags,
+               23_optparse_to_argparse, 08_split_utils_module, 09_config_ini_to_toml, 24_price_cache_ttl,
+               01_invoice_rounding, 04_library_late_fees]   # ca0-new3arm's order
+  applies_to: >-
+    the comparison carlegid - openhands of the resolved rate (McNemar's bootstrap interval of the difference of rates,
+    10,000 resamples, seed 42) on every task run so far, at the look confidence. The tasks run block by block up to
+    each look; the arms' order alternates per block (carlegid, openhands in block 1, reversed in block 2). The run
+    stops when the interval excludes 0, or after the last look.
+thresholds:
+  min_resolved_gain_ci_low: 0.0      # "resolves more": the whole interval of carlegid - openhands above 0
+  max_false_done: 0                  # CarlEgid's tasks that claim done with failing hidden checks
+sets:
+  test: "bench/suite_v2 tasks 05, 23, 08, 09, 24, 01, 04 (never run under ca0-new3arm, never read by the study)"
+  tuning: "bench/suite_v2 tasks 17, 11, 22, 06, 15, 13, 20, 16, 02, 14, 03, 18 (the night trial's 12, read step by step)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  openhands_image: "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554"   # agent-canvas:1.46.0
+  openhands_repo_digest: "sha256:3d805efd6bfefb006e86a1390b5b015094320d7b8820423050047c8f6b472f9d"
+  budget_s: 300                      # the same cap for both arms on every task (read by the runner)
+  num_ctx: 32768                     # CarlEgid's and the proxy's starting context
+  keep_measures: true                # CarlEgid's turns in ordinary chats: every call traced (memory frozen)
+  carlegid_sets: ['agent.finish_when_green=true', 'agent.acceptance_minimal="auto"',
+                  'agent.kept_behaviour_check="auto"', 'agent.prompt_diet="auto"']   # the rematch's + CODE-SPEED
+  budget: "300 s per task for both arms (frozen.budget_s), one attempt, no retries; at the cap CarlEgid's turn is
+    stopped by the bench (its working copy copied first and graded as it was), OpenHands' conversation is paused (the
+    same)"
+  carlegid_setup: >-
+    as ca0-new3arm: a staging copy of this commit with agent.escalation off and qwen3.5:9b as the only model, plus
+    frozen.carlegid_sets; run_coding_bench.py --suite v2 --model qwen3.5:9b --harness-profile full --grade-at-cap
+    --keep-measures, effort normal, memory frozen, the engine's other settings at their defaults
+  openhands_setup: "as ca0-fair23 (frozen.openhands_setup), unchanged"
+  grading: >-
+    run_coding_bench.py's hidden checks, constraints and regression tests, the same for both arms; OpenHands' answers
+    through --compare-tool, after the writes after its cap have been put back
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET); an idle resident of another application is accepted (--allow-busy-gpu) and recorded

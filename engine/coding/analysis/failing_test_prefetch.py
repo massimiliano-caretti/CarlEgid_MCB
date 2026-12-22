@@ -69,9 +69,13 @@ def enabled(settings, lean: bool = False) -> bool:
     return mode == "on" or (mode == "auto" and lean)
 
 
-def failure_text(output: str, limit: int = OUTPUT_CHARS) -> str:
-    """The essential part of a pytest -q --tb=native output: from the first failure section, the end kept."""
+def failure_text(output: str, limit: int = OUTPUT_CHARS, quiet: bool = False) -> str:
+    """The essential part of a pytest -q --tb=native output: from the first failure section, the end kept. quiet
+    (agent.prompt_diet): pytest's own frames and its warnings summary left out first (prompt_diet.drop_pytest_noise)."""
     text = (output or "").strip()
+    if quiet:
+        from engine.coding.assist.prompt_diet import drop_pytest_noise
+        text = drop_pytest_noise(text)
     for marker in ("= FAILURES =", "= ERRORS =", "Traceback (most recent call last)"):
         position = text.find(marker)
         if position >= 0:
@@ -127,8 +131,9 @@ def function_source(root: Path, function: PathFunction, max_lines: int = FUNCTIO
     return "\n".join(marked)
 
 
-def build_note(test_ids: list[str], code: int, output: str, root: Path, functions: list[PathFunction]) -> str:
-    """The step note: outcome, failure, code on the path (within CODE_CHARS)."""
+def build_note(test_ids: list[str], code: int, output: str, root: Path, functions: list[PathFunction],
+               quiet: bool = False) -> str:
+    """The step note: outcome, failure, code on the path (within CODE_CHARS); quiet: see failure_text."""
     named = ", ".join(test_ids)
     if code == 0:
         return (f"{NOTE_TITLE}\n`pytest {' '.join(test_ids)}` PASSES on the current code (exit code 0): check the request "
@@ -136,7 +141,7 @@ def build_note(test_ids: list[str], code: int, output: str, root: Path, function
     parts = [f"{NOTE_TITLE}\n`pytest {' '.join(test_ids)}` (exit code {code}), run once by the system before your first "
              f"step. Use it instead of re-running the test or writing scripts to explore: read the code below, "
              f"fix the root cause, then run_tests on {named}.",
-             f"### Failure\n```\n{failure_text(output)}\n```"]
+             f"### Failure\n```\n{failure_text(output, quiet=quiet)}\n```"]
     used = 0
     blocks = []
     for function in functions:
@@ -195,7 +200,8 @@ async def prepare(loop, request_text: str, lean: bool = False) -> str:
         root = Path(loop._ctx.project_root)
         facts = await asyncio.to_thread(project_facts, root, 1.0)
         functions = await asyncio.to_thread(path_functions, output, facts) if code else []
-        loop.add_note(build_note(test_ids, code, output, root, functions))
+        from engine.coding.assist import prompt_diet       # agent.prompt_diet (off): without pytest's own frames
+        loop.add_note(build_note(test_ids, code, output, root, functions, quiet=prompt_diet.on(loop)))
         if code and output and failing_test_reproduced.enabled(loop):
             failing_test_reproduced.mark(loop, test_ids, output, root, functions)
         trace = getattr(loop, "_trace", None)

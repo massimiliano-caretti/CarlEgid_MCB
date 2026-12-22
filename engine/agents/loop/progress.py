@@ -155,7 +155,9 @@ class ProgressMixin:
             logger.info("Strategy reset %d: %s", self.attempts.resets, self.attempts.last_reason)
             self._trace.event("strategy_reset", self.attempts.last_reason, problem=False)
             self._steps_without_progress = 0
-            self.add_note(self.attempts.step_back_note(self.requirements.numbered() if self.requirements else ""))
+            from engine.coding.assist import prompt_diet      # agent.prompt_diet (off): only the attempts not yet listed
+            self.add_note(self.attempts.step_back_note(self.requirements.numbered() if self.requirements else "",
+                                                       since_previous=prompt_diet.on(self)))
             await self._ctx.status(msg("Changing strategy: the same problem keeps coming back"))
             restored = self._restore_best_state()
             if restored:

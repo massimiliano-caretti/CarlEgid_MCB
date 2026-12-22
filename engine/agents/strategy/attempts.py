@@ -111,6 +111,8 @@ class AttemptsLog:
     last_failing_key: str = ""
     last_command: tuple | None = None   # (key, failures, passed, label) of the latest run: best-state measurement
     reset_key: str = ""                 # command in focus of the latest reset (whose best state is restored)
+    _total: int = 0                     # attempts ever logged in the turn (the list keeps the last MAX_LOGGED)
+    _noted_total: int = 0               # _total when the previous step-back note was written (0 = none yet)
 
     # ------------------------------------------------------------------ observation
     def observe(self, call: dict, result) -> None:
@@ -125,6 +127,7 @@ class AttemptsLog:
 
     def _log(self, attempt: Attempt) -> None:
         self.attempts = (self.attempts + [attempt])[-MAX_LOGGED:]
+        self._total += 1
 
     def _observe_edit(self, tool: str, arguments: dict, result=None) -> None:
         paths = [str(p) for p in changed_paths(tool, arguments, result)] if result is not None else []
@@ -244,9 +247,27 @@ class AttemptsLog:
             lines.insert(0, f"- ... {len(self.attempts) - len(shown)} earlier attempts")
         return "\n".join(lines) or "- nothing recorded"
 
-    def step_back_note(self, requirements: str = "") -> str:
+    def attempts_since_note(self, limit: int = SHOWN_ATTEMPTS) -> str:
+        """
+        attempts_text without the attempts the previous step-back note already listed (agent.prompt_diet): they are
+        counted in its first line instead. The same as attempts_text before the turn's first note.
+        """
+        shown = self.attempts[-limit:]
+        first = self._total - len(shown) + 1               # the turn-wide number of shown[0]
+        listed = max(0, min(len(shown), self._noted_total - first + 1)) if self._noted_total else 0
+        if not listed:
+            return self.attempts_text(limit)
+        earlier = len(self.attempts) - len(shown) + listed
+        lines = [f"- ... {earlier} earlier attempts (the last {listed} of them listed in the previous step back)"]
+        lines += [attempt.line() for attempt in shown[listed:]] or ["- nothing new since the previous step back"]
+        return "\n".join(lines)
+
+    def step_back_note(self, requirements: str = "", since_previous: bool = False) -> str:
+        """The step-back note; since_previous (agent.prompt_diet): the attempts the previous note listed, counted."""
         section = f"Requirements of the request (restated):\n{requirements}\n" if requirements else ""
-        return STEP_BACK_NOTE.format(reason=self.last_reason, requirements=section, attempts=self.attempts_text())
+        attempts = self.attempts_since_note() if since_previous else self.attempts_text()
+        self._noted_total = self._total
+        return STEP_BACK_NOTE.format(reason=self.last_reason, requirements=section, attempts=attempts)
 
     def stop_report(self) -> str:
         return STOP_REPORT.format(resets=self.resets, reason=self.last_reason, attempts=self.attempts_text())
@@ -266,6 +287,7 @@ class AttemptsLog:
         log.resets = int(state.get("resets") or 0)
         log.resets_without_progress = int(state.get("resets_without_progress") or 0)
         log.last_reason = str(state.get("last_reason") or "")
+        log._total = len(log.attempts)                # resumed: the next step back lists them all again
         return log                                    # "stopped" is not carried over: the resumed turn may go on
 
     def tried_lines(self, limit: int = 5) -> list[str]:
