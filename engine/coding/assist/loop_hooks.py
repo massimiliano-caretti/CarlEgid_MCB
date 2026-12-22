@@ -10,7 +10,7 @@ Glue between the agent loop and the model-gap assists (kept here so agent_loop.p
                                        deprecations of the changed files; for small models a "Next step:" line
   stream_guard(loop)                   RepetitionDetector of one model call (None when off)
   after_step(loop, turn, options, step)
-                                       tail recap, escalation to a bigger model, candidate fixes (CODE-NBEST)
+                                       tail recap, escalation to a bigger model, candidate fixes, second opinion
   turn_end_gate(loop)                  once per batch of edits: auto-format of the lines written in the turn,
                                        outstanding call sites, constraint violations, runtime probes of the
                                        changed functions; True = a note was added and the model goes on. Only
@@ -250,8 +250,9 @@ async def after_step(loop: "AgentLoop", turn: "ModelTurn", options: dict, step: 
     try:
         _maybe_recap(loop, session, turn, options, step)
         await _maybe_escalate(loop, session)
-        from engine.coding.strategies.candidate_fixes import after_step as candidate_fixes
-        await candidate_fixes(loop, turn, options)      # CODE-NBEST: candidates at the first red (off by default)
+        from engine.coding.strategies import candidate_fixes, second_opinion
+        await candidate_fixes.after_step(loop, turn, options)   # CODE-NBEST: candidates at the first red (off)
+        await second_opinion.after_step(loop, turn, options)    # CODE-SECOND: a larger model when stuck (off)
         from engine.agents.strategy.cloud_step.step import after_step as cloud_step
         await cloud_step(loop, session)                 # PC-2.1: the last step, a remote model (off by default)
     except Exception as exc:

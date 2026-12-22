@@ -186,6 +186,17 @@ def test_an_ollama_call_that_needs_the_vram_stops_the_server_first(monkeypatch):
     assert seen == [("/api/chat", CHAT.name, True)]                      # the server was gone when the load started
 
 
+def test_a_cpu_only_call_never_stops_the_server(monkeypatch):
+    """num_gpu 0 (the CPU lane, the second opinion: engine/coding/strategies/second_opinion.py) loads nothing on the
+    GPU: the server holding the chat's model keeps running even for a model that would not fit beside it."""
+    backend = backend_holding()
+    services = services_with(backend, monkeypatch)
+    seen = []
+    mock_ollama(monkeypatch, backend, seen)
+    run(services.ollama.chat(CHAT.name, [{"role": "user", "content": "hi"}], options={"num_ctx": 8192, "num_gpu": 0}))
+    assert seen == [("/api/chat", CHAT.name, False)] and not backend._server.stopped
+
+
 def test_a_small_side_call_that_fits_does_not_stop_it(monkeypatch):
     backend = backend_holding()
     services = services_with(backend, monkeypatch, total_mb=12288)       # 6 GB free beside the server

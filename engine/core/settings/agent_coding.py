@@ -299,6 +299,22 @@ class CodingReviewSettings:
     candidate_fixes_max: int = 3
     candidate_fixes_time_share: float = 0.5
     candidate_fixes_max_s: float = 240.0
+    # second_opinion (engine/coding/strategies/second_opinion.py, TODO CODE-SECOND): when the small model is stuck on a
+    # coding turn (a strategy reset due, the probe cap reached, the verification failed twice) while a test fails, ONE
+    # call of a larger installed model on the localized step (the failure, the localized code, the diff, the hypotheses)
+    # for a diagnosis and an edit: a note, or with candidate_fixes on the edit checked in an isolated copy and applied
+    # when it passes. No call when it does not fit the time left. off (until a GPU run) | auto (small models) | on.
+    # second_opinion_model: "" = the escalation's ranking of the installed models (never pulled); second_opinion_
+    # placement: cpu (num_gpu 0: the chat's model stays on the GPU) | gpu (may swap the chat's model out);
+    # second_opinion_per_turn: at most, each on a new stuck signal; _time_share / _max_s: the call's slice of the time
+    # left and its ceiling; _tokens: the answer at most
+    second_opinion: str = "off"
+    second_opinion_model: str = ""
+    second_opinion_placement: str = "cpu"
+    second_opinion_per_turn: int = 1
+    second_opinion_time_share: float = 0.6
+    second_opinion_max_s: float = 180.0
+    second_opinion_tokens: int = 600
     # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
     # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
     # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,

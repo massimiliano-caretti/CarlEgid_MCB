@@ -76,6 +76,7 @@ agent.review_adversarial: screens-code
 agent.run_model_by_reliability: agent-reliability
 agent.run_model_may_evict: screens-engine
 agent.sandbox_container_gpu: screens-media
+agent.second_opinion: screens-code
 agent.security_license_blocking: screens-code
 agent.sequential_decomposition: screens-code
 agent.side_step_learning: screens-chat

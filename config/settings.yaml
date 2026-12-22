@@ -815,6 +815,17 @@ agent:
   candidate_fixes_max: 3               # candidates at most (2-4)
   candidate_fixes_time_share: 0.5      # of the seconds left of the turn; the rest stays the loop's
   candidate_fixes_max_s: 240           # the candidates' time slice at most (also without a deadline)
+  second_opinion: "off"                # coding (CODE-SECOND): a stuck small model (strategy reset due, probe cap, two
+                                       # failed verifications) while a test fails asks a larger installed model ONCE for
+                                       # a diagnosis and an edit of the localized step: a note (with candidate_fixes on:
+                                       # checked in an isolated copy, applied when it passes); no call when it does not
+                                       # fit the time left. off until a GPU trial | auto | on
+  second_opinion_model: ""             # "" = the escalation's ranking of the installed models; never pulled
+  second_opinion_placement: cpu        # cpu = num_gpu 0, the chat's model stays on the GPU | gpu = may swap it out
+  second_opinion_per_turn: 1           # second opinions per turn at most, each on a new stuck signal
+  second_opinion_time_share: 0.6       # of the seconds left of the turn: the call's slice and wall time
+  second_opinion_max_s: 180            # the slice at most (also without a deadline)
+  second_opinion_tokens: 600           # the answer at most
   coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,
                                        # editor, finish) and a short static method, every deterministic guard kept, a stuck
                                        # watch: off | auto (size class small) | on. Off until the paired A/B lean vs full

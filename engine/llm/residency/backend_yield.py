@@ -13,7 +13,8 @@ starting (LlamaCppBackend.reclaimable_vram_mb):
   - every chat / generate call that goes to Ollama (OllamaClient.before_load, this module), for the calls the planner
     does not size (side calls, the compatible API): when the model is not loaded and its weights + KV cache at the
     call's context do not fit in the free VRAM (memory_planner.fit_estimate). A small call that fits beside the
-    server (a title, an embedding) leaves it running.
+    server (a title, an embedding) leaves it running. A call with num_gpu 0 (the CPU lane, the second opinion) loads
+    nothing on the GPU, so nothing gives way for it.
 Errors are logged and never stop the call.
 """
 
@@ -64,6 +65,8 @@ async def planner_yield(planner: Any, model: Any, plan: Any, planned, gpu_budget
 
 async def before_ollama_load(services: ModelAccess, model: str, options: dict | None) -> str | None:
     """The model whose llama-server was stopped for this Ollama call to `model`, None when nothing was needed."""
+    if int((options or {}).get("num_gpu", -1)) == 0:
+        return None                                    # a CPU-only load (num_gpu 0) takes no VRAM: nothing gives way
     if (beside := sys.modules.get("engine.llm.residency.coexistence")) is not None and beside.placed():
         await beside.before_ollama_load(services.ollama, model)     # RT-7: a reranker placed on the GPU gives way
     backend = getattr(services, "llamacpp", None)

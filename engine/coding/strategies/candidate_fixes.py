@@ -146,9 +146,16 @@ def find_trigger(loop) -> Trigger | None:
     protocol = session.protocol
     if protocol.stage == REPRODUCE or protocol.fixed_files:
         return None
-    root = Path(context.project_root)
+    return reproduction_trigger(loop, (CONFIRMED,))
+
+
+def reproduction_trigger(loop, statuses: tuple[str, ...]) -> Trigger | None:
+    """The debugging protocol's reproduction as a Trigger: its own test when its status is one of `statuses`, else
+    the failing test the request names / the pre-fetch showed (None = none). Also the second opinion's
+    (second_opinion.py) target, after a fix too."""
+    protocol, root = loop.debug.protocol, Path(loop._ctx.project_root)
     test = getattr(protocol, "repro", None)
-    if test is not None and test.status == CONFIRMED and test.content and test.path:
+    if test is not None and test.status in statuses and test.content and test.path:
         relative = _relative(test.absolute or test.path, root) if not test.scratch else None
         files: dict[str, str] = {}
         if relative is None:                              # the scratch folder: written into each copy
@@ -348,9 +355,7 @@ async def run(loop, trigger: Trigger, turn: Any = None, options: dict | None = N
             files=[f for f in getattr(localization, "files", None) or [] if f.path in keep]))
     contents = editable
     request = _request_text(loop)
-    related = [t for t in (getattr(localization, "tests", None) or [])
-               if (root / t).is_file() and t.split("::")[0] not in {x.split("::")[0] for x in trigger.targets}]
-    related = related[:MAX_RELATED]
+    related = related_tests(loop, trigger)
     most, share, max_s = _settings(loop)
     gen_tps, prefill_tps = _speeds(loop)
     test_s = _test_seconds(loop)
@@ -382,6 +387,28 @@ async def run(loop, trigger: Trigger, turn: Any = None, options: dict | None = N
     notes(loop, outcome, trigger)
     record(loop, outcome, trigger)
     return outcome
+
+
+def related_tests(loop, trigger: Trigger) -> list[str]:
+    """The localization's test files other than the trigger's (at most MAX_RELATED): a candidate must keep them."""
+    root, localization = Path(loop._ctx.project_root), getattr(loop, "localization", None)
+    own = {x.split("::")[0] for x in trigger.targets}
+    return [t for t in (getattr(localization, "tests", None) or [])
+            if (root / t).is_file() and t.split("::")[0] not in own][:MAX_RELATED]
+
+
+async def check_one(loop, trigger: Trigger, candidate: Candidate, copies_factory=None) -> None:
+    """One candidate written elsewhere (the second opinion, second_opinion.py) checked like these: its own isolated
+    copy, the trigger's targets and the related tests against their baseline; the result is set on the candidate."""
+    from engine.coding.strategies.agentless import _Copies
+
+    related = related_tests(loop, trigger)
+    copies = (copies_factory or _Copies)(loop)
+    try:
+        baseline = await _baseline(copies, trigger, related) if related else None
+        await _validate(copies, candidate, trigger, related, baseline)
+    finally:
+        await copies.close()
 
 
 async def _sample_and_check(loop, outcome: Outcome, trigger: Trigger, request: str, code: str,
@@ -512,4 +539,5 @@ async def _validate(copies, candidate: Candidate, trigger: Trigger, related: lis
             candidate.introduced = list(total.get("failing_names") or ["the related tests fail"])
 
 
-__all__ = ["Outcome", "Trigger", "after_step", "enabled", "find_trigger", "run", "time_left"]
+__all__ = ["Outcome", "Trigger", "after_step", "check_one", "enabled", "find_trigger", "related_tests",
+           "reproduction_trigger", "run", "time_left"]

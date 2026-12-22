@@ -211,6 +211,17 @@ class AttemptsLog:
     def triggered(self) -> bool:
         return bool(self._trigger)
 
+    @property
+    def pending_reason(self) -> str:
+        """Why the next strategy check will reset ("" = no reset pending)."""
+        return self._trigger
+
+    def drop_trigger(self) -> None:
+        """A fix checked in an isolated copy was applied (the second opinion): the pending reset would restore the
+        files of an older state over it, so it is dropped; the next failure triggers again as usual."""
+        self._trigger = self._trigger_key = ""
+        self.progress()
+
     def decide(self) -> str | None:
         """Consumes a pending trigger: "reset" (inject the step-back note), "stop" (end the turn) or None."""
         if not self._trigger:
