@@ -171,6 +171,21 @@ def _heard_as_scroll(first: str, rest: str, parse) -> str:
     return "scorri"
 
 
+async def model_respelling(text: str, found: Goal, ask, parse) -> Goal:
+    """DESK-12: the speech role's model may respell the heard FIRST word (ask(first, rest) -> a word); kept only under
+    the rule of the shapes above: the respelled utterance is a scroll and the heard one is nothing. Else as heard."""
+    first, _space, rest = " ".join(str(text or "").split()).partition(" ")
+    if found.instant or found.corrected or not rest or parse is None:
+        return found
+    word = normalise(await ask(first, rest))
+    if not word or " " in word or word == normalise(first):
+        return found
+    if getattr(parse(f"{word} {rest}"), "kind", "") != "scroll" or parse(f"{first} {rest}") is not None:
+        return found
+    again = _goal(f"{word} {rest}", parse)
+    return again if again.instant else found
+
+
 def _goal(text: str, parse=None) -> Goal:
     clean = " ".join(str(text or "").split())
     whole = parse(clean) if parse is not None and clean else None

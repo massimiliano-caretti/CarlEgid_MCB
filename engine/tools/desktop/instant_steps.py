@@ -151,7 +151,8 @@ def _own_phases(command, opened, context, session: desk.DesktopSession, plan: ch
     from engine.tools.desktop.confirm import answerable
 
     return desk.StepPhases(observe, plan_step, execute, verify, policy="ask",
-                           confirm=confirm if answerable(context) else None, identify=identify, release=release)
+                           confirm=confirm if answerable(context) else None, identify=identify, release=release,
+                           role_models=False)                 # DESK-12: an instant command never asks a model
 
 
 async def _session(context, result: Result) -> desk.DesktopSession | None:

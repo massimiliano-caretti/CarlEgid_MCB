@@ -33,7 +33,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable
 
-from engine.tools.desktop import instant_grammar, voice_hold, voice_words
+from engine.tools.desktop import instant_grammar, roles, voice_hold, voice_words
 from engine.tools.desktop.voice_stream import Recogniser, Timing
 
 logger = logging.getLogger(__name__)
@@ -84,6 +84,7 @@ class VoiceChat:
         self.partials: list[tuple[float, str]] = []      # (monotonic, text) of the current utterance (tests)
         self.finals: list[tuple[float, Decision]] = []
         self._quiet: asyncio.Task | None = None
+        self.advisors = roles.advisors(settings)          # DESK-12: the speech role's model (none: the rules)
 
     # ---- the recogniser for this chat
     def recogniser(self, transcribe, mode: str, offline: bool = False) -> Recogniser:
@@ -145,6 +146,8 @@ class VoiceChat:
         if word:
             return Decision(word)
         goal = voice_words.goal(text, instant_grammar.parse)
+        if self.advisors.speech is not None:              # DESK-12: a respelled first word the rules then accept
+            goal = await voice_words.model_respelling(text, goal, self.advisors.speech, instant_grammar.parse)
         if goal.corrected and goal.instant and not await asyncio.to_thread(_opens_one, goal.text):
             return Decision(voice_words.GOAL, " ".join(text.split()), False, True)   # the model reads it whole
         return Decision(voice_words.GOAL, goal.text, goal.instant, goal.corrected)

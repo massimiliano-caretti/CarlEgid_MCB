@@ -2648,6 +2648,12 @@ desktop_agent:                         # the real-time desktop agent (DESK; engi
   visual_handoff: false                # a coding turn's final verification has the desktop agent read the project's declared window once the tests pass (DESK-16; read only, never direct)
   visual_handoff_mode: simulation      # simulation | background (the project's CarlEgid.md may choose; never direct)
   client_interface: false              # external clients on this computer (loopback, a token per client, the scopes the owner grants; DESK-14); never approve, resume or change the mode
+  role_models: false                   # a desktop role (speech, decide, motor, verify) may run on another local model, only with a DESK-BENCH record of its gain (DESK-12; off: rules + the chat's model)
+  roles: {}                            # role -> "ollama:<model>" | "vllm:<model>" | "strata:<model>" | "llamacpp:<url>[#<model>]" (the brain is always the chat's model)
+  role_timeout_s: 2                    # a role model's answer after this long is not waited for: the rules decide
+  role_max_ram_mb: 2048                # an extra role model only within this RAM, as DESK-BENCH measured it
+  role_max_vram_mb: 0                  # ... and this VRAM (0: never on the GPU, the main model keeps it)
+  role_max_load_s: 30                  # ... and this load time
 
 legaldocs:                             # legal document checks: word_revisions (.docx tracked changes, comments, redline), pdf_redaction_check
   describe_attachments: false          # an uploaded .docx / PDF gets a one-line review note (tracked changes, text under black boxes, metadata...)

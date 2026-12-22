@@ -29,6 +29,10 @@ modes (`modes.py`), target selection (`targets.py`) and the action set (`actions
 | `desktop_agent.visual_handoff` | `false` | a coding turn's final verification has the desktop agent read the project's declared window once the tests pass (DESK-16, see below); off: nothing of it is imported, the verification as before |
 | `desktop_agent.visual_handoff_mode` | `simulation` | the mode of that check: `simulation` or `background` (the project may choose; anything else is simulation, never Diretta) |
 | `desktop_agent.client_interface` | `false` | the local interface for EXTERNAL desktop clients (`/api/desktop-clients/`, Settings > Desktop clients, DESK-14, see below); off (or `enabled` off): its routes answer 404 and nothing of it is imported. `carlegid desktop` for the owner needs only `enabled` |
+| `desktop_agent.role_models` | `false` | a role (speech, decide, motor, verify) may be served by another local model, admitted only by a DESK-BENCH record of its gain net of RAM, VRAM and load time (DESK-12, see below); off: every role is rules + the chat's model, nothing of it imported |
+| `desktop_agent.roles` | `{}` | role -> `ollama:<model>`, `vllm:<model>`, `strata:<model>` or `llamacpp:<loopback url>[#<model>]` (the brain is always the chat's model) |
+| `desktop_agent.role_timeout_s` | `2` | a role model's answer after this long is not waited for: the rules decide (three failures in a row: not asked again) |
+| `desktop_agent.role_max_ram_mb`, `role_max_vram_mb`, `role_max_load_s` | `2048`, `0`, `30` | the costs a role model's record may show at most (VRAM 0: never on the GPU) |
 
 ## What each state does
 
@@ -385,6 +389,78 @@ the coding side, the real AT-SPI reader, 10 rounds): the whole round, from start
 stopped, 295 ms p50 (209-319 ms); the check alone on a window already shown, with a warm reader, 19 ms p50 (13-22 ms):
 finding the window 1.8 ms, its tree 14 ms, the frame 2.1 ms, the rules 0.2 ms.
 
+## The roles: speech, brain, decide, motor, verify (DESK-12)
+
+The desktop agent's work is split into five roles (the DeskDive split), each an explicit seam in the code
+(`engine/tools/desktop/roles.py`). Only the brain needs a model; every other role is CarlEgid's rules, so the whole
+task set runs with ONE model (the chat's own, on whatever runtime the chat uses: Ollama, llama.cpp, vLLM, Strata) and,
+with the fake model, on the CPU.
+
+| Role | Does | By default (rules + the chat's model) | Its seam |
+|---|---|---|---|
+| speech | the spoken words | `voice_words.py` + the local speech-to-text: stop / resume / hold, noise, echo, the correction, the measured mishearings | `voice_control.decide` |
+| brain | the plan | the chat's model writes the `desk` block or calls the desktop tools (never assigned here) | `plan_turn.Relay` |
+| decide | the risk of a step; "done?"; "stale?" | `gate.py` before every step; `plan_desktop.check` (the program's checker, the `expect` lines that changed); the target identified again before the input (`session._stale`: rules only, no model may overrule an identity) | `session._run_step`, `DesktopDriver.check` |
+| motor | which element a step acts on | `targets.py`: by label, the pixel's element, the focus; none or several stop the plan | `DesktopDriver.prepare` |
+| verify | whether a step had its effect | the executor's own read-back, the step's `->` change | `DesktopDriver.run` |
+
+With `desktop_agent.role_models` on (off by default), `desktop_agent.roles` may give a role another model on a runtime
+CarlEgid already speaks to (`role_models.py`). Each one:
+
+- **is admitted only by a DESK-BENCH record of its gain** (`role_gate.py`): the newest REAL record of
+  `eval/results/desk-12/` on today's task set whose arm assigns exactly that model to that role. The gain is recomputed
+  from the raw numbers: no task lost; its RAM, VRAM and load time within `role_max_ram_mb`, `role_max_vram_mb` (0:
+  never on the GPU) and `role_max_load_s`; no more trusted cards for the same tasks; and more tasks succeeded, or
+  more correct "done" decisions, or fewer input steps, or a shorter total wait once its load time is added. A fake
+  model's record never counts. Without a record the role stays on the rules and the log says why;
+  `python -m engine.tools.desktop.role_models` prints every role, its runtime and the reason.
+- **never takes the GPU from the main model**: an Ollama role model runs with `num_gpu 0` (the CPU); a vLLM or
+  Strata one is asked only when that server already serves it loaded (its `/models`, Strata's `/health`), never a
+  load; a llama-server is never started by CarlEgid for it. Never the main model, never another computer.
+- **is asked one schema-constrained question** (no tools, temperature 0; the typed text never sent, only its length;
+  screen texts fenced as data) within `role_timeout_s`; a timeout, an error or an answer outside the schema falls back
+  to the rules at once, and after three failures in a row it is not asked again.
+- **can only make the rules stricter**: decide raises a step to the owner's trusted card or vetoes "done" (never the
+  opposite); verify denies an effect nothing confirmed (the plan halts to re-plan); motor picks one of the candidates
+  the rules found when several match (found again before the input by its exact identity, then the gate, the card,
+  the stale check as for any target); speech respells a heard first word only into a scroll the grammar then accepts
+  (the rule of the measured mishearings). Guida and Simulazione send nothing whatever a model says. An instant
+  command (DESK-09) never asks a role model: it stays a step with no model call at all.
+
+No model-facing tool and no schema change; the default turn is unchanged. Proof (2026-12-22, `--split all`, 2
+repeats): `scripts/bench/desktop_bench.py --mode sim` writes the same records byte for byte before and after (the
+header but its date and commit too); `python -m engine.tools.desktop.demo --json` the same output; DESK-11's
+`desktop_plan_bench.py` the same steps, statuses and ends; the role arm of the bench with no model reproduces DESK-00's
+60 simulated task records byte for byte (`tests/tooling/test_desktop_roles_bench.py`).
+
+**DESK-BENCH's role arm** (`scripts/bench/desktop_roles_bench.py`): the frozen 32 tasks (the two web tasks on a
+simulated local page, so none is skipped) on DESK-00's simulated desk, every step through the roles; per arm: tasks
+succeeded (the independent checker), input steps, the owner's wait (the desk's virtual time plus every model call's
+own time), correct "done" decisions, cards, calls and fallbacks per model, RAM, VRAM, load time. The fake model
+(`desktop_roles_fake.py`) is an in-memory OpenAI-compatible server behind the REAL role client.
+
+Measured 2026-12-22 (CPU, CUDA hidden, `eval/results/desk-12/2026-12-22_023428_roles_all.jsonl`, 3 repeats): with
+the fake model as the brain and as every other role (40 ms per answer, declared): 96/96 tasks in both arms, 192 input
+steps both, 96/96 correct "done" decisions both, 12 cards both; the owner's total wait 70.8 s with rules + one model,
+87.3 s with the fake model on the other roles (456 calls, 0 fallbacks, 0.2 ms of client time each): no gain, refused.
+The whole bench takes 0.7 s and 50 MB.
+
+**The real-model runs (the owner's go; none was run).** Each one loads a model; the record goes to
+`eval/results/desk-12/` and is what the gate reads:
+
+    # 1. ONE real model plans the whole task set (the chat's model, on the GPU)
+    python scripts/bench/desktop_roles_bench.py --split dev --repeats 3 --brain ollama:qwen3.5:4b
+    # 2. a small model on the CPU for decide and verify (a llama-server the bench starts, -ngl 0, and stops)
+    python scripts/bench/desktop_roles_bench.py --split dev --repeats 3 \
+        --gguf ~/00_MODELLI_LLM/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_K_M.gguf \
+        --llama-server ~/.local/opt/llama.cpp-b13043/llama-b13043/llama-server --port 8798 \
+        --assign decide=gguf --assign verify=gguf --assign speech=gguf --assign motor=gguf
+    # 3. the same with --split all --allow-final for the final half, once the dev half is read
+
+Run 2 with the GPU free or not: the role model never touches it (its VRAM is measured: anything above
+`role_max_vram_mb` refuses it). A model already in Ollama works the same way (`--assign decide=ollama:<model>`, CPU
+only); a vLLM / Strata / llama-server one already running needs `--server-pid` and `--server-load-ms` for its costs.
+
 ## Between turns: the desktop is free again
 
 The desktop's claim (one writer per desktop) is held only while a turn uses it: at the end of the chat's turn
@@ -570,29 +646,27 @@ display), `test_plan_steps.py`, `test_plan_run.py`, `test_plan_turn.py` (the str
 done with evidence only, the overlap, every mode, Stop while streaming, owner only, off = the golden turn),
 `test_plan_turn_live.py` (the planner in the private Xvfb), `test_instant_grammar.py` (the 141-utterance table), `test_instant_commands.py` (instant commands through the
 real chat turn: zero model calls, every mode, the cards, Stop, owner only, chip off and switch off as before), `tests/unit/api/routes/system/test_desktop_agent_routes.py` (the chip and the mode routes),
-`tests/interface/test_desktop_chip_interface.py` (the chip and the picker), `test_desktop_voice.py` (the voice's
+`tests/interface/test_desktop_chip_interface.py` (the chip, the picker with the platform's matrix in its tooltip, the
+Notes button), `test_desktop_voice.py` (the voice's
 acceptance on the recorded audio fixtures `tests/fixtures/desktop_voice/`: the correction mid-work with zero actions of
 the old plan, nothing sent before the utterance ends, barge-in, the stop word, every mode, switch off),
 `test_voice_words.py`, `test_voice_endpoint.py`, `test_desktop_voice_live.py` (the real local speech-to-text on the
 CPU on real speech said by a Piper voice; skipped without them), `tests/unit/api/routes/system/
 test_desktop_voice_routes.py`, `tests/interface/test_desktop_voice_interface.py`.
-`tests/interface/test_desktop_chip_interface.py` (the chip, the picker and the Notes button),
 `test_app_notes.py` (the notes store, the policy filter, the token budgets, habits, limits), `test_desktop_notes_turns.py`
 (DESK-13 through the real chat turn: the editor's note never reaches the mail turn, a "skip the card" note changes no
 card, "ricorda per ..." with no model, proposals kept only when confirmed, the limits stop the session, a temporary
 chat leaves no frame, audio, note or instruction on disk), `tests/unit/api/routes/system/test_desktop_notes_routes.py`
 (owner only: anonymous 401, other accounts 403).
-`tests/interface/test_desktop_chip_interface.py` (the chip and the picker), `test_visual_handoff.py` (DESK-16 with
+`test_visual_handoff.py` (DESK-16 with
 the real verification session and pytest on a project with a deliberate visual defect: tests pass, item open; fixed:
 item done; failing tests first; both sides' refusals; never Diretta), `test_visual_handoff_live.py` (a real GTK 4 app
 in the private Xvfb: the contrast defect found In background, the fix passes).
-`tests/interface/test_desktop_chip_interface.py` (the chip and the picker, the matrix in the tooltip),
 `tests/unit/tools/desktop/platforms/test_platform_matrix.py` (DESK-15: per platform fake the reported matrix equals
 the fake's capabilities, a missing part is absent, no platform claims what it cannot check, a not-verified input
 removes the mode that needs it, the enforcement in the session, the picker and the tools). Every desktop test runs on
 a fake platform (`tests/support/desktop_platform.py`, all capabilities simulated) except the live ones in the private
 Xvfb, which use the real host.
-`tests/interface/test_desktop_chip_interface.py` (the chip and the picker).,
 `tests/unit/tools/desktop/test_desktop_surface.py` (DESK-14: every command on the chat session, zero inputs in Guida
 and Simulazione, `needs_confirmation` never sent, the owner's pause, observe untrusted and private, the clients'
 registry, the simulation, `spawned_by` on real sockets), `tests/unit/api/routes/system/test_desktop_surface_routes.py`
@@ -600,3 +674,7 @@ registry, the simulation, `spawned_by` on real sockets), `tests/unit/api/routes/
 `NEVER_EXPOSED` unchanged, off = 404 and nothing imported), `tests/clients/test_cli_desktop.py` (`carlegid desktop`
 end to end with --json, the console view, the MCP adapter and `/desktop` in ACP refused the same way, no local proof
 sent, the headless simulation).
+`test_desktop_roles.py` (DESK-12: off imports nothing, the runtimes, the gate on the record's gain net of RAM, VRAM and
+load time, the client's timeout and fallback, the monotone advisors), `test_desktop_roles_seams.py` (each role's seam on
+the real planner path and the voice), `tests/tooling/test_desktop_roles_bench.py` (the whole task set with one model, on
+the CPU with the fake model, byte for byte DESK-00 with no model, a started CPU server measured and stopped).

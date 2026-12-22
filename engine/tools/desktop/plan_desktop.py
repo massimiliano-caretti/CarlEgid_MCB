@@ -30,6 +30,7 @@ from typing import Awaitable, Callable
 from engine.tools.desktop import chat_desktop
 from engine.tools.desktop import gate as desktop_gate
 from engine.tools.desktop import modes as desktop_modes
+from engine.tools.desktop import roles
 from engine.tools.desktop import session as desk
 from engine.tools.desktop.plan_run import REFUSED, REPLAN, STOPPED, Prepared, Ran, StepError
 from engine.tools.desktop.plan_steps import Step
@@ -55,6 +56,7 @@ class DesktopDriver:
         self.session: desk.DesktopSession | None = None
         self.baseline: set | None = None
         self.apps: set[str] = set()
+        self.chosen: list = []                             # DESK-12: targets the motor role's model picked
 
     # ---- the session
     async def start(self) -> None:
@@ -78,6 +80,11 @@ class DesktopDriver:
     def journal(self, kind: str, **fields) -> None:
         if self.session is not None and self.session.state == desk.ACTIVE:
             self.session.journal.write(kind, False, **fields)
+
+    @property
+    def advisors(self) -> roles.Advisors:
+        """DESK-12: the session's role models (none by default: every role is rules + the chat's model)."""
+        return getattr(self.session, "advisors", None) or roles.RULES_ONLY
 
     @property
     def mode(self) -> str:
@@ -129,6 +136,8 @@ class DesktopDriver:
         if self.session is None or self.stopped():
             raise StepError("the desktop session is not running", STOPPED)
         plan = await asyncio.to_thread(self._plan, step)
+        if isinstance(plan, Exception):                    # DESK-12: several targets, the motor role's model asked
+            plan = await self._chosen(step, plan)
         if plan.error:
             raise StepError(f"{step.words()}: {plan.error}", REFUSED if "private program" in plan.error else REPLAN)
         real = plan.real
@@ -141,7 +150,38 @@ class DesktopDriver:
                         _norm(target.name if target else "") or real.keys or str(plan.point or "")))
         return Prepared(step, decision.risk, decision.verdict, key, app, plan)
 
-    def _plan(self, step: Step) -> chat_desktop._Plan:
+    async def _chosen(self, step: Step, ambiguous) -> chat_desktop._Plan:
+        """DESK-12: the motor role's model picks one of the candidates the rules found (re-identified before the
+        input like any target); no pick: the question, as without it."""
+        described = [f"{item.target.role or 'element'} \"{item.target.name}\" in \"{item.target.window}\""
+                     + (f" at {item.centre()}" if item.centre() else "") for item in ambiguous.candidates]
+        goal = self.session.scope.goal if self.session is not None else ""
+        index = await self.advisors.target(step.words(), goal, described)
+        if index is None:
+            return chat_desktop._Plan(error=ambiguous.question())
+        self.journal("role_choice", role=roles.MOTOR, step=step.index, choice=index + 1, of=len(described))
+        self.chosen.append(ambiguous.candidates[index].identity)
+        return await asyncio.to_thread(self._plan, step, ambiguous.candidates[index])
+
+    def _again(self, located):
+        """The target found again now; one the motor role's model picked among several is the candidate with
+        exactly its identity (none or several: gone, the step is stale)."""
+        from engine.tools.desktop import targets
+
+        resolver = chat_desktop._resolver()
+        if located.identity not in self.chosen:
+            return resolver.again(located)
+        resolver.observe()
+        try:
+            return resolver.by_label(located.target.name, located.target.role, located.target.window)
+        except targets.AmbiguousTarget as exc:
+            wanted = replace(located.identity, observation=None)
+            same = [item for item in exc.candidates if not replace(item.identity, observation=None).changes(wanted)]
+            return same[0] if len(same) == 1 else None
+        except LookupError:
+            return None
+
+    def _plan(self, step: Step, chosen=None):
         from engine.tools.desktop import privacy, targets
 
         mode = self.mode
@@ -154,10 +194,13 @@ class DesktopDriver:
                 plan.why_not = chat_desktop.OPEN_NOT_IN_BACKGROUND
         elif step.label:
             resolver = chat_desktop._resolver()
-            resolver.observe()
             try:
-                located = resolver.by_label(step.label, "", step.window)
+                if chosen is None:
+                    resolver.observe()
+                located = chosen or resolver.by_label(step.label, "", step.window)
             except targets.AmbiguousTarget as exc:
+                if self.advisors.target is not None:
+                    return exc                             # DESK-12: the motor role's model chooses (prepare)
                 return chat_desktop._Plan(error=exc.question())
             except targets.TargetNotFound as exc:
                 return chat_desktop._Plan(error=str(exc))
@@ -209,6 +252,8 @@ class DesktopDriver:
         if not await self._ordinary_permission(prepared):
             return Ran("not_confirmed", detail="the owner did not allow it")
         holder: dict = {}
+        verify = self.advisors.step if step.acting and not step.consequence else None
+        before = await asyncio.to_thread(self._snapshot) if verify is not None else None
         try:
             record = await session.run_step(session.owner, self._phases(prepared, holder))
         except desk.SessionEnded as exc:
@@ -237,6 +282,13 @@ class DesktopDriver:
         elif record.status == "simulated" and record.decision is not None:
             detail = f"-> {chat_desktop._target_words(plan.real)}: the safety gate would " \
                      f"{chat_desktop.VERDICT_WORDS.get(record.decision.verdict, record.decision.verdict)}"
+        if verify is not None and record.status == "done" and not (outcome is not None and outcome.verified):
+            after = await asyncio.to_thread(self._snapshot)   # DESK-12: the verify role's model, may only deny
+            seen, why = await verify(step.words(), [" ".join(item) for item in sorted(after - before)],
+                                     [" ".join(item) for item in sorted(before - after)])
+            if not seen:
+                self.journal("role_verdict", role=roles.VERIFY, step=step.index, why=why[:160])
+                return Ran("failed", detail=why[:300], inputs=outcome.inputs if outcome is not None else None)
         return Ran(record.status, ok=record.status == "done", detail=detail[:300],
                    inputs=outcome.inputs if outcome is not None else (0 if "execute" not in record.stages else None),
                    verified=bool(outcome is not None and outcome.verified))
@@ -281,7 +333,7 @@ class DesktopDriver:
 
         async def identify(_step):
             if plan.located is not None:
-                again = await asyncio.to_thread(chat_desktop._resolver().again, plan.located)
+                again = await asyncio.to_thread(self._again, plan.located)
                 return again.identity if again is not None else None
             if step.verb == "open":
                 return plan.identity
@@ -360,6 +412,14 @@ class DesktopDriver:
             return False, "; ".join(against + found)
         if not found:
             return None, "no evidence of the final state (no expect line, no checker of the program)"
+        if self.advisors.done is not None:               # DESK-12: the decide role's model may only veto "done"
+            nodes = await asyncio.to_thread(self._nodes_or_none) or []
+            texts = [f"{node.get('name', '')} {'' if node.get('role') == 'password text' else node.get('text', '')}"
+                     for node in nodes]
+            agrees, why = await self.advisors.done(self.session.scope.goal if self.session else "", "; ".join(found),
+                                                   [text for text in texts if text.strip()])
+            if not agrees:
+                return False, "; ".join([why] + found)
         return True, "; ".join(found)
 
     def _nodes_or_none(self) -> list[dict] | None:

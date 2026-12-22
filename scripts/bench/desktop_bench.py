@@ -242,15 +242,17 @@ def check(task: dict, states: dict[str, dict], since_ns: int, stop: dict, web_vi
     return True, "; ".join(seen)
 
 
-async def run_one(desk, task: dict, repeat: int, policies: dict, web_visited: list[str]) -> TaskTiming:
-    if task.get("needs"):
+async def run_one(desk, task: dict, repeat: int, policies: dict, web_visited: list[str], runner=None) -> TaskTiming:
+    """One task on a desk; runner: the TaskRun class (DESK-12's role arm passes its own), the desk's PROVIDES the
+    parts it brings (a task needing anything else is recorded as skipped)."""
+    if set(task.get("needs") or ()) - set(getattr(desk, "PROVIDES", ())):
         timing = TaskTiming(task_id=task["id"], split=task["split"], category=task["category"], repeat=repeat,
                             origin=task.get("origin", "text_sent"))
         timing.skipped = True
         timing.failure = f"skipped: needs {', '.join(task['needs'])} (not started by this bench yet)"
         return timing
     await desk.reset()
-    run = TaskRun(desk, task, repeat, policies)
+    run = (runner or TaskRun)(desk, task, repeat, policies)
     since = run.watch.origin_ns
     try:
         await run.run()

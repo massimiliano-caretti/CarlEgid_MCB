@@ -6,7 +6,7 @@ AgentSettings (agent.py), read as `settings.agent.<name>`.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -136,3 +136,15 @@ class DesktopAgentSettings:
     # Settings and only the scopes granted to it (observe / status by default); no client ever approves a card,
     # resumes a pause, turns the chip on or changes the mode. Off: /api/desktop-clients/ answers 404, nothing imported
     client_interface: bool = False
+    # DESK-12's roles (engine/tools/desktop/roles.py): speech, brain, decide, motor, verify. By default every role is
+    # CarlEgid's rules + the chat's own model (the whole task set runs with ONE model, also on the CPU). On: a role
+    # may be served by another model on a runtime CarlEgid already speaks to (roles: {decide: "ollama:<model>", ...};
+    # role_models.py), admitted ONLY by a DESK-BENCH record of its gain including RAM, VRAM and load time
+    # (role_gate.py; eval/results/desk-12), asked with a timeout and falling back to the rules at once, never evicting
+    # the main model from the GPU. Off: nothing of it is imported
+    role_models: bool = False
+    roles: dict[str, str] = field(default_factory=dict)   # role -> "ollama:<model>" | "vllm:<model>" | "strata:<model>" | "llamacpp:<url>[#<model>]"
+    role_timeout_s: float = 2.0              # a role model's answer after this long is not waited for: the rules decide
+    role_max_ram_mb: int = 2048              # an extra role model is admitted only within this RAM (as measured by DESK-BENCH)
+    role_max_vram_mb: int = 0                # ... and this VRAM (0: never on the GPU, the main model keeps it)
+    role_max_load_s: float = 30.0            # ... and this load time

@@ -47,7 +47,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from engine.tools.desktop import app_grants, chat_store, limits
+from engine.tools.desktop import app_grants, chat_store, limits, roles
 from engine.tools.desktop import confirm as desktop_confirm
 from engine.tools.desktop import gate as desktop_gate
 from engine.tools.desktop import modes as desktop_modes
@@ -134,6 +134,7 @@ class StepPhases:
     confirm: Callable[[desktop_confirm.Card], Awaitable[tuple | None]] | None = None
     identify: Callable[[PlannedStep], Awaitable[desktop_confirm.Identity | None]] | None = None   # the target NOW
     release: Callable[[], tuple] | None = None      # how the executor releases what it may hold (DESK-03)
+    role_models: bool = True                        # DESK-12: False for an instant command (DESK-09: never a model)
 
 
 @dataclass
@@ -182,6 +183,7 @@ class DesktopSession:
         self.app_grants: app_grants.AppGrants | None = None   # per-app grants of the chat's session (None: not asked)
         self.before_step: Callable[[], str] | None = None     # DESK-13: why no step may run now ("" = it may)
         self.after_step: Callable[["DesktopSession", StepRecord], None] | None = None   # never raises
+        self.advisors = roles.RULES_ONLY                    # DESK-12: the roles' extra models (none: the rules)
 
     # ---- life
     def alive(self) -> bool:
@@ -300,6 +302,8 @@ class DesktopSession:
         via = str(planned.arguments.get("via") or desktop_modes.VIA_INPUT)
         record.decision = desktop_gate.decide(planned.action, phases.policy, self.carlegid, mode=mode, via=via,
                                               scope_apps=self.scope.apps)
+        if (risk := self.advisors.risk) is not None and phases.role_models:   # DESK-12: decide's model, stricter
+            record.decision = await self._stoppable(risk(planned.action, record.decision, self.scope.goal))
         hostile = untrusted.mandate_refusal(planned.action, self.scope.goal, planner, record.decision.verdict)
         if hostile:
             record.status, record.refusal = "injection_refused", hostile
@@ -519,6 +523,7 @@ async def open_session(settings, requester: Requester, scope: SessionScope, *, e
     from engine.tools.desktop import app_context
 
     session.after_step = app_context.step_hook(settings)
+    session.advisors = roles.advisors(settings)
     desktop_stop.start_paths(session, section, env)
     return session
 
