@@ -58,7 +58,7 @@ LABELS = (
     mark("Code block"), mark("Link"), mark("Table"), mark("Image"), mark("Text style"), mark("{count} words"),
     mark("Edited in the document"), mark("Address"), mark("Text"), mark("Insert link"), mark("Cancel"),
     mark("Column {number}"), mark("This document has no images yet: give the path of one of its files."),
-    mark("Image file"), mark("Description"), mark("Insert image"), mark("To do"), *(label for _, label in BLOCKS),
+    mark("Image file"), mark("Description"), mark("Insert image"), *(label for _, label in BLOCKS),
     # find and replace (doc_find.js)
     mark("Find"), mark("Replace with"), mark("Find and replace"), mark("Match case"), mark("Whole words only"),
     mark("Previous match"), mark("Next match"), mark("Close"), mark("Replace"), mark("Replace all"),

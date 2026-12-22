@@ -55,12 +55,14 @@
   }
   function insert(html) { command("insertHTML", html); }
   // the Checklist button (and Ctrl+Shift+9): the paragraph the caret is in becomes a checklist item, its text and the
-  // caret kept (as a list button does); a selection or an empty line, an item of its own
+  // caret kept (as a list button does); a selection, an item of its own; an empty line, an empty item with the caret
+  // after its box, as in Google Docs (no placeholder text to select and delete first)
   function checklist() {
     caretBack();
     var s = root.getSelection(), block = s.rangeCount && s.isCollapsed && blockOf(s.anchorNode);
     if (!block || block.nodeName !== "P" || block.closest("li, td, th") || !block.textContent.trim()) {
-      insert('<ul class="checklist"><li><input type="checkbox"> ' + escapeHtml(savedRange && savedRange.toString() || t("To do")) + "</li></ul>");
+      var picked = savedRange && !savedRange.collapsed ? savedRange.toString() : "";
+      insert('<ul class="checklist"><li><input type="checkbox">' + (picked ? " " + escapeHtml(picked) : "&nbsp;") + "</li></ul>");
       return;
     }
     var at = textOffset(block, s.anchorNode, s.anchorOffset), whole = document.createRange();

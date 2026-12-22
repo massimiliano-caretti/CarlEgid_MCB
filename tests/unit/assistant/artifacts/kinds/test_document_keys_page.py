@@ -126,3 +126,29 @@ def test_google_docs_keys_and_checklists(tmp_path):
                               "Checklist (Ctrl+Shift+9)", "Link (Ctrl+K)"], titles
         finally:
             chrome.close()
+
+
+def test_a_checklist_on_an_empty_line_is_an_empty_item_with_the_caret_in_it(tmp_path):
+    """As in Google Docs: the Checklist button (or Ctrl+Shift+9) on an empty line gives an empty item, the caret after
+    its box, ready to type (it wrote the placeholder "To do", which the user had to select and delete)."""
+    index = render(tmp_path / "page", "document", SOURCE, "Plan")
+
+    def by_button(page):
+        page.locator('[data-act="checklist"]').click()
+        assert "To do" not in page.inner_text("main.document")
+        page.keyboard.type("call the bank")
+        _then_after(page)
+
+    def by_key(page):
+        page.keyboard.press("Control+Shift+9")
+        page.keyboard.type("pay rent")
+        page.keyboard.press("Enter")
+        page.keyboard.type("book flights")
+        _then_after(page)
+    with playwright.sync_playwright() as p:
+        chrome = browser(p)
+        try:
+            assert _typed(chrome, index, by_button) == "- [ ] call the bank\n\nafter"
+            assert _typed(chrome, index, by_key) == "- [ ] pay rent\n- [ ] book flights\n\nafter"
+        finally:
+            chrome.close()
