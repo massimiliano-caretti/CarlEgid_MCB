@@ -116,3 +116,21 @@ def test_fit_all_still_shows_everything(tmp_path, name):
             context.close()
         finally:
             chrome.close()
+
+
+@pytest.mark.parametrize("width", [600, 800, 1280])
+def test_the_design_canvas_keeps_its_height_when_the_inspector_moves_below(tmp_path, width):
+    # under 900 px the inspector stacks below the canvas; the canvas must keep its own height (not shrink to the
+    # drawing's height, as "flex: 1" with a zero basis did in a column)
+    example = BY_NAME["app_wireframe"]
+    index = render(tmp_path / "page", example.kind, source(example.name), example.title)
+    with playwright.sync_playwright() as p:
+        chrome = browser(p)
+        try:
+            page = chrome.new_page(viewport={"width": width, "height": 830})
+            page.goto(index.as_uri())
+            page.wait_for_selector(".canvas-svg [data-id]")
+            height = page.evaluate("document.querySelector('.stage').getBoundingClientRect().height")
+            assert height >= 0.6 * 830, (width, height)
+        finally:
+            chrome.close()

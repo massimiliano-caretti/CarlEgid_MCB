@@ -54,7 +54,7 @@ main.design { padding: 0 0 2rem; max-width: 100%; }
 .in-code button { font: 500 13px/1 system-ui, sans-serif; border-radius: 7px; padding: 7px 12px; cursor: pointer;
   border: 1px solid var(--of-border); background: var(--of-surface); color: var(--of-ink); }
 .in-code button:hover { border-color: var(--of-accent); color: var(--of-accent-strong); }
-@media (max-width: 900px) { .design-body { flex-direction: column; } .inspect { flex: none; max-height: none; } }
+@media (max-width: 900px) { .design-body { flex-direction: column; } .stage { flex: none; } .inspect { flex: none; max-height: none; } }
 .canvas-svg .selection { fill: none; stroke: var(--of-accent); stroke-width: 1.5; stroke-dasharray: 6 4;
   vector-effect: non-scaling-stroke; pointer-events: none; }
 .canvas-svg .handle { fill: var(--of-surface); stroke: var(--of-accent); stroke-width: 2; cursor: nwse-resize;
