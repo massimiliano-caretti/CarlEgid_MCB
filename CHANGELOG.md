@@ -7,6 +7,32 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0786 - 2026-12-22
+
+AppliCE, a full check of every kind in the browser (every button, menu, key, edit and download, opened with real
+readers), with these results:
+
+- Diagrams, concept maps, project maps, whiteboards and designs open with readable text (at least 13 px on screen)
+  instead of a tiny whole drawing; "Zoom to fit" still shows everything. The design canvas keeps its height in a
+  narrow panel.
+- Lighter pages: every kind's code, labels, style and editor are shared files of the version, so a second AppliCE of
+  a kind downloads only its own page and data (a code AppliCE 189 KB -> 14 KB, slides 104 KB -> 15 KB, notebook
+  381 KB -> 19 KB). React pages carry only the icons they use (the settings panel example 836 KB -> 245 KB).
+- Slides: text too long for its slide shrinks to fit, in the editor, the presentation, print and the PowerPoint file
+  (measured with real font widths).
+- Whiteboard: sticky-note text wraps and the note grows; rectangles and ellipses have their own label, as in
+  Excalidraw (double-click or Enter), kept in the exports.
+- Mermaid diagrams: "Edit source" opens the code beside the drawing, redrawn as you type, as in Mermaid Live; a
+  mistake is explained in plain words and the last good drawing stays.
+- Document: Google Docs keys (Ctrl+Alt+0..6, Ctrl+Shift+7/8/9, Alt+Shift+5), an empty checklist item without
+  placeholder text, the caret kept when a line becomes a list, the title no longer under the buttons on a narrow
+  window.
+- Spreadsheet: while typing a formula, a click on a cell inserts its reference and a drag inserts a range, as in
+  Google Sheets.
+- Readability: every text of the examples and of the AppliCE controls reaches a 4.5:1 contrast (AI mark, chart
+  sources, avatars, focus timer, tic-tac-toe, word counter, muted grey text).
+- Concept maps on a phone no longer widen the page.
+
 ## G:001.0785 - 2026-12-22
 
 - AppliCE: a React or Tailwind page that has no colours of its own now follows your theme, dark included (the
