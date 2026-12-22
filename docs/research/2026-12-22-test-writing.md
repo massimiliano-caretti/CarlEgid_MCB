@@ -281,3 +281,35 @@ were printed.
   `evidence_pins` covers it.
 - Contradiction left as it was by default: a test-writing turn whose new tests fail gets *acceptance pending*,
   "do not weaken their expectations". With the setting on, the pinned case gets the opposite, correct advice.
+
+## Held-out check (2026-12-22, evening): the design does not generalise yet
+
+After the lever was committed (25dfbdc10, frozen), a separate set of 8 test-writing tasks was written without reading
+the lever or this note (bench/heldout/code_unseen_tw8, frozen, set hash in its README). The witness replay was run
+once on it, plus u10 of code_unseen16 (`scripts/bench/test_evidence_replay.py --bench <dir with the two sets>`):
+
+| task | language | calls made | hidden mutants told apart (shown) |
+|---|---|---|---|
+| w01 parking fees (datetimes) | Python | 8 | 2/10 |
+| w02 tool loans (Catalog of Tool objects, Italian) | Python | 0 | 0/12 |
+| w03 league table | Python | 0 | 0/11 |
+| w04 thermostat program (request broken over lines) | Python | 0 | 0/12 |
+| w05 seat holds | Python | 0 | 0/11 |
+| w06 colour helpers | JS ESM | 26 | 3/11 |
+| w07 kanban board (Card class) | JS CommonJS | 29 | 2/12 |
+| w08 dispatch workdays | JS ESM | 32 | 6/12 |
+| u10 shipping rates | Python | 22 | 0/11 |
+
+13 of 91 on the new set (14%), 13 of 102 with u10, against 28 of 28 on the tasks the design was read on (v2/13,
+v2/14, m08). Four Python tasks got no call at all: their entry points take objects of other classes, datetimes or
+parsed text the input generator does not build. Where calls were made, the lines shown rarely sit on the boundaries
+the mutants move (grace periods, inclusive ends, off-by-one limits).
+
+Consequences:
+
+- `agent.test_evidence` stays OFF. The offline promise of the earlier sections holds only on the tuning tasks.
+- The kit, the batching and the legible node failures do not depend on the input generator. They are not measured by
+  this table.
+- The next version is tuned ONLY on the general measure (`--general`, CarlEgid's own mutation operators over the
+  bench's suite_* modules) and on new development tasks, never on code_unseen_tw8. code_unseen_tw8 is measured once
+  more, after the next version is frozen, and that number is reported whatever it is.
