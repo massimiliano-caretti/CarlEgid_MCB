@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0776 - 2026-12-22
+
+- The sentence-by-sentence check of answers about your documents (knowledge.claim_nli, still off) now reads every
+  source sentence that is as close to the claim as the closest one, up to three, instead of only the first one in
+  document order. On the test set it finds 10 of 21 swapped names instead of 9, with no new false alarm (3 of 37,
+  all from the earlier word check); the slowest answers take about 0.3 s more on the processor. Compared with the
+  check switched off, it catches more on the held-out set (45 of 58 instead of 40) with no new false alarm.
+- The Linux technician in the chat (sysadmin.technician, still off) now handles four more cases besides the webcam:
+  no sound (muted, volume at zero, wrong output, card busy, driver or firmware), a full disk (what takes the space;
+  your own files are shown with their size and never deleted), a service that fails to start (what its log says),
+  and Wi-Fi or Bluetooth that do not work (radio blocked, adapter or driver missing, service off). Each case checks,
+  explains the cause, proposes the fix with its undo, and checks again afterwards. Fixes it cannot run itself are
+  shown as commands for you to copy. Nothing is loaded at start-up.
+
 ## G:001.0775 - 2026-12-22
 
 - Molecules open in the 3D viewer: .xyz, .pdb, .mol, .sdf and .mol2 files are shown as balls and sticks, one colour
