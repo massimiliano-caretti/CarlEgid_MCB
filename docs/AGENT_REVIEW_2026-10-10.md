@@ -345,14 +345,15 @@ science, health and device agents, one case where it must decline or ask before 
 - WIP electrical / electronics / film / graphics: kvar for 100 kW from cosφ 0.7 to 0.95; LED resistor + colour bands;
   loudness to −14 LUFS measured before and after; WCAG contrast of #777 on #fff; one routing near-miss each.
 
-## 9. Status of the medium and low findings (I181, checked 2026-12-15, LEFT rows re-checked 2026-12-19, again later that day)
+## 9. Status of the medium and low findings (I181, checked 2026-12-15, LEFT rows re-checked 2026-12-19, again later that day, and on 2026-12-22)
 
 Code moved since October (agents under `engine/domains/<area>/<name>/`), so the file:line references above are
 historical. Status words: FIXED <commit> = fixed in this pass; DONE = already fixed before, with where; N/A = the
 code changed so the finding no longer applies; ROUTING / OVERLAP / COST = a trigger, overlap or context-cost item,
-tracked in I178 / I179 / I180; BUILT <commit> = built in the second 2026-12-19 pass (no tool schema changed); LEFT =
-still open, with "needs owner: ..." (a download, an account, a device, an installation, a new tool / operation in a
-schema, a policy) or "by design".
+tracked in I178 / I179 / I180; BUILT <commit> = built in the second 2026-12-19 pass or the 2026-12-22 pass (no tool
+schema changed); LEFT = still open, with "needs owner: ..." (a download, an account, a device, an installation, a new
+tool / operation in a schema, a policy) or "by design". The 2026-12-22 pass re-checked every LEFT row in the code:
+all still open for the reason given, except the chemistry row's 3D viewer and Bruker NMR spectra, built then.
 
 ```text
 CAMERAS
@@ -468,10 +469,21 @@ CHEMISTRY
                                                  :159), mzML (:267 TIC, :297 MS/MS spectra for msms_match), XRDML (:313);
                                                  inspect_file family "instrument" with a plot, chem_analyze chromatogram /
                                                  peaks read them (signals.read_xy); test_instrument_files.py. DONE before:
-                                                 JCAMP-DX (NMR too), OMNIC, SPC, OPUS (spectra.py). LEFT needs owner:
-                                                 Agilent .D / .ch binaries and Bruker NMR fid (sample files to verify
-                                                 against, or nmrglue as a new dependency); a 3D molecule viewer (a UI
-                                                 feature with a vendored JS library)
+                                                 JCAMP-DX (NMR too), OMNIC, SPC, OPUS (spectra.py). BUILT 60f41c4b6 the 3D
+                                                 molecule viewer without a JS library: .xyz / .pdb / .mol / .sdf / .mol2
+                                                 as balls and sticks in the existing WebGL viewer (formats/mesh3d/
+                                                 molecule.py: file bonds + covalent radii on a cell grid, one part per
+                                                 element, Jmol colours; GET /api/files/{id}/model.glb; sizes and grid in
+                                                 Å; the "Open in 3D viewer" button on a molecule attachment; 20,000 atoms:
+                                                 1.1 s, 23 MB GLB, 121 MB peak; test_molecule_viewer.py). BUILT 2577f8b74
+                                                 Bruker TopSpin processed 1D spectra (pdata/N/1r + procs: int32 x
+                                                 2^NC_proc or float64, both byte orders, ppm from OFFSET, SW_p, SF, SI;
+                                                 nucleus / solvent / title; instruments.read_bruker_1r,
+                                                 test_bruker_1r.py). LEFT needs owner: a real TopSpin folder to confirm
+                                                 the 1r reader (written to the published layout, checked on synthetic
+                                                 folders); Agilent .D / .ch binaries and a raw Bruker fid (sample files:
+                                                 the .ch layouts are undocumented and differ by version; a fid needs
+                                                 phasing, nmrglue would be a new dependency)
  Med .cif routing; speciation to biology; spettroscopia ... ROUTING / OVERLAP
  Low gibbs check not independent; OSRA hint ..... DONE gibbs checked by Gibbs-Helmholtz (an independent route); OSRA: apt has osra 2.1.3 on Ubuntu (2026-12-16)
  Low hardness scale unnamed ..................... DONE physical.water_hardness names °f and °dH
