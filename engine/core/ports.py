@@ -16,7 +16,8 @@ a benchmark of the reference).
                          never imports a module (the first /api/system/performance cost 227 ms when it did)
 
 The native candidates are engine/core/native_ports.py, adapters over carlegid_native (Rust, native/carlegid_native,
-built per user by scripts/install/build_native.py: engine/core/native_library.py). Not built, the adapters do not
+built per user by scripts/install/build_native.py: engine/core/native_library.py), and the tokenizer's
+engine/agents/virtual_context/native_tokens.py (it needs that package's stopwords). Not built, the adapters do not
 import and resolve() returns the reference, at the cost of one failed import per port per process. Never a dependency
 of the minimal profile.
 """
@@ -57,8 +58,8 @@ PORTS: dict[str, Port] = {port.name: port for port in (
          "agent offers, PERF-13: 100 cosines of 1024 values a turn, 1.8-3.2 ms on the event loop"),
     Port("tokenize", "(str) -> list[str]: code-aware BM25 tokens (identifiers whole and by parts, paths)",
          "engine.agents.virtual_context.index:tokenize_reference",
-         ("engine.agents.virtual_context.index:tokenize_fast", "carlegid_native:tokenize"),
-         "chat archive index: up to 291 ms for a long chat's first search (2026-10-25)"),
+         ("engine.agents.virtual_context.index:tokenize_fast", "engine.agents.virtual_context.native_tokens:tokenize"),
+         "chat archive index: up to 291 ms for a long chat's first search (2026-10-25); PERF-8 (2026-12-22)"),
     Port("dense_order", "(numpy float array, int k) -> indices of the k highest, highest first, ties by position",
          "engine.knowledge.index_search:dense_order_reference", ("carlegid_native:dense_order",),
          "knowledge search, I217 M1 c: 85 ms -> ~4 ms at 500k rows"),

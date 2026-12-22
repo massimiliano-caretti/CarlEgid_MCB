@@ -2,17 +2,20 @@
 //! Python reference stays the definition of the result. Every function here returns exactly what its reference
 //! returns; tests/unit/core/test_ports_contract.py and tests/unit/core/test_native_ports.py check it.
 //!
-//! Text arrives as UTF-32-LE bytes (one code point per 4 bytes, the way Python compares characters) and floats as
-//! little-endian f64 bytes: the Python adapters (engine/core/native_ports.py) do the packing, this crate never
-//! touches a Python object while it computes (the GIL is released). Memory stays linear in the input.
+//! Text arrives as UTF-32-LE bytes (one code point per 4 bytes, the way Python compares characters; the archive
+//! tokenizer takes Latin-1 bytes, one per character, with Python's own character tables) and floats as
+//! little-endian f64 bytes: the Python adapters (engine/core/native_ports.py, engine/agents/virtual_context/
+//! native_tokens.py) do the packing, this crate never touches a Python object while it computes (the GIL is
+//! released). Memory stays linear in the input.
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::PyByteArray;
+use pyo3::types::{PyByteArray, PyBytes};
 
 mod cosine;
 mod matching;
 mod minhash;
+mod tokens;
 
 /// The contract version the Python loader requires (engine/core/native_library.py API): raised whenever a function
 /// changes what it takes or returns, so a library built from older source is never used.
@@ -73,6 +76,20 @@ fn cosine_rows(py: Python<'_>, query: &[u8], query_norm: f64, matrix: &[u8], nor
     Ok(py.detach(|| cosine::cosine_rows(&query, query_norm, &matrix, &norms)))
 }
 
+/// The archive search's tokens of a Latin-1 text (index.tokenize_reference), joined by "\n": `classes` and `lower` the
+/// 256-entry tables of Python's `\w`/`\d` and str.lower() (engine/agents/virtual_context/native_tokens.py),
+/// `stopwords` joined by "\n".
+#[pyfunction]
+fn tokenize<'py>(py: Python<'py>, text: &[u8], classes: &[u8], lower: &[u8], stopwords: &[u8])
+                 -> PyResult<Bound<'py, PyBytes>> {
+    if classes.len() != 256 || lower.len() != 256 {
+        return Err(PyValueError::new_err("the character tables must have 256 entries"));
+    }
+    let rules = tokens::Rules { classes, lower, stopwords: stopwords.split(|&byte| byte == b'\n').collect() };
+    let joined = py.detach(|| tokens::tokenize(text, &rules));
+    Ok(PyBytes::new(py, &joined))
+}
+
 #[pymodule]
 fn carlegid_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("API", API)?;
@@ -80,5 +97,6 @@ fn carlegid_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(matched_chars, module)?)?;
     module.add_function(wrap_pyfunction!(signatures, module)?)?;
     module.add_function(wrap_pyfunction!(cosine_rows, module)?)?;
+    module.add_function(wrap_pyfunction!(tokenize, module)?)?;
     Ok(())
 }

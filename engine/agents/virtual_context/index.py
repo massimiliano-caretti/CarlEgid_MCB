@@ -3,7 +3,8 @@ BM25 index of the archived chunks of a chat (in memory, rebuilt incrementally fr
 
 Tokens are code-aware: an identifier counts whole and by its parts (timeout_ms -> timeout_ms, timeout, ms;
 parseConfig -> parseconfig, parse, config), a path whole and by its components, so a query with a symbol, a file
-name or an error class finds the chunk that defines or prints it. Pure Python, no extra dependency.
+name or an error class finds the chunk that defines or prints it. Pure Python, no extra dependency; the optional
+native library (native_tokens.py, PERF-8) gives the very same tokens faster.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import math
 import re
 import threading
 from collections import Counter, OrderedDict
+from itertools import chain
 
 from engine.core.ports import resolve
 
@@ -33,44 +35,56 @@ def tokenize(text: str) -> list[str]:
     return resolve("tokenize")(text)
 
 
-RUN = re.compile(r"[\w./-]+")          # a path can only lie inside such a run, holding "/" or a "." with text after
+# A path can only lie inside a run of path characters ([\w./-]+) holding "/" or a "." with something after it. PERF-8:
+# such runs found by the regex itself, no Python test per run: from a run's start (the look-behind), its first [\w-]
+# stretch and the dots after it are passed; the next character is "/" or follows a dot exactly when the run holds one
+# of the two (a run of words and trailing dots only, "word." or "..", stops there and is skipped)
+PATH_RUN = re.compile(r"(?<![\w./-])[\w-]*+\.*+[/\w-][\w./-]*+")
+# PATHLIKE's own matches with possessive repeats: giving characters back can never make it match (a shorter [\w.-]
+# stretch is followed by one of its own characters, never "/"; a shorter [\w-] stretch by a non-"."; fewer letters
+# by a letter, never a \b), so the matches are the same and a failed position costs one pass instead of many
+PATHLIKE_FAST = re.compile(r"[\w.-]++(?:/[\w.-]++)++|[\w-]++\.[A-Za-z]{1,5}+\b")
 MEMO_WORDS = 50_000                    # distinct words whose expansion is kept (a chat's vocabulary is far smaller)
-_expansions: dict[str, tuple[str, ...]] = {}
 
 
 def _expand(word: str) -> tuple[str, ...]:
     lowered = word.lower()
     if lowered in STOPWORDS or len(lowered) < 2:
         return ()
-    found = [lowered]
-    if "_" in word or not word.islower():
-        parts = [p.lower() for piece in word.split("_") for p in CAMEL.findall(piece)]
-        if len(parts) > 1:
-            found += [p for p in parts if len(p) > 1 and p not in STOPWORDS]
-    return tuple(found)
+    if "_" not in word and word.islower():
+        return (lowered,)
+    parts = [p.lower() for piece in word.split("_") for p in CAMEL.findall(piece)]
+    if len(parts) > 1:
+        return (lowered, *[p for p in parts if len(p) > 1 and p not in STOPWORDS])
+    return (lowered,)
+
+
+class _Expansions(dict):
+    """Each distinct word's tokens, computed on the first lookup (the hits stay in C: map(memo.__getitem__, words))."""
+
+    def __missing__(self, word: str) -> tuple[str, ...]:
+        found = _expand(word)
+        if len(self) < MEMO_WORDS:
+            self[word] = found
+        return found
+
+
+_expansions = _Expansions()
 
 
 def tokenize_fast(text: str) -> list[str]:
     """
-    tokenize_reference's exact tokens, 2.2x faster (a candidate of the port "tokenize"; tests/unit/core/
-    test_ports_contract.py): PATHLIKE runs only inside the runs of path characters that hold "/" or a "." followed by
-    something (its matches can contain no other character, and its final \\b sees the same neighbour), instead of at
-    every position of the text (266 of 425 ms on 2000 real archive chunks); each distinct word's expansion is
-    computed once (MEMO_WORDS). Measured 2026-10-25 on the owner's 2914 archive chunks: 457 -> 199-233 ms for
-    2000 chunks, 0 differences there and on 20000 random texts.
+    tokenize_reference's exact tokens, faster (a candidate of the port "tokenize"; tests/unit/core/
+    test_ports_contract.py, tests/unit/agents/virtual_context/test_tokenize_same_tokens.py). PATHLIKE runs only on
+    the runs of path characters that hold "/" or a "." followed by something (its matches can contain no other
+    character, and its final \\b sees a non-word neighbour there as in the text), joined by newlines into one call
+    (2026-10-25: 457 -> 199-233 ms for 2000 real chunks). PERF-8 (2026-12-22): those runs found by one regex,
+    PATHLIKE with possessive repeats, the words' expansions looked up and chained in C (a missing word computed
+    once by _Expansions.__missing__, MEMO_WORDS kept).
     """
-    tokens: list[str] = []
-    for run in RUN.findall(text):
-        if "/" in run or "." in run.rstrip("."):
-            tokens.extend(match.lower() for match in PATHLIKE.findall(run))
-    expansions = _expansions
-    for word in WORD.findall(text):
-        found = expansions.get(word)
-        if found is None:
-            found = _expand(word)
-            if len(expansions) < MEMO_WORDS:
-                expansions[word] = found
-        tokens.extend(found)
+    runs = PATH_RUN.findall(text)
+    tokens = list(map(str.lower, PATHLIKE_FAST.findall("\n".join(runs)))) if runs else []
+    tokens.extend(chain.from_iterable(map(_expansions.__getitem__, WORD.findall(text))))
     return tokens
 
 
@@ -106,15 +120,21 @@ class Bm25Index:
         self.last_id = 0
 
     def add(self, chunk_id: int, text: str) -> None:
-        counts = Counter(tokenize(text))
+        tokens = tokenize(text)
+        counts = Counter(tokens)
         position = len(self.ids)
         self.ids.append(chunk_id)
         self.freqs.append(counts)
-        self.lengths.append(sum(counts.values()))
-        self.total_length += self.lengths[-1]
+        self.lengths.append(len(tokens))                  # the sum of the counts
+        self.total_length += len(tokens)
         self.df.update(counts.keys())
+        postings = self.postings
         for term in counts:
-            self.postings.setdefault(term, []).append(position)
+            found = postings.get(term)
+            if found is None:
+                postings[term] = [position]
+            else:
+                found.append(position)
         self.last_id = max(self.last_id, chunk_id)
 
     def search(self, query_tokens: list[str], top_k: int = 20) -> list[tuple[int, float]]:

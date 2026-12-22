@@ -31,8 +31,10 @@ python scripts/install/build_native.py --check  # built? loadable? from today's 
 | `lcs_length` | `echo_guard.lcs_length` (bit-parallel LCS bound) | two different 6,000-char answers: 6.9 → 2.4 ms |
 | `minhash_signatures` | `near_index.signatures_reference` (NumPy) | 1,000 rows × 700 chars 16.1 → 3.5 ms; 10,000-row import 367 → 320 ms |
 | `cosine_rows` | `similarity.cosine_rows_reference` (`cosine` per row) | agent offers, 100 vectors × 1,024: `similarity_scores` 2.2 → 0.6 ms |
+| `tokenize` | `virtual_context.index.tokenize_reference` (the chat archive's search tokens); the Python default is `tokenize_fast` | 1,000 code chunks (1.46 MB): tokenize 114 → 31 ms, a long chat's first archive search 138 → 55 ms; 1,000 chunks of Italian and English chat text 93 → 35 ms and 113 → 57 ms |
 
-The figures come from 2026-12-21. Every comparison alternated the reference and the native port in one process.
+The figures come from 2026-12-21, the tokenizer's from 2026-12-22 (`bench/latency/archive_index.py`, `tokenize_fast`
+→ native). Every comparison alternated the Python and the native port.
 
 - **Echo guard.** `similarity()` counts the comparisons that reach the quick ratios (`echo_guard.compare`) and the
   ones that reach the exact matcher (`echo_guard.exact`). Both appear in the phase timings of
@@ -50,6 +52,17 @@ The figures come from 2026-12-21. Every comparison alternated the reference and 
   compensated (Neumaier). The native sum follows the same steps: it starts from the integer 0, and it adds the
   compensation only when it is non-zero and finite. NumPy's matrix product differed in the last bits and is not
   used. Rows that are not one width of plain floats, such as integers or mismatched lengths, take the reference.
+
+- **Archive tokenizer.** Its adapter is `engine/agents/virtual_context/native_tokens.py` (it needs the tokenizer's
+  stopwords, and `engine.core` imports no other engine package). It takes a text whose letters and digits are all
+  Latin-1 characters (code, English, Italian and the other Western European languages), one byte per character.
+  Python's own rules come with it as tables that the adapter computes once from Python itself: which of the 256
+  characters `re`'s `\w` and `\d` match, and `str.lower()` of each. The library decides no Unicode property.
+  Characters beyond Latin-1 that are not letters or digits (curly quotes, dashes, the euro sign, emoji, lone
+  surrogates) only separate words and paths, so they pass as `?`, which does the same. A text with a letter or digit
+  beyond Latin-1 (CJK, Greek, Cyrillic) keeps the Python tokenizer. The order is the reference's: the paths first,
+  then each word and its parts. A library built before this function existed still loads (the API stays 1) and the
+  Python tokenizer runs.
 
 ## Rolling back
 

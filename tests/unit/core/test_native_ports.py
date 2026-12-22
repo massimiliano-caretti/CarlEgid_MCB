@@ -1,5 +1,6 @@
 """
-carlegid_native (engine/core/native_library.py, native/carlegid_native; PERF-9, PERF-12, PERF-13 of 2026-12-21)
+carlegid_native (engine/core/native_library.py, native/carlegid_native; PERF-9, PERF-12, PERF-13 of 2026-12-21,
+PERF-8 of 2026-12-22)
 against the Python references on many random inputs: the same integers, the same uint64 signatures, the same floats
 bit for bit. Skipped cleanly when the library is not built here (python scripts/install/build_native.py); the
 loader's own rules (not built, another API, CARLEGID_REFERENCE_PORTS=1) are checked either way.
@@ -160,6 +161,39 @@ def test_rows_that_are_not_one_width_of_floats_use_the_reference():
         assert rows.packed(query) is None and native.cosine_rows(query, rows) == rows.cosines(query)
     rows = VectorRows([Vector([1.0, 2.0, 3.0])])
     assert rows.packed(Vector([1.0, 2.0])) is None and rows.packed(Vector([1, 2.0, 3.0])) is None
+
+
+# Glued to the words: separators beyond Latin-1 (curly quote, euro, dash, emoji, joiner, combining accent, lone
+# surrogate: native, as "?"); one text in six also gets a letter beyond it (Greek, CJK: tokenize_fast)
+ENDINGS = ("", ".", "/", "_", "-", "(", "ÿ", "ß", "\u2019", "\u20ac", "\u2014", "\U0001f600", "\u200d", "\u0301",
+           "\ud800")
+
+
+def test_archive_tokens_are_the_references():
+    """The archive tokenizer: natively when every letter and digit is Latin-1 (all 256 characters, code, Italian;
+    other characters only separate), by tokenize_fast for the others (CJK, Greek final sigma, the Kelvin sign);
+    always the reference's tokens."""
+    from engine.agents.virtual_context.index import tokenize_reference
+
+    _native()
+    try:
+        from engine.agents.virtual_context import native_tokens as native
+    except ImportError:
+        pytest.skip("carlegid_native was built before PERF-8 (python scripts/install/build_native.py)")
+    rng = random.Random(15)
+    latin = "".join(chr(code) for code in range(256))
+    pieces = ("parseConfig", "timeout_ms", "HTTPServerError", "engine/core/ports.py", "a.b.py", "ab.cdefgh.py",
+              "v1.2.3", "perché", "città", "Straße.py", "ªº", "µs", "x²", "½", "×", "\xad", "1..2", "word.", "a//b", "il", "la")
+    texts = [latin, "", " ", "il la di", "ΣΑΣ.py", "東京/data.py", "😀 parseConfig", "\u212a.py", "a\ud800b.py"]
+    for _ in range(3000):
+        if rng.random() < 0.3:
+            texts.append("".join(rng.choice(latin) for _ in range(rng.randrange(60))))
+        else:
+            text = " ".join(rng.choice(pieces) + rng.choice(ENDINGS) for _ in range(20))
+            texts.append(text + rng.choice(("\u03a9", "\u6570/x.py", "\u212a")) if rng.random() < 0.16 else text)
+    for text in texts:
+        assert native.tokenize(text) == tokenize_reference(text), text
+    assert sum(native.WIDE_WORD.search(text) is None for text in texts) > 2000          # most went native
 
 
 def test_not_built_or_another_api_is_an_import_error(monkeypatch, tmp_path):
