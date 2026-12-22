@@ -11,7 +11,8 @@ run, although both work from a terminal:
 
 adapt(plan, command) gives the command to run instead (None: unchanged):
 
-  Flatpak   the run leaves bubblewrap (the limits wrapper stays: memory, processes, CPU, time) and Flatpak's own
+  Flatpak   only an app of FLATPAK_APPS (KiCad) and only from a launcher outside the run's writable folders: the
+            run leaves bubblewrap (the limits wrapper stays: memory, processes, CPU, time) and Flatpak's own
             sandbox gets the plan's rules: none of the app's own folders (its [Context] filesystems are each turned
             off, the user's overrides included, plus host and home), only the plan's readable folders (read-only)
             and writable ones + the working folder; network off unless the plan has it (--unshare=network; a
@@ -46,10 +47,17 @@ LAUNCHER_LINE = re.compile(r"""^\s*(?:exec\s+)?(?P<flatpak>\S*flatpak)\s+run\s+(
 # Launcher options that would give the app more than the plan: dropped
 GRANTS = ("--filesystem", "--share", "--socket", "--device", "--talk-name", "--system-talk-name", "--own-name",
           "--system-own-name", "--allow", "--persist", "--add-policy", "--devel")
+# The only launcher options kept (which program of the app, which installation / branch / arch): anything else, such as
+# --app-path / --usr-path (another folder mounted as /app or /usr), --env, --cwd or --runtime, is dropped
+KEPT_OPTIONS = ("--command=", "--user", "--system", "--installation=", "--branch=", "--arch=")
 SOCKETS_OFF = ("x11", "wayland", "fallback-x11", "pulseaudio", "session-bus", "system-bus", "ssh-auth", "pcsc", "cups",
                "gpg-agent")
 PERMISSIONS_TIMEOUT_S = 15.0
 APPIMAGE_ENV = {"APPIMAGE_EXTRACT_AND_RUN": "1", "NO_CLEANUP": "1"}
+# The only Flatpak apps that leave bubblewrap for Flatpak's own sandbox: the programs CarlEgid itself reopens its files
+# with (a reviewed list, changed in code only: never by a setting, a model or a run). Any other app id stays in
+# bubblewrap, where `flatpak run` fails as before.
+FLATPAK_APPS = frozenset({"org.kicad.KiCad"})
 
 _permissions: dict[tuple[str, str], list[str]] = {}
 
@@ -180,7 +188,7 @@ def flatpak_argv(launch: tuple[str, list[str], str, list[str]], readable: list[s
                  writable: list[str | Path], network: bool, granted: list[str]) -> list[str]:
     """`flatpak run` with the plan's rules (see the module text) for the launch found by flatpak_launch()."""
     flatpak, options, app, arguments = launch
-    kept = [option for option in options if not option.startswith(GRANTS)]
+    kept = [option for option in options if option.startswith(KEPT_OPTIONS) and not option.startswith(GRANTS)]
     argv = [flatpak, "run", *kept, "--die-with-parent", "--nofilesystem=host", "--nofilesystem=home"]
     argv += [f"--nofilesystem={entry}" for entry in granted if entry not in ("host", "home")]
     argv += [f"--nosocket={socket}" for socket in SOCKETS_OFF]
@@ -215,7 +223,11 @@ def adapt(plan: "SandboxPlan", command: list[str], workspace: Path | None,
     if is_appimage(path):
         return plan.wrap(command), dict(APPIMAGE_ENV)
     launch = flatpak_launch(command)
-    if launch is None:
+    if launch is None or launch[2] not in FLATPAK_APPS:
+        return None
+    # A launcher the run itself could have written (its writable folders, the working folder) is never trusted
+    places = [Path(os.path.realpath(str(item))) for item in (*plan.writable, *([workspace] if workspace else []), cwd)]
+    if any(path == place or place in path.parents for place in places):
         return None
     granted = app_filesystems(launch[0], launch[2], _installation(launch[1]))
     writable = [*plan.writable, *([workspace] if workspace else []), cwd]

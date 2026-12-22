@@ -139,3 +139,23 @@ def test_run_sandboxed_uses_the_adapted_command(tmp_path, monkeypatch):
     run = asyncio.run(run_sandboxed(_plan(), [str(image), "-v"], tmp_path, 10, extra_env={"A": "1"}))
     assert run.code == 0 and seen["command"][-2:] == [str(image), "-v"]
     assert seen["env"] == {"A": "1", "APPIMAGE_EXTRACT_AND_RUN": "1", "NO_CLEANUP": "1"}
+
+
+def test_only_the_reviewed_apps_from_a_trusted_launcher_leave_bubblewrap(tmp_path, flatpak, monkeypatch):
+    """Another app id, a launcher the run could have written, and options that mount other folders stay refused."""
+    from engine.sandbox.core import limits as limits_module
+
+    monkeypatch.setattr(packaged, "app_filesystems", lambda *args: [])
+    monkeypatch.setattr(limits_module, "limits_prefix", lambda limits, unit=None: (["prlimit", "--nofile=64", "--"], []))
+    work = tmp_path / "work"
+    work.mkdir()
+    plan = _plan(["prlimit", "--nofile=64", "--", "bwrap", "--ro-bind", "/", "/"], readable=[], writable=[])
+    other = _launcher(tmp_path, flatpak, f'exec {flatpak} run org.mozilla.firefox "$@"')
+    assert packaged.adapt(plan, [str(other)], work, work) is None                       # not a reviewed app
+    assert packaged.adapt(plan, [str(flatpak), "run", "org.mozilla.firefox"], work, work) is None
+    written = _executable(work / "kicad-cli", f'#!/bin/sh\nexec {flatpak} run org.kicad.KiCad "$@"\n'.encode())
+    assert packaged.adapt(plan, [str(written)], work, work) is None                     # in the run's own folder
+    argv, _ = packaged.adapt(plan, [str(flatpak), "run", "--app-path=/etc", "--usr-path=/", "--env=A=1",
+                                    "--command=kicad-cli", "org.kicad.KiCad", "version"], work, work)
+    assert "--command=kicad-cli" in argv
+    assert not [item for item in argv if item.startswith(("--app-path", "--usr-path", "--env"))]
