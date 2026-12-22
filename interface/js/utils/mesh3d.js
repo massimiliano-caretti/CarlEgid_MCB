@@ -7,7 +7,8 @@
  *              { format, upAxis: "Z" | "Y", unitToMm, unitsKnown, parts: [{ name, positions, indices, color }] }
  *            positions = Float32Array (x y z ...), indices = Uint32Array or null, color = [r, g, b, a] or null.
  *  Scene     prepareScene(model): Z up, millimetres, one flat-shaded triangle soup per part (positions + normals,
- *            no indices: drawArrays), the bounding box and the triangle count.
+ *            no indices: drawArrays), the bounding box and the triangle count; a molecule's GLB keeps lengthUnit "Å"
+ *            (1 Å stored as 1 mm) and its atom count.
  *  Camera    an orbit camera around a target, Z up: orbit (yaw / pitch), zoom (distance), pan (in the view plane),
  *            fitCamera to a bounding box, and the column-major matrices WebGL wants (perspective, lookAt, multiply).
  *  Helpers   niceStep (grid spacing 1-2-5 x 10^k), gridLines, wireLines (triangle edges as line pairs), formatSize.
@@ -114,6 +115,8 @@ export function parseGLB(buffer) {
   if ((json.extensionsRequired || []).some((name) => /draco|meshopt/i.test(name))) throw new Error("compressed meshes are not supported");
   const extras = json.asset?.extras || {};
   const model = { format: "GLB", upAxis: "Y", unitToMm: 1000, unitsKnown: extras.units_known !== false, parts: [] };
+  // A molecule converted by the engine (engine/formats/mesh3d/molecule.py): 1 Å is stored as 1 mm, sizes read in Å
+  if (extras.display_unit === "Å") Object.assign(model, { lengthUnit: "Å", atoms: Number(extras.atoms) || 0 });
   const materials = json.materials || [];
   const meshes = json.meshes || [];
   // The primitives of one node share a group: the viewer's part list shows (and hides) them as one part
@@ -215,7 +218,7 @@ export function prepareScene(model) {
   });
   const empty = !Number.isFinite(min[0]);
   return { parts, triangles: total, bounds: empty ? { min: [0, 0, 0], max: [0, 0, 0] } : { min, max },
-    unitsKnown: Boolean(model.unitsKnown), format: model.format };
+    unitsKnown: Boolean(model.unitsKnown), format: model.format, lengthUnit: model.lengthUnit || "mm", atoms: model.atoms || 0 };
 }
 
 /** One normal per triangle, repeated on its three corners (flat shading); degenerate triangles get (0, 0, 1). */
@@ -232,10 +235,10 @@ export function flatNormals(positions) {
   return normals;
 }
 
-/** Bounding box size "120 × 86 × 93 mm" (one decimal under 100). */
-export function formatSize(bounds) {
+/** Bounding box size "120 × 86 × 93 mm" (one decimal under 100); a molecule's in Å. */
+export function formatSize(bounds, unit = "mm") {
   const size = bounds.max.map((value, k) => value - bounds.min[k]);
-  return `${size.map((value) => (Math.abs(value) >= 100 ? value.toFixed(0) : String(Number(value.toFixed(1))))).join(" × ")} mm`;
+  return `${size.map((value) => (Math.abs(value) >= 100 ? value.toFixed(0) : String(Number(value.toFixed(1))))).join(" × ")} ${unit}`;
 }
 
 // --------------------------------------------------------------------------- matrices (column-major)

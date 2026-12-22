@@ -2,9 +2,10 @@
  * Interactive 3D viewer of the right panel, in plain WebGL (no library).
  *
  * Opens a mesh file of the chat by id (preview_kind "model3d": the card of create_3d_model / inspect_file, or the
- * "Open in 3D viewer" button of a 3D attachment). GLB and STL are parsed in the browser (utils/mesh3d.js); every other
- * mesh format (OBJ + MTL colours, 3MF, PLY, OFF, glTF) and a Sweet Home 3D home (.sh3d: walls with their door and
- * window holes, room floors, the furniture's own models) come converted to GLB by GET /api/files/{id}/model.glb
+ * "Open in 3D viewer" button of a 3D attachment; a molecule file too, as balls and sticks with sizes in Å). GLB and
+ * STL are parsed in the browser (utils/mesh3d.js); every other mesh format (OBJ + MTL colours, 3MF, PLY, OFF,
+ * glTF), a Sweet Home 3D home (.sh3d: walls with their door and window holes, room floors, the furniture's own
+ * models) and a molecule (.xyz, .pdb, .mol, .sdf, .mol2) come converted to GLB by GET /api/files/{id}/model.glb
  * (per user), an OBJ falling back to the browser parser when the conversion fails.
  *
  *  - left drag orbits, right drag (or shift + left drag) pans, the wheel zooms; touch: one finger orbits, two fingers
@@ -74,9 +75,9 @@ export function model3dPreview(file) {
     ...(ROUTE_NOTICES[file.route] ? { route: file.route } : {}) };
 }
 
-/** File names the viewer opens (by extension). */
+/** File names the viewer opens (by extension): meshes, a Sweet Home 3D home, molecules (balls and sticks). */
 export function isMeshFileName(name) {
-  return /\.(stl|obj|glb|gltf|3mf|ply|off|sh3d)$/i.test(String(name || ""));
+  return /\.(stl|obj|glb|gltf|3mf|ply|off|sh3d|xyz|pdb|ent|mol|sdf|sd|mol2)$/i.test(String(name || ""));
 }
 
 export class Model3DViewer {
@@ -180,9 +181,16 @@ export class Model3DViewer {
   }
 
   renderInfo(step) {
+    const grid = Number(step.toPrecision(3));
+    if (this.scene.lengthUnit === "Å") {
+      // A molecule: balls and sticks, sizes and grid in ångström (1 Å is stored as 1 mm)
+      this.status.textContent = `${formatSize(this.scene.bounds, "Å")} · ${t("{n} atoms", { n: this.scene.atoms.toLocaleString() })}`
+        + ` · ${t("grid {step} Å", { step: grid })}`;
+      return;
+    }
     const units = this.scene.unitsKnown ? "" : ` ${t("(units not stated by the file: read as mm)")}`;
     this.status.textContent = `${formatSize(this.scene.bounds)}${units} · ${t("{n} triangles", { n: this.scene.triangles.toLocaleString() })}`
-      + ` · ${t("grid {step} mm", { step: Number(step.toPrecision(3)) })}`;
+      + ` · ${t("grid {step} mm", { step: grid })}`;
   }
 
   renderParts() {

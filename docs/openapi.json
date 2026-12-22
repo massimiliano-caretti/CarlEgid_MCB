@@ -58093,7 +58093,7 @@
   },
   "/api/files/{file_id}/model.glb": {
    "get": {
-    "description": "Any mesh file of a chat (STL, OBJ + MTL, PLY, OFF, 3MF, glTF, GLB) as one GLB for the web 3D viewer\n(interface/js/components/model3d_viewer.js): metres, Y up, named parts with their colours. A Sweet Home 3D home\n(.sh3d) too: walls with their door and window holes, room floors, the furniture's own models (engine/formats/cad/\nsh3d/scene3d.py), cached in data/cache/sh3d_glb by file, modification time and size. Per user, like by-path:\nonly the owner of the file's chat gets it (404 otherwise: we do not reveal that it exists).",
+    "description": "Any mesh file of a chat (STL, OBJ + MTL, PLY, OFF, 3MF, glTF, GLB) as one GLB for the web 3D viewer\n(interface/js/components/model3d_viewer.js): metres, Y up, named parts with their colours. A Sweet Home 3D home\n(.sh3d) too: walls with their door and window holes, room floors, the furniture's own models (engine/formats/cad/\nsh3d/scene3d.py), cached in data/cache/sh3d_glb by file, modification time and size. A molecule (.xyz, .pdb,\n.mol, .sdf, .mol2) as balls and sticks, sizes in Angstrom (engine/formats/mesh3d/molecule.py). Per user, like\nby-path: only the owner of the file's chat gets it (404 otherwise: we do not reveal that it exists).",
     "operationId": "model_as_glb_api_files__file_id__model_glb_get",
     "parameters": [
      {

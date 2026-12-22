@@ -115,9 +115,11 @@ async def model_as_glb(file_id: str, user_id: str | None = Depends(current_user_
     Any mesh file of a chat (STL, OBJ + MTL, PLY, OFF, 3MF, glTF, GLB) as one GLB for the web 3D viewer
     (interface/js/components/model3d_viewer.js): metres, Y up, named parts with their colours. A Sweet Home 3D home
     (.sh3d) too: walls with their door and window holes, room floors, the furniture's own models (engine/formats/cad/
-    sh3d/scene3d.py), cached in data/cache/sh3d_glb by file, modification time and size. Per user, like by-path:
-    only the owner of the file's chat gets it (404 otherwise: we do not reveal that it exists).
+    sh3d/scene3d.py), cached in data/cache/sh3d_glb by file, modification time and size. A molecule (.xyz, .pdb,
+    .mol, .sdf, .mol2) as balls and sticks, sizes in Angstrom (engine/formats/mesh3d/molecule.py). Per user, like
+    by-path: only the owner of the file's chat gets it (404 otherwise: we do not reveal that it exists).
     """
+    from engine.formats.mesh3d.molecule import MoleculeError, is_molecule_file, molecule_glb_bytes
     from engine.formats.mesh3d.readers import MESH_SUFFIXES, MeshError, read_model
     from engine.formats.mesh3d.scene import model_glb_bytes
 
@@ -128,18 +130,19 @@ async def model_as_glb(file_id: str, user_id: str | None = Depends(current_user_
     path = Path(info["path"])
     if path.suffix.lower() == ".sh3d":
         return await _home_as_glb(path, file_id, access, services)
-    if path.suffix.lower() not in MESH_SUFFIXES:
+    molecule = is_molecule_file(path)
+    if path.suffix.lower() not in MESH_SUFFIXES and not molecule:
         raise HTTPException(status_code=400, detail=msg("Not a 3D mesh file"))
     if path.stat().st_size > MAX_VIEWER_3D_BYTES:
         raise HTTPException(status_code=413, detail=msg("File too large"))
 
     def convert() -> bytes:
-        return model_glb_bytes(read_model(path), path.stem)
+        return molecule_glb_bytes(path) if molecule else model_glb_bytes(read_model(path), path.stem)
 
     try:
         async with heavy_slot(services.settings, access):          # network users: one conversion at a time
             data = await asyncio.to_thread(convert)
-    except (MeshError, ValueError, MemoryError) as exc:
+    except (MeshError, MoleculeError, ValueError, MemoryError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(data, media_type="model/gltf-binary",
                     headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=60"})
