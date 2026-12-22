@@ -26,15 +26,16 @@ from __future__ import annotations
 import csv
 import io
 import json
+from functools import cache
 from html import escape
 from pathlib import PurePosixPath
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
-from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD, island, span
+from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD, span
 from engine.assistant.artifacts.kinds.projectmap_text import data as checked, parse, to_markdown
-from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.theme import json_island
 from engine.core.i18n import mark
 
 ENTRY = "projectmap.md"
@@ -121,7 +122,9 @@ def _left(found: dict) -> str:
     return f'<p class="pm-left">{" · ".join(notes)}</p>' if notes else ""
 
 
-def render_page(source: Source, title: str = "") -> str:
+def render_page(source: Source, title: str = "", shared: bool = False) -> str:
+    """The page; `shared`: its code as the kind's shared files (page_code(), kind_code.py), else inline (the
+    export)."""
     lines, found, _problems = read(source)
     name = lines["title"] or title.strip() or (found or {}).get("name") or "Project map"
     files = (found or {}).get("files") or []
@@ -164,18 +167,25 @@ def render_page(source: Source, title: str = "") -> str:
             f'<p class="pm-facts">{" · ".join(facts)}</p></div><div class="pm-tools" role="toolbar" hidden>{tools}</div>'
             f'</header>{stage}<footer class="pm-foot">{_left(found) if found else ""}{refresh}{outline}{keys}'
             f'<p class="pm-status" role="status"></p><p class="pm-live" aria-live="polite"></p></footer></div>'
-            f'<script type="application/json" id="pm-data">{json_island(payload)}</script>'
-            + island(LABELS, common=False))
+            f'<script type="application/json" id="pm-data">{json_island(payload)}</script>')
+    return kind_code.page(page_code(), name, body, standalone=not shared)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every project map page (kind_code.py): its scripts and labels and its style
+    sheet; the same bytes for every map."""
     script = "\n".join(asset(name) for name in ("applice_kit.js", "readable_view.js", "projectmap_layout.js",
                                                   "projectmap.js", "image_export.js", "projectmap_export.js"))
-    return page(name, body, asset("projectmap.css"), script)
+    return kind_code.build("projectmap", script, asset("projectmap.css"), LABELS, common=False)
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
 
 def render(source: Source, title: str = "") -> Files:
     files: dict = kept_sources(source)
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    files.update(kind_code.files(page_code()))
+    files["index.html"] = render_page(source, title, shared=True).encode("utf-8")
     return files
 
 

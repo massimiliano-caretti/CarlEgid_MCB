@@ -16,6 +16,7 @@ from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds import kanban
 from engine.assistant.artifacts.kinds.base import ASSETS
 from engine.assistant.artifacts.kinds.kanban_text import card, normalize, parse, signature, to_markdown
+from tests.support.kind_pages import whole
 
 SOURCE = """# Launch
 Spring plan
@@ -94,7 +95,7 @@ def test_json_is_read_forgivingly_and_kept_as_markdown():
 
 def test_the_page_draws_the_board_escaped(parse_html):
     source = {"kanban.md": "# <b>B</b>\n## Col <i>\n- card <script>x</script> #t\n"}
-    html = kinds.render("board", source)["index.html"].decode()
+    html = whole(kinds.render("board", source))       # its kind code inline
     page = parse_html(html)
     assert page.self_contained() and "<b>B" not in html and "<script>x" not in html and "&lt;i&gt;" in html
     assert page.count("section", **{"class": "kb-col kb-c1"}) == 1 and page.count("li", **{"class": "kb-card"}) == 1

@@ -11,6 +11,7 @@ import pytest
 from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds import pdf, slides_pptx
 from engine.assistant.artifacts.kinds.slides import KIND, outline
+from tests.support.kind_pages import whole
 
 DECK = """# Opening <b>
 Welcome
@@ -41,8 +42,8 @@ def test_markdown_outline_splits_on_headings_and_rules():
 
 def test_deck_page_has_one_section_per_slide(parse_html):
     files = kinds.render("slides", {"slides.md": DECK})
-    parsed = parse_html(files["index.html"])
-    html = files["index.html"].decode()
+    parsed = parse_html(whole(files))                                     # its kind code inline
+    html = whole(files)
     assert parsed.count("section", **{"class": "slide"}) == 3
     assert parsed.count("aside", **{"class": "notes"}) == 3
     assert "<title>Opening &lt;b&gt;</title>" in html and parsed.self_contained()

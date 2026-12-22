@@ -30,15 +30,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import edit_kit, form_collect, lenient
+from engine.assistant.artifacts.kinds import edit_kit, form_collect, kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.form_answers import MAX_LONG, MAX_SHORT, csv_bytes
 from engine.assistant.artifacts.kinds.form_text import MAX_FILE_MB, collecting, normalize, parse, problems, to_markdown
-from engine.assistant.artifacts.kinds.page_text import island, span
-from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.page_text import span
+from engine.assistant.artifacts.kinds.theme import json_island
 from engine.core.i18n import mark
 
 ENTRY = "form.md"
@@ -178,12 +179,8 @@ def _collect_page(data: dict, name: str, marker: str) -> str:
     """A form that collects responses (form_collect.py): its own markup, style and script, nothing of the calculator's
     script (no formula, no values kept per viewer: nothing is stored before Submit)."""
     body = (marker + form_collect.render_body(data, name)
-            + f'<script type="application/json" id="fm-data">{form_collect.payload(data)}</script>'
-            + island(form_collect.LABELS, common=False))
-    script = asset("applice_kit.js") + "\n" + asset("form_collect.js")
-    if marker:
-        script += "\n" + asset(edit_kit.BOOT)
-    return page(name, body, asset("form.css") + asset("form_collect.css"), script)
+            + f'<script type="application/json" id="fm-data">{form_collect.payload(data)}</script>')
+    return kind_code.page(page_code(True), name, body, standalone=not marker)
 
 
 def render_page(source: Source, title: str = "", marker: str = "") -> str:
@@ -200,11 +197,27 @@ def render_page(source: Source, title: str = "", marker: str = "") -> str:
             f'<div class="fm-body{" fm-single" if not data["fields"] or not data["outputs"] else ""}">{form}'
             f'{_results(data)}</div>{empty}<p class="fm-live" aria-live="polite"></p>'
             '<div class="fm-dock" aria-hidden="true" hidden><span></span><strong></strong></div></div>'
-            f'<script type="application/json" id="fm-data">{_payload(data)}</script>' + island(LABELS, common=False))
-    script = asset("applice_kit.js") + "\n" + asset("form_eval.js") + "\n" + asset("form.js")
-    if marker:
-        script += "\n" + asset(edit_kit.BOOT)
-    return page(name, body, asset("form.css"), script)
+            f'<script type="application/json" id="fm-data">{_payload(data)}</script>')
+    return kind_code.page(page_code(False), name, body, standalone=not marker)
+
+
+@cache
+def page_code(collect: bool = False) -> kind_code.Code:
+    """The page-independent part of a form page (kind_code.py), a calculator's or a form that collects responses: its
+    scripts and labels, its style sheet and the editor it loads for the owner; the same bytes for every such form."""
+    scripts = ("applice_kit.js", "form_collect.js") if collect else ("applice_kit.js", "form_eval.js", "form.js")
+    styles = asset("form.css") + (asset("form_collect.css") if collect else "")
+    return kind_code.build("form", "\n".join(asset(name) for name in scripts + (edit_kit.BOOT,)), styles,
+                           form_collect.LABELS if collect else LABELS, common=False, parts=(_editor(),))
+
+
+def _editor() -> tuple[str, bytes]:
+    return edit_kit.code("form", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS + COLLECT_EDIT_LABELS)
+
+
+def shared_codes() -> tuple[kind_code.Code, ...]:
+    """Both variants of page_code() (kind_code.shared_file)."""
+    return page_code(False), page_code(True)
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -218,6 +231,7 @@ def render(source: Source, title: str = "") -> Files:
                                     {"form": data, "title": data["title"] or title.strip(),
                                      "limits": {"maxFile": MAX_FILE_MB, "short": MAX_SHORT, "long": MAX_LONG}})
     files.update(built)
+    files.update(kind_code.files(page_code(collecting(data))))
     files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
 

@@ -21,7 +21,8 @@ def test_a_blank_snippet_is_written_named_by_its_language_and_saved(tmp_path):
     files = kinds.blank("code", "Hello")
     rendered = kinds.render("code", files, "Hello")
     assert vendored.path_of("codemirror") in rendered                         # the editor's bundle rides in the version
-    assert "codemirror" not in rendered["index.html"].decode()                # ...and is not in the page
+    page_html = rendered["index.html"].decode()                               # ...and is not in the page (named only)
+    assert f'data-editor="{vendored.path_of("codemirror")}"' in page_html and "CodeMirror6" not in page_html
     index = render(tmp_path / "page", "code", files, "Hello")
     with playwright.sync_playwright() as p:
         chrome = browser(p)
@@ -87,7 +88,8 @@ def test_a_line_number_links_to_its_line_and_a_reader_gets_no_editor(tmp_path):
             page.locator("pre.lines .line").nth(4).click(position={"x": 10, "y": 5}, modifiers=["Shift"])
             assert page.evaluate("() => location.hash") == "#L3-L5" and page.locator(".line.hl").count() == 3
             page.wait_for_timeout(300)
-            assert page.locator(".ce-bar").count() == 0 and not any("_build/" in url or "_vendor/" in url for url in loaded)
+            assert page.locator(".ce-bar").count() == 0                         # the kind code only, no editor
+            assert not any("_build/" in url or "-edit." in url or "codemirror" in url for url in loaded), loaded
             assert errors == []
         finally:
             chrome.close()

@@ -27,9 +27,10 @@ from __future__ import annotations
 
 import json
 import math
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import edit_kit, lenient
+from engine.assistant.artifacts.kinds import edit_kit, kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.explainer_text import (MAX_STEPS, NARROW, WIDE, parse, placed, to_markdown,
@@ -356,9 +357,17 @@ def render_page(source: Source, title: str = "", recording: bool = False, marker
             f'{caption}{controls}</section>'
             f'<nav class="ex-list" data-t-label="All the steps" aria-label="All the steps"><h2>{span("All the steps")}</h2><ol>{steps}</ol></nav></div>{keys}</div>'
             f'<script type="application/json" id="ex-data">'
-            f'{json_island(json.dumps(payload, separators=(",", ":")))}</script>' + island(LABELS, common=False))
-    script = asset("applice_kit.js") + "\n" + asset("explainer.js") + ("\n" + asset(edit_kit.BOOT) if marker else "")
-    return page(name, body, asset("explainer.css"), script)
+            f'{json_island(json.dumps(payload, separators=(",", ":")))}</script>')
+    return kind_code.page(page_code(), name, body, standalone=not marker)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every explanation's page with steps (kind_code.py): its scripts and labels, its
+    style sheet and the narration panel it loads for the owner; the same bytes for every explanation."""
+    script = "\n".join(asset(name) for name in ("applice_kit.js", "explainer.js", edit_kit.BOOT))
+    return kind_code.build("explainer", script, asset("explainer.css"), LABELS, common=False,
+                           parts=(edit_kit.code("explainer", NARRATE_SCRIPTS, NARRATE_STYLES, NARRATE_LABELS),))
 
 
 def _mp4(source: Source, title: str) -> ExportResult:
@@ -423,6 +432,7 @@ def render(source: Source, title: str = "") -> Files:
         marker, built = edit_kit.editor("explainer", NARRATE_SCRIPTS, NARRATE_STYLES, NARRATE_LABELS,
                                         {"texts": narration_texts(data), "narration": kept if isinstance(kept, dict) else None})
         files.update(built)
+        files.update(kind_code.files(page_code()))
     files["index.html"] = render_page(source, title, marker=marker).encode("utf-8")
     return files
 

@@ -25,15 +25,16 @@ chapters, speed control, and an "AI-generated voice" notice that is always shown
 from __future__ import annotations
 
 import json
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import kind_code, lenient
 from engine.assistant.artifacts.kinds.audiosummary_text import (MAX_CHARS, parse, sentences, signature, timing,
                                                                 to_markdown)
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
-from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD, island, span
-from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD, span
+from engine.assistant.artifacts.kinds.theme import json_island
 from engine.core.i18n import mark
 
 ENTRY = "audiosummary.md"
@@ -145,7 +146,9 @@ def _player(found: dict, audio: str, state: str, starts: list[float]) -> str:
             f'<p class="as-note as-nodl" role="status" hidden>{span(NO_DOWNLOAD)}</p></section>')
 
 
-def render_page(source: Source, title: str = "") -> str:
+def render_page(source: Source, title: str = "", shared: bool = False) -> str:
+    """The page; `shared`: its code as the kind's shared files (page_code(), kind_code.py), else inline (the
+    export)."""
     data = read(source)[0]
     name = data["title"] or title.strip() or "Audio summary"
     found, audio, state = recording(source, data)
@@ -184,10 +187,16 @@ def render_page(source: Source, title: str = "") -> str:
             + (f'<h2>{span("Sources")}</h2><ul class="as-sources">{sources}</ul>' if sources else "")
             + f'{keys}<p class="as-live" aria-live="polite"></p></footer></div>'
             f'<script type="application/json" id="as-data">'
-            f'{json_island(payload)}</script>'
-            + island(LABELS, common=False))
-    script = asset("applice_kit.js") + "\n" + asset("audiosummary.js")
-    return page(name, body, asset("audiosummary.css"), script)
+            f'{json_island(payload)}</script>')
+    return kind_code.page(page_code(), name, body, standalone=not shared)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every audio summary page (kind_code.py): its scripts and labels and its style
+    sheet; the same bytes for every summary."""
+    return kind_code.build("audiosummary", asset("applice_kit.js") + "\n" + asset("audiosummary.js"),
+                           asset("audiosummary.css"), LABELS, common=False)
 
 
 def _source(text: str) -> str:
@@ -201,7 +210,8 @@ def _source(text: str) -> str:
 
 def render(source: Source, title: str = "") -> Files:
     files: dict = kept_sources(source)
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    files.update(kind_code.files(page_code()))
+    files["index.html"] = render_page(source, title, shared=True).encode("utf-8")
     return files
 
 

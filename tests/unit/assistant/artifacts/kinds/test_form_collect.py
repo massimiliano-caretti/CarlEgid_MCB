@@ -17,6 +17,7 @@ from engine.assistant.artifacts.kinds import form, form_text
 from engine.assistant.artifacts.kinds.form_answers import Refused, check, csv_bytes
 from engine.assistant.artifacts.kinds.form_text import collecting, normalize, parse, problems, to_markdown
 from engine.assistant.artifacts.runtime import form_responses
+from tests.support.kind_pages import texts as kind_texts, whole
 from tests.unit.assistant.artifacts.kinds.test_form import SOURCE as CALCULATOR
 
 SIGN_UP = """# Open day
@@ -82,7 +83,7 @@ def test_json_with_the_new_settings():
 
 def test_the_page_of_a_collecting_form():
     files = kinds.render("form", {"form.md": SIGN_UP}, "Open day")
-    html = files["index.html"].decode("utf-8")
+    html = whole(files)                                                         # its kind code inline
     assert 'class="fm fm-collect"' in html and "form_eval" not in html and "CarlEgidFormula" not in html
     assert "I agree &lt;b&gt;now&lt;/b&gt;" in html and "<b>now</b>" not in html
     assert 'id="f-name" name="name" aria-describedby="h-name" aria-required="true" maxlength="80"' in html
@@ -98,18 +99,16 @@ def test_the_page_of_a_collecting_form():
     island = json.loads(re.search(r'<script type="application/json" id="fm-data">(.*?)</script>', html).group(1))
     assert island["collect"] is True and island["maxFile"] == form_text.MAX_FILE_MB
     assert {field["id"]: field["pattern"] for field in island["fields"]}["code"] == "[A-Z]{2}[0-9]{4}|VIP"
-    texts = re.search(r'<script type="application/json" id="carlegid-texts">(.*?)</script>', html).group(1)
-    assert json.loads(texts)["it"]["Submit"] == "Invia"
+    assert kind_texts(html)["it"]["Submit"] == "Invia"
 
 
 @pytest.mark.parametrize("files, title", [(source("mortgage_calculator"), "Mortgage"),
                                           ({"form.md": CALCULATOR}, "Tips")])
 def test_a_calculator_page_is_left_as_it_was(files, title):
-    html = kinds.render("form", files, title)["index.html"].decode("utf-8")
+    html = whole(kinds.render("form", files, title))
     assert "fm-collect" not in html and "CarlEgidCollect" not in html and "fm-submit" not in html
     assert "form_collect" not in html and "carlegid.form" not in html and "Submit" not in html
-    texts = json.loads(re.search(r'id="carlegid-texts">(.*?)</script>', html).group(1))
-    assert set(texts["it"]) <= set(form.LABELS)
+    assert set(kind_texts(html)["it"]) <= set(form.LABELS)
 
 
 def test_the_engine_checks_the_answers():

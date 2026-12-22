@@ -17,6 +17,7 @@ from engine.assistant.artifacts.kinds import design_tokens
 from engine.assistant.artifacts.kinds.base import ASSETS
 from engine.assistant.artifacts.kinds.design import KIND, colour, load, saved
 from engine.assistant.artifacts.kinds.pdf import missing_pdf_tool
+from tests.support.kind_pages import whole
 
 DATA = Path(__file__).resolve().parents[5] / "tests" / "fixtures" / "artifacts"
 TOKENS = {"colors": {"primary": "#ae5630", "ink": "#28251f", "bad": "red;}"}, "fonts": {"heading": "Georgia, serif",
@@ -35,14 +36,14 @@ def source(**extra):
 
 def test_renders_canvas_and_editor(parse_html):
     files = KIND.render(source())                     # render itself drops the unknown shape
-    parsed = parse_html(files["index.html"])
+    parsed = parse_html(whole(files))                 # its kind code inline, the labels in its script
     assert parsed.count("rect", **{"data-id": "s1"}) == 1 and parsed.count("ellipse") == 1
     assert parsed.count("line") == 1 and parsed.count("tspan") == 2
-    assert parsed.self_contained() and len(parsed.scripts) == 3          # the design, the labels, the code
-    design = json.loads(parsed.scripts[1])
+    assert parsed.self_contained() and len(parsed.scripts) == 2          # the design, the code (with the labels)
+    design = json.loads(parsed.scripts[0])
     assert [shape["type"] for shape in design["shapes"]] == ["rect", "ellipse", "line", "text"]
-    assert "CarlEgidOffice" in parsed.scripts[2] and "design.json" in parsed.scripts[2]
-    assert "CarlEgidDesignTokens" in parsed.scripts[2] and parsed.count("section", **{"class": "tk-sheet"}) == 0
+    assert "CarlEgidOffice" in parsed.scripts[1] and "design.json" in parsed.scripts[1]
+    assert "CarlEgidDesignTokens" in parsed.scripts[1] and parsed.count("section", **{"class": "tk-sheet"}) == 0
     assert "alert(1)" in "".join(parsed.text) and "<script>alert" not in files["index.html"].decode()
 
 

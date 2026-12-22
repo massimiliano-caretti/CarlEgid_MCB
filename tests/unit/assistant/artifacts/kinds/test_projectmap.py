@@ -11,6 +11,7 @@ import json
 from engine.assistant.artifacts import examples, kinds
 from engine.assistant.artifacts.kinds import projectmap
 from engine.assistant.artifacts.kinds.projectmap_text import data, parse, to_markdown
+from tests.support.kind_pages import whole
 
 DATA = {"version": 1, "root": "~/code/app", "name": "app", "scanned": "2026-12-14T09:30:00Z",
         "left": {"cap": 3, "rules": 1},
@@ -56,11 +57,11 @@ def test_the_data_is_checked():
 
 
 def test_the_page_lists_every_file_and_carries_the_diagram_data():
-    page = kinds.render("projectmap", _source(), title="ignored")["index.html"].decode("utf-8")
+    page = whole(kinds.render("projectmap", _source(), title="ignored"))
     assert "<h1>My app</h1>" in page and "~/code/app" in page
     assert 'class="pm-outline"' in page and "<code>main.py</code>" in page and "→ store.py" in page
     assert "Starts \\u003cthe\\u003e app." in page and "<the>" not in page          # escaped in the JSON island
-    assert 'id="pm-data"' in page and "<script src" not in page                       # the scripts are inlined
+    assert 'id="pm-data"' in page and "<script src" not in page          # its kind code inline (a file of the version)
     assert "CarlEgidProjectLayout" in page and "files over the limit of" in page and 'data-max="1500"' in page
     assert "left out by your rules" in page
     assert 'role="toolbar" hidden' in page                                           # shown by the script

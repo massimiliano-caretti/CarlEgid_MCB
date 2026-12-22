@@ -18,9 +18,10 @@ reader's page shows the charts and shapes the engine drew (slides_draw.py).
 from __future__ import annotations
 
 import json
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import edit_kit
+from engine.assistant.artifacts.kinds import edit_kit, kind_code
 from engine.assistant.artifacts.kinds.base import asset
 from engine.assistant.artifacts.kinds.office_icons import icon as office_icon
 from engine.assistant.artifacts.kinds.page_text import island
@@ -206,8 +207,8 @@ def render_page(deck: Deck, title: str, images: tuple[str, ...] = (), editor: bo
     style = deck_style(deck) + extra_style
     attribute = f' style="{escape(style, quote=True)}"' if style else ""
     deck_html = f'<main class="deck" aria-label="{escape(title, quote=True)}">\n{sections}\n</main>'
-    css = asset("office.css") + theme_css() + asset("slides.css")
     if not editor:
+        css = asset("office.css") + theme_css() + asset("slides.css")
         present = ('<div class="sl-export-bar">' + _button("export-present", "Present", "present", text=True)
                    + "</div>")
         root = f'<div class="sl-root sl-theme-{deck.theme} sl-export"{attribute}>{present}{deck_html}{_show()}</div>'
@@ -217,5 +218,14 @@ def render_page(deck: Deck, title: str, images: tuple[str, ...] = (), editor: bo
     root = (f'<div class="sl-root sl-theme-{deck.theme}"{attribute}>{_toolbar(deck)}{_workspace()}{deck_html}'
             f'{_show()}</div>')
     data = json_island(json.dumps(page_data(deck, images), ensure_ascii=False))
-    scripts = "\n".join(asset(name) for name in EDITOR_SCRIPTS) + ("\n" + asset(edit_kit.BOOT) if marker else "")
-    return page(title, root + marker + island(LABELS), css + asset("slides_editor.css"), scripts, data)
+    return kind_code.page(page_code(), title, root + marker, data, standalone=not marker)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every deck's editor page (kind_code.py): its scripts and labels, its style sheet
+    and the charts and shapes tools it loads for the owner; the same bytes for every deck."""
+    css = asset("office.css") + theme_css() + asset("slides.css") + asset("slides_editor.css")
+    script = "\n".join(asset(name) for name in EDITOR_SCRIPTS + (edit_kit.BOOT,))
+    return kind_code.build("slides", script, css, LABELS,
+                           parts=(edit_kit.code("slides", OBJECT_SCRIPTS, OBJECT_STYLES, OBJECT_LABELS, False),))

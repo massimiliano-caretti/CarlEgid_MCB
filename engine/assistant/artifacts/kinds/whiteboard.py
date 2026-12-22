@@ -28,13 +28,13 @@ from __future__ import annotations
 import json
 import math
 import re
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import board_text, image_refs, lenient
+from engine.assistant.artifacts.kinds import board_text, image_refs, kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset,
                                                    kept_sources, size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.office_icons import button
-from engine.assistant.artifacts.kinds.page_text import island
 from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
@@ -318,18 +318,26 @@ def _carried(board: dict, source: Source) -> dict:
     return {**board, "items": items}
 
 
-def render_page(source: Source, title: str = "", carry: bool = False) -> str:
+def render_page(source: Source, title: str = "", carry: bool = False, shared: bool = False) -> str:
+    """The page; `carry` its pictures inside (the export); `shared` its code as the kind's shared files (page_code(),
+    kind_code.py), else inline."""
     board = load(source)
     if carry:
         board = _carried(board, source)
     name = title.strip() or "Whiteboard"
     body = (f'<h1 class="visually-hidden">{escape(name)}</h1>{_toolbar()}'
-            f'<main class="board bg-{board["background"]}" tabindex="0">{board_svg(board, "board-static")}</main>'
-            + island(LABELS))
+            f'<main class="board bg-{board["background"]}" tabindex="0">{board_svg(board, "board-static")}</main>')
     data = json_island(json.dumps(board, ensure_ascii=False, separators=(",", ":")))
+    return kind_code.page(page_code(), name, body, data, standalone=not shared)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every whiteboard page (kind_code.py): its scripts and labels and its style sheet;
+    the same bytes for every board."""
     script = "\n".join(asset(name) for name in ("office.js", "readable_view.js", "picture_files.js", "board_draw.js",
                                                  "board_tools.js", "board.js"))
-    return page(name, body, asset("office.css") + asset("board.css"), script, data)
+    return kind_code.build("whiteboard", script, asset("office.css") + asset("board.css"), LABELS)
 
 
 def render(source: Source, title: str = "") -> Files:
@@ -342,7 +350,8 @@ def render(source: Source, title: str = "") -> Files:
     if not same:
         files[ENTRY] = json.dumps(board, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     files.update({path: None for path in folded})
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    files.update(kind_code.files(page_code()))
+    files["index.html"] = render_page(source, title, shared=True).encode("utf-8")
     return files
 
 

@@ -6,6 +6,7 @@ import pytest
 
 from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds import svg
+from tests.support.kind_pages import whole
 
 HEAD = ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
         'viewBox="0 0 10 10">')
@@ -65,8 +66,8 @@ def test_entities_and_non_svg_are_refused():
 def test_render_inlines_only_the_sanitised_svg(parse_html):
     files = kinds.render("svg", {"image.svg": HEAD + '<script>x()</script><circle r="4" onload="y()"/></svg>'},
                          title="Dot")
-    assert set(files) == {"index.html", "image.svg"}
-    page = parse_html(files["index.html"])
+    assert {path for path in files if not path.startswith("_vendor/carlegid-svg.")} == {"index.html", "image.svg"}
+    page = parse_html(whole(files))                                        # its kind code inline
     assert page.self_contained() and page.count("circle") == 1
     assert page.count("main", **{"class": "svg-viewer bg-check"}) == 1
     drawing = files["index.html"].decode().split('<div class="svg-frame">', 1)[1].split("</main>", 1)[0]

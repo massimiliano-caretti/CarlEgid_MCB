@@ -177,7 +177,7 @@ def test_the_export_page_draws_them_and_a_reader_gets_no_tools():
     built = kinds.render("slides", {"slides.md": DECK}, "Deck")
     page = built["index.html"].decode("utf-8")
     assert '<div id="ce-edit" data-kind="slides"' in page
-    tools = [name for name in built if name.startswith("_build/slides-edit.")]
+    tools = [name for name in built if name.startswith("_vendor/carlegid-slides-edit.")]
     assert len(tools) == 1 and b"CarlEgidSlideChartGrid" in built[tools[0]]
     assert "CarlEgidSlideChartGrid" not in page and "slides_objects_edit" not in page   # the tools are not inlined
     exported = kinds.export("slides", "html", {"slides.md": DECK}, "Deck").content.decode("utf-8")

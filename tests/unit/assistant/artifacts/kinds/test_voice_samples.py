@@ -16,6 +16,7 @@ import pytest
 
 from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds.base import ASSETS
+from tests.support.kind_pages import whole
 
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 
@@ -114,7 +115,7 @@ def test_the_chooser_lists_plays_chooses_and_falls_back_to_the_computer(tmp_path
 
 
 def test_the_page_wires_the_chooser_and_keeps_the_file_input():
-    page = kinds.render_parts("voice", {"script.txt": "Ciao."}, "Studio")[0]["index.html"].decode("utf-8")
+    page = whole(kinds.render_parts("voice", {"script.txt": "Ciao."}, "Studio")[0])
     assert 'data-act="upload"' in page and '<div class="vs-samples" hidden></div>' in page
     assert '<input type="file" accept="audio/*" data-input="sample" hidden>' in page
     assert page.index("root.CarlEgidVoiceSamples = function") < page.index("var chooser = root.CarlEgidVoiceSamples")

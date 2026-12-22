@@ -26,15 +26,15 @@ from __future__ import annotations
 
 import json
 import re
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import doc_markup, edit_kit, office
+from engine.assistant.artifacts.kinds import doc_markup, edit_kit, kind_code, office
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.lenient import strip_fences
 from engine.assistant.artifacts.kinds.markdown import render_markdown
 from engine.assistant.artifacts.kinds.office_icons import button, icon
-from engine.assistant.artifacts.kinds.page_text import island
 from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool, pdf_printer
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import localized, mark, msg
@@ -165,18 +165,27 @@ def format_tools() -> tuple[str, bytes]:
     return edit_kit.on_demand("document", "format", FORMAT_SCRIPTS, FORMAT_LABELS, ("doc_format.css",))
 
 
-def render_page(markdown: str, title: str = "", editor: bool = False, images: tuple[str, ...] = ()) -> str:
+def render_page(markdown: str, title: str = "", editor: bool = False, images: tuple[str, ...] = (),
+                shared: bool = False) -> str:
     """The page; with the editor (the artifact's own page) a toolbar, its scripts and the list of the images among
-    the artifact's files; without it (the html / pdf / office exports) the document alone."""
+    the artifact's files; without it (the html / pdf / office exports) the document alone. `shared`: the editor's
+    code as the kind's shared files (page_code(), kind_code.py), else inline."""
     body, headings = render_markdown(markdown, rich=True)
     name = title.strip() or next((text for level, _, text in headings if level == 1), "") or "Document"
     main = f'<main class="document">\n{body}\n</main>'
     if not editor:
         return page(name, main, DOCUMENT_CSS)
     data = json_island(json.dumps({"images": list(images)}, ensure_ascii=False))
-    return page(name, _toolbar() + main + island(LABELS),
-                DOCUMENT_CSS + asset("office.css") + asset("doc_editor.css"),
-                "\n".join(asset(script) for script in EDITOR_SCRIPTS), data)
+    return kind_code.page(page_code(), name, _toolbar() + main, data, standalone=not shared)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every document's own page (kind_code.py): the editor's scripts and labels, the
+    style sheet, and the format tools it loads on the first Edit; the same bytes for every document."""
+    return kind_code.build("document", "\n".join(asset(script) for script in EDITOR_SCRIPTS),
+                           DOCUMENT_CSS + asset("office.css") + asset("doc_editor.css"), LABELS,
+                           parts=(format_tools(),))
 
 
 def render(source: Source, title: str = "") -> Files:
@@ -186,9 +195,8 @@ def render(source: Source, title: str = "") -> Files:
     if unfenced != markdown:                                # colours and alignment in their canonical form only
         files[ENTRY] = unfenced.encode("utf-8")
     images = tuple(sorted(path for path in source if path.lower().endswith(IMAGE_SUFFIXES)))
-    files["index.html"] = render_page(unfenced, title, editor=True, images=images).encode("utf-8")
-    path, code = format_tools()
-    files[path] = code
+    files["index.html"] = render_page(unfenced, title, editor=True, images=images, shared=True).encode("utf-8")
+    files.update(kind_code.files(page_code()))
     return files
 
 

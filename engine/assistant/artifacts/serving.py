@@ -119,9 +119,11 @@ def content_security_policy(origin: str, artifact_id: str, host: str, network: b
 # shared page code (kind_code.py: "carlegid-<kind>.<sha>.js / .css", CarlEgid's code, the current version only) too
 SHARED_VENDOR_ID = "_vendor"
 SHARED_VENDOR = f"/a/{SHARED_VENDOR_ID}/"
-# a script, a style sheet, the file a page fetches later by its data-editor attribute (the CodiCEBook's CodeMirror)
-VENDOR_SCRIPT = re.compile(r'(<(?:script\b[^>]*?\bsrc|link\b[^>]*?\bhref|[a-z]+\b[^>]*?\bdata-editor)=")'
-                           r'_vendor/([A-Za-z0-9._-]{1,120})(")', re.IGNORECASE)
+# a script, a style sheet, a file a page fetches later by one of its data-* attributes (the CodiCEBook's CodeMirror in
+# data-editor, the in-page editor in data-code, a tool's code in data-run / data-tools...): every such attribute of a
+# tag, each pointed on its own (only the names the shared address serves are ever changed)
+VENDOR_SCRIPT = re.compile(r'(\s(?:src|href|data-[a-z][a-z0-9-]{0,30})=")_vendor/([A-Za-z0-9._-]{1,120})(")',
+                           re.IGNORECASE)
 VENDOR_FONT = re.compile(r"(url\()_vendor/(katex-[0-9.]+/fonts/KaTeX_[A-Za-z0-9-]{1,40}\.woff2)(\))")
 
 
@@ -143,8 +145,8 @@ def is_shared(name: str) -> bool:
 
 
 def shared_vendor(html: str) -> str:
-    """The page with its <script src="_vendor/<file>">, <link href="_vendor/<file>">, data-editor="_vendor/<file>"
-    and its style's url(_vendor/<KaTeX font>) pointed at SHARED_VENDOR (the files it serves only)."""
+    """The page with its <script src="_vendor/<file>">, <link href="_vendor/<file>">, data-*="_vendor/<file>" (the
+    editor, a tool) and its style's url(_vendor/<KaTeX font>) pointed at SHARED_VENDOR (the files it serves only)."""
     known: dict[str, bool] = {}
 
     def point(found: re.Match) -> str:

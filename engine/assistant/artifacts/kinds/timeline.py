@@ -28,15 +28,16 @@ from __future__ import annotations
 import csv
 import io
 import json
+from functools import cache
 from html import escape
 from urllib.parse import urlsplit
 
-from engine.assistant.artifacts.kinds import edit_kit, image_refs, lenient
+from engine.assistant.artifacts.kinds import edit_kit, image_refs, kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
-from engine.assistant.artifacts.kinds.page_text import island, span
+from engine.assistant.artifacts.kinds.page_text import span
 from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool
-from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.theme import json_island
 from engine.assistant.artifacts.kinds.timeline_dates import value
 from engine.assistant.artifacts.kinds.timeline_text import normalize, parse, to_markdown
 from engine.core.i18n import mark
@@ -193,14 +194,19 @@ def render_page(source: Source, title: str = "", marker: str = "", exported: boo
             f'<div class="tl-actions">{story}{tools}</div></header>{_chips(data)}<p class="tl-count" aria-live="polite"></p>'
             f'<div class="tl-axis" hidden></div><div class="tl-detail" aria-live="polite" hidden></div>'
             f'<ol class="tl-list">{items}</ol>{empty}{keys}</div>'
-            f'<script type="application/json" id="tl-data">{_payload(data, name)}</script>'
-            + island(LABELS, common=False))
-    script = asset("applice_kit.js") + "\n" + asset("timeline_axis.js") + "\n" + asset("timeline.js")
-    if marker:
-        script += "\n" + asset(edit_kit.BOOT)
-    styles = asset("timeline.css") + (f"\n@page {{ size: {paper}; margin: 12mm; }}" if paper else "")
-    html = page(name, body, styles, script)
+            f'<script type="application/json" id="tl-data">{_payload(data, name)}</script>')
+    paper_css = f"@page {{ size: {paper}; margin: 12mm; }}\n" if paper else ""
+    html = kind_code.page(page_code(), name, body, css=paper_css, standalone=not marker)
     return html.replace("<html ", f'<html data-theme="{theme}" ', 1) if theme in ("light", "dark") else html
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every timeline page (kind_code.py): its scripts and labels, its style sheet and
+    the editor it loads for the owner; the same bytes for every timeline."""
+    script = "\n".join(asset(name) for name in ("applice_kit.js", "timeline_axis.js", "timeline.js", edit_kit.BOOT))
+    return kind_code.build("timeline", script, asset("timeline.css"), LABELS, common=False,
+                           parts=(edit_kit.code("timeline", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS),))
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -213,6 +219,7 @@ def render(source: Source, title: str = "") -> Files:
     marker, built = edit_kit.editor("timeline", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
                                     {"timeline": data, "title": data["title"] or title.strip()})
     files.update(built)
+    files.update(kind_code.files(page_code()))
     files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
 

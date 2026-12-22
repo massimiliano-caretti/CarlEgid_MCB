@@ -24,13 +24,16 @@ def test_validate():
 
 def test_render_ships_mermaid_and_the_diagram(parse_html):
     files = kinds.render("mermaid", {"diagram.mmd": FLOW}, title="Flow")
-    built = {path for path in files if path.startswith("_build/")}           # the owner's source editor and its data
-    assert sorted(path.split(".")[0] for path in built) == ["_build/mermaid-data", "_build/mermaid-edit"]
-    assert set(files) - built == {"index.html", "diagram.mmd", "_vendor/mermaid.min.js", vendored.path_of("codemirror")}
+    built = {path for path in files if path.startswith("_build/")}           # the source editor's data
+    assert [path.split(".")[0] for path in built] == ["_build/mermaid-data"]
+    own = sorted(path for path in files if path.startswith("_vendor/carlegid-mermaid."))      # its kind code
+    edit = [path for path in files if path.startswith("_vendor/carlegid-mermaid-edit.")]      # the shared editor
+    assert set(files) - built == {"index.html", "diagram.mmd", "_vendor/mermaid.min.js", vendored.path_of("codemirror"),
+                                  *own, *edit} and len(own) == 2 and len(edit) == 1
     assert files["_vendor/mermaid.min.js"] == vendored.data("mermaid")
     page = parse_html(files["index.html"])
     assert [found.get("src") for name, found in page.tags if name == "script" and found.get("src")] == \
-        ["_vendor/mermaid.min.js"]
+        ["_vendor/mermaid.min.js", next(path for path in own if path.endswith(".js"))]
     island = json.loads(next(text for text in page.scripts if '"export"' in text))
     assert island == {"code": FLOW, "export": False}
     assert page.count("div", id="diagram") == 1 and page.count("button", **{"data-action": "svg"}) == 1

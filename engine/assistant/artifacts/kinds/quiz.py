@@ -32,14 +32,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import edit_kit, lenient
+from engine.assistant.artifacts.kinds import edit_kit, kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
-from engine.assistant.artifacts.kinds.page_text import island
 from engine.assistant.artifacts.kinds.quiz_text import normalize, parse, to_markdown
-from engine.assistant.artifacts.kinds.theme import page
 from engine.core.i18n import mark
 
 ENTRY = "quiz.json"
@@ -246,15 +245,13 @@ def render_page(source: Source, title: str = "", marker: str = "") -> str:
             f'{_t("previous / next")}'
             + (f' · <kbd>Alt</kbd> <kbd>↑</kbd> <kbd>↓</kbd> {_t("move an item")}' if moving else "")
             + '</p>')
-    timed = bool(data.get("time") or data.get("each") or any(item.get("time") for item in data["items"]))
+    timed = _has_timer(data)
     timer = ('<div class="qz-timer" role="timer" data-t-label="Time remaining" aria-label="Time remaining" hidden>'
              '<span class="qz-clock"></span><span class="qz-fuse" aria-hidden="true"><span></span></span></div>'
              '<p class="qz-sr" aria-live="polite"></p>') if timed else ""
     gate = (f'<section class="qz-gate" hidden><p>{_t(TIMED)}</p>'
             f'<button type="button" class="qz-begin">{_t("Start")}</button></section>') if timed and total else ""
     late = f'<p class="qz-timeup" hidden>{_t("Time is up")}</p>' if timed else ""
-    labels = (LABELS + (MATCH_LABELS if "match" in types else ()) + (ORDER_LABELS if moving else ())
-              + (TIMER_LABELS if timed else ()))
     settings = "".join(f' data-{key}="{escape(str(data[key]))}"' for key in ("shuffle", "time", "each") if data.get(key))
     body = (marker + f'<div class="qz" data-sig="{signature(data)}" data-total="{total}"{settings}>'
             f'<header class="qz-head"><h1>{escape(name)}</h1>{summary}'
@@ -270,13 +267,36 @@ def render_page(source: Source, title: str = "", marker: str = "") -> str:
             f'<button type="button" class="qz-restart">{_t("Start again")}</button></div></section></main>'
             f'<nav class="qz-nav" hidden><button type="button" class="qz-prev">← {_t("Previous")}</button>'
             f'<span class="qz-saved" aria-live="polite"></span>'
-            f'<button type="button" class="qz-go">{_t("Check")}</button></nav>{keys}</div>'
-            + island(labels, common=False))
-    parts = "match" in types or "order" in types
+            f'<button type="button" class="qz-go">{_t("Check")}</button></nav>{keys}</div>')
+    return kind_code.page(_code_of(data), name, body, standalone=not marker)
+
+
+@cache
+def page_code(match: bool = False, moving: bool = False, timed: bool = False) -> kind_code.Code:
+    """The page-independent part of a quiz page (kind_code.py) with these parts (matching, ordering, a timer): its
+    scripts and labels, its style sheet and the editor it loads for the owner; the same bytes for every such quiz."""
+    parts = match or moving
+    labels = LABELS + (MATCH_LABELS if match else ()) + (ORDER_LABELS if moving else ()) + (TIMER_LABELS if timed else ())
     styles = asset("quiz.css") + (asset("quiz_parts.css") if parts else "") + (asset("quiz_timer.css") if timed else "")
     script = ((asset("quiz_parts.js") + "\n" if parts else "") + (asset("quiz_timer.js") + "\n" if timed else "")
-              + asset("quiz.js") + ("\n" + asset(edit_kit.BOOT) if marker else ""))
-    return page(name, body, styles, script)
+              + asset("quiz.js") + "\n" + asset(edit_kit.BOOT))
+    return kind_code.build("quiz", script, styles, labels, common=False,
+                           parts=(edit_kit.code("quiz", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS),))
+
+
+def _code_of(data: dict) -> kind_code.Code:
+    types = {item["type"] for item in data["items"]}
+    return page_code("match" in types, "order" in types, _has_timer(data))
+
+
+def _has_timer(data: dict) -> bool:
+    return bool(data.get("time") or data.get("each") or any(item.get("time") for item in data["items"]))
+
+
+def shared_codes() -> tuple[kind_code.Code, ...]:
+    """Every variant of page_code() (kind_code.shared_file)."""
+    return tuple(page_code(match, moving, timed) for match in (False, True) for moving in (False, True)
+                 for timed in (False, True))
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -297,6 +317,7 @@ def render(source: Source, title: str = "") -> Files:
     marker, built = edit_kit.editor("quiz", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
                                     {"quiz": data, "files": present, "title": data["title"] or title.strip()})
     files.update(built)
+    files.update(kind_code.files(_code_of(data)))
     files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
 

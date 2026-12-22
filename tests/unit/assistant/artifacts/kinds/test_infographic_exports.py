@@ -17,6 +17,7 @@ from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.examples import BY_NAME, source
 from engine.assistant.artifacts.kinds import page_media
 from engine.assistant.artifacts.kinds.pdf import pdf_printer
+from tests.support.kind_pages import whole
 
 
 def _example():
@@ -37,7 +38,7 @@ def test_the_tour_plan_shows_the_whole_page():
 
 def test_only_the_infographic_page_asks_for_a4():
     files, title = _example()
-    page = kinds.render("infographic", files, title)["index.html"].decode()
+    page = whole(kinds.render("infographic", files, title))
     assert "@page { size: A4; margin: 12mm; }" in page
     for kind in ("document", "dashboard", "timeline"):
         other = kinds.render(kind, kinds.blank(kind, "x"), "x")["index.html"].decode()

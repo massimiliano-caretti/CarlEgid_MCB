@@ -6,7 +6,8 @@
 // which names the file (snippet.<extension>). Save publishes the file; a new extension removes the old file.
 // Preview (HTML, SVG, Markdown, CSS) shows the code beside the editor (below it on a phone) and follows the typing;
 // Run (Python, JavaScript) runs it in this browser, the output below: assets/code_run.js, loaded at the first press
-// from the file main.code[data-run] names, as for a reader.
+// from the file main.code[data-run] names, as for a reader. CodeMirror comes from main.code[data-editor] (else the
+// data's own path).
 (function (root) {
   "use strict";
   var E = root.CarlEgidEdit, t = E.t, el = E.el, given = E.data || {};
@@ -230,7 +231,8 @@
   }
   if (root.CodeMirror6) { mount(); return; }
   var script = document.createElement("script");
-  script.src = given.editor;
+  // the page's data-editor first: on the artifacts origin it is the one shared address (serving.shared_vendor)
+  script.src = view.getAttribute("data-editor") || given.editor;
   script.onload = mount;
   document.head.appendChild(script);
 })(window);

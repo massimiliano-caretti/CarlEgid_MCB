@@ -32,13 +32,13 @@ import io
 import json
 import re
 import zipfile
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import design_tokens, image_refs
+from engine.assistant.artifacts.kinds import design_tokens, image_refs, kind_code
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, json_problems,
                                                    kept_sources, size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.design_sheet import HINT, LABELS, inspect_panel, token_sheet, toolbar
-from engine.assistant.artifacts.kinds.page_text import island
 from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool
 from engine.assistant.artifacts.kinds.theme import json_island, page
 
@@ -231,7 +231,9 @@ def _carried(design: dict, source: Source) -> dict:
     return {**design, "shapes": shapes}
 
 
-def render_design(source: Source, title: str = "", carry: bool = False) -> str:
+def render_design(source: Source, title: str = "", carry: bool = False, shared: bool = False) -> str:
+    """The page; `carry` its pictures inside (the exports); `shared` its code as the kind's shared files
+    (page_code(), kind_code.py), else inline."""
     design = load(source)
     if carry:
         design = _carried(design, source)
@@ -240,15 +242,23 @@ def render_design(source: Source, title: str = "", carry: bool = False) -> str:
             f'{token_sheet(design)}<div class="design-body"><div class="stage">{design_svg(design)}</div>'
             f'{inspect_panel()}</div><p class="hint muted" data-t="{_a(HINT)}">{escape(HINT)}</p></main>')
     data = json_island(json.dumps(design, ensure_ascii=False))
+    return kind_code.page(page_code(), name, body, data, standalone=not shared)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every design page (kind_code.py): its scripts and labels and its style sheet; the
+    same bytes for every design."""
     scripts = ("office.js", "readable_view.js", "picture_files.js", "design_tokens.js", "design_view.js",
                "design_inspect.js", "design.js")
-    return page(name, body + island(LABELS), asset("office.css") + asset("design.css"),
-                "\n".join(asset(name) for name in scripts), data)
+    return kind_code.build("design", "\n".join(asset(name) for name in scripts),
+                           asset("office.css") + asset("design.css"), LABELS)
 
 
 def render(source: Source, title: str = "") -> Files:
     files = kept_sources(source)
-    files["index.html"] = render_design(source, title).encode("utf-8")
+    files.update(kind_code.files(page_code()))
+    files["index.html"] = render_design(source, title, shared=True).encode("utf-8")
     return files
 
 

@@ -10,6 +10,7 @@ from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds.dashboard import KIND, needed_capabilities
 from engine.assistant.artifacts.kinds.dashboard_data import aggregate, kpi_value, number, read_rows, sources_of
 from engine.assistant.artifacts.kinds.dashboard_svg import cell, chart_body, nice_ticks, pie_slices, trend_line
+from tests.support.kind_pages import whole
 
 CSV = "month;revenue;cost\nJan;120;80\nFeb;150;95\nMar;90;70\n"
 CHARTS = [{"type": "bar", "title": "Bars", "data": "data/sales.csv", "x": "month", "y": ["revenue", "cost"]},
@@ -25,7 +26,7 @@ def source(charts=CHARTS, data=CSV, **spec):
 
 def test_svg_contains_every_series(parse_html):
     files = kinds.render("dashboard", source())
-    parsed = parse_html(files["index.html"])
+    parsed = parse_html(whole(files))
     assert parsed.count("figure") == 5 and parsed.count("svg") == 4 and parsed.self_contained()
     assert parsed.count("path", **{"class": "series-1"}) == 3 + 1 + 1          # bars, the line, a pie slice
     assert parsed.count("path", **{"class": "series-2"}) == 3 + 1
@@ -48,7 +49,7 @@ def test_untrusted_data_is_escaped(parse_html):
     charts = [{"type": "bar", "title": "<b>t</b>", "data": "data/sales.csv", "x": "month", "y": "revenue"},
               {"type": "table", "data": "data/sales.csv"},
               {"type": "line", "collection": "</script><script>alert(2)</script>", "x": "month", "y": "revenue"}]
-    parsed = parse_html(kinds.render("dashboard", source(charts, data, description="<i>d</i>"))["index.html"])
+    parsed = parse_html(whole(kinds.render("dashboard", source(charts, data, description="<i>d</i>"))))
     assert parsed.count("img") == 0 and parsed.count("b") == 0 and parsed.count("i") == 0
     code = [script for script in parsed.scripts if not script.startswith("{")]
     assert len(code) == 1                                                 # the kind's scripts, the JSON islands aside
@@ -58,7 +59,7 @@ def test_untrusted_data_is_escaped(parse_html):
 
 def test_live_chart_gets_the_bridge_script(parse_html):
     charts = [{"type": "bar", "collection": "sales", "x": "month", "y": "revenue"}]
-    parsed = parse_html(kinds.render("dashboard", source(charts))["index.html"])
+    parsed = parse_html(whole(kinds.render("dashboard", source(charts))))
     island = next(json.loads(script) for script in parsed.scripts if script.startswith('{"charts"'))
     assert island["charts"] == [{"index": 0, "type": "bar", "collection": "sales", "x": "month", "y": "revenue"}]
     assert island["rows"] == {} and island["cache"] == "_dashboard_cache"

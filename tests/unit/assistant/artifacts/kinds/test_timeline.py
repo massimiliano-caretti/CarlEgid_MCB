@@ -16,6 +16,7 @@ from engine.assistant.artifacts.kinds import timeline
 from engine.assistant.artifacts.kinds.base import ASSETS
 from engine.assistant.artifacts.kinds.timeline_dates import value, when
 from engine.assistant.artifacts.kinds.timeline_text import normalize, parse, to_markdown
+from tests.support.kind_pages import whole
 
 
 def _p(y, m=None, d=None):
@@ -87,7 +88,7 @@ def test_json_is_read_forgivingly_and_kept_as_markdown():
 def test_the_page_lists_every_event_escaped_with_breaks(parse_html):
     source = {"timeline.md": "# <i>T</i>\n" + "\n".join(f"{1950 + n} | E{n} <b>" for n in range(6)) +
               "\n2400 | Far future & more #x\n## Other\n2401 | Y #y"}
-    html = kinds.render("timeline", source)["index.html"].decode()
+    html = whole(kinds.render("timeline", source))
     page = parse_html(html)
     assert page.self_contained() and "<b>" not in html.split("<script")[0] and "&lt;b&gt;" in html
     assert page.count("li", **{"class": "tl-ev"}) == 8 and page.count("li", **{"class": "tl-gap"}) == 1
@@ -179,7 +180,7 @@ def test_pictures_and_links_under_an_event_read_write_and_round_trip():
 
 
 def test_the_page_shows_pictures_and_links_escaped_and_the_data_do_not_repeat_them(parse_html):
-    html = kinds.render("timeline", {"timeline.md": _media_source()}, "M")["index.html"].decode()
+    html = whole(kinds.render("timeline", {"timeline.md": _media_source()}, "M"))
     page = parse_html(html)
     assert page.self_contained()
     assert 'alt="A &quot;metal&quot; ball &amp; four antennas"' in html and f'src="{ASSET}"' in html

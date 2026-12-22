@@ -8,6 +8,7 @@ import json
 from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds import svg as svg_kind
 from engine.assistant.artifacts.kinds.whiteboard import KIND, board_svg, load
+from tests.support.kind_pages import whole
 
 BOARD = {"background": "grid", "items": [
     {"id": "n1", "type": "note", "x": 10, "y": 20, "w": 200, "h": 120, "text": "<b>Ideas</b>\nsecond", "color": "#fde68a"},
@@ -39,8 +40,8 @@ def test_load_cleans_every_item():
 def test_page_is_the_editor(parse_html):
     files = kinds.render("whiteboard", VALID, "Plan")
     assert json.loads(files["board.json"]) == load(VALID)                       # cleaned (ids, widths...)
-    parsed = parse_html(files["index.html"])
-    html = files["index.html"].decode()
+    parsed = parse_html(whole(files))                                      # its kind code inline
+    html = whole(files)
     code = [script for script in parsed.scripts if not script.startswith("{")]
     assert parsed.self_contained() and len(code) == 1 and "CarlEgidOffice" in code[0] and "board-svg" in code[0]
     assert "&lt;b&gt;Ideas&lt;/b&gt;" in html and "<b>Ideas" not in html.split("</main>")[0]   # the static drawing

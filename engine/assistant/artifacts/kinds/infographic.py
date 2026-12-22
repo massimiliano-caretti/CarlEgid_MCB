@@ -32,9 +32,10 @@ The infographic kind ("Infographic"): a single-page visual built from numbers an
 from __future__ import annotations
 
 import json
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import edit_kit, lenient
+from engine.assistant.artifacts.kinds import edit_kit, kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds import infographic_charts as charts
@@ -187,7 +188,17 @@ def render_page(source: Source, title: str = "", marker: str = "") -> str:
     body = (f'{marker}{charts.symbols(icons)}<article class="ig" style="--ig-accent:{escape(colour)}"><header class="ig-hero">'
             f'<h1>{escape(name)}</h1>{subtitle}</header>{note_html(problems)}<div class="ig-body">{blocks}</div>{footer}'
             "</article>")
-    return page(name, body, asset("infographic.css"), asset(edit_kit.BOOT) if marker else "")
+    if not marker:                    # an export (html, png, pdf): the page alone, no script at all
+        return page(name, body, asset("infographic.css"))
+    return kind_code.page(page_code(), name, body)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every infographic page (kind_code.py): its style sheet, the editor's boot and the
+    editor it loads for the owner; the same bytes for every infographic."""
+    return kind_code.build("infographic", asset(edit_kit.BOOT), asset("infographic.css"),
+                           parts=(edit_kit.code("infographic", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS),))
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -208,6 +219,7 @@ def render(source: Source, title: str = "") -> Files:
                                     {"infographic": data, "title": data["title"] or title.strip() or "Infographic",
                                      "symbols": charts.symbols(set(charts.ICON_PATHS))})
     files.update(built)
+    files.update(kind_code.files(page_code()))
     files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
 

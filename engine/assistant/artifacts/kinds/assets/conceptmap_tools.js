@@ -153,13 +153,15 @@
   map.picture = drawing;
 
   // ----- the editor, for the owner and an editor only ---------------------------------------------------------
-  // its code rides in the page as text (#cm-edit-code) and runs only for them: a reader's page parses none of it
+  // its code is a file of the version (#cm-edit-code's data-code, the kind's shared files: kind_code.py) or, in an
+  // export, text in the page; it is loaded and run only for them: a reader's page fetches and parses none of it
   var g = window.carlegid, code = document.getElementById("cm-edit-code");
   if (!code || !g || typeof g.publish !== "function" || typeof g.capabilities !== "function") return;
   Promise.resolve(g.capabilities()).then(function (info) {
     if (!info || !(info.role === "owner" || info.role === "editor" || (info.viewer && info.viewer.is_owner))) return;
-    var script = document.createElement("script");
-    script.textContent = code.textContent;
+    var script = document.createElement("script"), src = code.getAttribute("data-code");
+    if (src) script.src = src;
+    else script.textContent = code.textContent;
     document.body.appendChild(script);
   }).catch(function () { return null; });
 })();

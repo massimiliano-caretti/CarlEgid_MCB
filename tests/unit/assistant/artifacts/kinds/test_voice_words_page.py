@@ -153,6 +153,6 @@ def test_the_listener_page_is_back_to_its_size():
     bytes for this studio on 2026-12-16, 218 986 with them)."""
     from engine.assistant.artifacts import kinds
     files = kinds.render("voice", _source(), "Studio")
-    tools = [path for path in files if path.startswith("_build/voice-words.")]
+    tools = [path for path in files if path.startswith("_vendor/carlegid-voice-words.")]
     assert len(tools) == 1 and b"Add a pronunciation" in files[tools[0]]
     assert len(files["index.html"]) < 200_000

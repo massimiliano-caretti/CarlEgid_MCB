@@ -4,8 +4,9 @@ the rendered comparison of two versions (visual_diff.py).
 
     page_of(service, artifact_id, user, version, against=None)
         {version, against, kind, path, html, morph, scope, reason}: the entry page's HTML (a document stored without
-        its index.html: the page the engine renders from its Markdown), without the runtime bridge, and whether the
-        viewer may change the page it shows (version `against`) into this one IN PLACE (morph) instead of loading it:
+        its index.html: the page the engine renders from its Markdown; the kind's shared style sheet, a file of the
+        version, kinds/kind_code.py, written in), without the runtime bridge, and whether the viewer may change the
+        page it shows (version `against`) into this one IN PLACE (morph) instead of loading it:
 
           morph    only these kinds (MORPH_SCOPES), only when the entry page is the one file that changed, and for a
                    page (whose scripts may have drawn parts of it) only when neither version has a script; the
@@ -23,6 +24,7 @@ import re
 from typing import Any
 
 from engine.assistant.artifacts import serving
+from engine.assistant.artifacts.kinds import kind_code
 from engine.assistant.artifacts.members import VIEWER
 from engine.assistant.artifacts.store import ArtifactInvalid, entry_path
 from engine.core.i18n import msg
@@ -51,6 +53,10 @@ def entry_html(service: Any, record: dict, version: int) -> tuple[str, str, dict
     text = data.decode("utf-8", "replace")
     if path.endswith(".md"):
         text = serving.markdown_page(text, record["title"])
+    styles = [found for found in kind_code.linked(text, scripts=False) if found in manifest]
+    if styles:                  # the kind's style sheet, a file of the version: written in (the page is shown alone)
+        text = kind_code.inline_files(text, {found: service.store.read_file(record["id"], int(version), found)[0]
+                                             for found in styles}, scripts=False)
     return text, path, manifest
 
 

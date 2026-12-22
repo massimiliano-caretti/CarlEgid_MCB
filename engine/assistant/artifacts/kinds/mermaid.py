@@ -23,14 +23,15 @@ import json
 import re
 import subprocess
 import tempfile
+from functools import cache
 from pathlib import Path
 
-from engine.assistant.artifacts.kinds import edit_kit, vendored
+from engine.assistant.artifacts.kinds import edit_kit, kind_code, vendored
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.office_icons import icon
-from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD, island
-from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD
+from engine.assistant.artifacts.kinds.theme import json_island
 from engine.core.i18n import mark
 
 ENTRY = "diagram.mmd"
@@ -84,7 +85,9 @@ def validate(source: Source) -> list[str]:
 
 
 def render_page(source: Source, title: str = "", for_export: bool = False, marker: str = "") -> str:
-    """The page; `marker` is the source editor's (edit_kit.editor), left out of the exports."""
+    """The page; `for_export` the drawing for an svg / png export; `marker` the source editor's (edit_kit.editor),
+    left out of the exports. A page with the editor's marker links the kind's shared files (page_code(),
+    kind_code.py); an export carries them inline."""
     data = json_island(json.dumps({"code": text_of(source, ENTRY), "export": for_export}, ensure_ascii=False))
     def tool(action: str, label: str, inner: str) -> str:
         return (f'<button type="button" data-action="{action}" data-t-title="{label}" data-t-label="{label}" '
@@ -96,11 +99,18 @@ def render_page(source: Source, title: str = "", for_export: bool = False, marke
             f'<p class="diagram-note" role="status" hidden data-t="{NO_DOWNLOAD}">{NO_DOWNLOAD}</p>\n'
             '<div id="diagram" role="img" aria-label="Diagram"></div>\n'
             '<pre id="carlegid-error" class="carlegid-error" role="alert" hidden></pre>\n</main>\n'
-            + island(LABELS, common=False) + vendored.script_tags("mermaid"))
+            + vendored.script_tags("mermaid"))
+    return kind_code.page(page_code(), title.strip() or "Diagram", body, data, standalone=not marker)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every diagram page (kind_code.py): its scripts and labels and its style sheet
+    (Mermaid itself is the vendored library); the same bytes for every diagram."""
     script = asset("applice_kit.js") + "\n" + asset("readable_view.js") + "\n" + asset("mermaid.js")
-    if marker:
-        script += "\n" + asset(edit_kit.BOOT)
-    return page(title.strip() or "Diagram", body, MERMAID_CSS, script, data)
+    script += "\n" + asset(edit_kit.BOOT)
+    return kind_code.build("mermaid", script, MERMAID_CSS, LABELS, common=False,
+                           parts=(edit_kit.code("mermaid", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS),))
 
 
 def render(source: Source, title: str = "") -> Files:
@@ -109,6 +119,7 @@ def render(source: Source, title: str = "") -> Files:
     marker, built = edit_kit.editor("mermaid", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
                                     {"code": text_of(source, ENTRY), "editor": vendored.path_of(EDITOR)})
     files.update(built)
+    files.update(kind_code.files(page_code()))
     files["index.html"] = render_page(source, title, marker=marker).encode("utf-8")
     return files
 

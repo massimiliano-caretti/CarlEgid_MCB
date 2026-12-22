@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from engine.assistant.artifacts import kinds
-from engine.assistant.artifacts.kinds import code, highlight, vendored
+from engine.assistant.artifacts.kinds import code, highlight, kind_code, vendored
 
 PY = 'def greet(name):\n    """Say hi\n    twice."""\n    return f"hi {name}"\n\n\nprint(greet("<you>"))\n'
 
@@ -34,7 +34,8 @@ def test_render_numbers_every_line_and_keeps_the_source(parse_html):
     assert {path for path in files if not vendored.is_vendored(path)} == {"index.html", "snippet.py"}   # + the editor
     html = files["index.html"].decode("utf-8")
     page = parse_html(html)
-    assert page.self_contained() and page.count("span", **{"class": "line"}) == PY.count("\n")
+    assert page.count("span", **{"class": "line"}) == PY.count("\n")
+    assert parse_html(kind_code.inline_files(html, files)).self_contained()      # its kind code: files of the version
     assert "&lt;you&gt;" in html and "<you>" not in html.split("carlegid-source")[0]
     island = json.loads(next(text for text in page.scripts if '"path"' in text))
     assert island == {"path": "snippet.py", "code": PY}

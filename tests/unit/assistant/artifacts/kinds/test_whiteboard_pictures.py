@@ -11,6 +11,7 @@ from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds import image_refs, whiteboard
 from engine.assistant.artifacts.kinds.base import ExportResult
 from engine.assistant.artifacts.service import EXPORT_ASSET_FORMATS
+from tests.support.kind_pages import whole
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAB0YAgF2ZhVuAAAAAElFTkSuQmCC")
 DATA = "data:image/png;base64," + base64.b64encode(PNG).decode()
@@ -37,7 +38,7 @@ def test_only_safe_pictures_and_real_ends_are_kept():
 
 
 def test_the_page_shows_the_pictures_and_offers_the_new_tools(parse_html):
-    page = kinds.render("whiteboard", SOURCE, "Plan")["index.html"].decode()
+    page = whole(kinds.render("whiteboard", SOURCE, "Plan"))
     assert f'href="{ASSET}"' in page and "CarlEgidBoardTools" in page and "<script src" not in page
     for act in ("image", "copy", "paste", "duplicate", "style", "zoom-reset", "help"):
         assert f'data-act="{act}"' in page

@@ -48,9 +48,10 @@ from __future__ import annotations
 import csv
 import io
 import json
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import edit_kit
+from engine.assistant.artifacts.kinds import edit_kit, kind_code
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, json_problems, kept_sources,
                                                    size_problems, text_export, text_of)
 from engine.assistant.artifacts.kinds.dashboard_data import (DATA_SUFFIXES, check_spec, filters_of, read_rows,
@@ -58,8 +59,8 @@ from engine.assistant.artifacts.kinds.dashboard_data import (DATA_SUFFIXES, chec
 from engine.assistant.artifacts.kinds.dashboard_hints import normalize
 from engine.assistant.artifacts.kinds.dashboard_svg import axis_titles, cell, chart_figure, series_shape
 from engine.assistant.artifacts.kinds.lenient import short
-from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD, island as island_of
-from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD
+from engine.assistant.artifacts.kinds.theme import json_island
 from engine.assistant.artifacts.charts.check import NOTE
 from engine.core.i18n import mark
 
@@ -203,14 +204,27 @@ def render_dashboard(source: Source, title: str = "", marker: str = "", save_cod
     body = (marker + f'<main class="dashboard"{saved}><header><h1>{escape(name)}</h1>{description}'
             f'<div class="dash-toolbar" hidden></div><p class="live-state muted" hidden></p></header>'
             + (f'<div class="kpis">{tiles}</div>' if tiles else "")
-            + f'<div class="grid">{grid or ("" if tiles else "<p class=muted>No charts.</p>")}</div>{tables}</main>'
-            + island_of(LABELS, common=False))
+            + f'<div class="grid">{grid or ("" if tiles else "<p class=muted>No charts.</p>")}</div>{tables}</main>')
     island = json_island(json.dumps(page_config(spec, charts, files), ensure_ascii=False, separators=(",", ":")))
-    scripts = asset("office.js") + "\n" + asset("dashboard_draw.js") + "\n" + asset("dashboard.js") + (
-        "\n" + asset("dashboard_table.js") if tables else "") + "\n" + asset("dashboard_view.js") + "\n" + (
-        asset("dashboard_card.js") + ("" if save_code else "\n" + "\n".join(asset(name) for name in SAVE_SCRIPTS))) + (
-        "\n" + asset(edit_kit.BOOT) if marker else "")
-    return page(name, body, asset("dashboard.css"), scripts, island)
+    own = "" if save_code else "\n".join(asset(name) for name in SAVE_SCRIPTS)      # an export: the PNG / CSV maker
+    return kind_code.page(page_code(bool(tables)), name, body, island, script=own, standalone=not marker)
+
+
+@cache
+def page_code(tables: bool = False) -> kind_code.Code:
+    """The page-independent part of a dashboard page (kind_code.py), with or without data tables: its scripts and
+    labels, its style sheet, and the editor and the PNG / CSV maker it loads later; the same bytes for every such
+    dashboard."""
+    names = ("office.js", "dashboard_draw.js", "dashboard.js") + (("dashboard_table.js",) if tables else ()) + (
+        "dashboard_view.js", "dashboard_card.js", edit_kit.BOOT)
+    return kind_code.build("dashboard", "\n".join(asset(name) for name in names), asset("dashboard.css"), LABELS,
+                           common=False, parts=(edit_kit.code("dashboard", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS),
+                                                edit_kit.on_demand("dashboard", "save", SAVE_SCRIPTS)))
+
+
+def shared_codes() -> tuple[kind_code.Code, ...]:
+    """Both variants of page_code() (kind_code.shared_file)."""
+    return page_code(False), page_code(True)
 
 
 def needed_capabilities(files: Source) -> dict:
@@ -269,8 +283,8 @@ def render(source: Source, title: str = "") -> Files:
         "spec": spec, "tables": tables, "title": title.strip() or str(spec.get("title") or ""),
         "fresh": _untouched_blank(spec, tables)})
     files.update(built)
-    save_path, save_code = edit_kit.on_demand("dashboard", "save", SAVE_SCRIPTS)
-    files[save_path] = save_code
+    save_path, _ = edit_kit.on_demand("dashboard", "save", SAVE_SCRIPTS)
+    files.update(kind_code.files(page_code(any(data_files(work).values()))))      # tables: a data file with rows
     files["index.html"] = render_dashboard(work, title, marker, save_path).encode("utf-8")
     return files
 

@@ -15,6 +15,7 @@ from engine.assistant.artifacts.kinds import form
 from engine.assistant.artifacts.kinds.base import ASSETS
 from engine.assistant.artifacts.kinds.form_formula import check, repair, slug
 from engine.assistant.artifacts.kinds.form_text import normalize, parse, problems, to_markdown
+from tests.support.kind_pages import whole
 
 SOURCE = """# Tip calculator
 Split a restaurant bill
@@ -119,7 +120,7 @@ def test_json_is_read_forgivingly_and_kept_as_markdown():
 
 def test_the_page_draws_real_controls_escaped(parse_html):
     source = {"form.md": SOURCE.replace("Tip calculator", "<b>Tip</b>") + "field: n | Name <i> | text | <x>\n"}
-    html = kinds.render("form", source)["index.html"].decode()
+    html = whole(kinds.render("form", source))
     page = parse_html(html)
     assert page.self_contained() and "<b>Tip" not in html and "&lt;b&gt;Tip" in html and "<i>" not in html.split("<script")[0]
     assert page.count("input", type="range") == 1 and page.count("select") == 1 and page.count("input", type="checkbox") == 1

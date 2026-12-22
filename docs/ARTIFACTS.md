@@ -409,7 +409,7 @@ the unsaved dot, Save, Done), Save and Ctrl+S, an autosave 20 s after the last c
 waiting: a diagram that does not draw), the draft kept per viewer (the storage capability) and offered back on
 the next visit, the newer-version notice, the publish through the bridge; without the bridge Save downloads the source
 file and says so. The page carries only a hidden marker and a few lines (assets/edit_boot.js): the editor's code and
-its data are two files of the version (_build/<kind>-edit.<hash>.js, _build/<kind>-data.<hash>.js) fetched only for
+its data are two files of the version (_vendor/carlegid-<kind>-edit.<hash>.js, _build/<kind>-data.<hash>.js) fetched only for
 the owner or an editor (carlegid.capabilities), so a reader's page loads nothing more; the exports carry neither.
 The form's editor files also carry the Responses tab of a form that collects responses (assets/form_responses.js), so
 a respondent's page never loads it.
@@ -444,7 +444,7 @@ a respondent's page never loads it.
              Dark theme: a preset shows its own dark variant, any other colour is mixed toward white (text) or
              black (highlight) in 5% steps until it reads at 4.5:1, carried as --tc-dark / --hl-dark on the span.
              The sanitizer (doc_markup.js), Save's converter (md_convert.js) and the colour menus and alignment
-             tools (doc_format.js / .css) are _build/document-format.<sha>.js, loaded at the first Edit; Save and
+             tools (doc_format.js / .css) are _vendor/carlegid-document-format.<sha>.js, loaded at the first Edit; Save and
              the .md download wait for it ("Saving…" / "Preparing the file…") and refuse rather than write without
              it: a reader's page carries none of them (182.4 kB, 182.5 kB before colours).
              Export .md (the subset kept) / .html / .pdf, .docx / .odt / .rtf through LibreOffice (real run colour,
@@ -503,7 +503,7 @@ a respondent's page never loads it.
              exports; the .pptx has native PowerPoint charts (clustered, stacked or 100% stacked column / bar, line
              with markers, pie, doughnut: editable data, theme colours, the axis titles as the chart's own), auto
              shapes with their text and their rotation, and connectors with an arrow head (.odp through it). The editor's tools load after the page for the owner or an editor only
-             (edit_kit.py without its core: _build/slides-edit.<sha>.js = slides_objects.js, the same markup as
+             (edit_kit.py without its core: _vendor/carlegid-slides-edit.<sha>.js = slides_objects.js, the same markup as
              slides_draw.py tested in node, slides_chart_grid.js, slides_objects_edit.js): the toolbar's Insert
              button (a chart or a shape), select by click or Tab, drag to move, eight handles to resize (two ends
              for a line; a turned shape resizes along its own sides, its far side kept), a round handle above a box
@@ -545,7 +545,7 @@ a respondent's page never loads it.
              (the "⋯" button; arrows, Escape): the chart as PNG (its title and legend inside, the page's colours)
              and the data behind it as CSV (RFC 4180 quoting, CRLF, a UTF-8 BOM, a formula-like cell prefixed with
              '); a KPI or a table offers the CSV only. The code that makes them (assets/dashboard_card_save.js and
-             image_export.js) loads on the first use from _build/dashboard-save.<sha>.js (edit_kit.on_demand); the
+             image_export.js) loads on the first use from _vendor/carlegid-dashboard-save.<sha>.js (edit_kit.on_demand); the
              html export carries it inside.
   spreadsheet  sheet.json ({sheets: [{name, cells: {"A1": {v | f, fmt, dec, b, i, u, align, c, bg, wrap, bd, note}},
              colWidths, freeze, freezeCols, merges, hiddenRows, hiddenCols, rowHeights, cf, validation, charts,
@@ -612,8 +612,8 @@ new version through window.carlegid.publish (a downloaded file outside CarlEgid)
 selection (text, a range of cells, shapes) offers "Ask CarlEgid" (the "selection" notice: {text <= 2000 chars, a
 range as "Sheet!A1:B2\n" + its TSV, anchor {selector, offset}}), and the interface's {carlegid: 1, event:
 "version", version} message reloads a page without unsaved changes or asks "Reload / Keep my changes". Their labels
-come translated in the page (kinds/page_text.py: the #carlegid-texts island from the interface catalogs; the
-spreadsheet's ride in its shared kind code, kinds/kind_code.py, which writes the same island before its scripts run).
+come translated in the page (kinds/page_text.py: the #carlegid-texts island from the interface catalogs; every kind's
+ride in its shared kind code, kinds/kind_code.py, which writes the same island before its scripts run).
 LibreOffice is used only through CarlEgid's sandboxed path (kinds/office.py -> engine/formats/common/programs.py:
 no network, macros disabled, a throw-away profile, time and output limits) and never installed by CarlEgid.
 
@@ -672,7 +672,7 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              splices it into a copy of that audio (speech_audio.splice: the 16-bit audio cut as bytes, so the rest
              stays exactly as it was), a new history entry with the whole text. The pause buttons and the
              pronunciation list's editor (assets/voice_words.js, voice_words.css and their labels) are only for who
-             can generate: _build/voice-words.<sha>.js (edit_kit.on_demand), loaded by voice.js once the bridge
+             can generate: _vendor/carlegid-voice-words.<sha>.js (edit_kit.on_demand), loaded by voice.js once the bridge
              says can_speak; a listener's page does not carry them (195.8 kB against 219.0 kB with them inline)
   design     a free canvas of shapes, text and pictures, edited by the user in the page (office.js: Save, Ctrl+S, the
              newer-version notice), saved as a new version. Several elements are selected with Shift+click or a drag
@@ -783,7 +783,7 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              highlighting (the bundle's grammars for Python, shell, Julia and R, a small tokenizer for the others), a
              language picker and the file name; the language names the file and the old file is removed at the save.
              Run and Preview (2026-12-16, every viewer, in the viewer's own browser, nothing before a press; their code,
-             assets/code_run.js with its labels, is _build/code-run.<sha>.js, loaded at the first press, inline in the
+             assets/code_run.js with its labels, is _vendor/carlegid-code-run.<sha>.js, loaded at the first press, inline in the
              html export). Preview (HTML with its CSS / JS, SVG, Markdown, CSS on a small sample): a srcdoc iframe,
              sandbox="allow-scripts" for HTML and SVG and sandbox="" (no script) for Markdown and CSS, never
              allow-same-origin; its own CSP (default-src 'none' plus inline script / style, pictures from data: /
@@ -912,9 +912,9 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              matches are marked, their folded branches open, Enter / Shift+Enter go from one to the next and bring
              it to the middle) and downloads the whole map, every branch open, as SVG or PNG from the page
              (assets/conceptmap_tools.js, image_export.js). The owner and an editor (the bridge's capabilities role)
-             edit it in the page (assets/conceptmap_edit.js with office.js, kept in the page as text in
-             <script type="text/plain" id="cm-edit-code"> and run only for them, so a reader's page parses none of
-             it): Tab adds a sub-idea, Enter an idea beside, F2 or a double click renames in place, Delete removes,
+             edit it in the page (assets/conceptmap_edit.js with office.js: _vendor/carlegid-conceptmap-edit.<sha>.js,
+             named by <script type="text/plain" id="cm-edit-code" data-code>, in an export its text, loaded and run
+             only for them, so a reader's page fetches none of it): Tab adds a sub-idea, Enter an idea beside, F2 or a double click renames in place, Delete removes,
              Alt+arrows move an idea among its siblings or a level up / down, a drag drops it into another idea (its
              middle) or before / after it (its top / bottom edge), a colour row paints it; undo / redo (Ctrl+Z,
              Ctrl+Y or Ctrl+Shift+Z, 100 steps); a click on the selected idea folds it. Save (Ctrl+S, the button,

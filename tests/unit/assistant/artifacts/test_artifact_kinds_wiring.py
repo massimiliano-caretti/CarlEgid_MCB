@@ -36,8 +36,8 @@ def test_a_document_gets_its_rendered_page_and_keeps_its_source(service):
     listing = service.files(record["id"], USER)
     assert listing["entry"] == "index.html" and listing["source"] == "index.md"
     paths = {item["path"] for item in listing["files"]}
-    assert {p for p in paths if not p.startswith("_build/")} == {"index.html", "index.md"}
-    assert all(p.startswith("_build/document-format.") for p in paths if p.startswith("_build/"))   # editor, on demand
+    assert {p for p in paths if not p.startswith("_vendor/")} == {"index.html", "index.md"}
+    assert all(p.startswith("_vendor/carlegid-document") for p in paths if p.startswith("_vendor/"))   # its kind code
     assert service.read(record["id"], USER)["path"] == "index.md"          # the model edits the source
 
 
@@ -97,7 +97,8 @@ def test_a_react_republish_adds_no_new_vendor_blob(service, monkeypatch):
     blobs = service.store.root / record["id"] / "blobs"
     first = {path.name: path.stat().st_mtime_ns for path in blobs.iterdir()}
     manifest = service.store.manifest(record["id"], 1)
-    vendor = {path: entry["sha256"] for path, entry in manifest.items() if path.startswith("_vendor/")}
+    vendor = {path: entry["sha256"] for path, entry in manifest.items()
+              if path.startswith("_vendor/") and not path.startswith("_vendor/carlegid-")}
     assert set(vendor) == {"_vendor/react.production.min.js", "_vendor/react-dom.production.min.js",
                            "_vendor/babel.min.js"}
     service.publish(record["id"], USER, [{"path": "App.jsx", "content": APP.replace("1", "2")}])

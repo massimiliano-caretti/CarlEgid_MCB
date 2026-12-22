@@ -36,7 +36,7 @@ def test_the_download_code_comes_only_when_asked_and_inline_in_the_export():
 
     built = kinds.render("dashboard", FILES, "Sales")
     page = built["index.html"].decode("utf-8")
-    saves = [name for name in built if name.startswith("_build/dashboard-save.")]
+    saves = [name for name in built if name.startswith("_vendor/carlegid-dashboard-save.")]
     assert len(saves) == 1 and f'data-save="{saves[0]}"' in page
     assert b"root.CarlEgidImage = " in built[saves[0]] and "root.CarlEgidImage = " not in page   # not for a reader
     exported = kinds.export("dashboard", "html", FILES, "Sales").content.decode("utf-8")

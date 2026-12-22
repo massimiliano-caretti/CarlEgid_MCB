@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 from engine.assistant.artifacts import kinds
-from engine.assistant.artifacts.kinds import react, react_compile, vendored
+from engine.assistant.artifacts.kinds import kind_code, react, react_compile, vendored
 from engine.assistant.artifacts.kinds.base import ASSETS
 
 APP = """import React, { useState as useS } from "react";
@@ -50,13 +50,13 @@ def no_node(monkeypatch):
 
 def test_render_ships_the_libraries_and_the_component(parse_html, no_node):
     files = kinds.render("react", {"App.jsx": APP, "_vendor/babel.min.js": b"old"}, title="Counter")
-    assert set(files) == {"index.html", "App.jsx", *vendored.files(*react.LIBRARIES)}
+    assert set(files) == {"index.html", "App.jsx", *vendored.files(*react.LIBRARIES), *kind_code.files(react.page_code())}
     assert files["_vendor/babel.min.js"] == vendored.data("babel")          # a stale copy is replaced
     html = files["index.html"].decode("utf-8")
     page = parse_html(html)
     sources = [found.get("src") for name, found in page.tags if name == "script" and found.get("src")]
     assert sources == ["_vendor/react.production.min.js", "_vendor/react-dom.production.min.js",
-                       "_vendor/babel.min.js"]
+                       "_vendor/babel.min.js", react.page_code().script[0]]         # the runtime: shared kind code
     island = json.loads(next(text for text in page.scripts if '"path"' in text and '"code"' in text))
     assert island["path"] == "App.jsx" and island["code"] == APP
     assert island["modules"]["react-dom/client"] == "ReactDOM"

@@ -36,14 +36,14 @@ from __future__ import annotations
 import json
 import math
 import re
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import edit_kit, lenient
+from engine.assistant.artifacts.kinds import edit_kit, kind_code, lenient
 from engine.assistant.artifacts.kinds.base import Export, ExportResult, Files, Kind, Source, asset, kept_sources, \
     size_problems, slug, text_export, text_of
 from engine.assistant.artifacts.kinds.office_icons import button
-from engine.assistant.artifacts.kinds.page_text import island
-from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.theme import json_island
 from engine.core.i18n import mark
 
 ENTRY = "voice.json"
@@ -322,7 +322,8 @@ def _main(data: dict) -> str:
         'yet: write a text and press Generate.</p></section></main>')
 
 
-def render_page(source: Source, title: str = "") -> str:
+def render_page(source: Source, title: str = "", shared: bool = False) -> str:
+    """The page; `shared`: its code as the kind's shared files (page_code(), kind_code.py), else inline (the export)."""
     data = load(source)
     name = title.strip() or "Voice studio"
     bar = ('<div class="office-bar vs-bar" role="toolbar" aria-label="Voice studio" data-t-label="Voice studio">'
@@ -330,11 +331,18 @@ def render_page(source: Source, title: str = "") -> str:
            '<span class="spacer"></span><span class="office-status" aria-live="polite"></span>'
            '<span class="office-dot"></span>' + button("save", "Save", primary=True) + "</div>")
     body = (f'<h1 class="visually-hidden">{escape(name)}</h1>{bar}<div class="vs-layout">{_main(data)}{_sidebar()}'
-            "</div>" + island(LABELS))
+            "</div>")
     island_data = json_island(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    return kind_code.page(page_code(), name, body, island_data, standalone=not shared)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every voice studio page (kind_code.py): its scripts and labels, its style sheet
+    and the generator's tools it loads later; the same bytes for every page."""
     scripts = "\n".join(asset(script) for script in ("office.js", "voice_samples.js", "voice_labels.js", "voice.js",
                                                       "voice_paragraph.js"))
-    return page(name, body, asset("office.css") + asset("voice.css"), scripts, island_data)
+    return kind_code.build("voice", scripts, asset("office.css") + asset("voice.css"), LABELS, parts=(tools(),))
 
 
 def render(source: Source, title: str = "") -> Files:
@@ -347,9 +355,8 @@ def render(source: Source, title: str = "") -> Files:
     if not same:
         files[ENTRY] = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     files.update({path: None for path in folded})
-    files["index.html"] = render_page(source, title).encode("utf-8")
-    path, code = tools()
-    files[path] = code
+    files["index.html"] = render_page(source, title, shared=True).encode("utf-8")
+    files.update(kind_code.files(page_code()))
     return files
 
 

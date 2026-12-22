@@ -65,7 +65,7 @@ def test_each_library_maps_to_its_global_and_ships_alone(statement, module, glob
     assert chosen.modules[module] == global_name
     assert chosen.libraries == ["react", "react-dom", *files, "babel"]
     rendered = kinds.render("react", source)
-    shipped = {path for path in rendered if path.startswith("_vendor/")}
+    shipped = {path for path in rendered if path.startswith("_vendor/") and not path.startswith("_vendor/carlegid-")}
     assert shipped == {vendored.path_of(name) for name in chosen.vendored_files}
     # lucide-react ships only the icons imported (react_icons.py), its whole bundle never
     assert chosen.vendored_files == [name for name in chosen.libraries if name != "lucide-react"]
@@ -119,7 +119,7 @@ def test_the_component_is_compiled_at_publish(parse_html, monkeypatch):
     html = files["index.html"].decode("utf-8")
     page = parse_html(html)
     sources = [found.get("src") for name, found in page.tags if name == "script" and found.get("src")]
-    assert sources[-1] == built[0]
+    assert sources[-2:] == [built[0], react.page_code().script[0]]    # then the runtime (shared kind code)
     island = json.loads(next(text for text in page.scripts if '"compiled"' in text))
     assert island["compiled"] is True and "code" not in island
     standalone = kinds.export("react", "html", source, "Icon")

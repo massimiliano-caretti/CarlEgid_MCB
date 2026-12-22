@@ -7,6 +7,7 @@ import json
 from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds import quiz
 from engine.assistant.artifacts.kinds.quiz_text import normalize, parse, to_markdown
+from tests.support.kind_pages import whole
 
 QUIZ_MD = """# Planets
 
@@ -62,11 +63,11 @@ def test_normalize_reads_what_a_model_writes():
 
 def test_the_page_is_escaped_self_contained_and_declares_storage(parse_html):
     files = kinds.render("quiz", {"quiz.md": QUIZ_MD.replace("Mars\n", "<b>Mars</b> & co\n", 1)}, title="x")
-    html = files["index.html"].decode("utf-8")
+    html = whole(files)                                                    # its kind code inline
     page = parse_html(html)
     assert page.self_contained() and "&lt;b&gt;Mars&lt;/b&gt; &amp; co" in html and "<b>Mars</b>" not in html
     assert page.count("li", **{"class": "qz-step"}) == 4 and page.count("button", **{"class": "qz-choice"}) == 6
-    assert 'data-answer="0,1" data-many' in html and 'id="carlegid-texts"' in html
+    assert 'data-answer="0,1" data-many' in html and '"carlegid-texts"' in html
     assert "window.carlegid && window.carlegid.storage" in html                   # progress through the capability
     assert kinds.declared("quiz", None) == {"storage": True}
     assert html.count('class="qz-fallback"') == 4                                 # readable without the script
@@ -127,8 +128,8 @@ def test_short_answers_and_true_false_round_trip_through_markdown_and_json():
 
 def test_the_page_carries_only_a_marker_and_the_editor_files_ride_in_the_version():
     files = kinds.render("quiz", {"quiz.md": QUIZ_MD}, "T")
-    built = sorted(path for path in files if path.startswith("_build/"))
-    assert [path.split(".")[0] for path in built] == ["_build/quiz-data", "_build/quiz-edit"]
+    built = sorted(path for path in files if path.startswith(("_build/", "_vendor/carlegid-quiz-")))
+    assert [path.split(".")[0] for path in built] == ["_build/quiz-data", "_vendor/carlegid-quiz-edit"]
     page = files["index.html"].decode()
     assert 'id="ce-edit"' in page and "CarlEgidEdit.mount" not in page          # the editor is not in the page
     data = files[built[0]].decode()
@@ -202,7 +203,7 @@ def test_a_model_writes_matching_and_ordering_its_own_way():
 
 
 def test_the_page_draws_matching_and_ordering_scrambled_and_the_timer_only_when_timed(parse_html):
-    html = kinds.render("quiz", {"quiz.md": MIXED_MD}, "T")["index.html"].decode()
+    html = whole(kinds.render("quiz", {"quiz.md": MIXED_MD}, "T"))
     page = parse_html(html)
     assert page.self_contained()
     assert 'class="qz-step qz-q qz-match"' in html and 'class="qz-step qz-q qz-order" id="step-2" data-time="45"' in html
@@ -216,11 +217,12 @@ def test_the_page_draws_matching_and_ordering_scrambled_and_the_timer_only_when_
     assert sorted(values) == [0, 1, 2] and values != [0, 1, 2]
     assert "Earth → Moon; Mars → Phobos; Jupiter → Io" in html and "1. Mercury; 2. Venus; 3. Earth" in html
     assert "CarlEgidQuizParts =" in html and "CarlEgidQuizTimer =" in html and ".qz-fuse" in html
-    whole = kinds.render("quiz", {"quiz.md": QUIZ_MD}, "T")["index.html"].decode()
-    plain = whole.split("<script>")[0]
+    simple = whole(kinds.render("quiz", {"quiz.md": QUIZ_MD}, "T"))
+    plain = simple.split("<script>")[0]
     assert 'role="timer"' not in plain and 'class="qz-gate"' not in plain and "data-shuffle" not in plain
     # a quiz without matchings, orderings or time limits carries none of their code, styles or labels
-    assert "CarlEgidQuizParts =" not in whole and "CarlEgidQuizTimer =" not in whole
-    assert ".qz-pair" not in whole and ".qz-fuse" not in whole and "Time remaining" not in whole and "Move up" not in whole
+    assert "CarlEgidQuizParts =" not in simple and "CarlEgidQuizTimer =" not in simple
+    assert ".qz-pair" not in simple and ".qz-fuse" not in simple and "Time remaining" not in simple
+    assert "Move up" not in simple
     assert quiz.signature(parse(MIXED_MD)) != quiz.signature(parse(MIXED_MD.replace("time: 10m", "time: 9m")))
     assert quiz.signature(parse(QUIZ_MD)) == quiz.signature({"items": parse(QUIZ_MD)["items"]})   # progress kept

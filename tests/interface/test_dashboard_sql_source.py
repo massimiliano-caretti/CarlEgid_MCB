@@ -15,6 +15,7 @@ import pytest
 
 from engine.assistant.artifacts import kinds
 from tests.interface.test_app_shell import _browser
+from tests.support.kind_pages import whole
 
 playwright = pytest.importorskip("playwright.sync_api")
 
@@ -40,7 +41,7 @@ def browser():
 
 
 def _open(browser, answers: list):
-    html = kinds.render("dashboard", {"dashboard.json": json.dumps(SPEC).encode()})["index.html"]
+    html = whole(kinds.render("dashboard", {"dashboard.json": json.dumps(SPEC).encode()}))     # served alone: inline
     page = browser.new_page()
     page.add_init_script(STUB % json.dumps(answers))
     page.route(URL, lambda route: route.fulfill(status=200, body=html, content_type="text/html"))

@@ -14,6 +14,7 @@ from engine.assistant.artifacts.kinds import conceptmap
 from engine.assistant.artifacts.kinds.base import ASSETS
 from engine.assistant.artifacts.kinds.conceptmap_layout import choose, layout, overlaps, wrap
 from engine.assistant.artifacts.kinds.conceptmap_text import MAX_NODES, count, normalize, parse, tints, to_markdown
+from tests.support.kind_pages import whole
 
 MAP = """# Renewable energy
 layout: tree
@@ -108,11 +109,11 @@ def test_text_wraps_and_long_words_are_cut():
 
 def test_the_page_draws_the_map_escaped_with_an_outline(parse_html):
     source = {"conceptmap.md": "# <b>Tags</b>\n- a & b\n  - <script>x</script>"}
-    html = kinds.render("conceptmap", source)["index.html"].decode()
+    html = whole(kinds.render("conceptmap", source))
     page = parse_html(html)
     assert page.self_contained() and "<script>x</script>" not in html and "&lt;script&gt;" in html
     assert page.count("g", **{"class": "cm-n"}) == 3 and page.count("path", **{"class": "cm-e"}) == 2
-    assert 'class="cm-outline"' in html and 'id="cm-data"' in html and 'id="carlegid-texts"' in html
+    assert 'class="cm-outline"' in html and 'id="cm-data"' in html and '"carlegid-texts"' in html
     assert 'data-mode="tree"' in html                                     # two branches: the tree
     assert "This map has no branches yet." in kinds.render("conceptmap", {"conceptmap.md": "# Alone"})["index.html"].decode()
 
@@ -148,7 +149,9 @@ def test_an_idea_keeps_its_colour_through_the_source_the_page_and_the_svg():
     assert svg.count('stroke="#e34948"') >= 3                              # A, a1 and the edges to them: red
     html = kinds.render("conceptmap", {"conceptmap.md": "# T\n- A {colour: red}"})["index.html"].decode()
     assert 'class="cm-n cm-b8 cm-d1"' in html
-    assert '<script type="text/plain" id="cm-edit-code">' in html          # the editor rides as text, run by its owner
+    assert '<script type="text/plain" id="cm-edit-code" data-code="_vendor/carlegid-conceptmap-edit.' in html  # loaded
+    exported = kinds.export("conceptmap", "html", {"conceptmap.md": "# T"}).content.decode()       # by its owner only
+    assert '<script type="text/plain" id="cm-edit-code">' in exported                # an export: the editor as text
 
 
 PARITY = r"""

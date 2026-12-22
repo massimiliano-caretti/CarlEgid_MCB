@@ -259,7 +259,7 @@ def test_the_editors_preview_follows_the_typing_beside_then_below(tmp_path):
 def test_the_page_carries_only_the_buttons_and_the_export_carries_the_code():
     rendered = kinds.render("code", {"snippet.py": "print(1)"}, "One")
     page = rendered["index.html"].decode()
-    run_file = next(name for name in rendered if name.startswith("_build/code-run."))
+    run_file = next(name for name in rendered if name.startswith("_vendor/carlegid-code-run."))
     assert f'data-run="{run_file}"' in page and "function documentOf" not in page
     assert "function documentOf" in rendered[run_file].decode() and "CarlEgidDemandTexts" in rendered[run_file].decode()
     assert "In a sandbox, without network" not in page                            # its labels ride in its file

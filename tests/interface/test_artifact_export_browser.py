@@ -18,6 +18,7 @@ import pytest
 from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.runtime import bridge
 from tests.interface.test_composer_plus import INTERFACE, _browser, _Quiet
+from tests.support.kind_pages import whole
 
 playwright = pytest.importorskip("playwright.sync_api")
 
@@ -51,7 +52,7 @@ def test_word_from_the_page_is_saved_by_the_interface(tmp_path):
     built = kinds.render("document", {"index.md": "# Report\n\nBody.\n"}, "Report")
     folder = tmp_path / "a" / "a1" / "v" / "2"
     folder.mkdir(parents=True)
-    (folder / "index.html").write_text(bridge.inject(built["index.html"].decode("utf-8"), "document"), encoding="utf-8")
+    (folder / "index.html").write_text(bridge.inject(whole(built), "document"), encoding="utf-8")
     (tmp_path / "index.html").write_text(SHELL, encoding="utf-8")
     os.symlink(INTERFACE / "js", tmp_path / "js")
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Quiet, directory=str(tmp_path)))

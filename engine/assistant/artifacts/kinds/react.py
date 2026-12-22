@@ -28,13 +28,14 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import (page_text, react_compile, react_icons, react_libs, react_modules,
-                                              react_ui, tailwind, vendored)
+from engine.assistant.artifacts.kinds import (kind_code, page_text, react_compile, react_icons, react_libs,
+                                              react_modules, react_ui, tailwind, vendored)
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
-from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.theme import json_island
 
 ENTRY = "App.jsx"
 ENTRIES = ("App.jsx", "App.tsx", "App.js", "App.ts")
@@ -152,7 +153,8 @@ def _scripts(chosen: Plan) -> str:
     return tags + (f'<script src="{escape(chosen.build[0])}"></script>\n' if chosen.build else "")
 
 
-def render_page(source: Source, title: str = "", chosen: Plan | None = None) -> str:
+def render_page(source: Source, title: str = "", chosen: Plan | None = None, shared: bool = False) -> str:
+    """The page; `shared`: its runtime as the kind's shared files (page_code(), kind_code.py), else inline."""
     chosen = chosen or plan(source)
     data = {"path": chosen.path, "modules": chosen.modules}
     data.update({"compiled": True} if chosen.build else {"code": chosen.code, "files": chosen.others})
@@ -162,11 +164,17 @@ def render_page(source: Source, title: str = "", chosen: Plan | None = None) -> 
     body = ('<div id="root"></div>\n<pre id="carlegid-error" class="carlegid-error" role="alert" hidden></pre>\n'
             + (page_text.island(chosen.ui_labels, common=False) + "\n" if chosen.ui_labels else "")
             + _scripts(chosen))
-    script = asset("react.js") + "\n" + asset("contrast_guard.js")      # text always readable on its background
-    css = REACT_CSS + chosen.lib_css + chosen.ui_css + chosen.css + chosen.own_css
-    return page(title.strip() or "React component", body, css,
-                script, island,
-                base=not chosen.css)
+    css = chosen.lib_css + chosen.ui_css + chosen.css + chosen.own_css
+    return kind_code.page(page_code(), title.strip() or "React component", body, island, css=css,
+                          standalone=not shared, base=not chosen.css)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every React page (kind_code.py): the runtime that mounts the component and the
+    contrast guard (text always readable on its background), and the base style sheet; the same bytes for every
+    component (its libraries, compiled code and own styles stay its own)."""
+    return kind_code.build("react", asset("react.js") + "\n" + asset("contrast_guard.js"), REACT_CSS)
 
 
 def render(source: Source, title: str = "") -> Files:
@@ -176,7 +184,8 @@ def render(source: Source, title: str = "") -> Files:
     for built in (chosen.icons, chosen.ui, *chosen.module_builds, chosen.build):
         if built:
             files[built[0]] = built[1]
-    files["index.html"] = render_page(source, title, chosen).encode("utf-8")
+    files.update(kind_code.files(page_code()))
+    files["index.html"] = render_page(source, title, chosen, shared=True).encode("utf-8")
     return files
 
 

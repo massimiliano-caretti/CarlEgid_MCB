@@ -12,6 +12,7 @@ from __future__ import annotations
 import pytest
 
 from engine.assistant.artifacts.kinds import react
+from tests.support.kind_pages import whole
 
 playwright = pytest.importorskip("playwright.sync_api")
 
@@ -58,7 +59,7 @@ def _browser(p):
 
 def test_text_stays_readable_on_a_fixed_light_box_under_the_dark_theme(tmp_path):
     files = react.render({"App.jsx": APP}, "Contrast")
-    assert b"Readable text, always" in files["index.html"]
+    assert "Readable text, always" in whole(files)
     for path, data in files.items():
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / path).write_bytes(data)

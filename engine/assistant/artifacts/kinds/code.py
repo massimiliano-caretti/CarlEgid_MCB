@@ -17,7 +17,7 @@ Run and Preview (every viewer, in the viewer's own browser, never on the engine;
              'none' plus inline script / style on top of the page's own (connect-src 'none', frame-src 'none'): it
              reaches neither the page nor the network. Beside the code on a wide screen, below it on a phone; the
              editor's preview follows the typing (debounced).
-  Both are in _build/code-run.<sha>.js (edit_kit.on_demand, with their labels), loaded at the first press; the
+  Both are in _vendor/carlegid-code-run.<sha>.js (edit_kit.on_demand, with their labels), loaded at the first press; the
   html export carries that code inline.
 
   language_of(path)   the Pygments alias that the file name gives ("" when unknown); the extension decides, never a guess
@@ -31,20 +31,21 @@ from __future__ import annotations
 
 import json
 import re
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import edit_kit, highlight, vendored
+from engine.assistant.artifacts.kinds import edit_kit, highlight, kind_code, vendored
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
-from engine.assistant.artifacts.kinds.page_text import island as texts_island
 from engine.assistant.artifacts.kinds.page_text import span
-from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.theme import json_island
 from engine.core.i18n import mark
 
 ENTRY = "snippet.txt"
 LABELS = (mark("Copy"), mark("Copied"), mark("Selected"), mark("Copy the code"))
 RUN_LABEL, PREVIEW_LABEL, NO_PYTHON = mark("Run"), mark("Preview"), mark("Python is not installed here yet")
 NOT_RUN = mark("Only Python and JavaScript run in the page")
+TOOL_LABELS = (RUN_LABEL, NO_PYTHON, PREVIEW_LABEL, NOT_RUN)       # the head's tools (_tools): one of them per page
 # the labels of assets/code_run.js, carried by its on-demand file (the reader's page does not)
 RUN_LABELS = (
     mark("Output"), mark("Stop"), mark("Close the output"), mark("Hide the preview"), mark("Starting…"),
@@ -163,10 +164,21 @@ def _tools(path: str) -> tuple[str, tuple[str, ...]]:
     return "", ()
 
 
-def render_page(source: Source, title: str = "", marker: str = "", run_code: str = "", markdown: str = "") -> str:
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every code page (kind_code.py): its scripts with every label a page may show, its
+    style sheet, and the editor and the Run / Preview code it loads later; the same bytes for every snippet."""
+    script = asset("applice_kit.js") + "\n" + asset("code.js") + "\n" + asset(edit_kit.BOOT)
+    return kind_code.build("code", script, CODE_CSS, LABELS + TOOL_LABELS, common=False, parts=(
+        edit_kit.code("code", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS),
+        edit_kit.on_demand("code", "run", RUN_SCRIPTS, RUN_LABELS)))
+
+
+def render_page(source: Source, title: str = "", marker: str = "", run_code: str = "", markdown: str = "",
+                editor: str = "") -> str:
     """The page; `marker` is the editor's (edit_kit.editor), left out of the exports; `run_code` the file Run and
-    Preview load at the first press (edit_kit.on_demand) and `markdown` the Markdown renderer's: without them (the
-    html export) that code is in the page."""
+    Preview load at the first press (edit_kit.on_demand), `markdown` the Markdown renderer's and `editor` CodeMirror's:
+    without them (the html export: one self-contained file) that code is in the page."""
     path = entry_of(source) or ENTRY
     code = text_of(source, path)
     lines = split_lines(highlight.highlight(code, language_of(path)))
@@ -176,18 +188,18 @@ def render_page(source: Source, title: str = "", marker: str = "", run_code: str
             '<button type="button" data-action="copy" data-t-title="Copy the code" data-t-label="Copy the code" '
             f'title="Copy the code" aria-label="Copy the code">{span("Copy")}</button></span></div>')
     island = json_island(json.dumps({"path": path, "code": code}, ensure_ascii=False))
-    script = asset("applice_kit.js") + "\n" + asset("code.js") + ("\n" + asset(edit_kit.BOOT) if marker else "")
-    loads = ""
+    script, loads = "", ""
     if run_code:
         loads = f' data-run="{escape(run_code)}"' + (f' data-md="{escape(markdown)}"' if markdown else "")
     elif tools and NOT_RUN not in labels:            # the export: Run and Preview's code inline (Markdown's too)
         _, inline = edit_kit.on_demand("code", "run", RUN_SCRIPTS, RUN_LABELS)
-        script += "\n" + inline.decode("utf-8")
+        script = inline.decode("utf-8")
         if previewer_of(path) == "markdown":
             script += "\n" + vendored.data(MARKDOWN).decode("utf-8")
-    return page(title.strip() or path, f'{marker}<main class="code"{loads}>\n{head}\n<div class="code-body">'
-                f'<pre class="lines"><code>{body}</code></pre></div>\n</main>'
-                + texts_island(LABELS + labels, common=False), CODE_CSS, script, island)
+    loads += f' data-editor="{escape(editor)}"' if editor else ""
+    return kind_code.page(page_code(), title.strip() or path, f'{marker}<main class="code"{loads}>\n{head}\n'
+                          f'<div class="code-body"><pre class="lines"><code>{body}</code></pre></div>\n</main>',
+                          island, script=script, standalone=not marker)
 
 
 def render(source: Source, title: str = "") -> Files:
@@ -197,9 +209,10 @@ def render(source: Source, title: str = "") -> Files:
                                     {"path": path, "code": text_of(source, path), "editor": vendored.path_of(EDITOR)})
     files.update(built)
     files.update(vendored.files(EDITOR, MARKDOWN))
-    run_path, run_code = edit_kit.on_demand("code", "run", RUN_SCRIPTS, RUN_LABELS)
-    files[run_path] = run_code
-    files["index.html"] = render_page(source, title, marker, run_path, vendored.path_of(MARKDOWN)).encode("utf-8")
+    files.update(kind_code.files(page_code()))
+    run_path, _ = edit_kit.on_demand("code", "run", RUN_SCRIPTS, RUN_LABELS)
+    files["index.html"] = render_page(source, title, marker, run_path, vendored.path_of(MARKDOWN),
+                                      vendored.path_of(EDITOR)).encode("utf-8")
     return files
 
 

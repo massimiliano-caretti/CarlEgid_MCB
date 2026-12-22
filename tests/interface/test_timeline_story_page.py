@@ -86,7 +86,7 @@ def test_the_story_steps_through_the_events_and_the_axis_follows(tmp_path):
             assert page.locator(".tl-story").count() == 0
             focused = page.evaluate("() => document.activeElement.className + ' ' + document.activeElement.textContent")
             assert "tl-on" in focused and focused.endswith("Event 0")            # back on the event, selected
-            assert not any("_build/" in url for url in loaded)                   # no editor for a reader
+            assert not any("_build/" in url or "-edit." in url for url in loaded)   # no editor for a reader
             assert errors == []
         finally:
             chrome.close()

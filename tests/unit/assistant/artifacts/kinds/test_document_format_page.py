@@ -171,19 +171,19 @@ def test_a_readers_page_loads_the_sanitizer_only_for_the_md_download(tmp_path):
     with opened(tmp_path, "document", {"index.md": COLOURED}, "Notes") as (page, errors):
         loaded = "[!!window.CarlEgidDocMarkup, !!window.CarlEgidMarkdown, !!window.CarlEgidDocFormat]"
         assert page.evaluate(loaded) == [False, False, False]
-        assert page.locator('script[src*="_build/document-format."]').count() == 0
+        assert page.locator('script[src*="_vendor/carlegid-document-format."]').count() == 0
         page.locator('[data-act="download"]').click()
         with page.expect_download() as got:
             page.locator('.doc-menu [data-menu="md"]').click()               # waits for the file, then downloads
         assert open(got.value.path(), encoding="utf-8").read() == COLOURED
         assert page.evaluate(loaded) == [True, True, True]
-        assert page.locator('script[src*="_build/document-format."]').count() == 1
+        assert page.locator('script[src*="_vendor/carlegid-document-format."]').count() == 1
         assert errors == []
 
 
 def test_save_waits_for_the_sanitizer_and_never_writes_without_it(tmp_path):
     with opened(tmp_path, "document", {"index.md": COLOURED}, "Notes") as (page, errors):
-        bundle = next(Path(tmp_path, "page", "_build").glob("document-format.*.js"))
+        bundle = next(Path(tmp_path, "page", "_vendor").glob("carlegid-document-format.*.js"))
         hidden = bundle.with_suffix(".off")
         bundle.rename(hidden)                                                # the file cannot be loaded
         page.locator('[data-act="edit"]').click()
@@ -201,5 +201,5 @@ def test_save_waits_for_the_sanitizer_and_never_writes_without_it(tmp_path):
         hidden.rename(bundle)                                                # back: asked again, then saved
         markdown = _save(page)
         assert markdown == COLOURED.replace("# Notes", "# Notes more")
-        assert page.locator('script[src*="_build/document-format."]').count() == 1
+        assert page.locator('script[src*="_vendor/carlegid-document-format."]').count() == 1
         assert errors == []

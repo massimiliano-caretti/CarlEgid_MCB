@@ -12,6 +12,7 @@ from engine.assistant.artifacts.kinds import voice
 from engine.assistant.artifacts.service import ArtifactService
 from engine.assistant.artifacts.store import ArtifactStore
 from engine.storage.database import Database
+from tests.support.kind_pages import whole
 
 
 def test_a_script_with_header_lines_becomes_voice_json():
@@ -20,8 +21,8 @@ def test_a_script_with_header_lines_becomes_voice_json():
     data = json.loads(files["voice.json"])
     assert folded == ["script.txt"] and data["voice"] == "Sara" and data["text"] == "Ciao.\n\nSecondo paragrafo."
     assert data["settings"]["speed"] == 1.2 and data["settings"]["format"] == "mp3" and data["history"] == []
-    page = files["index.html"].decode("utf-8")
-    assert "vs-text" in page and "Ciao." in page and 'id="carlegid-texts"' in page and "CarlEgidOffice" in page
+    page = whole(files)                                                    # its kind code inline
+    assert "vs-text" in page and "Ciao." in page and '"carlegid-texts"' in page and "CarlEgidOffice" in page
 
 
 def test_voice_json_is_cleaned_and_repaired_never_refused():

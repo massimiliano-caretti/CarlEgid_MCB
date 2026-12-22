@@ -24,14 +24,15 @@ from __future__ import annotations
 import csv
 import io
 import json
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
 from engine.assistant.artifacts.kinds.kanban_text import live, normalize, parse, signature, to_markdown
-from engine.assistant.artifacts.kinds.page_text import island, span
-from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.page_text import span
+from engine.assistant.artifacts.kinds.theme import json_island
 from engine.core.i18n import mark
 
 ENTRY = "kanban.md"
@@ -112,7 +113,9 @@ def _payload(data: dict) -> str:
     return json_island(json.dumps({"columns": data["columns"], "sig": signature(data)}, ensure_ascii=False))
 
 
-def render_page(source: Source, title: str = "") -> str:
+def render_page(source: Source, title: str = "", shared: bool = False) -> str:
+    """The page; `shared`: its code as the kind's shared files (page_code(), kind_code.py), else inline (the
+    export)."""
     data = load(source)
     name = data["title"] or title.strip() or "Board"
     subtitle = f'<p class="kb-sub">{escape(data["subtitle"])}</p>' if data["subtitle"] else ""
@@ -126,10 +129,17 @@ def render_page(source: Source, title: str = "") -> str:
             f'{"".join(_column(column, index) for index, column in enumerate(data["columns"]))}</div>{keys}'
             f'<p id="kb-help" class="kb-sr" data-t="{escape(HELP)}">{escape(HELP)}</p>'
             '<p class="kb-live kb-sr" aria-live="assertive"></p><div class="kb-toast" role="status" hidden></div></div>'
-            f'<script type="application/json" id="kb-data">{_payload(data)}</script>' + island(LABELS + (HELP,), common=False))
+            f'<script type="application/json" id="kb-data">{_payload(data)}</script>')
+    return kind_code.page(page_code(), name, body, standalone=not shared)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every board page (kind_code.py): its scripts and labels and its style sheet; the
+    same bytes for every board."""
     script = "\n".join(asset(name) for name in ("applice_kit.js", "kanban_state.js", "kanban_drag.js", "kanban.js",
-                                                         "kanban_card.js"))
-    return page(name, body, asset("kanban.css"), script)
+                                                 "kanban_card.js"))
+    return kind_code.build("board", script, asset("kanban.css"), LABELS + (HELP,), common=False)
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -138,7 +148,8 @@ def render(source: Source, title: str = "") -> Files:
     files: dict = kept_sources(source)
     if lenient.looks_like_json(lenient.strip_fences(text_of(source, ENTRY))):
         files[ENTRY] = to_markdown(load(source)).encode("utf-8")
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    files.update(kind_code.files(page_code()))
+    files["index.html"] = render_page(source, title, shared=True).encode("utf-8")
     return files
 
 

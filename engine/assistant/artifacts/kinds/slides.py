@@ -27,14 +27,15 @@ import base64
 import json
 import re
 
-from engine.assistant.artifacts.kinds import design_tokens, edit_kit, office
+from engine.assistant.artifacts.kinds import design_tokens, edit_kit, kind_code, office
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds import lenient
 from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool, pdf_printer
 from engine.assistant.artifacts.kinds.slides_model import (JSON_ENTRY, MARKDOWN_ENTRY, MAX_SLIDES, Deck, Outline,
                                                            deck_json, deck_markdown, json_problems, outline, read)
-from engine.assistant.artifacts.kinds.slides_page import OBJECT_LABELS, OBJECT_SCRIPTS, OBJECT_STYLES, render_page
+from engine.assistant.artifacts.kinds.slides_page import (OBJECT_LABELS, OBJECT_SCRIPTS, OBJECT_STYLES, page_code,
+                                                         render_page)
 from engine.core.i18n import localized, msg
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")
@@ -113,6 +114,7 @@ def render(source: Source, title: str = "") -> Files:
     files["index.html"] = render_page(deck, deck_title(source, title), _images(source), extra_style=style,
                                       marker=marker).encode("utf-8")
     files.update(built)
+    files.update(kind_code.files(page_code()))
     return files
 
 

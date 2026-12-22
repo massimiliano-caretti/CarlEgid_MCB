@@ -8,6 +8,7 @@ import subprocess
 from engine.assistant.artifacts import kinds, rendering
 from engine.assistant.artifacts.kinds import page_media
 from engine.assistant.artifacts.kinds.infographic_text import normalize, parse, to_text
+from tests.support.kind_pages import whole
 
 TEXT = """# Coffee in numbers
 What a cup is made of
@@ -60,7 +61,7 @@ def test_normalize_is_forgiving_and_checks_the_accent():
 
 
 def test_the_page_is_escaped_self_contained_with_no_script(parse_html):
-    html = kinds.render("infographic", {"infographic.md": TEXT.replace("Brazil", "<i>Brazil</i>")})["index.html"].decode()
+    html = whole(kinds.render("infographic", {"infographic.md": TEXT.replace("Brazil", "<i>Brazil</i>")}))
     page = parse_html(html)
     assert page.self_contained() and "&lt;i&gt;Brazil&lt;/i&gt;" in html
     assert page.count("script") == 1 and "edit_boot" not in html and 'id="ce-edit"' in html    # only the editor's boot

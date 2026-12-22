@@ -29,13 +29,12 @@ import csv
 import io
 import json
 import re
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import edit_kit, lenient
+from engine.assistant.artifacts.kinds import edit_kit, kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
-from engine.assistant.artifacts.kinds.page_text import island
-from engine.assistant.artifacts.kinds.theme import page
 from engine.assistant.artifacts.kinds.tracker_text import MARKS, parse, to_markdown
 from engine.core.i18n import mark
 
@@ -348,10 +347,16 @@ def render_page(source: Source, title: str = "", marker: str = "") -> str:
             f'<div class="tr-main">{nav}<main class="tr-list">{listing}'
             f'<p class="tr-empty" hidden>{_t("No item matches these filters.")} '
             f'<button type="button" class="tr-clear">{_t("Clear the filters")}</button></p></main></div>\n'
-            f'<footer class="tr-foot">{f"<p>{legend}</p>" if legend else ""}{source_line}</footer>\n</div>'
-            + island(LABELS, common=False))
-    script = asset("tracker.js") + ("\n" + asset(edit_kit.BOOT) if marker else "")
-    return page(name, body, asset("tracker.css") + _status_css(data["legend"]), script)
+            f'<footer class="tr-foot">{f"<p>{legend}</p>" if legend else ""}{source_line}</footer>\n</div>')
+    return kind_code.page(page_code(), name, body, css=_status_css(data["legend"]), standalone=not marker)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every tracker page (kind_code.py): its script and labels, its style sheet and the
+    editor it loads for the owner; the same bytes for every page (the statuses' colours stay in the page)."""
+    return kind_code.build("tracker", asset("tracker.js") + "\n" + asset(edit_kit.BOOT), asset("tracker.css"), LABELS,
+                           common=False, parts=(edit_kit.code("tracker", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS),))
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -371,6 +376,7 @@ def render(source: Source, title: str = "") -> Files:
     marker, built = edit_kit.editor("tracker", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
                                     {"tracker": data, "form": form, "files": present})
     files.update(built)
+    files.update(kind_code.files(page_code()))
     files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
 

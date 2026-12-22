@@ -8,8 +8,10 @@ import io
 import json
 
 from engine.assistant.artifacts import kinds
+from engine.assistant.artifacts.kinds import kind_code
 from engine.assistant.artifacts.kinds.tracker import KIND, load, normalize, read
 from engine.assistant.artifacts.kinds.tracker_text import looks_like_id, parse, to_markdown
+from tests.support.kind_pages import texts as kind_texts
 
 TODO_LIKE = """# Release plan
 
@@ -98,7 +100,7 @@ def test_the_page_is_escaped_self_contained_and_has_every_part(parse_html):
     source = {"tracker.md": TODO_LIKE + "\n9. ⬜ X-9 — <script>alert(1)</script> **bold** `a<b`\n"}
     files = kinds.render("tracker", source, "Fallback")
     html = files["index.html"].decode()
-    parsed = parse_html(html)
+    parsed = parse_html(kind_code.inline_files(html, files))                   # the kind code: files of the version
     assert parsed.self_contained()
     assert "<script>alert(1)" not in html and "&lt;script&gt;alert(1)&lt;/script&gt;" in html
     assert "<strong>bold</strong>" in html and "<code>a&lt;b</code>" in html and "<code>secret</code>" in html
@@ -106,8 +108,8 @@ def test_the_page_is_escaped_self_contained_and_has_every_part(parse_html):
     assert parsed.count("li", **{"class": "tr-item"}) == 9 and parsed.count("button", **{"class": "tr-chip"}) == 5
     assert parsed.count("div", **{"class": "tr-row"}) == 2 and parsed.count("nav") == 1      # two parts, the index
     assert '<span id="tr-total">9</span>' in html and "<h1>Release plan</h1>" in html
-    assert 'id="tr-q"' in html and 'data-t="Contents"' in html and 'id="carlegid-texts"' in html
-    texts = json.loads(next(script for script in parsed.scripts if '"it"' in script))
+    assert 'id="tr-q"' in html and 'data-t="Contents"' in html and '"carlegid-texts"' in "".join(parsed.scripts)
+    texts = kind_texts(kind_code.inline_files(html, files))
     assert texts["it"]["To verify"] == "Da verificare" and texts["it"]["{count} items"] == "{count} voci"
     code = [script for script in parsed.scripts if "tr-item" in script and not script.lstrip().startswith("{")]
     assert len(code) == 1 and "innerHTML = item.original" in code[0]

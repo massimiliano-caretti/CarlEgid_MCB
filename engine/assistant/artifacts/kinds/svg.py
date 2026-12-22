@@ -22,12 +22,13 @@ import asyncio
 import re
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from pathlib import Path
 
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export)
+from engine.assistant.artifacts.kinds import kind_code
 from engine.assistant.artifacts.kinds.office_icons import icon
-from engine.assistant.artifacts.kinds.page_text import island
 from engine.assistant.artifacts.kinds.theme import page
 from engine.core.i18n import mark
 
@@ -191,20 +192,29 @@ def _toolbar(size: tuple[float, float] | None) -> str:
             f'aria-label="Backdrop">{backgrounds}</span>{shown}</div>')
 
 
-def render_page(source: Source, title: str = "", for_export: bool = False) -> str:
-    """The viewer page; `for_export` (the mp4 recording) the drawing alone, as the page always was."""
+def render_page(source: Source, title: str = "", for_export: bool = False, shared: bool = False) -> str:
+    """The viewer page; `for_export` (the mp4 recording) the drawing alone, as the page always was; `shared` the
+    viewer's code as the kind's shared files (page_code(), kind_code.py), else inline."""
     safe, _ = sanitize(source.get(ENTRY) or "")
     if for_export:
         return page(title.strip() or "Image", f'<main class="svg-view">\n{safe}\n</main>', SVG_CSS)
     body = (f'{_toolbar(natural_size(safe))}<main class="svg-viewer bg-check" tabindex="0">'
-            f'<div class="svg-frame"><div class="svg-view">\n{safe}\n</div></div></main>' + island(LABELS, common=False))
-    return page(title.strip() or "Image", body, SVG_CSS + asset("svg_view.css"),
-                asset("applice_kit.js") + "\n" + asset("svg_view.js"))
+            f'<div class="svg-frame"><div class="svg-view">\n{safe}\n</div></div></main>')
+    return kind_code.page(page_code(), title.strip() or "Image", body, standalone=not shared)
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every picture's viewer page (kind_code.py): its scripts and labels and its style
+    sheet; the same bytes for every picture."""
+    return kind_code.build("svg", asset("applice_kit.js") + "\n" + asset("svg_view.js"),
+                           SVG_CSS + asset("svg_view.css"), LABELS, common=False)
 
 
 def render(source: Source, title: str = "") -> Files:
     files = kept_sources(source)
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    files.update(kind_code.files(page_code()))
+    files["index.html"] = render_page(source, title, shared=True).encode("utf-8")
     return files
 
 

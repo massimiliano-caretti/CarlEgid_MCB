@@ -100,8 +100,8 @@ def test_another_users_artifact_is_not_found(svc):
 def test_a_document_and_a_refused_path(svc):
     document = run(ArtifactPublishTool(), svc, {"title": "Notes", "kind": "document", "content": "# Notes"})
     files = set(svc.artifacts.manifest(document.cards[0]["id"], 1)) if document.ok else set()
-    assert document.ok and {p for p in files if not p.startswith("_build/")} == {"index.md", "index.html"}
-    assert all(p.startswith("_build/document-format.") for p in files if p.startswith("_build/"))   # editor, on demand
+    assert document.ok and {p for p in files if not p.startswith("_vendor/")} == {"index.md", "index.html"}
+    assert all(p.startswith("_vendor/carlegid-document") for p in files if p.startswith("_vendor/"))   # its kind code
     refused = run(ArtifactPublishTool(), svc, {"title": "Bad", "files": [{"path": "../x.html", "content": "x"}]})
     assert not refused.ok and "Invalid file path" in refused.output
 

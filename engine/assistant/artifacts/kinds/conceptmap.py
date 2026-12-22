@@ -18,15 +18,16 @@ with no overlaps, coloured by branch, folded and unfolded, zoomed and moved with
 from __future__ import annotations
 
 import json
+from functools import cache
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import kind_code, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.conceptmap_layout import ROOT_LINE, LINE, choose, layout
 from engine.assistant.artifacts.kinds.conceptmap_text import count, normalize, parse, tints, to_markdown
-from engine.assistant.artifacts.kinds.page_text import island, span
-from engine.assistant.artifacts.kinds.theme import LIGHT_COLOURS, json_island, page
+from engine.assistant.artifacts.kinds.page_text import span
+from engine.assistant.artifacts.kinds.theme import LIGHT_COLOURS, json_island
 from engine.core.i18n import mark
 
 ENTRY = "conceptmap.md"
@@ -151,7 +152,9 @@ def _editor_code() -> str:
     return code
 
 
-def render_page(source: Source, title: str = "") -> str:
+def render_page(source: Source, title: str = "", shared: bool = False) -> str:
+    """The page; `shared`: its code and the editor's as the kind's shared files (page_code(), kind_code.py), else
+    inline (the export)."""
     data = load(source)
     root = data["root"]
     name = data["title"] or title.strip() or root["text"] or "Concept map"
@@ -193,11 +196,22 @@ def render_page(source: Source, title: str = "") -> str:
             f'<div class="cm-list"><p><strong>{escape(root["text"])}</strong></p>{_outline(root)}</div></details>'
             f'{keys}<p class="cm-status" role="status"></p><p class="cm-live" aria-live="polite"></p></footer></div>'
             f'<script type="application/json" id="cm-data">{json_island(payload)}</script>'
-            f'<script type="text/plain" id="cm-edit-code">{_editor_code()}</script>'
-            + island(LABELS))
+            + (f'<script type="text/plain" id="cm-edit-code" data-code="{escape(_editor()[0])}"></script>' if shared
+               else f'<script type="text/plain" id="cm-edit-code">{_editor_code()}</script>'))
+    return kind_code.page(page_code(), name, body, standalone=not shared)
+
+
+def _editor() -> tuple[str, bytes]:
+    return kind_code.named("conceptmap", "js", _editor_code().encode("utf-8"), "edit")
+
+
+@cache
+def page_code() -> kind_code.Code:
+    """The page-independent part of every concept map page (kind_code.py): its scripts and labels, its style sheet and
+    the editor it loads for the owner; the same bytes for every map."""
     script = "\n".join(asset(name) for name in ("applice_kit.js", "readable_view.js", "conceptmap_layout.js",
                                                  "conceptmap.js", "image_export.js", "conceptmap_tools.js"))
-    return page(name, body, asset("conceptmap.css"), script)
+    return kind_code.build("conceptmap", script, asset("conceptmap.css"), LABELS, parts=(_editor(),))
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -207,7 +221,8 @@ def render(source: Source, title: str = "") -> Files:
     text = lenient.strip_fences(text_of(source, ENTRY))
     if lenient.looks_like_json(text):                      # JSON given as the source: kept as conceptmap.md
         files[ENTRY] = to_markdown(load(source)).encode("utf-8")
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    files.update(kind_code.files(page_code()))
+    files["index.html"] = render_page(source, title, shared=True).encode("utf-8")
     return files
 
 
