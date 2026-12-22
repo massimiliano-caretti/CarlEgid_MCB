@@ -273,7 +273,10 @@ def test_react_compiled_at_publish_with_vendored_libraries(app):
     paths = [entry["path"] for entry in files["files"]]
     assert any(re.match(r"_build/app\.[0-9a-f]+\.js$", path) for path in paths), paths
     vendored = sorted(path for path in paths if path.startswith("_vendor/"))
-    assert any("recharts" in path for path in vendored) and any("lucide-react" in path for path in vendored), vendored
+    assert any("recharts" in path for path in vendored), vendored
+    # the icons imported by name ride in their own small file, not the whole lucide-react bundle (react_icons.py)
+    assert any(re.match(r"_build/lucide\.[0-9a-f]+\.js$", path) for path in paths), paths
+    assert not any("lucide-react" in path for path in vendored), vendored
     assert not any("babel" in path.lower() for path in paths), paths        # compiled by Node.js, not in the page
     status, broken = call(app, app.token, "POST", "/api/artifacts", {"title": "broken", "kind": "react", "files": [
         {"path": "App.jsx", "content": "export default function App() { return <div>; }\n"}]})
@@ -449,7 +452,7 @@ def test_artifacts_origin_caches_the_libraries(app, browser):
     finally:
         profile.close()
     REPORT["cache"] = {"first_open": opened, "open_again": again, "other_same_libraries": other}
-    assert opened["bytes"] > 300_000, opened                   # the libraries (compressed), the first time
+    assert opened["bytes"] > 200_000, opened                   # the libraries (compressed), the first time
     assert again["bytes"] < opened["bytes"] / 20, again        # the same artifact again: from the cache
     assert other["bytes"] < opened["bytes"] / 10, other        # another one with the same libraries
 
