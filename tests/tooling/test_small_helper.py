@@ -139,7 +139,7 @@ def test_a_case_waits_while_the_owner_pauses_or_chats():
 
 def test_the_waiting_trials_run_only_when_named_pause_themselves_and_resume():
     ids = [trial.id for trial in plan_waiting.WAITING]
-    assert ids == ["rt10-runtime-campaign", "small-helper", "exl3-vs-gguf"]
+    assert ids == ["rt10-runtime-campaign", "small-helper", "exl3-vs-gguf", "perf-1c-next-cut"]
     every = [t.id for t in (*trial_plan.PLAN, *trial_plan.OPTIONAL)]
     assert not set(ids) & set(every)
     ctx = trial_plan.Ctx(out=Path("/tmp/run"), work=Path("/tmp/work"), base_model="/models/Qwen3-1.7B")

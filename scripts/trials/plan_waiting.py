@@ -1,8 +1,9 @@
 """
-The trials prepared on 2026-12-19 and waiting for the owner's go (scripts/trials/run_all.py runs each only when named
-with --only, like trial_plan.OPTIONAL; nothing starts them by itself). Both pause themselves ("self": before each
-repetition or case they wait while the owner pauses the run or chats on CarlEgid) and keep a checkpoint: after
-`pause.py pause --free-gpu`, a stop or a restart they go on from it (`run_all.py ... --resume`).
+The trials prepared on 2026-12-19 (PERF-1c on 2026-12-22) and waiting for the owner's go (scripts/trials/run_all.py
+runs each only when named with --only, like trial_plan.OPTIONAL; nothing starts them by itself). They pause themselves
+("self": before each repetition, case or turn they wait while the owner pauses the run or chats on CarlEgid); all but
+exl3-vs-gguf keep a checkpoint: after `pause.py pause --free-gpu`, a stop or a restart they go on from it
+(`run_all.py ... --resume`).
 
   rt10-runtime-campaign  RT-10: llama-server, vLLM and Strata switched in every direction, the runtime coordinator
                          off then on (scripts/bench/runtime_campaign.py with its real rig, runtime_rig.py); vLLM's
@@ -13,6 +14,10 @@ repetition or case they wait while the owner pauses the run or chats on CarlEgid
                          trial only, the global reasoning.assistant_timeout_s 3.0 unchanged)
   exl3-vs-gguf           RT-11: Qwen3.5-9B EXL3 3.00 bpw on TabbyAPI against the same model's GGUF in Ollama, speed
                          and a fixed quality set (scripts/bench/exl3_vs_gguf.py; refused below 6.5 GB free VRAM)
+  perf-1c-next-cut       PERF-1c (owner's go 2026-12-22): memory.next_cut_with_request off then on, paired, on the
+                         --editor-model (scripts/trials/trial_next_cut.py: 4 scripted long chats x 28 turns, recall
+                         graded by patterns, every Ollama request counted by a loopback proxy); its rule recommends
+                         ON or keeps OFF, it never changes a setting
 """
 
 from __future__ import annotations
@@ -65,4 +70,20 @@ WAITING: tuple[Trial, ...] = (
                      "--out", str(c.out / "exl3-vs-gguf"), "--facts", str(c.facts("exl3-vs-gguf"))],
           reduced="5 repetitions a block, one GGUF/EXL3/EXL3/GGUF cycle", pause="self", needs=("model",),
           cannot_show="long contexts past 16k, tool calls, the vision path (TabbyAPI runs without it)"),
+    Trial("perf-1c-next-cut", "memory.next_cut_with_request (PERF-1c, paired: a recommendation, the owner decides)",
+          "the next-cut forecast saves summary calls on long chats and loses no recalled fact", GPU, 75, 55,
+          "4 scripted long chats x 28 turns (facts planted in turns 1, 2 and 9, asked back 7 times from turn 14, "
+          "graded by fixed patterns), each in both arms on two staging copies in the order OFF ON ON OFF, a "
+          "12,288-token window, temperature 0 and seed 4242; a loopback proxy counts every Ollama request: summary "
+          "calls, model calls, prompt tokens read; turn time median and p90; the answers OFF vs ON (exact match); "
+          "rule fixed before the run: ON recommended only if recall ON >= OFF, failed turns ON <= OFF and summary "
+          "calls ON < OFF, else keep OFF; no setting is ever changed",
+          lambda c: [c.python, _script("scripts", "trials", "trial_next_cut.py"), "--model", c.editor_model,
+                     "--date", c.date, "--out", str(c.out / "perf-1c-next-cut"),
+                     "--checkpoint", str(c.out / "perf-1c-next-cut.checkpoint.json"),
+                     "--facts", str(c.facts("perf-1c-next-cut"))],
+          reduced="4 chats x 28 turns per arm (112 turns), one repetition, a fixed 12,288-token window instead of "
+                  "the adaptive one", pause="self", own_staging=True, needs=("editor_model",), resumable=True,
+          cannot_show="other models and windows; the summaries' own sampling (the summary call is not seeded by the "
+                      "engine: part of any OFF/ON difference may be noise); chats with tools or files"),
 )

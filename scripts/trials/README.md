@@ -26,12 +26,13 @@ trials and the judge), `--editor-model` (default `qwen3.5:4b`: PC-2.4 live and t
 optional trials (`gpu-artifact-proactive`, already measured and adopted; `gpu-artifact-proactive-more`;
 `gpu-artifact-answer-first`) are outside the 5 hours: each runs only with `--only`, and the dry run lists them.
 
-## Prepared, waiting for the owner's go (2026-12-19)
+## Prepared, waiting for the owner's go (2026-12-19, PERF-1c 2026-12-22)
 
-Three more trials run only when named (`scripts/trials/plan_waiting.py`); they pause themselves before each
-repetition, case or request (your pause, or your chat on CarlEgid), and the first two keep a checkpoint, so `pause`,
-`pause --free-gpu`, `resume` and `--resume` below work for them too (the third, ~30 min, runs again from its start).
-Use a new `--date`. A run of only these skips the 5-hour plan's preparation (no samples, no GGUF, no image pulled).
+Four more trials run only when named (`scripts/trials/plan_waiting.py`); they pause themselves before each
+repetition, case, request or turn (your pause, or your chat on CarlEgid), and all but `exl3-vs-gguf` keep a
+checkpoint, so `pause`, `pause --free-gpu`, `resume` and `--resume` below work for them too (`exl3-vs-gguf`, ~30 min,
+runs again from its start). Use a new `--date`. A run of only these skips the 5-hour plan's preparation (no samples,
+no GGUF, no image pulled).
 
 ```bash
 # RT-10: llama-server, vLLM (on the --base-model folder) and Strata, the runtime coordinator off then on (~2 h, cap 2.5 h)
@@ -43,7 +44,23 @@ Use a new `--date`. A run of only these skips the 5-hour plan's preparation (no 
 # RT-11: Qwen3.5-9B EXL3 3.00 bpw on TabbyAPI against the same model's GGUF in Ollama, speed and a 16-question
 # quality set, order GGUF EXL3 EXL3 GGUF (~30 min, cap 60 min; refused below 6,500 MB free VRAM)
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only exl3-vs-gguf --date <date>-exl3
+# PERF-1c: memory.next_cut_with_request off then on, paired, on --editor-model (default qwen3.5:4b, the live default
+# and summary model): 4 scripted long chats x 28 turns per arm, order OFF ON ON OFF (~55 min, cap 75 min)
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only perf-1c-next-cut --date <date>-perf1c
 ```
+
+**PERF-1c (`trial_next_cut.py`).** The chats (`next_cut_chats.py`) plant six facts in turns 1-2, change one in turn 9,
+fill the window with long work notes (a fixed 12,288-token window, so the cut moves) and ask the facts back seven
+times from turn 14, graded by fixed patterns (no judge). Each chat runs in both arms on its own staging copy
+(`trials-<date>-perf1c-off` / `-on`, port 8783, one at a time), temperature 0 and seed 4242 (a custom profile and the
+turn's seed; the summary call keeps its own sampling), thinking off, `freeze_memory`. A loopback counting proxy
+(`count_proxy.py`, a port the system picks) sits between the copy and Ollama: summary calls, all model calls, prompt
+tokens read and tokens written, per chat and arm; after each turn the trial waits until no model request ran for 3 s.
+Results: `<run>/perf-1c-next-cut/report.txt` and `report.json` (every answer of both arms). The rule, written before
+any run: with at least 2 chats complete in both arms and a summary call OFF, switching it ON is **recommended** only if
+recall ON >= OFF, failed turns ON <= OFF and summary calls ON < OFF (`trial_rule.py`); otherwise keep it OFF. It
+writes no verdict line and changes no setting: you decide. Without a model: `python scripts/trials/trial_next_cut.py
+--dry-run`; tests (fakes only): `tests/tooling/test_trial_next_cut.py`.
 
 Plans without starting anything: `python scripts/bench/runtime_campaign.py --dry-run --engines llamacpp,vllm,strata
 --vllm-model <folder> --fit`, `python scripts/eval/reasoning_exposure.py --dry-run --assistant qwen3.5-0.8b
