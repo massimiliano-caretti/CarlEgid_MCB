@@ -7,6 +7,31 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0774 - 2026-12-22
+
+- Desktop mode now measures what this computer really allows (DESK-15): see the screen, one window, type, move the
+  mouse, act through the apps' accessibility, read their structure, list the windows. Each one is "works here",
+  "simulated", "not verified" or "not here", and only the modes the computer can really support are offered. On
+  GNOME with Wayland: Guide, Simulation and In background; Diretta stays off as before, because Wayland cannot tell
+  your mouse from CarlEgid's. The mode picker's tooltip lists them in plain words and greys out what is missing, with
+  the reason; the doctor has a row "Desktop: what this computer allows". Windows, macOS, KDE and wlroots desktops are
+  prepared but say "not verified" until they are checked on a real computer.
+- Desktop mode from the terminal (DESK-14): `carlegid desktop` with start, status (also `--watch`, a live view),
+  pause, resume, stop, observe, locate, act, annotate, verify, history and doctor, all with `--json`, on the same
+  session as the chat, with the same rules and the same Stop. The terminal never approves a risky step: it answers
+  "needs confirmation" and you confirm it in the CarlEgid window. A program CarlEgid itself started cannot start,
+  resume or act. `carlegid desktop simulate` runs the whole thing on a pretend app with no screen.
+- Programs on this computer can use the Desktop mode through a separate local interface, off by default
+  (desktop_agent.client_interface): you create a client in Settings > Desktop clients, bound to one chat, with its own
+  token (shown once) and only the permissions you tick (look only, by default). No client can ever approve a card,
+  resume your pause or change the mode; every request is logged. MCP through `carlegid desktop mcp`, ACP as
+  `/desktop` inside `carlegid acp`.
+- The desktop agent's roles are now separate (DESK-12): hearing, planning, deciding, choosing the target, checking.
+  By default nothing changes: one model does everything, the same results byte for byte. Another local model can be
+  given a role only when a measurement shows a real gain including memory, video memory and load time; it never
+  pushes the main model off the graphics card, it can only make a decision more careful, and it is off by default
+  (desktop_agent.role_models). No such measurement has been run yet: it waits for your go.
+
 ## G:001.0773 - 2026-12-22
 
 - Long chats open faster in the browser (PERF-7): the last screen of messages is drawn first, the older turns arrive
