@@ -33,6 +33,8 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from engine.llm.engines import LLAMACPP, METER_NAMES, OLLAMA as ENGINE_OLLAMA
+
 # --------------------------------------------------------------------------- #
 # The rule's constants (RT-10 measures them on this machine)
 # --------------------------------------------------------------------------- #
@@ -46,8 +48,7 @@ CEILING = 4.0                   # never longer than this many times the configur
 LOAD_WORTH_S = 5.0              # a reload at least this long is worth keeping the model for
 PRESSURE_AVG10 = 5.0            # PSI "some" avg10, %: the machine is short of memory (as page_cache_warm.py)
 MAX_MODELS = 64                 # models tracked (the oldest dropped)
-OLLAMA = "ollama"               # the live metrics' engine names (call_metering.ENGINE_NAMES)
-LLAMA_SERVER = "llama-server"
+OLLAMA, LLAMA_SERVER = METER_NAMES[ENGINE_OLLAMA], METER_NAMES[LLAMACPP]    # the live metrics' engine names
 
 
 @dataclass(frozen=True)

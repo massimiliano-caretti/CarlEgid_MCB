@@ -76,6 +76,27 @@ CHOICES = (AUTO, *ENGINES)
 LABELS = {OLLAMA: "Ollama", LLAMACPP: "llama.cpp", COLIBRI: "colibrì", VLLM: "vLLM", STRATA: "Strata"}
 SERVERS = (COLIBRI, VLLM, STRATA)   # the engines CarlEgid may start and stop as processes of its own (lifecycle.py)
 UNLOADABLE = (STRATA,)              # ... and those that give the GPU back without stopping (POST /unload)
+# The ONE alias map of an engine's identity. The live metrics and the call meter name an engine as the program that
+# answered (engine/llm/backends/call_metering.ENGINE_NAMES: "llama-server" for CarlEgid's llama-server, "ollama" or
+# "" for Ollama); the selector, its preferences, the calibration and the trials name it as above. Every comparison
+# of an engine named elsewhere goes through canonical(), never a string compare of the two spellings.
+METER_NAMES = {OLLAMA: "ollama", LLAMACPP: "llama-server"}     # the selector's name -> the live metrics' name
+_ALIASES = {**{meter: engine for engine, meter in METER_NAMES.items()}, "": OLLAMA, "llama_server": LLAMACPP,
+            "llama.cpp": LLAMACPP, "llamacpp-server": LLAMACPP, "colibrì": COLIBRI}
 
-__all__ = ["AUTO", "CHOICES", "COLIBRI", "ENGINES", "LABELS", "LLAMACPP", "OLLAMA", "SERVERS", "STRATA", "UNLOADABLE",
-           "VLLM"]
+
+def canonical(name: object) -> str:
+    """The selector's name of an engine however it is spelled (case and spaces ignored); an unknown name as given,
+    lower-cased (an endpoint's own name, "unknown")."""
+    text = str(name or "").strip().lower()
+    return _ALIASES.get(text, text)
+
+
+def meter_name(engine: str) -> str:
+    """The live metrics' name of a selector engine (the inverse of canonical for the engines the meter renames)."""
+    return METER_NAMES.get(canonical(engine), canonical(engine))
+
+
+
+__all__ = ["AUTO", "CHOICES", "COLIBRI", "ENGINES", "LABELS", "LLAMACPP", "METER_NAMES", "OLLAMA", "SERVERS", "STRATA",
+           "UNLOADABLE", "VLLM", "canonical", "meter_name"]

@@ -36,14 +36,13 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from engine.llm.engines import load_causes, load_probe
+from engine.llm.engines import load_causes, load_probe, meter_name
 
 logger = logging.getLogger(__name__)
 
 LOADS_KEPT = 20                          # per model and machine in the speeds store
 LOG_LIMIT = 2 << 20                      # bytes of a start's own log read for its phases
 FIRST_WITHIN_S = 3600.0                  # a first request later than this is not the load's
-LABELS = {"llamacpp": "llama-server"}    # the live metrics' engine names (call_metering.ENGINE_NAMES)
 # llama-server's timestamped lines (verbosity >= 3): "0.18.457.374 I cmn  init: ..." = minutes.seconds.ms.us since start
 STAMP = re.compile(r"^(\d+)\.(\d{2})\.(\d{3})\.(\d{3}) [A-Z] ", re.MULTILINE)
 MILESTONES = (("open", re.compile(r"load_model: loading model")),
@@ -124,7 +123,7 @@ class LoadWatch:
                  data_dir: Path | str | None = None, machine: str = "", group: bool = False, probe: Any = load_probe,
                  clock: Callable[[], float] = time.monotonic, wall: Callable[[], float] = time.time):
         self.engine, self.model, self.weights = engine, model, [str(path) for path in weights if path]
-        self.label = LABELS.get(engine, engine)
+        self.label = meter_name(engine)          # the live metrics' name (engine/llm/engines canonical map)
         self.log, self.log_offset, self.group = log, log_offset, group
         self.data_dir, self.machine = data_dir, machine
         self.probe, self.clock, self.wall = probe, clock, wall

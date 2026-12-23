@@ -33,6 +33,8 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
+from engine.llm.engines import canonical
+
 logger = logging.getLogger(__name__)
 
 
@@ -48,7 +50,6 @@ _PENDING: set[asyncio.Task] = set()                   # the status tasks started
 _ROUTES: contextvars.ContextVar[dict[str, Binding] | None] = contextvars.ContextVar("carlegid_engine_route",
                                                                                    default=None)
 AUTO = "auto"
-USED = {"llama-server": "llamacpp", "": "ollama"}        # the call meter's engine names -> the selector's
 
 
 @dataclass
@@ -142,7 +143,7 @@ def attribution(model: str, used: str) -> dict[str, Any] | None:
     found = attributed(model)
     if found is None:
         return None
-    engine = USED.get(used, used)
+    engine = canonical(used)                             # the call meter's name -> the selector's
     other = found.engine != AUTO and used != "unknown" and engine != found.engine
     binding = (_ROUTES.get() or {}).get(model)
     told = "; ".join(sorted(binding.told)) if binding is not None and binding.told else ""

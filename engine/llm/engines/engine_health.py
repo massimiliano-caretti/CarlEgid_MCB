@@ -22,6 +22,7 @@ import statistics
 import time
 from typing import Any, Iterable
 
+from engine.llm.engines import canonical
 from engine.llm.engines.total_time import Health
 
 HALF_LIFE_S = 900.0
@@ -30,7 +31,6 @@ MIN_SPEED_TOKENS = 32                  # an answer this long tells a speed
 REPEATED = 2.0
 PENALTY_S = 5.0
 WEIGHTS = {"oom": 2.0, "timeout": 1.5, "error": 1.0, "fallback": 1.0, "slow": 0.5}
-USED = {"llama-server": "llamacpp"}    # the call meter's engine names -> the selector's (the rest are the same)
 MAX_CHATS = 256
 _OOM = re.compile(r"out of memory|\boom\b|cudamalloc|failed to allocate|cannot allocate", re.IGNORECASE)
 _TIMEOUT = re.compile(r"timeout|timed out", re.IGNORECASE)
@@ -56,8 +56,7 @@ def healths(engines: dict[str, float], names: Iterable[str], records: Iterable[d
     for record in records:
         if record.get("model") not in wanted and record.get("requested_model") not in wanted:
             continue
-        label = record.get("engine") or ""
-        used = USED.get(label, label)
+        used = canonical(record.get("engine"))          # the call meter's name -> the selector's
         asked = record.get("requested_engine") if record.get("fallback") else None
         kind, engine = "", used
         if asked in tally and asked != used:
@@ -93,7 +92,7 @@ def healths(engines: dict[str, float], names: Iterable[str], records: Iterable[d
 def typical_e2e(engine: str, records: Iterable[dict[str, Any]]) -> float:
     """The median length (s) of the engine's recent calls that ended well (0 = none seen)."""
     found = [float(record["e2e_ms"]) / 1000 for record in records
-             if USED.get(str(record.get("engine") or ""), record.get("engine")) == engine
+             if canonical(record.get("engine")) == canonical(engine)
              and record.get("status") == "ok" and record.get("e2e_ms")]
     return statistics.median(found) if found else 0.0
 
