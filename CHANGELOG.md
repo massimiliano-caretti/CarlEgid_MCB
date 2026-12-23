@@ -7,6 +7,15 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0794 - 2026-12-23
+- Benchmarks and model turns no longer wait for another program's quick looks at the local model server. A request
+  answered within a second is a finished look, not a conversation in progress; a reply still streaming in counts as
+  before. This afternoon a program that checked the model server every 15 seconds kept a coding trial waiting for
+  almost an hour.
+- Plainer wording: the optional local add-on reached by the "Talk with" menu is described only as an optional local
+  add-on, in the code, the tests, the documents and these notes. Nothing changes in how CarlEgid works, and without
+  an add-on configured it looks and starts exactly as before.
+
 ## G:001.0793 - 2026-12-23
 
 - The coding comparison with OpenHands is no longer interrupted by the live CarlEgid while it is in its quiet mode
