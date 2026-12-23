@@ -57,6 +57,7 @@ STAGING_PORTS = (8783, 8784, 8785)        # the benches' and trials' own staging
 CONFIRM_S = 2.0                           # a request to Ollama counts only when it is still there this much later:
                                           # a quick look (/api/ps, /api/tags) is no load, a generation lasts
 ACTIVE = "/api/chat-active/all"
+QUIET = "/api/bench/quiet"                # the live engine's quiet benchmark mode (owner only: this computer)
 STOP = "/api/chat-active/all/stop"
 PAUSE_ENV = "CARLEGID_TRIALS_PAUSE_FILE"  # scripts/trials/owner_pause.py: set by the trials runner only
 OWNER_PAUSE = "paused-by-the-owner"
@@ -103,6 +104,17 @@ def live_chats(bases: list[str] | None = None, get: Callable[[str], dict] = _req
         except (OSError, ValueError):
             continue                               # https to a plain engine fails at once: try the next base
     return []
+
+
+def live_quiet(bases: list[str] | None = None, get: Callable[[str], dict] = _request) -> bool:
+    """The live engine holds its quiet benchmark mode (engine/llm/residency/quiet.py: no background model work of its
+    own); False when it does not answer."""
+    for base in live_bases() if bases is None else bases:
+        try:
+            return bool(get(base + QUIET).get("on"))
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 def chat_labels(ids: Iterable[str]) -> list[str]:
@@ -162,14 +174,21 @@ def ollama_clients(url: str, own_ports: Iterable[int] = (), probe: Callable[[str
 
 
 def foreign_activity(ollama: str = "", own_ports: Iterable[int] = (), chats: Callable[[], list[str]] | None = None,
-                     clients: Callable[..., list[str]] = ollama_clients) -> Callable[[], list[str]]:
+                     clients: Callable[..., list[str]] = ollama_clients,
+                     quiet: Callable[[], bool] | None = None) -> Callable[[], list[str]]:
     """The activity a daytime bench yields to, as one callable for LiveChatGuard: the live CarlEgid's chats (and the
-    owner's pause of the trials), then the other programs asking `ollama` ("" = Ollama not watched). One GET
-    and one read of the process table: no model call, nothing that loads the machine."""
+    owner's pause of the trials), then the other programs asking `ollama` ("" = Ollama not watched). While the live
+    CarlEgid holds its quiet benchmark mode, its own requests to Ollama are no activity: they are its look at the
+    models, never background model work (the owner's turns there count as its chats). Live 2026-12-23: its quick
+    looks, slowed while Ollama loaded the arm's model, stopped measured tasks. Two GETs and one read of the process
+    table: no model call, nothing that loads the machine."""
     own = tuple(own_ports)
 
     def activity() -> list[str]:
-        return [*chat_labels((chats or live_chats)()), *(clients(ollama, own) if ollama else [])]
+        if not ollama:
+            return chat_labels((chats or live_chats)())
+        live = tuple(LIVE_PORTS) if (quiet or live_quiet)() else ()
+        return [*chat_labels((chats or live_chats)()), *clients(ollama, own + live)]
     return activity
 
 

@@ -57,7 +57,7 @@ def _guard(chats, clock: Clock, quiet_s: float = QUIET_S, poll_s: float = 5.0) -
 
 def test_the_activity_is_the_live_chats_then_the_other_programs_asking_ollama():
     seen = []
-    act = foreign_activity(OLLAMA, (8783,), chats=lambda: ["c1", OWNER_PAUSE],
+    act = foreign_activity(OLLAMA, (8783,), chats=lambda: ["c1", OWNER_PAUSE], quiet=lambda: False,
                            clients=lambda url, own: seen.append((url, own)) or ["gui (pid 7) is asking Ollama something"])
     assert act() == ["chat c1 on the live CarlEgid", "the owner's pause of the trials",
                      "gui (pid 7) is asking Ollama something"]
@@ -66,6 +66,20 @@ def test_the_activity_is_the_live_chats_then_the_other_programs_asking_ollama():
     def never(*args):
         raise AssertionError("Ollama is not watched without its URL")
     assert foreign_activity("", chats=lambda: [], clients=never)() == []
+
+
+def test_the_quiet_live_carlegid_s_own_looks_at_ollama_are_no_activity_its_chats_still_are():
+    """Live 2026-12-23: the live CarlEgid, quiet for the trials, kept taking quick looks at Ollama (slowed while the
+    arm's model loaded) and stopped measured tasks. Quiet, its process is never another program; its chats count."""
+    seen = []
+    quiet = foreign_activity(OLLAMA, (8783,), chats=lambda: ["c1"], quiet=lambda: True,
+                             clients=lambda url, own: seen.append(own) or [])
+    assert quiet() == ["chat c1 on the live CarlEgid"] and seen[-1] == (8783, 8780, 8781)
+    busy = foreign_activity(OLLAMA, (8783,), chats=lambda: [], quiet=lambda: False,
+                            clients=lambda url, own: seen.append(own) or [])
+    assert busy() == [] and seen[-1] == (8783,)                    # not quiet: its requests may be model work
+    assert guard_module.live_quiet(["http://x"], get=lambda url: {"on": True}) is True
+    assert guard_module.live_quiet(["http://x"], get=lambda url: (_ for _ in ()).throw(OSError())) is False
 
 
 def test_a_stopped_live_engine_is_no_chat_not_an_error():
