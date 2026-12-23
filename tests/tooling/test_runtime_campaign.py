@@ -1,7 +1,9 @@
 """
 RT-10a: the runtime campaign harness (scripts/bench/runtime_campaign.py) on fake engines, no GPU, no process started.
 Each check's failure path makes the coordinator's verdict keep_off with that check named; all good gives adopt; a
-short run gives not_measured; the dry run lists pairs x checks and the time budget.
+short run gives not_measured; a baseline that cannot reach an engine gives "not measured: harness/engine unavailable"
+(never keep_off: the night of 2026-12-23); the dry run lists pairs x checks and the time budget. The real rig's
+readiness, its canonical engine names and its third party in RAM are checked on a fake engine client.
 """
 
 from __future__ import annotations
@@ -40,6 +42,10 @@ class FakeRig:
 
     def set_coordinator(self, on: bool) -> None:
         self.on = on
+
+    def ensure_ready(self, engine: str) -> Call:
+        missing = self.faults.get("not_ready", {}).get("on" if self.on else "off", ())
+        return Call(False, 1.0, f"{engine} did not start") if engine in missing else Call(True, 2.0)
 
     def model_of(self, engine: str) -> str:
         return f"{engine}-model"
@@ -159,6 +165,59 @@ def test_fewer_switches_than_planned_is_not_measured(tmp_path):
     assert path.name == "switch_verdicts.jsonl" and json.loads(path.read_text())["verdict"] == "not_measured"
 
 
+def test_every_verdict_is_decided_by_the_trials_rule():
+    for faults in ({}, {"cuts_answer": True}, {"slow": True}):
+        row = run(**faults)
+        assert row["reason"].startswith("LAB-2c rule"), row["reason"]
+
+
+def test_an_engine_the_baseline_cannot_start_stops_the_campaign_and_is_not_measured():
+    plan, said = small_plan(), []
+    rig = FakeRig(not_ready={"off": ("llamacpp",)})
+    campaign = campaign_module.run_campaign(rig, plan, "reduced", ENGINES, wait=lambda s: None, log=said.append)
+    assert {o.mode for o in campaign.outcomes} == {"off"}                       # the on mode never ran
+    assert [o.check for o in campaign.outcomes] == ["engine_ready", "engine_ready"]
+    row = campaign_module.verdict(campaign, plan, "reduced", ENGINES)
+    assert row["verdict"] == "not_measured", row["reason"]
+    assert "not measured: harness/engine unavailable" in row["reason"] and "llamacpp" in row["reason"]
+    assert any("NOT READY" in line for line in said)
+
+
+def test_a_baseline_that_never_switches_to_an_engine_is_never_keep_off():
+    """The night of 2026-12-23: the OFF arm never reached vLLM or Strata (0/18), the ON arm failed its hard checks
+    for the same reason, and keep_off came out. Now the baseline gate says not measured."""
+    class Unreachable(FakeRig):
+        def switch(self, engine, model, timeout):
+            if engine == "llamacpp" and model == "llamacpp-model":
+                return Call(False, 0.3, "The remote endpoint llamacpp cannot be reached: ConnectError")
+            return super().switch(engine, model, timeout)
+
+    plan = small_plan()
+    rig = Unreachable(cuts_answer=True, orphan=True)
+    campaign = campaign_module.run_campaign(rig, plan, "reduced", ENGINES, wait=lambda s: None, log=lambda _: None)
+    row = campaign_module.verdict(campaign, plan, "reduced", ENGINES)
+    assert row["verdict"] == "not_measured", row["reason"]
+    assert "switch to llamacpp: 0/" in row["reason"] and "harness/engine unavailable" in row["reason"]
+
+
+def test_an_engine_only_the_coordinator_cannot_start_is_measured_not_excused():
+    plan = small_plan()
+    rig = FakeRig(not_ready={"on": ("llamacpp",)})
+    campaign = campaign_module.run_campaign(rig, plan, "reduced", ENGINES, wait=lambda s: None, log=lambda _: None)
+    assert {o.mode for o in campaign.outcomes} == {"off", "on"}
+    row = campaign_module.verdict(campaign, plan, "reduced", ENGINES)
+    assert row["verdict"] == "adopt" and row["evidence"]["summary"]["modes"]["on"]["checks"]["engine_ready"] == \
+        {"passed": 1, "total": 2}                       # recorded; the switches themselves decide
+
+
+def test_the_facts_never_say_passed_for_a_campaign_that_measured_nothing(tmp_path):
+    row = {"verdict": "not_measured", "reason": "LAB-2c rule (the baseline gate): not measured: ..."}
+    campaign_module.write_facts(tmp_path / "f.json", row, ENGINES, None)
+    assert json.loads((tmp_path / "f.json").read_text())["status"] == "not_measured"
+    campaign_module.write_facts(tmp_path / "g.json", {**row, "verdict": "keep_off"}, ENGINES, 3)
+    assert json.loads((tmp_path / "g.json").read_text())["status"] == "passed"
+
+
 def test_newcombe_upper_bound():
     assert campaign_module.newcombe_upper(30, 30, 30, 30) == pytest.approx(0.0827, abs=0.001)   # equal, n=30
     assert campaign_module.newcombe_upper(12, 24, 12, 24) == pytest.approx(0.2251, abs=0.001)
@@ -171,6 +230,7 @@ def test_the_dry_run_lists_pairs_checks_and_budget(capsys):
     shown = capsys.readouterr().out
     assert "ollama -> llamacpp: x30" in shown and "llamacpp -> ollama: x30" in shown
     assert "hang, load_error" in shown and "third_party, orphans" in shown and "within" in shown
+    assert "wall time with the readiness checks" in shown
     assert campaign_module.main(["--dry-run", "--plain"]) == 0
     shown = capsys.readouterr().out
     assert "20 directed pairs" in shown and "OVER" in shown and "to fit" in shown       # five engines: not in 2 h
@@ -231,7 +291,7 @@ def test_a_stopped_campaign_goes_on_from_its_checkpoint_with_every_pair_whole(tm
                                      checkpoint=checkpoint)
     kept = json.loads(checkpoint.read_text(encoding="utf-8"))
     assert kept["done"] == ["off:ollama->llamacpp"]
-    assert {o["pair"] for o in kept["outcomes"]} == {"ollama->llamacpp"}
+    assert {o["pair"] for o in kept["outcomes"] if o["check"] != "engine_ready"} == {"ollama->llamacpp"}
     again = FakeRig()
     campaign = campaign_module.run_campaign(again, plan, "reduced", ENGINES, wait=lambda s: None, log=lambda _: None,
                                             checkpoint=checkpoint)
@@ -239,6 +299,7 @@ def test_a_stopped_campaign_goes_on_from_its_checkpoint_with_every_pair_whole(tm
     assert row["verdict"] == "adopt", row["reason"]
     modes = row["evidence"]["summary"]["modes"]
     assert modes["off"]["checks"]["switch"] == {"passed": 20, "total": 20}         # nothing counted twice
+    assert modes["off"]["checks"]["engine_ready"] == {"passed": 2, "total": 2}    # checked again, kept once
     assert json.loads(checkpoint.read_text(encoding="utf-8"))["done"][-1] == "on:end"
     with pytest.raises(SystemExit):                                  # another profile never reads this checkpoint
         campaign_module.load_checkpoint(checkpoint, "full")
@@ -265,3 +326,83 @@ def test_an_engine_the_rig_may_not_hang_has_no_hang_check():
     campaign = campaign_module.run_campaign(rig, plan, "reduced", ENGINES, wait=lambda s: None, log=lambda _: None)
     hangs = [o for o in campaign.outcomes if o.check == "hang"]
     assert {o.pair for o in hangs} == {"ollama->llamacpp"} and len(hangs) == 2        # B = llamacpp, both modes
+
+
+# --------------------------------------------------------------------------- #
+# The real rig on a fake engine client (no process, no GPU)
+# --------------------------------------------------------------------------- #
+
+class FakeClient:
+    """The staging copy's engine as the rig sees it: a start outcome, the stream of a turn, the inference records."""
+
+    def __init__(self, start=None, events=None, served="llama-server"):
+        self.start = start if start is not None else {"ok": True}
+        self.events = events if events is not None else [{"type": "token", "text": "pronto"}, {"type": "done"}]
+        self.served = served
+        self.calls: list[tuple] = []
+
+    def request(self, method, path, body=None, timeout=None):
+        self.calls.append((method, path, timeout))
+        if isinstance(self.start, Exception):
+            raise self.start
+        return self.start
+
+    def create_conversation(self, model):
+        return {"id": "c1"}
+
+    def stream_chat(self, body):
+        yield from self.events
+
+    def get(self, path):
+        return {"inference": {"records": [{"model": "m", "engine": self.served}]}}
+
+    def stop(self, conversation):
+        return True
+
+
+def rig_with(client, engines=("llamacpp", "vllm")):
+    rig_module = importlib.import_module("runtime_rig")
+    rig = rig_module.StagingRig(Path("/nonexistent"), list(engines), {e: "m" for e in engines}, log=lambda _: None)
+    rig.client = client
+    return rig
+
+
+def test_the_rig_reads_engine_names_canonically():
+    assert rig_with(FakeClient(served="llama-server")).switch("llamacpp", "m", 5).ok
+    found = rig_with(FakeClient(served="ollama")).switch("llamacpp", "m", 5)
+    assert not found.ok and found.error == "served by ollama, not llamacpp"
+
+
+def test_ensure_ready_starts_a_server_through_carlegids_lifecycle_and_proves_it_with_an_answer():
+    client = FakeClient(start={"ok": True, "engine": "vllm", "started": True}, served="vllm")
+    found = rig_with(client).ensure_ready("vllm")
+    assert found.ok and client.calls == [("POST", "/api/engines/vllm/start", rig_with(client).ready_timeout_s)]
+    refused = rig_with(FakeClient(start={"ok": False, "reason": "another program's model is loaded"})) \
+        .ensure_ready("vllm")
+    assert not refused.ok and "not started by CarlEgid: another program's model" in refused.error
+    local = FakeClient()
+    assert rig_with(local).ensure_ready("llamacpp").ok and local.calls == []     # llama.cpp starts at its request
+
+
+def test_a_failed_turn_carries_the_copys_own_reason():
+    events = [{"type": "status", "text": "vLLM not used for m (GPU not released): answering on the default path."},
+              {"type": "error", "text": "The remote endpoint vllm cannot be reached: ConnectError"}, {"type": "done"}]
+    found = rig_with(FakeClient(events=events)).switch("vllm", "m", 5)
+    assert not found.ok and "ConnectError" in found.error and "GPU not released" in found.error
+
+
+def test_the_third_party_is_loaded_in_ram_so_it_never_blocks_a_start(monkeypatch):
+    rig_module = importlib.import_module("runtime_rig")
+    sent = []
+
+    def fake_ollama(path, body=None, timeout=60):
+        sent.append((path, body))
+        return {"models": [{"name": rig_module.THIRD_PARTY, "size_vram": 0}]} if path == "/api/ps" else {}
+
+    monkeypatch.setattr(rig_module, "_ollama", fake_ollama)
+    said = []
+    rig = rig_with(FakeClient())
+    rig.log = said.append
+    assert rig.third_party_load() == rig_module.THIRD_PARTY
+    embed = [body for path, body in sent if path == "/api/embed"]
+    assert embed and embed[0]["options"] == {"num_gpu": 0} and not said

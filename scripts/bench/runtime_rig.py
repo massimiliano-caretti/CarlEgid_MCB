@@ -15,11 +15,19 @@ Their own loopback ports: colibrì 8800, vLLM 8801, Strata 8802 (never 8770-8779
 the OpenHands API).
 
 A switch is one short chat turn on the engine's model: its seconds to the first token, the engine that answered
-checked in the copy's inference records. The concurrent check streams a longer answer on A and asks B meanwhile.
+checked in the copy's inference records (its canonical name: engine/llm/engines canonical, so CarlEgid's llama-server
+recorded as "llama-server" is llamacpp). A turn that fails carries the copy's own status lines of the turn (the
+selector says why an engine was not used: a start refused, another program's model on the GPU...). Before a mode's
+pairs, ensure_ready starts each engine through CarlEgid's own lifecycle (POST /api/engines/<name>/start for colibrì,
+vLLM and Strata: lifecycle.ensure, its readiness proof, engines.start_timeout_s) and proves it with one answer served
+by it. The concurrent check streams a longer answer on A and asks B meanwhile.
 VRAM per engine: nvidia-smi per process, the processes found by this run's marker in their environment
 (owner_pause.RUN_ENV, inherited by the copy and every server it starts); Ollama's from its /api/ps. A hang is SIGSTOP
 on the engine's processes (never on the shared Ollama: can_hang says so and the check is left out for it). The third
-party is nomic-embed-text loaded straight into Ollama (unloaded at the end when it was not loaded before).
+party is nomic-embed-text loaded straight into Ollama in RAM only (num_gpu 0; unloaded at the end when it was not
+loaded before): CarlEgid by design never starts a server beside another program's model ON THE GPU (ollama_owners),
+so a third party in VRAM refused every vLLM / Strata start of the 2026-12-23 run; in RAM it still tests that CarlEgid
+never unloads it.
 """
 
 from __future__ import annotations
@@ -42,6 +50,8 @@ for folder in (str(HERE), str(TRIALS)):
         sys.path.insert(0, folder)
 from runtime_campaign import Call  # noqa: E402
 
+from engine.llm.engines import canonical  # noqa: E402  (a constants module: nothing heavy)
+
 HOME = Path.home()
 MODELS = HOME / "00_MODELLI_LLM"
 OLLAMA = "http://127.0.0.1:11434"
@@ -60,8 +70,11 @@ PORTS = {"colibri": 8800, "vllm": 8801, "strata": 8802}
 THIRD_PARTY = "nomic-embed-text:latest"
 ONE_LINE = "Rispondi solo con la parola: pronto."
 LONG_ANSWER = "Scrivi i numeri da 1 a 40 in lettere, uno per riga, senza altro testo."
+START_TIMEOUT_S = 600            # the copy's engines.start_timeout_s: a vLLM or Strata start may take minutes
+READY_TIMEOUT_S = START_TIMEOUT_S + 60.0      # ... and one answer after it (the campaign's readiness check)
 BASE_SETS = ("features.disabled=[channels, automations, desktop, cameras, home, browser]", "engines.selector=true",
-             "engines.calibration=false", "engines.start_timeout_s=600", f"ollama.default_model={OLLAMA_MODEL}")
+             "engines.calibration=false", f"engines.start_timeout_s={START_TIMEOUT_S}",
+             f"ollama.default_model={OLLAMA_MODEL}")
 SERVERS = ("colibri", "vllm", "strata")          # the servers the selector starts and stops itself
 # the engine's processes among this run's: (command name or command line holds one of these)
 PATTERNS = {"llamacpp": ("llama-server",), "vllm": ("vllm",), "strata": ("strata",), "colibri": ("coli",)}
@@ -212,6 +225,8 @@ def gpu_used_mb() -> float:
 class StagingRig:
     """The Rig protocol on one staging copy per mode (runtime_campaign.Rig)."""
 
+    ready_timeout_s = READY_TIMEOUT_S
+
     def __init__(self, out: Path, engines: list[str], models: dict[str, str], vllm_model: str = "",
                  date: str = "", log=print):
         self.out, self.engines, self.models, self.vllm_model, self.log = Path(out), engines, models, vllm_model, log
@@ -244,14 +259,33 @@ class StagingRig:
     def model_of(self, engine: str) -> str:
         return self.models[engine]
 
+    def ensure_ready(self, engine: str) -> Call:
+        """`engine` started (or found running) by CarlEgid's own lifecycle and one answer served by it, within
+        ready_timeout_s; not ok with why (the lifecycle's reason, or the answer's)."""
+        started = time.monotonic()
+        if engine in SERVERS:
+            try:
+                outcome = self.client.request("POST", f"/api/engines/{engine}/start",
+                                              timeout=self.ready_timeout_s) or {}
+            except Exception as exc:                            # noqa: BLE001 - refused, or no answer in time
+                return Call(False, time.monotonic() - started, f"start refused: {str(exc)[:240]}")
+            if not outcome.get("ok"):
+                return Call(False, time.monotonic() - started,
+                            f"not started by CarlEgid: {str(outcome.get('reason') or outcome)[:240]}")
+        left = max(30.0, self.ready_timeout_s - (time.monotonic() - started))
+        answered = self.switch(engine, self.models[engine], left)
+        return Call(answered.ok, time.monotonic() - started, answered.error, answered.complete)
+
     # ---- turns
     def _turn(self, model: str, message: str, timeout: float, first: threading.Event | None = None) -> Call:
         conversation = str((self.client.create_conversation(model) or {}).get("id") or "")
         started = time.monotonic()
-        first_s, error, done = None, "", False
+        first_s, error, done, said = None, "", False, []
         for event in self.client.stream_chat({"conversation_id": conversation, "message": message, "model": model,
                                               "effort": "fast", "freeze_memory": True}):
             kind = str(event.get("type") or "")
+            if kind == "status" and event.get("text"):
+                said.append(str(event["text"])[:200])        # the selector's own words: why an engine was not used
             if kind == "token" and first_s is None:
                 first_s = time.monotonic() - started
                 if first is not None:
@@ -267,6 +301,8 @@ class StagingRig:
                 break
         if first is not None:
             first.set()
+        if error and said:
+            error = f"{error} (the copy said: {' / '.join(said[-2:])})"[:600]
         return Call(first_s is not None and not error, first_s if first_s is not None else time.monotonic() - started,
                     error, complete=done and not error)
 
@@ -278,13 +314,13 @@ class StagingRig:
         except Exception:                                       # noqa: BLE001 - not known then
             return ""
         mine = [row for row in records if model in (str(row.get("model") or ""), str(row.get("requested_model") or ""))]
-        return str(mine[-1].get("engine") or "") if mine else ""
+        return canonical(mine[-1].get("engine")) if mine else ""
 
     def switch(self, engine: str, model: str, timeout: float) -> Call:
         found = self._turn(model, ONE_LINE, timeout)
         if found.ok and model == self.models.get(engine):
             served = self._served_by(model)
-            if served and served != engine:
+            if served and served != canonical(engine):
                 return Call(False, found.seconds, f"served by {served}, not {engine}")
         return found
 
@@ -358,7 +394,13 @@ class StagingRig:
             loaded = {str(m.get("name") or "") for m in _ollama("/api/ps", timeout=10).get("models") or []}
             if self.third_loaded_before is None:
                 self.third_loaded_before = THIRD_PARTY in loaded
-            _ollama("/api/embed", {"model": THIRD_PARTY, "input": "rt10", "keep_alive": "3h"}, timeout=120)
+            _ollama("/api/embed", {"model": THIRD_PARTY, "input": "rt10", "keep_alive": "3h",
+                                   "options": {"num_gpu": 0}}, timeout=120)       # in RAM: never blocks a start
+            held = sum(int(m.get("size_vram") or 0) for m in _ollama("/api/ps", timeout=10).get("models") or []
+                       if str(m.get("name") or "") == THIRD_PARTY)
+            if held:
+                self.log(f"the third party's model holds {held / 2**20:.0f} MB of VRAM (loaded before this run?): "
+                         "CarlEgid will rightly refuse to start vLLM / Strata beside it")
         except (OSError, ValueError) as exc:
             self.log(f"the third party's model could not be loaded: {exc}")
         return THIRD_PARTY

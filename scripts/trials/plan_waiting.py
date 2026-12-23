@@ -40,7 +40,9 @@ WAITING: tuple[Trial, ...] = (
           "switching between llama-server, vLLM and Strata loses nothing with the runtime coordinator on", GPU, 150,
           120,
           "the reduced profile on llama-server (qwen3.5-4b GGUF), vLLM (the --base-model folder) and Strata "
-          "(Inkling-2-Mini Q4_K_M), coordinator off then on, one staging copy each: per directed pair the switch, "
+          "(Inkling-2-Mini Q4_K_M), coordinator off then on, one staging copy each; first every engine started "
+          "through CarlEgid and answering (an OFF copy that cannot: not measured, nothing more run); per directed "
+          "pair the switch, "
           "the VRAM released, the A->B->A residue and an answer on A never cut, then a hang (SIGSTOP) and a missing "
           "model; per mode the third party's Ollama model kept and no orphan; LAB-2c's rule decides",
           lambda c: [c.python, _script("scripts", "bench", "runtime_campaign.py"), "--run", "--profile", "reduced",

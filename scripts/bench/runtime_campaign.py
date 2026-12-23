@@ -25,10 +25,18 @@ runtime coordinator off and on (paired: the same pairs and repetitions in both m
   load_error       a model that cannot load fails cleanly within its timeout, and the next switch works
   third_party      a model a third party loaded in Ollama is still loaded at the end of the campaign
   orphans          after the campaign no process the campaign started is left
-Verdicts (switch_verdicts.jsonl, read by scripts/trials/adopt.py) with LAB-2c's rule, quality first, cost second:
-every hard check holds with the switch on; the pass rate on is not worse than off (non-inferiority: the one-sided
-95 % upper bound of p_off - p_on, Newcombe's hybrid score interval, under delta); only then the switch time, whose
-p50 on must not be above off. Fewer repetitions than planned in either mode: not_measured, never a guess.
+Before the pairs of each mode, the readiness check (engine_ready, harness setup outside the plan's time budget):
+every engine of the campaign started, or found running, through CarlEgid's own engine lifecycle (POST
+/api/engines/<name>/start for the servers: lifecycle.ensure and its readiness proof) and one answer served by that
+very engine (its canonical name in the copy's inference records), within the rig's start timeout. When the BASELINE
+mode (the plan's `baseline`, off) cannot make an engine ready, nothing more is run: the campaign cannot compare.
+Verdicts (switch_verdicts.jsonl, read by scripts/trials/adopt.py) by trial_rule.decide (LAB-2c's rule, quality first,
+cost second), after its baseline gate: an engine not ready in the baseline mode, or one the baseline mode never once
+switched to, is "not measured: harness/engine unavailable" (2026-12-23: vLLM and Strata never started in either mode
+and keep_off came out). Then every hard check holds with the switch on; the pass rate on is not worse than off
+(non-inferiority: the one-sided 95 % upper bound of p_off - p_on, Newcombe's hybrid score interval, under delta); only
+then the switch time, whose p50 on must not be above off. Fewer repetitions than planned in either mode:
+not_measured, never a guess.
 """
 
 from __future__ import annotations
@@ -61,6 +69,8 @@ ONCE = ("hang", "load_error")                                               # on
 CAMPAIGN = ("third_party", "orphans")                                       # once per mode
 CHECKS = REPEATED + ONCE + CAMPAIGN
 HARD = ("concurrent", "hang", "load_error", "third_party", "orphans")       # one failure with the switch on: keep_off
+READY = "engine_ready"                                                      # per engine and mode, before the pairs
+READY_TIMEOUT_S = 660.0      # a rig without its own: a staging copy's engines.start_timeout_s (600) and one answer
 
 
 @dataclass
@@ -76,6 +86,7 @@ class Rig(Protocol):
     """The engines under test. A real rig drives a staging copy (ports 8783-8785) and nvidia-smi; tests a fake."""
 
     def set_coordinator(self, on: bool) -> None: ...
+    def ensure_ready(self, engine: str) -> Call: ...     # started / found running by CarlEgid, one answer served by it
     def model_of(self, engine: str) -> str: ...
     def unload_all(self) -> None: ...
     def switch(self, engine: str, model: str, timeout: float) -> Call: ...
@@ -152,8 +163,11 @@ def estimate(plan: dict, profile: str, engines: list[str] | None = None) -> dict
     modes = len(plan["profiles"][profile].get("modes", MODES))
     total = per_mode * modes + times["restart"] * modes
     limit = plan["profiles"][profile].get("limit_s")
+    # the readiness checks (harness setup, not in the frozen plan's budget): a cold start of every engine per mode
+    setup = modes * sum(times["cold"].get(e, times["cold"]["default"]) + times["answer"] for e in engines or
+                        plan["engines"])
     return {"per_mode_s": round(per_mode), "total_s": round(total), "limit_s": limit,
-            "within": limit is None or total <= limit}
+            "within": limit is None or total <= limit, "setup_s": round(setup), "wall_s": round(total + setup)}
 
 
 def _with_repetitions(plan: dict, profile: str, reps: int) -> dict:
@@ -178,6 +192,8 @@ def dry_run(plan: dict, profile: str, engines: list[str] | None = None) -> str:
                 if estimate(_with_repetitions(plan, profile, reps), profile, engines)["within"]]
         lines.append(f"  to fit: the other pairs x{fits[0]} (the frequent ones unchanged), or fewer engines"
                      if fits else "  to fit: fewer engines (even x1 on the other pairs is over the limit)")
+    lines.append(f"wall time with the readiness checks (every engine started and answering, per mode, before its pairs; "
+                 f"harness setup outside the plan's budget): about {budget['wall_s'] / 3600:.2f} h")
     lines.append("The run is RT-10: GPU, the owner's go needed; installed engines are checked at the start of the run.")
     return "\n".join(lines)
 
@@ -299,15 +315,42 @@ def save_checkpoint(path: Path | None, campaign: Campaign, done: list[str]) -> N
     temporary.replace(path)                                    # a kill never leaves half a checkpoint
 
 
+def ready_engines(rig: Rig, campaign: Campaign, mode: str, engines: list[str],
+                  log: Callable[[str], None] = print) -> list[str]:
+    """The readiness check of a mode (module docstring): one engine_ready outcome per engine (an earlier attempt's of
+    this mode replaced), and the engines that are not ready, each with why."""
+    campaign.outcomes = [o for o in campaign.outcomes if not (o.check == READY and o.mode == mode)]
+    timeout = float(getattr(rig, "ready_timeout_s", READY_TIMEOUT_S))
+    problems = []
+    for engine in engines:
+        try:
+            found = bounded(lambda: rig.ensure_ready(engine), timeout + 30)
+        except TimeoutError as exc:
+            found = Call(False, timeout + 30, f"hung: {exc}")
+        campaign.add(READY, mode, engine, found.ok, found.seconds, found.error)
+        log(f"[{mode}] {engine}: " + (f"ready in {found.seconds:.0f} s" if found.ok else f"NOT READY: {found.error}"))
+        if not found.ok:
+            problems.append(f"{engine}: {found.error or 'not ready'}")
+    return problems
+
+
 def run_campaign(rig: Rig, plan: dict, profile: str, engines: list[str], wait: Callable[[float], None] = time.sleep,
                  log: Callable[[str], None] = print, checkpoint: Path | None = None,
                  pause: Callable[[], bool] | None = None) -> Campaign:
-    """Every mode and directed pair; with a checkpoint, each pair kept as it ends and the done ones skipped."""
+    """Every mode and directed pair; with a checkpoint, each pair kept as it ends and the done ones skipped. A baseline
+    mode whose engines are not all ready ends the campaign there (its verdict: not measured)."""
     campaign, done = load_checkpoint(checkpoint, profile)
+    baseline = plan.get("baseline", MODES[0])
     for mode in plan["profiles"][profile].get("modes", list(MODES)):
         if f"{mode}:end" in done:
             continue
         rig.set_coordinator(mode == "on")
+        problems = ready_engines(rig, campaign, mode, engines, log)
+        save_checkpoint(checkpoint, campaign, done)
+        if problems and mode == baseline:
+            log(f"[{mode}] the baseline cannot reach every engine: nothing more is run ({'; '.join(problems)})")
+            rig.stop_all()
+            break
         third = rig.third_party_load()
         for a, b, reps in pairs_of(plan, profile, engines):
             unit = f"{mode}:{a}->{b}"
@@ -362,7 +405,7 @@ def summary(campaign: Campaign) -> dict:
     for mode in sorted({o.mode for o in campaign.outcomes}):
         mine = [o for o in campaign.outcomes if o.mode == mode]
         checks = {check: {"passed": sum(o.passed for o in mine if o.check == check),
-                          "total": sum(1 for o in mine if o.check == check)} for check in CHECKS}
+                          "total": sum(1 for o in mine if o.check == check)} for check in (READY, *CHECKS)}
         times = campaign.timings.get(mode, {})
         found["modes"][mode] = {"checks": checks,
                                 "switch_s": {"p50": _percentile(times.get("switch", []), 0.5),
@@ -373,36 +416,66 @@ def summary(campaign: Campaign) -> dict:
     return found
 
 
+def baseline_problem(campaign: Campaign, plan: dict) -> str:
+    """Why the baseline mode cannot carry a comparison ('' = it can): an engine not ready there, or an engine the
+    baseline never once switched to (trial_rule.baseline_gap)."""
+    import trial_rule
+
+    baseline = plan.get("baseline", MODES[0])
+    mine = [o for o in campaign.outcomes if o.mode == baseline]
+    found = [f"{o.pair} not ready: {o.note or 'no answer'}" for o in mine if o.check == READY and not o.passed]
+    switches: dict[str, list[bool]] = {}
+    for o in mine:
+        if o.check == "switch":
+            switches.setdefault(o.pair.partition("->")[2], []).append(o.passed)
+    found += [gap for engine, passed in sorted(switches.items())
+              if (gap := trial_rule.baseline_gap(f"switch to {engine}", sum(passed), len(passed)))]
+    return "; ".join(found)
+
+
 def verdict(campaign: Campaign, plan: dict, profile: str, engines: list[str]) -> dict:
-    """The coordinator's verdict row for switch_verdicts.jsonl."""
+    """The coordinator's verdict row for switch_verdicts.jsonl, decided by trial_rule (module docstring)."""
+    import trial_rule
+    import verdicts
+
     numbers = summary(campaign)
     evidence = {"plan": PLAN.name, "profile": profile, "summary": numbers}
     row = {"switch": SWITCH, "trial": TRIAL, "evidence": evidence}
+
+    def decided(**measures) -> dict:
+        kind, reason = trial_rule.decide(**measures)
+        verdicts.check_decided(kind, reason)
+        return {**row, "verdict": kind, "reason": reason}
+
+    gap = baseline_problem(campaign, plan)
+    if gap:
+        return decided(baseline=gap, figure=f"engines {', '.join(engines)}")
     expected = sum(reps for _, _, reps in pairs_of(plan, profile, engines))
     modes = numbers["modes"]
     if any(modes.get(mode, {}).get("checks", {}).get("switch", {}).get("total", 0) < expected for mode in MODES):
-        return {**row, "verdict": "not_measured", "reason": f"fewer than the {expected} planned switches in a mode"}
+        return {**row, "verdict": trial_rule.NOT_MEASURED,
+                "reason": f"fewer than the {expected} planned switches in a mode"}
     on, off = modes["on"]["checks"], modes["off"]["checks"]
     broken = [check for check in HARD if on[check]["passed"] < on[check]["total"]]
     if broken:
-        return {**row, "verdict": "keep_off", "reason": f"with the coordinator on, failed: {', '.join(broken)}"}
+        return decided(no_loss=False, figure=f"with the coordinator on, failed: {', '.join(broken)}")
     passes = lambda checks: sum(checks[c]["passed"] for c in REPEATED)        # noqa: E731
     totals = lambda checks: sum(checks[c]["total"] for c in REPEATED)         # noqa: E731
     if passes(on) < passes(off) * totals(on) / totals(off):
-        return {**row, "verdict": "keep_off", "reason": f"pass rate on {passes(on)}/{totals(on)} below off "
-                                                         f"{passes(off)}/{totals(off)}"}
+        return decided(no_loss=False, figure=f"pass rate on {passes(on)}/{totals(on)} below off "
+                                             f"{passes(off)}/{totals(off)}")
     upper = newcombe_upper(passes(off), totals(off), passes(on), totals(on))
     evidence["noninferiority_upper"] = round(upper, 4)
     if upper >= plan["thresholds"]["delta"]:
-        return {**row, "verdict": "keep_off", "reason": f"non-inferiority not shown: upper bound of p_off - p_on "
-                                                         f"{upper:.3f} >= delta {plan['thresholds']['delta']}"}
+        return decided(no_loss=False, figure=f"non-inferiority not shown: upper bound of p_off - p_on {upper:.3f} "
+                                             f">= delta {plan['thresholds']['delta']}")
     p50_on, p50_off = modes["on"]["switch_s"]["p50"], modes["off"]["switch_s"]["p50"]
     if p50_on is None or p50_off is None or p50_on > p50_off:
-        return {**row, "verdict": "keep_off", "reason": f"no worse in quality, but the switch p50 on {p50_on} s is "
-                                                         f"above off {p50_off} s"}
-    return {**row, "verdict": "adopt", "reason": f"every hard check held; quality non-inferior (upper {upper:.3f} < "
-                                                 f"{plan['thresholds']['delta']}); switch p50 {p50_on} s on vs "
-                                                 f"{p50_off} s off"}
+        return decided(no_loss=True, gain=False, figure=f"no worse in quality, but the switch p50 on {p50_on} s is "
+                                                        f"above off {p50_off} s")
+    return decided(no_loss=True, gain=True, figure=f"every hard check held; quality non-inferior (upper {upper:.3f} < "
+                                                   f"{plan['thresholds']['delta']}); switch p50 {p50_on} s on vs "
+                                                   f"{p50_off} s off")
 
 
 def write_results(out: Path, campaign: Campaign, row: dict) -> Path:
@@ -463,7 +536,8 @@ def write_facts(path: Path, row: dict, engines: list[str], reps: int | None) -> 
     text = (f"{SWITCH}: {row['verdict']} ({row['reason'][:200]}); engines {', '.join(engines)}"
             + (f"; the other pairs x{reps} to fit the limit" if reps else ""))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"status": "passed", "numbers": {"verdict": row["verdict"], "engines": engines},
+    status = "not_measured" if row["verdict"] == "not_measured" else "passed"     # trial_summary's statuses
+    path.write_text(json.dumps({"status": status, "numbers": {"verdict": row["verdict"], "engines": engines},
                                 "text": text}, indent=1), encoding="utf-8")
 
 
