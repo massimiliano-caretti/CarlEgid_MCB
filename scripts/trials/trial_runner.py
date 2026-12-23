@@ -188,7 +188,7 @@ class Runner:
             reason = plan.skip_reason(trial, self.checks, self.ctx)
             if reason:
                 return self._skip(trial, reason)
-            waited = sup.wait_free() if gpu else 0.0
+            waited = sup.wait_free(cool_c=trial.cool_c) if gpu else 0.0
             if waited == supervise.OWNER:
                 continue                                          # the owner paused meanwhile: hold, then again
             if waited < 0:

@@ -369,7 +369,7 @@ def test_the_runner_writes_not_measured_for_a_skipped_trial_and_moves_a_trials_o
     class Sup:
         abort = types.SimpleNamespace(set=lambda: None)
 
-        def wait_free(self):
+        def wait_free(self, counts_in_budget=False, cool_c=0):
             return 0.0
 
         def run(self, command, env, cwd, log, cap_s, pause, engine, gpu):

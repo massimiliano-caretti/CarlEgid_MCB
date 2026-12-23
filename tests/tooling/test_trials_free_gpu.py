@@ -74,3 +74,26 @@ def test_the_staging_engines_are_the_trials_own(monkeypatch):
     assert supervise.foreign_ollama_reason() == "x (pid 12) is asking Ollama something"
     monkeypatch.setattr(live_chat_guard, "_foreign_requests", lambda url: None)     # cannot be told: no pause
     assert supervise.foreign_ollama_reason() == ""
+
+
+def test_a_hot_card_is_cooled_before_the_trial_and_the_wait_is_not_trial_time():
+    # live 2026-12-23, 07:10: inf7-decode spent its whole 8-minute cap waiting for an 89 C card to reach 65 C
+    temps, clock = iter([89, 80, 70, 64]), [0.0]
+    budget = supervise.Budget(3600)
+    sup = supervise.Supervisor(budget, detector=lambda: "", temperature=lambda: next(temps), clock=lambda: clock[0],
+                               sleep=lambda s: clock.__setitem__(0, clock[0] + s), log=lambda _: None)
+    waited = sup.wait_free(cool_c=65)
+    assert waited > 0 and budget.paused_s == waited                         # a pause of the run, not trial time
+    assert sup.wait_free(cool_c=0) == 0.0                                   # no cooling asked: no wait
+
+
+def test_an_unreadable_temperature_never_blocks_a_trial():
+    sup = supervise.Supervisor(supervise.Budget(60), detector=lambda: "", temperature=lambda: None)
+    assert sup.wait_free(cool_c=65) == 0.0
+
+
+def test_the_benches_that_cool_before_each_arm_are_pre_cooled():
+    import trial_plan
+
+    cools = {trial.id: trial.cool_c for trial in trial_plan.PLAN if trial.cool_c}
+    assert cools == {"inf7-decode": 65, "pc51-techniques": 60}

@@ -120,10 +120,9 @@ class Trial:
     switches: tuple[str, ...] = ()              # the switches it judges (one verdict line each, switch_verdicts.jsonl)
     verdicts: str = "file"                      # how they are read (trial_collect.VERDICT_READERS)
     cannot_show: str = ""                       # what the reduced run cannot show
-    if_time: bool = False                       # the "if time remains" block: after the GPU lane and the CPU lane,
-                                                # only when the trial time left is at least its cap
-    resumable: bool = False                     # keeps a checkpoint (<trial>.checkpoint.json): stopped by the owner's
-                                                # --free-gpu, it goes on from it (trial_runner.py)
+    if_time: bool = False                       # "if time remains": after both lanes, if the time left >= its cap
+    resumable: bool = False                     # a checkpoint (<trial>.checkpoint.json): goes on after --free-gpu
+    cool_c: int = 0                             # its bench's --cool-c: the runner cools the GPU to it first, uncounted
     prepares: tuple[str, ...] = ()              # trial_preparation.STEPS it reads; a run prepares only these
 
 
@@ -184,7 +183,7 @@ PLAN: tuple[Trial, ...] = (
                      "--python", c.training_python, "--rounds", "1", "--steps", "20",
                      "--out", str(c.out / "pc51-techniques.bench.json")],
           reduced="one round, 20 steps instead of two rounds of 30", needs=("base_model", "training_python"),
-          quiet=True, collect="pc51", verdicts="pc51",
+          quiet=True, collect="pc51", verdicts="pc51", cool_c=60,
           switches=("mlresearch.training_compact_rows", "mlresearch.training_precise_loss",
                     "mlresearch.training_step_report", "mlresearch.training_recompute_measured"),
           cannot_show="differences under about 2 % (one round: no spread between rounds)"),
@@ -194,6 +193,7 @@ PLAN: tuple[Trial, ...] = (
           lambda c: [c.training_python, _script("scripts", "bench", "inf7_decode_bench.py"), "--model", c.base_model,
                      "--rounds", "1", "--out", str(c.out / "inf7-decode.bench.json")],
           reduced="one round instead of two", needs=("base_model", "training_python"), quiet=True, collect="inf7",
+          cool_c=65,
           verdicts="inf7", switches=("steering.decode_loop", "steering.decode_int4"),
           cannot_show="long answers (128 tokens only) and other models than Qwen3-1.7B"),
     Trial("gpu-benches", "B-GPU / B-ENGINE", "one short real run per bench-decided switch (NF4 keep, compile, "

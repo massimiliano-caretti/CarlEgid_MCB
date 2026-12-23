@@ -65,6 +65,16 @@ def gpu_busy_reason() -> str:
     return busy_reason(OUT_OF_REACH_C) or foreign_ollama_reason()
 
 
+def gpu_temperature() -> int | None:
+    """The card's temperature in C (None = cannot be read: no NVIDIA tools)."""
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=10).stdout.split()
+        return int(out[0]) if out else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 STAGING_PORTS = (8783, 8784, 8785)      # the trials' staging engines: their requests to Ollama are the trial's own
 # A container's request reaches the host's Ollama through one of these (rootless podman, docker): the program behind
 # it cannot be told, and the trials' own containers (the OpenHands arm, the session container) use them too.
@@ -259,6 +269,7 @@ class Supervisor:
     control: Control | None = None               # the owner's manual pause (the runner sets owner_pause.read_control)
     control_poll_s: float = CONTROL_POLL_S
     tick: Callable[[], None] | None = None       # at every poll: the runner refreshes its state file
+    temperature: Callable[[], int | None] = gpu_temperature     # wait_free(cool_c=...): the pre-cooling
 
     def manual(self) -> dict | None:
         if self.control is None:
@@ -278,15 +289,17 @@ class Supervisor:
             if (self.manual() or {}).get("id") != before:
                 return
 
-    def wait_free(self, counts_in_budget: bool = False) -> float:
-        """Before a GPU trial: waits while the GPU is busy. The wait is a pause of the run (not trial time), unless
-        `counts_in_budget`. Returns the seconds waited, -1 when it gave up after max_pause_s, OWNER when the owner
-        paused the run meanwhile (the wait so far is a pause; the runner holds, then asks again)."""
+    def wait_free(self, counts_in_budget: bool = False, cool_c: int = 0) -> float:
+        """Before a GPU trial: waits while the GPU is busy, and (cool_c) until the card is that cool: the trial's bench
+        waits for it before each arm, and that first wait used to be trial time (live 2026-12-23, 07:10: inf7-decode
+        spent its whole 8-minute cap waiting for an 89 C card to reach 65 C). The wait is a pause of the run (not trial
+        time), unless `counts_in_budget`. Returns the seconds waited, -1 when it gave up after max_pause_s, OWNER when
+        the owner paused the run meanwhile (the wait so far is a pause; the runner holds, then asks again)."""
         if self.manual():
             return OWNER
         if self.free is not None:
             self.free(self.log)
-        reason = self.detector()
+        reason = self.detector() or self._too_hot(cool_c)
         if not reason:
             return 0.0
         started = self.clock()
@@ -299,8 +312,15 @@ class Supervisor:
             if self.manual():
                 self._close_pause(started, counts_in_budget)
                 return OWNER
-            reason = self.detector()
+            reason = self.detector() or self._too_hot(cool_c)
         return self._close_pause(started, counts_in_budget)
+
+    def _too_hot(self, cool_c: int) -> str:
+        if not cool_c:
+            return ""
+        temp = self.temperature()
+        return f"GPU at {temp} C: cooling to {cool_c} C first (the trial's bench starts each arm there)" \
+            if temp is not None and temp > cool_c else ""
 
     def _close_pause(self, started: float, counts_in_budget: bool) -> float:
         seconds = self.clock() - started

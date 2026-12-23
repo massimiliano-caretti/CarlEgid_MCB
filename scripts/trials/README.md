@@ -164,6 +164,10 @@ that, plus a margin:
   the GGUF); since then it prepares nothing.
 - the whole plan: about 310 min (1 + 9 min of preparation + the 300 min hard stop); the samples and the GGUF are
   then reused by a `--resume` on the same `--date`, whose preparation takes seconds.
+- a hot card: a trial whose bench waits for a cool GPU before each arm (`Trial.cool_c`: inf7-decode 65 C, pc51 60 C)
+  is started only once the card is that cool, and that wait is a pause of the run, not trial time. On 2026-12-23
+  (07:10) inf7-decode spent its whole 8-minute cap waiting for an 89 C card; the wrapper's own cap must still allow
+  for the cooling (on a loaded laptop it can take tens of minutes).
 - the trials waiting for the owner's go: no preparation; their own wall times are in their sections above.
 
 ## The plan
