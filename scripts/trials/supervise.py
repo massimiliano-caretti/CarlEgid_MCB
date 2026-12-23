@@ -3,9 +3,12 @@ The clock of the trials (scripts/trials/run_all.py): each trial is one child pro
 the run has one budget of trial time (5 hours), and time while the owner uses the GPU is not counted.
 
 GPU busy: the same rule the training benches wait on (scripts/training/lora_backend_bench.py busy_reason: a chat turn
-running on the live CarlEgid, /api/chat-active/all on 8780, or ComfyUI busy on the card). The heat ladder is left to
-each bench's own guard (bench_pc51 cools before each variant, the training worker has its thermal guard), so the
-limit given to busy_reason is out of reach.
+running on the live CarlEgid, /api/chat-active/all on 8780, or ComfyUI busy on the card), then another program with a
+request in Ollama now (foreign_ollama_reason). The heat ladder is left to each bench's own guard (bench_pc51 cools
+before each variant, the training worker has its thermal guard), so the limit given to busy_reason is out of reach.
+Live 2026-12-23 (08:15): another application loaded a 35B model in the shared Ollama and kept it busy; PERF-1c's
+staging model waited behind it and three turns failed at 300 s, so the run measured nothing. A request of another
+program now pauses the trial instead (the trial's own process tree and its staging engines on 8783-8785 excepted).
 
 While the GPU is busy, a GPU trial is paused, in one of three ways (Trial.pause in trial_plan.py):
   freeze   the child's process group gets SIGSTOP, then SIGCONT when the GPU is free (its GPU work is its own)
@@ -54,11 +57,38 @@ Control = Callable[[], "dict | None"]   # None = no manual pause, else {"mode": 
 
 
 def gpu_busy_reason() -> str:
-    """lora_backend_bench.busy_reason without its heat rule: a chat on the live CarlEgid, or ComfyUI on the card."""
+    """lora_backend_bench.busy_reason without its heat rule (a chat on the live CarlEgid, or ComfyUI on the card), then
+    another program asking Ollama (foreign_ollama_reason)."""
     if str(SCRIPTS / "training") not in sys.path:
         sys.path.insert(0, str(SCRIPTS / "training"))
     from lora_backend_bench import busy_reason
-    return busy_reason(OUT_OF_REACH_C)
+    return busy_reason(OUT_OF_REACH_C) or foreign_ollama_reason()
+
+
+STAGING_PORTS = (8783, 8784, 8785)      # the trials' staging engines: their requests to Ollama are the trial's own
+# A container's request reaches the host's Ollama through one of these (rootless podman, docker): the program behind
+# it cannot be told, and the trials' own containers (the OpenHands arm, the session container) use them too.
+CONTAINER_RELAYS = ("pasta", "pasta.avx2", "slirp4netns", "rootlessport", "rootlessport-child", "docker-proxy",
+                    "conmon")
+
+
+def foreign_ollama_reason(clients: Callable[..., list] | None = None) -> str:
+    """'' unless another program has a request in Ollama now (engine/llm/residency/ollama_clients: an established
+    connection carrying a request, not an idle keep-alive one); this process tree, the staging engines and the
+    container relays are never foreign. One process-table read (~50 ms), no model call."""
+    if clients is None:
+        if str(SCRIPTS / "bench") not in sys.path:
+            sys.path.insert(0, str(SCRIPTS / "bench"))
+        from live_chat_guard import _foreign_requests, port_owners
+        own = port_owners(STAGING_PORTS)
+
+        def clients() -> list:
+            return [c for c in _foreign_requests(OLLAMA) or [] if c.pid not in own]
+    found = [c for c in clients() if c.name not in CONTAINER_RELAYS]
+    if not found:
+        return ""
+    first = f"{found[0].name} (pid {found[0].pid}) is asking Ollama something"
+    return first + (f" (and {len(found) - 1} more)" if len(found) > 1 else "")
 
 
 def yield_staging(engine: str) -> int:

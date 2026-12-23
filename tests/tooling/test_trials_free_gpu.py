@@ -46,3 +46,31 @@ def test_the_supervisor_frees_the_gpu_before_waiting():
     sup = supervise.Supervisor(supervise.Budget(60), detector=lambda: "", free=lambda log: freed.append(1))
     assert sup.wait_free() == 0.0 and freed == [1]
     assert supervise.Supervisor(supervise.Budget(60), detector=lambda: "").wait_free() == 0.0
+
+
+class _Client:
+    def __init__(self, pid, name):
+        self.pid, self.name = pid, name
+
+
+def test_another_program_asking_ollama_pauses_a_trial():
+    # live 2026-12-23: another application's 35B model kept Ollama busy and PERF-1c's turns failed at 300 s
+    reason = supervise.foreign_ollama_reason(lambda: [_Client(41, "bench.axis_dedupe"), _Client(42, "judge.py")])
+    assert reason == "bench.axis_dedupe (pid 41) is asking Ollama something (and 1 more)"
+
+
+def test_quiet_ollama_and_container_relays_do_not_pause():
+    assert supervise.foreign_ollama_reason(lambda: []) == ""
+    relays = [_Client(7, name) for name in ("pasta", "slirp4netns", "rootlessport", "docker-proxy", "conmon")]
+    assert supervise.foreign_ollama_reason(lambda: relays) == ""        # the trials' own containers go through them
+
+
+def test_the_staging_engines_are_the_trials_own(monkeypatch):
+    import live_chat_guard
+
+    monkeypatch.setattr(live_chat_guard, "port_owners", lambda ports: {10, 11} if tuple(ports) == (8783, 8784, 8785)
+                        else set())
+    monkeypatch.setattr(live_chat_guard, "_foreign_requests", lambda url: [_Client(10, "python"), _Client(12, "x")])
+    assert supervise.foreign_ollama_reason() == "x (pid 12) is asking Ollama something"
+    monkeypatch.setattr(live_chat_guard, "_foreign_requests", lambda url: None)     # cannot be told: no pause
+    assert supervise.foreign_ollama_reason() == ""
