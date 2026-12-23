@@ -231,7 +231,7 @@ def test_the_bench_waits_for_a_quiet_ollama_and_gives_up_after_its_limit():
     import coding_vs_openhands as bench
     from engine.llm.residency.ollama_clients import Client
     lines = []
-    busy = iter([[Client(7, "gui")], []])
+    busy = iter([[Client(7, "gui")], [Client(7, "gui")], []])                     # still there 2 s later: counts
     assert bench.ollama_quiet(60, lines.append, poll_s=0, probe=lambda url: next(busy))
     assert lines == ["waiting: gui (pid 7) is asking Ollama something"]
     assert not bench.ollama_quiet(0, lines.append, poll_s=0, probe=lambda url: [Client(7, "gui")])
