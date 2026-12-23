@@ -134,7 +134,7 @@ from coding_bench_results import (  # noqa: F401
     _skipped_tasks, harness_of, harness_changes, compare_runs, format_comparison, gate_fails, gate_exit_code, _median,
     summarize, write_html_report, format_summary, format_task_list, _print_row, report_comparison)
 from coding_bench_cli import ab_turn_options, build_parser, turn_switches  # noqa: F401
-from live_chat_guard import bench_guard, rerun_yielded
+from live_chat_guard import DAYTIME_POLL_S, DISTURBED_RERUNS, QUIET_S, bench_guard, rerun_yielded, superseded
 
 RESULTS_DIR = PROJECT_DIR / "data" / "bench"
 
@@ -400,13 +400,16 @@ def main() -> None:
         print(f"Start: {start}{' (model unloaded first)' if args.cold else ''}", flush=True)
     ollama_cache: dict = {}
     results = []
-    guard = bench_guard(base, off=answers is not None)     # the live CarlEgid's chats come first (no-op when off)
+    # the live CarlEgid's chats and other programs' Ollama requests come first (no-op when off): before each task it
+    # waits for QUIET_S of quiet, a task they overlap is run again once, then recorded not measured
+    guard = bench_guard(base, off=answers is not None, ollama=ollama_url or "", quiet_s=QUIET_S,
+                        poll_s=DAYTIME_POLL_S)
     with httpx.Client(timeout=httpx.Timeout(3600, connect=10), verify=False) as client:
         for task in tasks:
-            for attempt, rerun in rerun_yielded(range(1, args.repeat + 1), results):   # a yielded task runs again
+            for attempt, rerun in rerun_yielded(range(1, args.repeat + 1), results, most=DISTURBED_RERUNS):
                 suffix = (f"__r{attempt}" if args.repeat > 1 else "") + (f"__y{rerun}" if rerun else "")
                 print(f"--> {task.key}{f' (attempt {attempt}/{args.repeat})' if args.repeat > 1 else ''} ...", flush=True)
-                pause = guard.task_started()                     # waits while someone chats on the live CarlEgid
+                pause = guard.task_started()                     # waits for quiet: never part of the task's budget
                 quiet = hygiene.quiet(client, base, True, f"coding bench {run_dir.name}") \
                     if base and not args.no_quiet else None                # B1: CarlEgid's background work waits
                 # grading another tool's answers uses no model: the machine state is not relevant
@@ -446,7 +449,8 @@ def main() -> None:
                 if args.repeat > 1:
                     result["repeat"] = attempt
                 result["env"], result["gpu_busy"] = facts, facts["gpu_busy"]
-                result.update(guard.row_fields(pause))           # a yielded task is skipped (and rerun), never failed
+                # a disturbed task is skipped and run again, on its last try not measured: never failed
+                result.update(guard.row_fields(pause, last_try=rerun >= DISTURBED_RERUNS))
                 result["quiet"] = bool(quiet and quiet.get("on"))
                 if options.constrained_recovery is not None:
                     result["constrained_recovery"] = options.constrained_recovery   # X1 A/B arm
@@ -489,8 +493,11 @@ def main() -> None:
     if checked:
         print(f"CLAIMS: {sum(1 for r in checked if r['claimed_done'])} claimed done, "
               f"{sum(1 for r in checked if r.get('false_done'))} false done (claimed done, hidden tests failed)")
-    if len(ran) < len(results):
-        print(f"SKIPPED: {len(results) - len(ran)} task(s) (missing toolchain{' or no answer' if answers else ''})")
+    for line in disturbance_lines(results):
+        print(line)
+    skipped = [r for r in results if r.get("skipped") and not r.get("live_yielded")]
+    if skipped:
+        print(f"SKIPPED: {len(skipped)} task(s) (missing toolchain{' or no answer' if answers else ''})")
     languages = {r.get("language") for r in ran if r.get("language")}
     if len(languages) > 1:
         print(format_summary(summarize(ran, "language"), "Summary per language"))
@@ -499,6 +506,19 @@ def main() -> None:
                                                "Summary per language": summarize(ran, "language") if len(languages) > 1 else []})
         print(f"HTML report: {args.html}")
     sys.exit(finish_run(args, results, run_dir, results_file, selected))
+
+
+def disturbance_lines(results: list[dict]) -> list[str]:
+    """The tasks a live chat or another program overlapped: neither passed nor failed (live_chat_guard.py)."""
+    lines = []
+    reruns = sum(1 for row in results if superseded(row))
+    not_measured = sum(1 for row in results if row.get("not_measured"))
+    if reruns:
+        lines.append(f"DISTURBED: {reruns} attempt(s) overlapped by a live chat or another program, run again "
+                     "(kept in results.jsonl, never counted)")
+    if not_measured:
+        lines.append(f"NOT MEASURED: {not_measured} task(s) disturbed on every try (not passed, not failed)")
+    return lines
 
 
 def run_waste_report(run_dir: Path, results: list[dict], results_dir: Path) -> dict | None:
@@ -543,8 +563,9 @@ def finish_run(args, results: list[dict], run_dir: Path, results_file: Path, sel
         rate = passed / len(ran)
         rate_missed = rate < args.gate_pass_rate
         print(f"GATE: pass rate {rate:.0%} {'is below' if rate_missed else 'meets'} {args.gate_pass_rate:.0%}")
-    if any(r.get("suite") != "v1" for r in results) or args.repeat > 1:
-        summary = format_summary(summarize(results), f"Run {run_dir.name} ({args.label or '-'})")
+    if any(r.get("suite") != "v1" for r in results) or args.repeat > 1:          # an attempt run again: not counted
+        summary = format_summary(summarize([r for r in results if not superseded(r)]),
+                                 f"Run {run_dir.name} ({args.label or '-'})")
         print("\n" + summary)
         (run_dir / "summary.md").write_text(summary + "\n", encoding="utf-8")
     if any(r.get("gpu_busy") for r in results):

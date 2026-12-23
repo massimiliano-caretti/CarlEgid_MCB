@@ -24,7 +24,8 @@ ARMS = ("carlegid", "openhands")
 
 
 def rows_of(results_file: Path, label: str) -> dict[str, dict]:
-    """The bench's rows of one label, by task id (the last row of a task wins: a rerun after a yielded turn)."""
+    """The bench's counted rows of one label, by task id (the last row of a task wins: a rerun after a yielded turn).
+    A skipped row (a disturbed attempt, a task not measured, a missing toolchain) is no row: the task is not measured."""
     found: dict[str, dict] = {}
     if results_file.is_file():
         for line in results_file.read_text(encoding="utf-8").splitlines():
@@ -84,6 +85,7 @@ def descriptive(rows: dict[str, dict[str, dict]], done: list[str]) -> dict:
             continue
         seconds = [float(row.get("seconds") or 0) for row in chosen]
         item = {"tasks": len(chosen), "resolved": sum(bool(row.get("passed")) for row in chosen),
+                "not_measured": sum(1 for task in done if task not in rows[arm]),
                 "out_of_scope": sum(1 for row in chosen if row.get("out_of_scope")),
                 "protected_violations": sum(1 for row in chosen if row.get("protected_violations")),
                 "regressions": sum(1 for row in chosen if row.get("regression_ok") is False),
@@ -107,6 +109,34 @@ def descriptive(rows: dict[str, dict[str, dict]], done: list[str]) -> dict:
             item["answers_not_applied"] = sum(1 for row in chosen if row.get("answer_applied") is False)
         found[arm] = item
     return found
+
+
+def totals(rows: dict[str, dict[str, dict]], done: list[str]) -> dict[str, dict]:
+    """Per arm over the tasks done: resolved / measured, and the tasks not measured (disturbed on every try by a live
+    chat or another program, a missing toolchain, no answer): never counted as 0, never as a pass. resolved is None
+    when nothing was measured."""
+    found = {}
+    for arm, by_task in rows.items():
+        chosen = [by_task[task] for task in done if task in by_task]
+        found[arm] = {"resolved": sum(bool(row.get("passed")) for row in chosen) if chosen else None,
+                      "measured": len(chosen), "not_measured": len(done) - len(chosen)}
+    return found
+
+
+def format_totals(found: dict[str, dict]) -> str:
+    """'carlegid 3/4 resolved, 1 not measured; openhands 2/4 resolved' ('-' resolved: nothing measured)."""
+    parts = []
+    for arm, item in found.items():
+        resolved = "-" if item["resolved"] is None else item["resolved"]
+        extra = f", {item['not_measured']} not measured" if item["not_measured"] else ""
+        parts.append(f"{arm} {resolved}/{item['measured']} resolved{extra}")
+    return "; ".join(parts)
+
+
+def per_task(rows: dict[str, dict[str, dict]], done: list[str]) -> dict[str, dict[str, bool | None]]:
+    """{task: {arm: passed}} over the tasks done; None = not measured (never False)."""
+    return {task: {arm: bool(by_task[task].get("passed")) if task in by_task else None for arm, by_task in rows.items()}
+            for task in done}
 
 
 def model_calls(chosen: list[dict]) -> dict:
@@ -217,8 +247,3 @@ def merged_rows(results_file: Path, run: str, meta_dir: Path, arms: tuple[str, .
     for row in (row for arm in rows for row in rows[arm].values()):
         row["claim_kinds"] = claim_of(final_text_of(row))["kinds"] if final_text_of(row) is not None else None
     return rows
-
-
-# --------------------------------------------------------------------------- #
-# The services: staging copy, proxy, container
-# --------------------------------------------------------------------------- #

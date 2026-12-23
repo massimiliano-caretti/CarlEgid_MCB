@@ -5,7 +5,8 @@ scripts/bench/coding_vs_openhands.py --plan ca0-trials4 (eval/plans/ca0-trials4.
 That harness starts its own staging copy on 8783-8785 with the plan's settings, so the
 runner stops its own copy first (Trial.own_staging). The OpenHands image must already be here: nothing is pulled.
 Its session key is a random one written in the work folder; the container listens on 127.0.0.1 only and is removed
-at the end. Still reduced: the numbers are described, never a claim (four pairs at a short budget detect only a
+at the end. Started again in the same work folder (the owner's --free-gpu, an interruption), it resumes the unfinished
+run there when the harness allows it (same plan, same clean commit): the tasks already measured are not run again. Still reduced: the numbers are described, never a claim (four pairs at a short budget detect only a
 gross difference).
 """
 
@@ -20,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trial_common as common  # noqa: E402
+from coding_vs_openhands_state import resumable_run  # noqa: E402  (scripts/bench, on the path by trial_common)
 
 ROOT = Path(__file__).resolve().parents[2]
 PLAN = "ca0-trials4"                    # the 4 tasks of ca0-1h at 240 s each (owner 2026-12-11)
@@ -30,7 +32,8 @@ def summary_text(described: dict, per_task: dict) -> str:
     for arm in ("carlegid", "openhands"):
         item = described.get(arm)
         if item:
-            parts.append(f"{arm} {item['resolved']}/{item['tasks']} resolved, median {item['seconds_median']} s")
+            missing = f", {item['not_measured']} not measured" if item.get("not_measured") else ""
+            parts.append(f"{arm} {item['resolved']}/{item['tasks']} resolved{missing}, median {item['seconds_median']} s")
     extra = described.get("carlegid", {}).get("false_done")
     if extra is not None:
         parts.append(f"CarlEgid false done {extra}")
@@ -66,13 +69,17 @@ def main(argv: list[str] | None = None) -> int:
         if not key.exists():
             key.write_text(secrets.token_hex(24), encoding="utf-8")
             key.chmod(0o600)
-        run = f"trials-{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        from engine.maintenance.evaluation import ledger
+
+        resumed = resumable_run(args.work, args.plan, ledger.commit())
+        run = resumed or f"trials-{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         done = subprocess.run([sys.executable, str(ROOT / "scripts" / "bench" / "coding_vs_openhands.py"), "--plan",
-                               args.plan, "--run", run, "--root", str(args.work), "--key-file", str(key)], cwd=str(ROOT))
+                               args.plan, "--run", run, "--root", str(args.work), "--key-file", str(key),
+                               *(["--resume"] if resumed else [])], cwd=str(ROOT))
         state, result, found = read_result(args.work)
         described, per_task = found.get("descriptive") or {}, found.get("per_task") or {}
-        numbers = {"exit_code": done.returncode, "run": run, "phase": state.get("phase"), "descriptive": described,
-                   "per_task": per_task, "result": str(result) if result is not None else ""}
+        numbers = {"exit_code": done.returncode, "run": run, "resumed": bool(resumed), "phase": state.get("phase"),
+                   "descriptive": described, "per_task": per_task, "result": str(result) if result is not None else ""}
         graded = all(arm in described for arm in ("carlegid", "openhands"))
         status = "passed" if done.returncode == 0 and graded else "failed"
         text = summary_text(described, per_task) if graded else \

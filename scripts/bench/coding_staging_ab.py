@@ -261,9 +261,10 @@ class Watch(threading.Thread):
                     handle.write(json.dumps({"t": round(time.time(), 1), "active": count}) + "\n")
 
 
-def run_bench(command: list[str], cwd: Path, env: dict, chats: LiveChats, max_wait_s: float, log_file: Path,
+def run_bench(command: list[str], cwd: Path, env: dict, chats: LiveChats | None, max_wait_s: float, log_file: Path,
               log) -> int:
-    """One bench invocation; paused (SIGSTOP) before a task while a live chat is in progress."""
+    """One bench invocation; paused (SIGSTOP) before a task while a live chat is in progress (chats None: never, the
+    bench's own guard waits before each task: run_coding_bench.py's live_chat_guard)."""
     with log_file.open("a", encoding="utf-8") as out:
         process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, bufsize=1)
@@ -272,7 +273,7 @@ def run_bench(command: list[str], cwd: Path, env: dict, chats: LiveChats, max_wa
                 out.write(line)
                 out.flush()
                 log(line.rstrip())
-                if line.startswith("--> ") and chats.active():
+                if chats is not None and line.startswith("--> ") and chats.active():
                     os.kill(process.pid, signal.SIGSTOP)
                     log("    paused: a chat is in progress on the live CarlEgid")
                     free = chats.wait_free(max_wait_s, log)

@@ -20,9 +20,18 @@ The owner's pause of the trials (scripts/trials/pause.py) counts as a live chat:
 file in CARLEGID_TRIALS_PAUSE_FILE for its GPU trials, and while that file exists live_chats() reports OWNER_PAUSE, so
 a bench waits and yields exactly as for the owner's chat (unset, as everywhere else, nothing changes).
 
+Daytime runs (the coding bench against OpenHands, docs/BENCH_OPENHANDS.md): the same Ollama and GPU serve the
+owner's chats and other programs too, so a bench may watch more than the live chats. bench_guard(..., ollama=URL,
+quiet_s=QUIET_S) makes the guard's activity foreign_activity(): the live chats plus every other program with a request
+in that Ollama (engine/llm/residency/ollama_clients.foreign_requests; the processes serving the bench's own engine
+port are the bench's, not foreign). Before each task the guard then waits until nothing was seen for quiet_s seconds
+(the wait is a recorded pause, never part of a task's budget); a task anything overlapped is "disturbed": run again
+DISTURBED_RERUNS time(s), and disturbed again it is NOT_MEASURED (row_fields(..., last_try=True)): never a failure,
+never a pass. superseded() tells the attempts that ran again: kept in the raw rows, never counted.
+
 The live engine (CARLEGID_LIVE_ENGINE, default https://127.0.0.1:8780, then plain http) is only READ: GET
-/api/chat-active/all. Not answering = not running = nobody chats there; CARLEGID_LIVE_ENGINE=off = no live app (the
-tests). A bench pointed at the live engine itself
+/api/chat-active/all. Not answering = not running = nobody chats there; CARLEGID_LIVE_ENGINE=off = no live app and no
+guard at all (the tests). A bench pointed at the live engine itself
 would write chats into the owner's data: live_engine_problem() says so before any run, and the guard never stops a
 turn on it.
 """
@@ -33,11 +42,13 @@ import json
 import os
 import signal
 import ssl
+import sys
 import threading
 import time
 import urllib.request
 from datetime import datetime
-from typing import Callable
+from pathlib import Path
+from typing import Callable, Iterable
 from urllib.parse import urlsplit
 
 POLL_S = 10.0
@@ -46,6 +57,11 @@ ACTIVE = "/api/chat-active/all"
 STOP = "/api/chat-active/all/stop"
 PAUSE_ENV = "CARLEGID_TRIALS_PAUSE_FILE"  # scripts/trials/owner_pause.py: set by the trials runner only
 OWNER_PAUSE = "paused-by-the-owner"
+QUIET_S = 60.0                            # daytime benches: the quiet wanted after the last foreign activity
+DAYTIME_POLL_S = 5.0                      # daytime benches: how often a running task looks (a GET, a process read)
+DISTURBED_RERUNS = 1                      # a disturbed task runs again once; disturbed again it is not measured
+NOT_MEASURED = "not measured (disturbed)"
+SEEN_MAX = 5                              # the distinct activities a row names
 
 
 def owner_paused() -> bool:
@@ -86,6 +102,71 @@ def live_chats(bases: list[str] | None = None, get: Callable[[str], dict] = _req
     return []
 
 
+def chat_labels(ids: Iterable[str]) -> list[str]:
+    """live_chats()' ids as the activity they are (the owner's pause of the trials is not a chat)."""
+    return ["the owner's pause of the trials" if item == OWNER_PAUSE else f"chat {item} on the live CarlEgid"
+            for item in ids]
+
+
+def _foreign_requests(url: str) -> list | None:
+    """engine/llm/residency/ollama_clients.foreign_requests, imported on first use (scripts only)."""
+    root = str(Path(__file__).resolve().parents[2])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from engine.llm.residency.ollama_clients import foreign_requests
+    return foreign_requests(url)
+
+
+def port_owners(ports: Iterable[int]) -> set[int]:
+    """The processes listening on `ports` here and all their descendants (a staging engine runs in a session of its
+    own: it is no child of the bench that asks it). Empty when the process table cannot be read."""
+    wanted = {port for port in ports if port}
+    if not wanted:
+        return set()
+    try:
+        import psutil
+
+        found = {item.pid for item in psutil.net_connections(kind="tcp") if item.pid and item.laddr
+                 and item.laddr.port in wanted and item.status == psutil.CONN_LISTEN}
+        for pid in list(found):
+            try:
+                found |= {child.pid for child in psutil.Process(pid).children(recursive=True)}
+            except psutil.Error:
+                continue
+        return found
+    except Exception:                                   # noqa: BLE001 - no psutil, or access denied: nothing excluded
+        return set()
+
+
+def ollama_clients(url: str, own_ports: Iterable[int] = (), probe: Callable[[str], list | None] | None = None,
+                   owners: Callable[[Iterable[int]], set[int]] = port_owners) -> list[str]:
+    """Every other program with a request in the Ollama at `url` now, named ([] = quiet, or it cannot be told). The
+    processes serving `own_ports` (the arm's own engine) are the bench's own work, never foreign."""
+    clients = (probe or _foreign_requests)(url) if url else None
+    if not clients:
+        return []
+    own = owners(tuple(own_ports)) if own_ports else set()
+    return [f"{client.name} (pid {client.pid}) is asking Ollama something" for client in clients
+            if client.pid not in own]
+
+
+def foreign_activity(ollama: str = "", own_ports: Iterable[int] = (), chats: Callable[[], list[str]] | None = None,
+                     clients: Callable[..., list[str]] = ollama_clients) -> Callable[[], list[str]]:
+    """The activity a daytime bench yields to, as one callable for LiveChatGuard: the live CarlEgid's chats (and the
+    owner's pause of the trials), then the other programs asking `ollama` ("" = Ollama not watched). One GET
+    and one read of the process table: no model call, nothing that loads the machine."""
+    own = tuple(own_ports)
+
+    def activity() -> list[str]:
+        return [*chat_labels((chats or live_chats)()), *(clients(ollama, own) if ollama else [])]
+    return activity
+
+
+def superseded(row: dict) -> bool:
+    """A disturbed attempt that ran again: kept in the raw rows, never counted (not even as not measured)."""
+    return bool(row.get("live_yielded")) and not row.get("not_measured")
+
+
 def _port(url: str) -> int | None:
     try:
         parts = urlsplit(url)
@@ -104,20 +185,25 @@ def live_engine_problem(engine: str) -> str:
     return ""
 
 
-def bench_guard(base: str, off: bool = False) -> LiveChatGuard | NoGuard:
+def bench_guard(base: str, off: bool = False, ollama: str = "", quiet_s: float = 0.0,
+                poll_s: float = POLL_S) -> LiveChatGuard | NoGuard:
     """The guard of a bench whose engine is `base` ("" = no engine: the minimal loop or --raw talk to Ollama, which the
     live CarlEgid shares). A NoGuard (it never waits, adds nothing to a row) when `off` (grading another tool's
     answers uses no model), with no live app (CARLEGID_LIVE_ENGINE=off), or on the live engine itself: there the
-    bench's own turns are live chats, and it keeps the rules of a run on the live app (quiet mode, the owner's go)."""
+    bench's own turns are live chats, and it keeps the rules of a run on the live app (quiet mode, the owner's go).
+    `ollama` (a daytime bench): the other programs asking that Ollama count as activity too (the processes serving
+    `base`'s port are the bench's own); `quiet_s`: the quiet wanted before each task after the last activity."""
     if off or not live_bases() or (base and live_engine_problem(base)):
         return NoGuard()
-    return LiveChatGuard(staging=base).start()
+    chats = foreign_activity(ollama, (_port(base),) if base else ()) if ollama else live_chats
+    return LiveChatGuard(staging=base, chats=chats, quiet_s=quiet_s, poll_s=poll_s).start()
 
 
 def rerun_yielded(numbers, results: list[dict], most: int = 3):
     """(attempt, rerun) for each attempt number; the same attempt again, at most `most` times, while the row the bench
     appended to `results` for it was yielded to a live chat (rerun 1, 2...: the bench keeps each try's folder apart).
-    An attempt yielded `most` times more stays skipped."""
+    An attempt yielded `most` times more stays skipped (the daytime benches: most=DISTURBED_RERUNS, and the last try
+    is recorded NOT_MEASURED: rerun == most is row_fields' last_try)."""
     for number in numbers:
         for rerun in range(most + 1):
             yield number, rerun
@@ -134,16 +220,24 @@ def stop_on_sigterm() -> None:
 
 
 class LiveChatGuard:
+    """`chats` is the activity the bench yields to: live_chats (the live CarlEgid's chats), or foreign_activity() for
+    a daytime bench (those plus the other programs asking Ollama); each call returns what is active now ([] = quiet).
+    `quiet_s`: wait_idle() returns only after `quiet_s` seconds with nothing seen (0 = as soon as nothing is active)."""
+
     def __init__(self, staging: str = "", poll_s: float = POLL_S, chats: Callable[[], list[str]] = live_chats,
                  stop: Callable[[str], dict] | None = None, sleep: Callable[[float], None] = time.sleep,
-                 log: Callable[[str], None] = lambda text: print(text, flush=True)):
+                 log: Callable[[str], None] = lambda text: print(text, flush=True), quiet_s: float = 0.0,
+                 clock: Callable[[], float] = time.monotonic):
         self.staging = "" if not staging or live_engine_problem(staging) else staging.rstrip("/")
         self.poll_s, self.chats, self.sleep, self.log = poll_s, chats, sleep, log
+        self.quiet_s, self.clock = max(0.0, quiet_s), clock
         self.stop = stop or (lambda base: _request(base + STOP, "POST", timeout=30))
         self.pauses: list[dict] = []
         self.yields = self.contended_runs = self.discarded = 0
         self._lock, self._done = threading.Lock(), threading.Event()
         self._in_run = self._contended = self._yielded = False
+        self._last_active: float | None = None          # when activity was last seen (the quiet counts from there)
+        self._seen: list[str] = []                       # what overlapped the open run (at most SEEN_MAX, distinct)
         self._thread: threading.Thread | None = None
 
     # ------------------------------------------------------------------ the watch
@@ -159,44 +253,76 @@ class LiveChatGuard:
         while not self._done.wait(self.poll_s):
             self.check()
 
+    def _look(self) -> list[str]:
+        """One reading of the activity; remembers when something was last active."""
+        found = list(self.chats() or [])
+        if found:
+            with self._lock:
+                self._last_active = self.clock()
+        return found
+
     def check(self) -> bool:
-        """One look at the live engine (the thread's step; callable directly in tests). True = a live chat runs."""
-        active = bool(self.chats())
+        """One look at the activity (the thread's step; callable directly in tests). True = something is active."""
+        found = self._look()
+        active = bool(found)
         with self._lock:
             if not (active and self._in_run):
                 return active
             self._contended = True
+            self._seen += [item for item in found if item not in self._seen][:max(0, SEEN_MAX - len(self._seen))]
             if self._yielded or not self.staging:
                 return active
             self._yielded = True
         try:
             stopped = self.stop(self.staging).get("conversation_ids") or []
             self.yields += 1
-            self.log(f"live chat started: stopped {len(stopped)} staging turn(s), this run is yielded")
+            self.log(f"{found[0]}: stopped {len(stopped)} staging turn(s), this run is yielded")
         except (OSError, ValueError) as exc:
-            self.log(f"live chat started: the staging turns could not be stopped ({exc})")
+            self.log(f"{found[0]}: the staging turns could not be stopped ({exc})")
         return active
 
+    @property
+    def run_disturbed(self) -> bool:
+        """The open run has been overlapped by some activity so far (a driver may stop it early: it will not count)."""
+        with self._lock:
+            return self._in_run and self._contended
+
     # ------------------------------------------------------------------ the bench's calls
+    def _quiet_left(self, active: bool) -> float:
+        """Seconds still to wait: a poll while something is active, else what is left of the quiet period."""
+        if active:
+            return self.poll_s or 1.0
+        with self._lock:
+            last = self._last_active
+        return 0.0 if last is None else max(0.0, self.quiet_s - (self.clock() - last))
+
     def wait_idle(self) -> float:
-        """Blocks while a live chat runs; the pause is recorded. Returns its seconds (0 = nobody chatted)."""
-        if not self.chats():
+        """Blocks while something is active, then until `quiet_s` passed since it was last seen; the pause is
+        recorded (never part of a task's budget). Returns its seconds (0 = nothing to wait for)."""
+        found = self._look()
+        left = self._quiet_left(bool(found))
+        if not left:
             return 0.0
-        started, at = time.monotonic(), datetime.now().isoformat(timespec="seconds")
-        self.log("a chat is running on the live CarlEgid: waiting (the GPU is the owner's)")
-        while self.chats():
-            self.sleep(self.poll_s)
-        seconds = round(time.monotonic() - started, 1)
-        self.pauses.append({"at": at, "seconds": seconds})
-        self.log(f"live chat over after {seconds} s: going on")
+        started, at = self.clock(), datetime.now().isoformat(timespec="seconds")
+        seen = list(found)
+        self.log(f"waiting: {', '.join(found[:3])}" if found else
+                 f"waiting {round(left)} s more of quiet after the last activity")
+        while left:
+            self.sleep(min(self.poll_s, left) or left)
+            found = self._look()
+            seen += [item for item in found if item not in seen]
+            left = self._quiet_left(bool(found))
+        seconds = round(self.clock() - started, 1)
+        self.pauses.append({"at": at, "seconds": seconds, "seen": seen[:SEEN_MAX]})
+        self.log(f"quiet again after {seconds} s: going on")
         return seconds
 
     def run_started(self) -> None:
         with self._lock:
-            self._in_run, self._contended, self._yielded = True, False, False
+            self._in_run, self._contended, self._yielded, self._seen = True, False, False, []
 
     def run_ended(self) -> dict:
-        self.check()                                  # a chat that started since the last poll counts too
+        self.check()                                  # activity that started since the last poll counts too
         with self._lock:
             self._in_run = False
             state = {"contended": self._contended, "yielded": self._yielded}
@@ -222,21 +348,27 @@ class LiveChatGuard:
 
     # ------------------------------------------------------------------ the coding bench and the eval: one task / case
     def task_started(self) -> float:
-        """Waits while a live chat runs, then opens the run. Returns the pause (seconds)."""
+        """Waits while something is active (and for the quiet after it), then opens the run. Returns the pause (s)."""
         pause = self.wait_idle()
         self.run_started()
         return pause
 
-    def row_fields(self, pause: float) -> dict:
-        """The fields a result row records. A task a live chat overlapped is skipped, never failed or counted: its
-        staging turn was stopped (yielded), or, with nothing to stop (the minimal loop, --raw), it shared the GPU with
-        the live chat, so its pass / fail and its time mean nothing and the arms of an A/B stay comparable. Rerun it."""
+    def row_fields(self, pause: float, last_try: bool = False) -> dict:
+        """The fields a result row records. A task some activity overlapped is skipped, never failed or counted: its
+        staging turn was stopped (yielded), or, with nothing to stop (the minimal loop, --raw, another tool), it
+        shared the GPU, so its pass / fail and its time mean nothing and the arms of an A/B stay comparable. Rerun it;
+        on its `last_try` it is recorded NOT_MEASURED ("not_measured": "disturbed")."""
         state = self.run_ended()
-        fields = {"live_pause_s": pause, "live_contended": state["contended"]}
+        fields: dict = {"live_pause_s": pause, "live_contended": state["contended"]}
         if state["contended"]:
+            with self._lock:
+                fields["disturbed_by"] = list(self._seen)
+            why = ("yielded to a live chat or another program (its staging turn was stopped)" if state["yielded"] else
+                   "a live chat or another program ran meanwhile (it shared the GPU)")
             fields["live_yielded"] = True
-            fields["skipped"] = ("yielded to a live chat (its staging turn was stopped)" if state["yielded"] else
-                                 "a live chat ran meanwhile (it shared the GPU)") + ": run again"
+            fields["skipped"] = f"{NOT_MEASURED}: {why}" if last_try else f"{why}: run again"
+            if last_try:
+                fields["not_measured"] = "disturbed"
         return fields
 
     def summary(self) -> dict:
@@ -261,8 +393,12 @@ class NoGuard:
     def task_started(self) -> float:
         return 0.0
 
-    def row_fields(self, pause: float) -> dict:
+    def row_fields(self, pause: float, last_try: bool = False) -> dict:
         return {}
+
+    @property
+    def run_disturbed(self) -> bool:
+        return False
 
     def measure(self, call: Callable[[], object], errors: tuple = ()) -> object:
         return call()

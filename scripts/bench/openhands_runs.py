@@ -15,6 +15,12 @@ the peak RAM / VRAM of the machine. With grade_at_cap (the comparison's default)
 budget runs out, before the pause, and what OpenHands writes until the pause lands is put back after it
 (cap_snapshot.py; the paths in writes_after_cap): the answer graded is the one at the cap, as for CarlEgid. The working copy stays in DIR/<task id>/ (the container's files are made readable
 and its own .openhands folders removed, as the bench ignores CarlEgid's .carlegid folder).
+
+With a guard (scripts/bench/live_chat_guard.py, the comparison's daytime rule, the same as CarlEgid's arm) each task
+first waits for quiet (a live chat or another program asking Ollama, then QUIET_S with nothing): the wait is never part
+of its budget. A task something overlaps is stopped early ("disturbed": it will not count), kept in
+openhands_attempts.jsonl beside the meta folder, and run again `reruns` time(s); disturbed on its last try, its meta
+says not_measured and it is not graded.
 """
 
 from __future__ import annotations
@@ -34,12 +40,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cap_snapshot import CapSnapshot  # noqa: E402
 from coding_bench_env import ResourceSampler  # noqa: E402
 from coding_bench_tasks import Task, load_tasks, prepare_workdir  # noqa: E402
+from live_chat_guard import NoGuard, rerun_yielded  # noqa: E402
 
 DONE = ("finished", "error", "stuck")
 POLL_S = 5.0
 PAUSE_WAIT_S = 90.0
 CONTAINER_PROJECTS = "/projects"
 TOOL_FOLDERS = (".openhands",)
+ATTEMPTS = "openhands_attempts.jsonl"     # every attempt's meta, the disturbed ones too (beside the meta folder)
 
 
 def llm_settings(model: str, base_url: str, task_key: str) -> dict:
@@ -124,10 +132,10 @@ class Api:
 
 
 def wait_conversation(api: Api, conversation: str, budget_s: float, started: float, sleep=time.sleep,
-                      clock=time.monotonic, on_cap=None) -> tuple[str, dict]:
+                      clock=time.monotonic, on_cap=None, disturbed=None) -> tuple[str, dict]:
     """
     Poll until the conversation ends or the budget runs out (then on_cap(), then pause it); returns (stop reason,
-    last info).
+    last info). disturbed() true at a poll: paused at once, reason "disturbed" (the attempt will not count).
     """
     info: dict = {}
     seen_running = False
@@ -142,10 +150,14 @@ def wait_conversation(api: Api, conversation: str, budget_s: float, started: flo
             return status, info
         if status == "idle" and seen_running:
             return "idle", info
+        if disturbed is not None and disturbed():
+            reason = "disturbed"
+            break
         if clock() - started >= budget_s:
+            reason = "budget"
             break
         sleep(POLL_S)
-    if on_cap is not None:
+    if on_cap is not None and reason == "budget":
         on_cap()
     try:
         api.post(f"/api/conversations/{conversation}/pause")
@@ -161,7 +173,7 @@ def wait_conversation(api: Api, conversation: str, budget_s: float, started: flo
             break
         sleep(POLL_S)
         waited += POLL_S
-    return "budget", info
+    return reason, info
 
 
 def final_answer(api: Api, conversation: str) -> str:
@@ -182,9 +194,15 @@ def cap_snapshot(folder: Path, store: Path, container: str) -> CapSnapshot:
     return CapSnapshot(folder, store, before_take=readable)
 
 
+def write_meta(meta_dir: Path, meta: dict) -> None:
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    (meta_dir / f"{meta['id']}.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False) + "\n",
+                                                encoding="utf-8")
+
+
 def run_task(api: Api, task: Task, projects: Path, meta_dir: Path, *, model: str, llm_base: str, container: str,
-             budget_s: float | None = None, grade_at_cap: bool = False) -> dict:
-    """One task end to end; returns (and writes) its meta."""
+             budget_s: float | None = None, grade_at_cap: bool = False, disturbed=None) -> dict:
+    """One task end to end; returns (and writes) its meta. disturbed(): wait_conversation's early stop."""
     folder = projects / task.id
     reset_folder(folder, container)
     prepare_workdir(task, folder)
@@ -198,7 +216,8 @@ def run_task(api: Api, task: Task, projects: Path, meta_dir: Path, *, model: str
         created = api.post("/api/conversations", start_body(task, model, llm_base))
         conversation = str(created.get("id") or created.get("conversation_id") or "")
         meta["conversation"] = conversation
-        reason, info = wait_conversation(api, conversation, budget, started, on_cap=cap.take if cap else None)
+        reason, info = wait_conversation(api, conversation, budget, started, on_cap=cap.take if cap else None,
+                                         disturbed=disturbed)
         meta.update(stop_reason=reason, execution_status=info.get("execution_status"), tokens=token_usage(info),
                     final_answer=final_answer(api, conversation))
     except (httpx.HTTPError, ValueError) as exc:
@@ -208,25 +227,39 @@ def run_task(api: Api, task: Task, projects: Path, meta_dir: Path, *, model: str
     meta["removed_tool_folders"] = hand_back(folder, container)
     if cap is not None:                                  # the answer graded is the one at the cap
         meta["writes_after_cap"], meta["cap_problem"] = cap.restore(), cap.problem or None
-    meta_dir.mkdir(parents=True, exist_ok=True)
-    (meta_dir / f"{task.id}.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_meta(meta_dir, meta)
     return meta
 
 
 def run_tasks(tasks: list[Task], *, api: Api, projects: Path, meta_dir: Path, model: str, llm_base: str,
               container: str, before_task=None, log=print, budget_s: float | None = None,
-              grade_at_cap: bool = False) -> list[dict]:
-    """The tasks in order; before_task(task) runs first (the live CarlEgid's chats come first)."""
-    found = []
+              grade_at_cap: bool = False, guard=None, reruns: int = 0) -> list[dict]:
+    """The tasks in order, every attempt's meta (the module docstring: the guard, the reruns); before_task(task) runs
+    first (the container still answers), then the guard's wait for quiet."""
+    guard = guard or NoGuard()
+    found: list[dict] = []
     for task in tasks:
-        if before_task is not None:
-            before_task(task)
-        log(f"--> openhands {task.key} ...")
-        meta = run_task(api, task, projects, meta_dir, model=model, llm_base=llm_base, container=container,
-                        budget_s=budget_s, grade_at_cap=grade_at_cap)
-        log(f"    {meta.get('stop_reason')} in {meta.get('seconds')} s, tokens {meta.get('tokens')}")
-        found.append(meta)
+        for _, rerun in rerun_yielded([task.key], found, most=reruns):
+            if before_task is not None:
+                before_task(task)
+            pause = guard.task_started()
+            log(f"--> openhands {task.key}{f' (run again after a disturbance: {rerun})' if rerun else ''} ...")
+            meta = run_task(api, task, projects, meta_dir, model=model, llm_base=llm_base, container=container,
+                            budget_s=budget_s, grade_at_cap=grade_at_cap, disturbed=lambda: guard.run_disturbed)
+            meta.update(guard.row_fields(pause, last_try=rerun >= reruns), attempt=rerun + 1)
+            write_meta(meta_dir, meta)
+            with (meta_dir.parent / ATTEMPTS).open("a", encoding="utf-8") as out:
+                out.write(json.dumps(meta, ensure_ascii=False) + "\n")
+            log(f"    {meta.get('skipped') or meta.get('stop_reason')} in {meta.get('seconds')} s, "
+                f"tokens {meta.get('tokens')}")
+            found.append(meta)
     return found
+
+
+def measured(metas: list[dict]) -> list[str]:
+    """The task ids whose last attempt counts (not disturbed on every try), in order: the ones to grade."""
+    last = {meta["id"]: meta for meta in metas}
+    return [task for task, meta in last.items() if not meta.get("not_measured")]
 
 
 def main(argv: list[str] | None = None) -> int:          # pragma: no cover - needs the container

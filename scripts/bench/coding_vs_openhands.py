@@ -22,6 +22,8 @@ the bench run from it while the working checkout may change). What a run does, i
   6. records the result (eval/results/ca0-reduced/<run>.json of this checkout, data/results/... with every row) and
      stops the container, the proxy and the staging copy (also on SIGTERM).
 DIR/state.json says where it is (phase, block, tasks done, the last look); DIR/campaign.log is the full log.
+--resume (with the same --run and --root) continues a stopped run: same plan, same clean commit, not yet recorded; the
+rows already measured stay and each arm runs only the tasks it has no counted row for (coding_vs_openhands_state.py).
 --smoke runs one task on both arms with its own budget and records nothing in the ledger.
 The arms are the plan's conditions: carlegid and openhands (ca0-*), or with carlegid_lean, the lean coding mode
 (G2.1, docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md) on the same staging copy, asked per turn (--coding-lean-mode on; the full arm
@@ -47,15 +49,22 @@ context (CarlEgid: the staging engine's context choice for the model; OpenHands:
 grows it only when a prompt does not fit; every call's num_ctx, prompt-reading and decoding seconds are recorded for
 both (CarlEgid: its turn traces; OpenHands: the proxy's log), and the proxy keeps OpenHands' trajectory (bounded
 request / answer bodies, DIR/proxy_bodies.jsonl).
+
+Daytime (docs/BENCH_OPENHANDS.md): the live CarlEgid and other programs share this Ollama and GPU, so every task of
+every arm runs under the same guard (scripts/bench/live_chat_guard.py): before it, a wait while the live CarlEgid has
+a chat running or another program has a request in Ollama, then QUIET_S with nothing (the wait is logged, never part
+of the task's budget); while it runs, a GET and a read of the process table every DAYTIME_POLL_S. A task they overlap
+is disturbed: kept in the raw rows, run again once, and disturbed again it is "not measured", never a failure.
+CarlEgid's arms: run_coding_bench.py's own guard (the processes serving the staging engine's port are the arm's own);
+OpenHands: openhands_runs.run_tasks with this process's guard (the proxy is its child, so its own). The totals read
+resolved / measured, with the tasks not measured beside them.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import signal
-import socket
 import subprocess
 import sys
 import time
@@ -64,7 +73,6 @@ from datetime import datetime
 from pathlib import Path
 
 import httpx
-import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 for folder in (ROOT, ROOT / "scripts" / "bench"):
@@ -78,8 +86,12 @@ from engine.llm.residency.ollama_clients import foreign_requests  # noqa: E402
 from bench_identity import hardware_fingerprint  # noqa: E402
 from engine.maintenance.evaluation import ledger, plans  # noqa: E402
 from coding_vs_openhands_rows import (  # noqa: E402,F401 - split by size; the names stay importable from here
-    ARMS, ROW_KEYS, compare, descriptive, merged_rows, openhands_meta, other_pairs, proxy_calls, rows_of, slow_decode,
-    thresholds_met)
+    ARMS, ROW_KEYS, compare, descriptive, format_totals, merged_rows, openhands_meta, other_pairs, per_task,
+    proxy_calls, rows_of, slow_decode, thresholds_met, totals)
+from coding_vs_openhands_state import State, read_state, resume_problem  # noqa: E402,F401
+from coding_vs_openhands_services import (  # noqa: E402,F401 - split by size; the names stay importable from here
+    CONTAINER, LIVE_LOCAL_CONFIG, OH_PORT, PROXY_LISTEN, Services, wait_port)
+from live_chat_guard import DAYTIME_POLL_S, DISTURBED_RERUNS, QUIET_S, bench_guard, ollama_clients  # noqa: E402
 import coding_vs_openhands_reuse as reuse  # noqa: E402
 from coding_vs_openhands_plan import (  # noqa: E402,F401 - split by size; the names stay importable from here
     CARLEGID_GRACE_S, CONTEXT_CHOICES, DEFAULT_NUM_CTX, IMAGE, LEAN_ARM, MINIMAL_ARM, MODEL, OLLAMA_URL, OPENHANDS_ENV,
@@ -89,10 +101,6 @@ from coding_vs_openhands_plan import (  # noqa: E402,F401 - split by size; the n
 
 PLAN_ID = "ca0-reduced"
 KNOWN_ARMS = ("carlegid", LEAN_ARM, MINIMAL_ARM, "openhands")     # and carlegid_<name> (frozen.carlegid_arms)
-CONTAINER = "pc13-openhands"
-OH_PORT = 8799                          # 8797 is Strata's in the live configuration
-PROXY_LISTEN = "172.17.0.1:11435"       # Docker's bridge gateway: containers and this machine only
-LIVE_LOCAL_CONFIG = Path.home() / "PYTHON CODE" / "CarlEgid_MCB" / "config" / "settings.local.yaml"
 MAX_WAIT_S = 6 * 3600.0
 # a row's keys kept in the private record: the final message too, so a reused arm's claims are read again
 SAVED_KEYS = (*ROW_KEYS, "tokens", "final_text", "final_answer")
@@ -107,145 +115,6 @@ def ollama_digest(name: str, base: str = "http://127.0.0.1:11434") -> str:
 def image_id(image: str = IMAGE) -> str:
     done = subprocess.run(["docker", "image", "inspect", image, "--format", "{{.Id}}"], capture_output=True, text=True)
     return done.stdout.strip()
-
-
-def wait_port(host: str, port: int, timeout_s: float = 120.0) -> bool:
-    end = time.monotonic() + timeout_s
-    while time.monotonic() < end:
-        with socket.socket() as probe:
-            probe.settimeout(2)
-            if probe.connect_ex((host, port)) == 0:
-                return True
-        time.sleep(2)
-    return False
-
-
-class Services:
-    """Started in order, stopped in reverse (also on SIGTERM); each stop only touches what this run started."""
-
-    def __init__(self, root: Path, key: str, log):
-        self.root, self.key, self.log = root, key, log
-        self.stage = ""
-        self.proxy: subprocess.Popen | None = None
-        self.container = False
-        self.engine, self.env, self.config_digest = "", dict(os.environ), ""
-        self.sets: tuple[str, ...] | None = None          # the extra settings the running staging copy holds
-        self.starts = 0
-
-    def start_staging(self, extra_sets: tuple[str, ...] = ()) -> None:
-        sets = (*STAGING_SETS, *extra_sets)                # frozen.carlegid_sets: the plan's settings under trial
-        arm = staging.Arm(("PC-1.3",), MODEL, (), sets)
-        empty = self.root / "empty_data"
-        empty.mkdir(parents=True, exist_ok=True)
-        self.stage = f"pc13-{datetime.now().strftime('%Y%m%d_%H%M%S')}" + (f"-{self.starts}" if self.starts else "")
-        self.starts += 1
-        command = staging.staging_command(sys.executable, ROOT, self.root / "stages", self.stage, empty,
-                                          LIVE_LOCAL_CONFIG if LIVE_LOCAL_CONFIG.is_file() else None, arm)
-        started = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-        if started.returncode != 0:
-            raise RuntimeError(f"the staging copy did not start:\n{started.stdout[-1500:]}{started.stderr[-1500:]}")
-        report = json.loads(started.stdout[started.stdout.index("{"):])
-        config_path = Path(report["config"])
-        config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-        missing = staging.missing_sets(config, sets)
-        if missing:
-            raise RuntimeError(f"the staging configuration does not hold {missing}")
-        self.config_digest = ledger.digest_named([(config_path.name, config_path.read_bytes())])
-        self.engine, self.sets = report["engine"]["url"], tuple(extra_sets)
-        self.env = {**os.environ, "CARLEGID_CONFIG": str(config_path),
-                    "CARLEGID_LOCAL_CONFIG": str(config_path.with_name("settings.local.yaml")),
-                    "CARLEGID_STAGING": "1", "PYTHONDONTWRITEBYTECODE": "1"}
-        self.log(f"staging engine {self.engine} ({self.root / 'stages' / self.stage})")
-
-    def start_proxy(self, num_ctx: int = DEFAULT_NUM_CTX) -> None:
-        host, port = PROXY_LISTEN.rsplit(":", 1)
-        self.num_ctx = num_ctx
-        out = (self.root / "proxy.out").open("a")
-        self.proxy = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "bench" / "ollama_openai_proxy.py"),
-                                       "--listen", PROXY_LISTEN, "--num-ctx", str(num_ctx),
-                                       "--log", str(self.root / "proxy.jsonl"),
-                                       "--bodies", str(self.root / "proxy_bodies.jsonl")],
-                                      stdout=out, stderr=subprocess.STDOUT)
-        if not wait_port(host, int(port), 30):
-            raise RuntimeError(f"the proxy does not listen on {PROXY_LISTEN}")
-        self.log(f"proxy on {PROXY_LISTEN} (pid {self.proxy.pid})")
-
-    def set_context(self, num_ctx: int) -> None:
-        """The staging engine starts the model's context from num_ctx, as the proxy does for OpenHands."""
-        response = httpx.post(f"{self.engine}/api/models/context", json={"model": MODEL, "context": num_ctx},
-                              timeout=30)
-        response.raise_for_status()
-        self.log(f"staging context of {MODEL}: {num_ctx}")
-
-    def start_container(self, projects: Path) -> None:
-        subprocess.run(["docker", "rm", "-f", CONTAINER], capture_output=True)       # a leftover of this campaign only
-        projects.mkdir(parents=True, exist_ok=True)
-        os.chmod(projects, 0o777)
-        command = ["docker", "run", "-d", "--name", CONTAINER, "-p", f"127.0.0.1:{OH_PORT}:8000",
-                   "-e", f"OH_SESSION_API_KEYS_0={self.key}", *(item for env in OPENHANDS_ENV for item in ("-e", env)),
-                   "-v", f"{projects}:{oh.CONTAINER_PROJECTS}", IMAGE]
-        started = subprocess.run(command, capture_output=True, text=True)
-        if started.returncode != 0:
-            raise RuntimeError(f"the OpenHands container did not start: {started.stderr[-500:]}")
-        self.container = True
-        end = time.monotonic() + 300
-        while time.monotonic() < end:
-            try:
-                if httpx.get(f"http://127.0.0.1:{OH_PORT}/openapi.json", timeout=5).status_code == 200:
-                    self.log(f"OpenHands on 127.0.0.1:{OH_PORT} ({CONTAINER})")
-                    return
-            except httpx.HTTPError:
-                pass
-            time.sleep(3)
-        raise RuntimeError("the OpenHands container does not answer")
-
-    def ensure_alive(self, projects: Path) -> None:
-        """Before an OpenHands task: the proxy and the container still answer, else started again (logged)."""
-        if self.proxy is None or self.proxy.poll() is not None:
-            self.log("the proxy had stopped: started again")
-            self.start_proxy(getattr(self, "num_ctx", DEFAULT_NUM_CTX))
-        try:
-            alive = httpx.get(f"http://127.0.0.1:{OH_PORT}/openapi.json", timeout=10).status_code == 200
-        except httpx.HTTPError:
-            alive = False
-        if not alive:
-            self.log("the OpenHands container did not answer: started again")
-            self.start_container(projects)
-
-    def stop(self) -> None:
-        if self.container:
-            logs = subprocess.run(["docker", "logs", "--tail", "400", CONTAINER], capture_output=True, text=True)
-            (self.root / "openhands_container.log").write_text(logs.stdout + logs.stderr, encoding="utf-8")
-            subprocess.run(["docker", "rm", "-f", CONTAINER], capture_output=True)
-            self.container = False
-            self.log("OpenHands container removed")
-        if self.proxy is not None and self.proxy.poll() is None:
-            self.proxy.terminate()
-            try:
-                self.proxy.wait(15)
-            except subprocess.TimeoutExpired:
-                self.proxy.kill()
-            self.log("proxy stopped")
-        self.proxy = None
-        self.stop_staging()
-
-    def restage(self, extra_sets: tuple[str, ...], num_ctx: int | None) -> None:
-        """The staging copy with another CarlEgid arm's settings (frozen.carlegid_arms): stopped, started again with
-        an empty data folder of its own, its context set as at the start."""
-        if self.sets == tuple(extra_sets):
-            return
-        self.stop_staging()
-        self.start_staging(extra_sets)
-        if num_ctx:
-            self.set_context(num_ctx)
-
-    def stop_staging(self) -> None:
-        if self.stage:
-            stopped = subprocess.run([sys.executable, str(ROOT / staging.STAGING_TOOL), "stop", "--root",
-                                      str(self.root / "stages"), "--name", self.stage], cwd=ROOT, capture_output=True,
-                                     text=True)
-            self.log(f"staging copy stopped ({'ok' if stopped.returncode == 0 else stopped.stderr[-300:]})")
-            self.stage = ""
 
 
 # --------------------------------------------------------------------------- #
@@ -275,16 +144,6 @@ def bench_command(block: list[str], arm: str, label: str, engine: str, root: Pat
     return command + ["--compare-tool", str(projects), "--tool-name", TOOL_NAME, "--work-root", str(root / "grade")]
 
 
-class State:
-    def __init__(self, path: Path, **fields):
-        self.path, self.data = path, {"pid": os.getpid(), "started": datetime.now().isoformat(timespec="seconds"),
-                                      **fields}
-
-    def update(self, **fields) -> None:
-        self.data.update(fields, updated=datetime.now().isoformat(timespec="seconds"))
-        self.path.write_text(json.dumps(self.data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-
-
 QUIET_WAIT_S = 600.0
 
 
@@ -294,12 +153,12 @@ def ollama_quiet(limit_s: float, log, poll_s: float = 10.0, probe=foreign_reques
     waited). Waits up to `limit_s`; True when quiet or when it cannot be told."""
     started = time.monotonic()
     while True:
-        clients = probe("http://127.0.0.1:11434")
+        clients = ollama_clients(OLLAMA_URL, probe=probe)
         if not clients:
             return True
         if time.monotonic() - started >= limit_s:
             return False
-        log(f"waiting: {', '.join(f'{c.name} (pid {c.pid})' for c in clients[:3])} is asking Ollama something")
+        log(f"waiting: {', '.join(clients[:3])}")
         time.sleep(poll_s)
 
 
@@ -320,9 +179,59 @@ def arm_identities(plan: dict, facts: dict | None) -> dict[str, dict]:
     return {arm: reuse.arm_identity(plan, arm, commit=commit, local_config=local, live=facts) for arm in plan_arms(plan)}
 
 
+def openhands_dirs(root: Path) -> tuple[Path, Path]:
+    """(the working copies the container mounts, OpenHands' meta per task)."""
+    return root / "openhands" / "projects", root / "openhands" / "openhands_meta"
+
+
+def campaign_rows(root: Path, run: str, arms: tuple[str, ...], reused: dict) -> dict[str, dict[str, dict]]:
+    """Every arm's counted rows of this run, OpenHands' meta and the proxy's calls merged in, reused arms laid over."""
+    rows = merged_rows(root / "bench" / "results.jsonl", run, openhands_dirs(root)[1], arms, root / "proxy.jsonl")
+    return reuse.overlay(rows, reused, arms)
+
+
+def measured_tasks(root: Path, run: str, arms: tuple[str, ...]) -> dict[str, set[str]]:
+    """The tasks each arm already has a counted row for in this run (a resumed run does not run them again)."""
+    return {arm: set(rows_of(root / "bench" / "results.jsonl", f"{run}-{arm}")) for arm in arms}
+
+
+def run_arm(arm: str, tasks: list[str], label: str, *, services: Services, guard, api, plan: dict, root: Path,
+            arms: tuple[str, ...], arm_sets: dict, num_ctx: int | None, budget, llm_base: str,
+            config_digests: dict, log) -> None:
+    """One arm on one block's tasks. CarlEgid's arms and the minimal loop: one run_coding_bench.py, which waits for
+    quiet before each task itself (its own guard). OpenHands: the tasks under this process's guard, then the measured
+    ones graded (a task disturbed on every try is not graded: not measured)."""
+    projects, meta_dir = openhands_dirs(root)
+    suite = plan_suite(plan)
+    if arm.startswith("carlegid") or arm == MINIMAL_ARM:
+        if arm in arm_sets:                             # this arm's settings (frozen.carlegid_arms): a new copy
+            services.restage(arm_sets[arm], num_ctx)
+            config_digests[arm] = services.config_digest
+        command = bench_command(tasks, arm, label, services.engine, root, projects, arms,
+                                keep_measures=plan["frozen"].get("keep_measures", True) is not False, suite=suite)
+        if budget:
+            command += ["--timeout", str(budget)]
+        log(f"bench {label}: {' '.join(command[2:])}")
+        code = staging.run_bench(command, ROOT, services.env, None, MAX_WAIT_S, root / "carlegid.log", log)
+        if code != 0:
+            log(f"CarlEgid's bench ended with code {code}")
+        return
+    metas = oh.run_tasks(load_tasks(suite, tasks), api=api, projects=projects, meta_dir=meta_dir, model=MODEL,
+                         llm_base=llm_base, container=CONTAINER, before_task=lambda task: services.ensure_alive(projects),
+                         log=log, budget_s=budget, grade_at_cap=True, guard=guard, reruns=DISTURBED_RERUNS)
+    graded = oh.measured(metas)
+    if not graded:
+        log("OpenHands: no task of this block measured (disturbed on every try): nothing to grade")
+        return
+    command = bench_command(graded, arm, label, "", root, projects, suite=suite)
+    with (root / "grading.log").open("a", encoding="utf-8") as out:
+        done = subprocess.run(command, cwd=ROOT, env=services.env, stdout=out, stderr=subprocess.STDOUT)
+    log(f"OpenHands' answers graded (code {done.returncode})")
+
+
 def run_campaign(args, plan: dict, services: Services, log) -> int:
     root, run = args.root, args.run
-    projects, meta_dir = root / "openhands" / "projects", root / "openhands" / "openhands_meta"
+    projects = openhands_dirs(root)[0]
     plan_blocks = [[args.smoke]] if args.smoke else blocks(plan)
     plan_id, arms, primary = plan["id"], plan_arms(plan), primary_pair(plan)
     try:            # the arms whose rows come from a recorded run (reuse_arms, --reuse, --live): never with --smoke
@@ -336,8 +245,14 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     # the task budget: --budget-s (smoke), else the plan's frozen.budget_s (the same cap for both arms), else each
     # task's own time_budget_s
     budget = args.budget_s or plan["frozen"].get("budget_s")
+    commit, previous = ledger.commit(), read_state(root)
+    resuming = bool(getattr(args, "resume", False))
+    if resuming and resume_problem(previous, plan_id, run, commit):
+        log(f"refused: cannot resume: {resume_problem(previous, plan_id, run, commit)}")
+        return 2
     state = State(root / "state.json", plan=plan_id, run=run, smoke=bool(args.smoke), blocks=plan_blocks,
-                  reused=sorted(records))
+                  reused=sorted(records), commit=commit,
+                  **({"resumed": [*previous.get("resumed", []), previous.get("started")]} if resuming else {}))
     chats = staging.LiveChats()
     state.update(phase="waiting for a quiet live CarlEgid")
     if not chats.wait_free(MAX_WAIT_S, log):
@@ -378,48 +293,36 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     done: list[str] = []
     analysis: dict = {}
     config_digests: dict[str, str] = {}
-    for index, block in enumerate(plan_blocks):
-        for arm in arm_order(index, live_arms):
-            state.update(phase=f"block {index + 1}: {arm}", done=done)
-            label = f"{run}-{arm}"
-            if arm.startswith("carlegid") or arm == MINIMAL_ARM:
-                if arm in arm_sets:                     # this arm's settings (frozen.carlegid_arms): a new copy
-                    services.restage(arm_sets[arm], num_ctx)
-                    config_digests[arm] = services.config_digest
-                command = bench_command(block, arm, label, services.engine, root, projects, arms,
-                                        keep_measures=plan["frozen"].get("keep_measures", True) is not False,
-                                        suite=plan_suite(plan))
-                if budget:
-                    command += ["--timeout", str(budget)]
-                log(f"bench {label}: {' '.join(command[2:])}")
-                code = staging.run_bench(command, ROOT, services.env, chats, MAX_WAIT_S, root / "carlegid.log", log)
-                if code != 0:
-                    log(f"CarlEgid's bench ended with code {code}")
-            else:
-                def ready(task) -> None:
-                    chats.wait_free(MAX_WAIT_S, log)
-                    services.ensure_alive(projects)
-
-                tasks = load_tasks(plan_suite(plan), block)
-                oh.run_tasks(tasks, api=api, projects=projects, meta_dir=meta_dir, model=MODEL, llm_base=llm_base,
-                             container=CONTAINER, before_task=ready, log=log, budget_s=budget, grade_at_cap=True)
-                command = bench_command(block, arm, label, "", root, projects, suite=plan_suite(plan))
-                with (root / "grading.log").open("a", encoding="utf-8") as out:
-                    graded = subprocess.run(command, cwd=ROOT, env=services.env, stdout=out, stderr=subprocess.STDOUT)
-                log(f"OpenHands' answers graded (code {graded.returncode})")
-        done += block
-        rows = reuse.overlay(merged_rows(root / "bench" / "results.jsonl", run, meta_dir, arms, root / "proxy.jsonl"),
-                             reused, arms)
-        analysis = compare(rows, done, plans.look_confidence(plan), primary)
-        if len(arms) > 2:
-            analysis["pairs"] = other_pairs(rows, done, plans.look_confidence(plan), primary)
-        at_look = args.smoke or len(done) in plan["stopping"]["looks"]      # a run stops only at a look
-        log(f"{'look' if at_look else 'block (not a look: no stop)'} at {len(done)}: {json.dumps(analysis)}")
-        state.update(phase=f"block {index + 1} analysed", done=done, analysis=analysis)
-        if analysis["resolved"].get("stopped") and at_look:
-            break
-    rows = reuse.overlay(merged_rows(root / "bench" / "results.jsonl", run, meta_dir, arms, root / "proxy.jsonl"),
-                         reused, arms)
+    # the daytime guard of this process: OpenHands' tasks, and the quiet before each arm's bench starts (that bench
+    # then guards its own tasks with the same rule)
+    guard = bench_guard("", ollama=OLLAMA_URL, quiet_s=QUIET_S, poll_s=DAYTIME_POLL_S)
+    measured = measured_tasks(root, run, live_arms) if resuming else {arm: set() for arm in live_arms}
+    try:
+        for index, block in enumerate(plan_blocks):
+            for arm in arm_order(index, live_arms):
+                todo = [task for task in block if task not in measured[arm]]
+                if not todo:
+                    log(f"block {index + 1}: {arm} already measured (resumed run)")
+                    continue
+                state.update(phase=f"block {index + 1}: {arm}", done=done)
+                guard.wait_idle()
+                run_arm(arm, todo, f"{run}-{arm}", services=services, guard=guard, api=api, plan=plan, root=root,
+                        arms=arms, arm_sets=arm_sets, num_ctx=num_ctx, budget=budget, llm_base=llm_base,
+                        config_digests=config_digests, log=log)
+            done += block
+            rows = campaign_rows(root, run, arms, reused)
+            analysis = compare(rows, done, plans.look_confidence(plan), primary)
+            if len(arms) > 2:
+                analysis["pairs"] = other_pairs(rows, done, plans.look_confidence(plan), primary)
+            at_look = args.smoke or len(done) in plan["stopping"]["looks"]      # a run stops only at a look
+            log(f"{'look' if at_look else 'block (not a look: no stop)'} at {len(done)}: {json.dumps(analysis)}")
+            log(f"totals at {len(done)}: {format_totals(totals(rows, done))}")
+            state.update(phase=f"block {index + 1} analysed", done=done, analysis=analysis)
+            if analysis["resolved"].get("stopped") and at_look:
+                break
+    finally:
+        guard.close()
+    rows = campaign_rows(root, run, arms, reused)
     described = descriptive(rows, done)
     if args.smoke:
         state.update(phase="smoke done", analysis=analysis, descriptive=described)
@@ -434,17 +337,19 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     if any(starved["tasks"].values()):
         log(f"FAIRNESS: tasks written below half the median speed ({starved['median_tokens_per_s']} tokens/s), their "
             f"outcome is not a measure of the harness: {json.dumps(starved['tasks'])}")
-    summary = {"comparisons": analysis, "descriptive": described, "claims": claims,
+    counted = totals(rows, done)                        # resolved / measured, the tasks not measured beside
+    log(f"totals: {format_totals(counted)}")
+    summary = {"comparisons": analysis, "descriptive": described, "claims": claims, "totals": counted,
                "thresholds_met": thresholds_met(plan, analysis, described),
-               "per_task": {task: {arm: bool((rows[arm].get(task) or {}).get("passed")) for arm in arms}
-                            for task in done},
+               "per_task": per_task(rows, done),          # None = not measured, never False
                "staging_config_digest": services.config_digest,
                "fairness": {"num_ctx_start": num_ctx or None, "proxy_num_ctx": num_ctx or DEFAULT_NUM_CTX,
                             "grade_at_cap": True, "budget_s": budget, "slow_decode": slow_decode(rows, done)},
                "arm_identity": identity,
                "_run": {"runs_planned": plan["sample"]["n"], "runs_done": len(done), "stopped_by": stopped_by,
                         # complete only when every task run so far has a graded row on both arms
-                        "complete": analysis["resolved"].get("n") == len(done)}}
+                        "complete": analysis["resolved"].get("n") == len(done),
+                        "not_measured": {arm: item["not_measured"] for arm, item in counted.items()}}}
     if notes:
         summary["reused_arms"] = notes                  # source plan, run, date, commit; "not paired in time"
         summary["_run"]["paired_in_time"] = list(live_arms)
@@ -516,6 +421,9 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
                              "running it: only when every frozen identity matches (docs/BENCH_OPENHANDS.md)")
     parser.add_argument("--live", action="append", default=[], metavar="ARM",
                         help="run ARM even though the plan reuses it (reuse_arms)")
+    parser.add_argument("--resume", action="store_true",
+                        help="continue the stopped run --run in --root (same plan, same clean commit, not recorded): "
+                             "the tasks already measured are not run again")
     args = parser.parse_args(argv)
     if args.dry_run:
         plan = plans.load(args.plan)
@@ -533,6 +441,8 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
         parser.error("give --run RUN or --smoke TASK")
     if args.root is None or args.key_file is None:
         parser.error("--root and --key-file are needed to run")
+    if args.resume and args.smoke:
+        parser.error("--resume continues a run (--run RUN), not a smoke test")
     if args.budget_s and not args.smoke:
         parser.error("--budget-s only with --smoke: a run uses its plan's budget (frozen.budget_s, else the task's)")
     args.root = args.root.expanduser().resolve()

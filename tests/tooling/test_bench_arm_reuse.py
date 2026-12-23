@@ -226,10 +226,12 @@ def _fake_world(monkeypatch, tmp_path, outcomes: dict[str, list[bool]]) -> dict:
 
     def run_tasks(tasks, *, meta_dir, **kwargs):
         meta_dir.mkdir(parents=True, exist_ok=True)
-        for task in tasks:
-            (meta_dir / f"{task.id}.json").write_text(json.dumps({"seconds": 120, "stop_reason": "finished",
-                                                                  "task": task.key, "final_answer": "Done."}))
+        metas = [{"id": task.id, "seconds": 120, "stop_reason": "finished", "task": task.key, "final_answer": "Done."}
+                 for task in tasks]
+        for meta in metas:
+            (meta_dir / f"{meta['id']}.json").write_text(json.dumps(meta))
         seen["openhands"] += len(tasks)
+        return metas
 
     def record(plan_id, run, results, summary, models):
         seen["records"][run] = {"results": results, "summary": summary, "models": models}

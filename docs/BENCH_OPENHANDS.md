@@ -143,6 +143,21 @@ keeps the two arms at equal conditions:
   checker against the hidden tests and the checker's recall on the labelled false claims of bench/claims_fp
   (scripts/bench/bench_claims.py).
 
+- **The same daytime pause on every arm.** The live CarlEgid (8780) and other programs share the bench's Ollama and
+  GPU, so a task that waits for the GPU would measure the owner's chat, not the agent. Before every task of every arm
+  the bench waits while the live CarlEgid has a chat running (`GET /api/chat-active/all`; an engine that does not
+  answer is stopped, so no chat) or another program has a request in Ollama (the process probe of
+  `engine/llm/residency/ollama_clients.py`; the arm's own processes are left out), then for `QUIET_S` (60 s) with
+  nothing. That wait is logged and never part of the task's budget. While the task runs the same two signals are read
+  every 5 s (one GET, one read of the process table: no model call). A task they overlap is *disturbed*: CarlEgid's
+  staging turn is stopped, OpenHands' conversation paused; the attempt stays in the raw rows (`results.jsonl`,
+  `openhands_attempts.jsonl`) and the task runs again once after the quiet wait. Disturbed again, it is recorded
+  *not measured* (`not_measured: "disturbed"`): never a failure, never a pass. The totals read resolved / measured
+  with the count not measured beside them (`totals`, `descriptive.<arm>.not_measured`; `per_task` says `null`). The
+  rule is in `scripts/bench/live_chat_guard.py` (`bench_guard(..., ollama=..., quiet_s=QUIET_S)`), shared by both
+  arms. A stopped run continues with `--run RUN --root DIR --resume` (same plan, same clean commit, not yet
+  recorded): the tasks already measured are not run again, and the OpenHands trial resumes its run by itself.
+
 `python scripts/bench/coding_vs_openhands.py --plan PLAN --dry-run` prints the blocks, the cap, the context and the
 longest the run can take, and starts nothing.
 
