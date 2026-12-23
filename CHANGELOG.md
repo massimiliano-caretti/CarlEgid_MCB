@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0793 - 2026-12-23
+
+- The coding comparison with OpenHands is no longer interrupted by the live CarlEgid while it is in its quiet mode
+  for the trials. In that mode CarlEgid does no background work with the models and only takes quick looks at
+  Ollama. Those looks could take several seconds while Ollama was loading the trial's model, so the comparison
+  stopped tasks that it was measuring. Your own chats on CarlEgid still pause the trials, as before.
+
 ## G:001.0792 - 2026-12-23
 
 - The engine switching trial now clears the graphics card of models that another program left in Ollama before each
