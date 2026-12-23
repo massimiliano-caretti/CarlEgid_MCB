@@ -21,7 +21,9 @@ from engine.coding.verification import environment_record as records
 from engine.coding.verification import environment_rerun as rerunning
 from engine.coding.verification.evidence import EvidenceLog, RunRecord
 
-GIT = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+# no background maintenance: a commit may start "git maintenance run --auto", whose lock in .git/objects raced the
+# "nothing written" check (seen in the 0789 suite, 2026-12-23)
+GIT = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "maintenance.auto=false", "-c", "gc.auto=0"]
 
 
 def _repo(root: Path) -> Path:
