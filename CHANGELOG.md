@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0790 - 2026-12-23
+
+- Trials that need a cool graphics card (the decoding speed trial and the training techniques trial) now wait for
+  it to cool down before they start, and that wait no longer counts against their time limit. This morning the
+  decoding trial spent its whole 8 minutes waiting for the card to cool and measured nothing.
+- The engine switching trial now waits before starting each engine, as it already did before each repetition: while
+  the owner pauses the trials, chats with CarlEgid, or another program uses the graphics card or Ollama. An engine
+  that does not start gets one more try after the engines are unloaded. This morning Strata could not start because
+  another program's model filled the graphics memory, and the trial stopped there.
+- A test that sometimes failed because git started its own maintenance in the background is now stable.
+
 ## G:001.0789 - 2026-12-23
 
 The "Talk with" menu and the container connector, a plainer look by default, and trials that wait for other
