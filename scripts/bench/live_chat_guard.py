@@ -53,6 +53,9 @@ from urllib.parse import urlsplit
 
 POLL_S = 10.0
 LIVE_PORTS = (8780, 8781)                 # the live engine and its interface (CLAUDE.md); staging is 8783-8785
+STAGING_PORTS = (8783, 8784, 8785)        # the benches' and trials' own staging engines (CLAUDE.md): never foreign
+CONFIRM_S = 2.0                           # a request to Ollama counts only when it is still there this much later:
+                                          # a quick look (/api/ps, /api/tags) is no load, a generation lasts
 ACTIVE = "/api/chat-active/all"
 STOP = "/api/chat-active/all/stop"
 PAUSE_ENV = "CARLEGID_TRIALS_PAUSE_FILE"  # scripts/trials/owner_pause.py: set by the trials runner only
@@ -139,10 +142,18 @@ def port_owners(ports: Iterable[int]) -> set[int]:
 
 
 def ollama_clients(url: str, own_ports: Iterable[int] = (), probe: Callable[[str], list | None] | None = None,
-                   owners: Callable[[Iterable[int]], set[int]] = port_owners) -> list[str]:
+                   owners: Callable[[Iterable[int]], set[int]] = port_owners, confirm_s: float = CONFIRM_S,
+                   sleep: Callable[[float], None] = time.sleep) -> list[str]:
     """Every other program with a request in the Ollama at `url` now, named ([] = quiet, or it cannot be told). The
-    processes serving `own_ports` (the arm's own engine) are the bench's own work, never foreign."""
-    clients = (probe or _foreign_requests)(url) if url else None
+    processes serving `own_ports` (the arm's own engine) are the bench's own work, never foreign. A program counts
+    only when its request is still there `confirm_s` later (CONFIRM_S): another app's quick look at Ollama never
+    stalls a bench (live 2026-12-23: the coding rematch waited 35 minutes for a 60-second quiet that never came)."""
+    look = probe or _foreign_requests
+    clients = look(url) if url else None
+    if clients and confirm_s > 0:
+        sleep(confirm_s)
+        still = {client.pid for client in look(url) or []}
+        clients = [client for client in clients if client.pid in still]
     if not clients:
         return []
     own = owners(tuple(own_ports)) if own_ports else set()
@@ -186,16 +197,18 @@ def live_engine_problem(engine: str) -> str:
 
 
 def bench_guard(base: str, off: bool = False, ollama: str = "", quiet_s: float = 0.0,
-                poll_s: float = POLL_S) -> LiveChatGuard | NoGuard:
+                poll_s: float = POLL_S, own_ports: Iterable[int] = ()) -> LiveChatGuard | NoGuard:
     """The guard of a bench whose engine is `base` ("" = no engine: the minimal loop or --raw talk to Ollama, which the
     live CarlEgid shares). A NoGuard (it never waits, adds nothing to a row) when `off` (grading another tool's
     answers uses no model), with no live app (CARLEGID_LIVE_ENGINE=off), or on the live engine itself: there the
     bench's own turns are live chats, and it keeps the rules of a run on the live app (quiet mode, the owner's go).
     `ollama` (a daytime bench): the other programs asking that Ollama count as activity too (the processes serving
-    `base`'s port are the bench's own); `quiet_s`: the quiet wanted before each task after the last activity."""
+    `base`'s port, and `own_ports`, are the bench's own); `quiet_s`: the quiet wanted before each task after the last
+    activity."""
     if off or not live_bases() or (base and live_engine_problem(base)):
         return NoGuard()
-    chats = foreign_activity(ollama, (_port(base),) if base else ()) if ollama else live_chats
+    own = ((_port(base),) if base else ()) + tuple(own_ports)
+    chats = foreign_activity(ollama, own) if ollama else live_chats
     return LiveChatGuard(staging=base, chats=chats, quiet_s=quiet_s, poll_s=poll_s).start()
 
 

@@ -91,7 +91,8 @@ from coding_vs_openhands_rows import (  # noqa: E402,F401 - split by size; the n
 from coding_vs_openhands_state import State, read_state, resume_problem  # noqa: E402,F401
 from coding_vs_openhands_services import (  # noqa: E402,F401 - split by size; the names stay importable from here
     CONTAINER, LIVE_LOCAL_CONFIG, OH_PORT, PROXY_LISTEN, Services, wait_port)
-from live_chat_guard import DAYTIME_POLL_S, DISTURBED_RERUNS, QUIET_S, bench_guard, ollama_clients  # noqa: E402
+from live_chat_guard import (DAYTIME_POLL_S, DISTURBED_RERUNS, QUIET_S, STAGING_PORTS, bench_guard,  # noqa: E402
+                              ollama_clients)
 import coding_vs_openhands_reuse as reuse  # noqa: E402
 from coding_vs_openhands_plan import (  # noqa: E402,F401 - split by size; the names stay importable from here
     CARLEGID_GRACE_S, CONTEXT_CHOICES, DEFAULT_NUM_CTX, IMAGE, LEAN_ARM, MINIMAL_ARM, MODEL, OLLAMA_URL, OPENHANDS_ENV,
@@ -153,7 +154,7 @@ def ollama_quiet(limit_s: float, log, poll_s: float = 10.0, probe=foreign_reques
     waited). Waits up to `limit_s`; True when quiet or when it cannot be told."""
     started = time.monotonic()
     while True:
-        clients = ollama_clients(OLLAMA_URL, probe=probe)
+        clients = ollama_clients(OLLAMA_URL, STAGING_PORTS, probe=probe)
         if not clients:
             return True
         if time.monotonic() - started >= limit_s:
@@ -295,7 +296,8 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     config_digests: dict[str, str] = {}
     # the daytime guard of this process: OpenHands' tasks, and the quiet before each arm's bench starts (that bench
     # then guards its own tasks with the same rule)
-    guard = bench_guard("", ollama=OLLAMA_URL, quiet_s=QUIET_S, poll_s=DAYTIME_POLL_S)
+    # (its own staging engines are its own: live 2026-12-23, the copy it had started counted as another program)
+    guard = bench_guard("", ollama=OLLAMA_URL, quiet_s=QUIET_S, poll_s=DAYTIME_POLL_S, own_ports=STAGING_PORTS)
     measured = measured_tasks(root, run, live_arms) if resuming else {arm: set() for arm in live_arms}
     try:
         for index, block in enumerate(plan_blocks):

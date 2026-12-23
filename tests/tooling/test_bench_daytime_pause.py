@@ -79,17 +79,37 @@ def test_a_stopped_live_engine_is_no_chat_not_an_error():
 def test_the_arm_s_own_engine_is_never_foreign_and_an_unknown_answer_is_quiet():
     clients = [Client(7, "gui"), Client(42, "staging engine")]
     owners = {(8783,): {42}}
-    assert ollama_clients(OLLAMA, (8783,), probe=lambda url: clients, owners=lambda ports: owners.get(ports, set())) \
-        == ["gui (pid 7) is asking Ollama something"]
-    assert len(ollama_clients(OLLAMA, probe=lambda url: clients, owners=lambda ports: {42})) == 2   # nothing own
+    assert ollama_clients(OLLAMA, (8783,), probe=lambda url: clients, owners=lambda ports: owners.get(ports, set()),
+                          sleep=lambda s: None) == ["gui (pid 7) is asking Ollama something"]
+    assert len(ollama_clients(OLLAMA, probe=lambda url: clients, owners=lambda ports: {42},
+                              sleep=lambda s: None)) == 2                                    # nothing own
     assert ollama_clients(OLLAMA, probe=lambda url: None) == []                  # cannot be told: quiet
     assert ollama_clients("", probe=lambda url: [Client(1, "x")]) == []           # no Ollama known
     assert port_owners(()) == set()
 
 
+def test_a_quick_look_at_ollama_is_no_activity_a_lasting_request_is():
+    """Live 2026-12-23: the coding rematch waited 35 minutes for 60 quiet seconds, because the live CarlEgid and
+    another app kept taking quick looks at Ollama. A request counts only when it is still there CONFIRM_S later."""
+    waited = []
+    looks = iter([[Client(7, "gui"), Client(8, "poller")], [Client(7, "gui")]])
+    assert ollama_clients(OLLAMA, probe=lambda url: next(looks), sleep=waited.append) == \
+        ["gui (pid 7) is asking Ollama something"]                               # the poller had already gone
+    assert waited == [guard_module.CONFIRM_S]
+    assert ollama_clients(OLLAMA, probe=lambda url: [], sleep=waited.append) == [] and len(waited) == 1   # quiet: 1 look
+
+
+def test_the_bench_s_own_staging_engines_are_never_foreign(monkeypatch):
+    monkeypatch.setenv("CARLEGID_LIVE_ENGINE", "https://127.0.0.1:8780")
+    asked = []
+    monkeypatch.setattr(guard_module, "foreign_activity", lambda url, ports: asked.append((url, ports)) or list)
+    bench_guard("", ollama=OLLAMA, poll_s=3600, own_ports=guard_module.STAGING_PORTS).close()
+    assert asked == [(OLLAMA, (8783, 8784, 8785))]
+
+
 def test_the_campaign_s_start_check_names_the_clients_the_same_way():
     lines: list[str] = []
-    busy = iter([[Client(7, "gui"), Client(8, "judge.py")], []])
+    busy = iter([[Client(7, "gui"), Client(8, "judge.py")], [Client(7, "gui"), Client(8, "judge.py")], []])
     assert campaign.ollama_quiet(60, lines.append, poll_s=0, probe=lambda url: next(busy))
     assert lines == ["waiting: gui (pid 7) is asking Ollama something, judge.py (pid 8) is asking Ollama something"]
 

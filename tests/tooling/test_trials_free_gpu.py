@@ -71,7 +71,11 @@ def test_the_staging_engines_are_the_trials_own(monkeypatch):
     monkeypatch.setattr(live_chat_guard, "port_owners", lambda ports: {10, 11} if tuple(ports) == (8783, 8784, 8785)
                         else set())
     monkeypatch.setattr(live_chat_guard, "_foreign_requests", lambda url: [_Client(10, "python"), _Client(12, "x")])
+    monkeypatch.setattr(supervise.time, "sleep", lambda s: None)
     assert supervise.foreign_ollama_reason() == "x (pid 12) is asking Ollama something"
+    looks = iter([[_Client(12, "x")], []])                                         # a quick look: gone 2 s later
+    monkeypatch.setattr(live_chat_guard, "_foreign_requests", lambda url: next(looks))
+    assert supervise.foreign_ollama_reason() == ""
     monkeypatch.setattr(live_chat_guard, "_foreign_requests", lambda url: None)     # cannot be told: no pause
     assert supervise.foreign_ollama_reason() == ""
 

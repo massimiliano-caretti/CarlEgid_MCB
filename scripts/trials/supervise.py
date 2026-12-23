@@ -75,7 +75,6 @@ def gpu_temperature() -> int | None:
         return None
 
 
-STAGING_PORTS = (8783, 8784, 8785)      # the trials' staging engines: their requests to Ollama are the trial's own
 # A container's request reaches the host's Ollama through one of these (rootless podman, docker): the program behind
 # it cannot be told, and the trials' own containers (the OpenHands arm, the session container) use them too.
 CONTAINER_RELAYS = ("pasta", "pasta.avx2", "slirp4netns", "rootlessport", "rootlessport-child", "docker-proxy",
@@ -85,15 +84,21 @@ CONTAINER_RELAYS = ("pasta", "pasta.avx2", "slirp4netns", "rootlessport", "rootl
 def foreign_ollama_reason(clients: Callable[..., list] | None = None) -> str:
     """'' unless another program has a request in Ollama now (engine/llm/residency/ollama_clients: an established
     connection carrying a request, not an idle keep-alive one); this process tree, the staging engines and the
-    container relays are never foreign. One process-table read (~50 ms), no model call."""
+    container relays are never foreign; one still asking CONFIRM_S later only (a quick look is no load). One
+    process-table read (~50 ms; a second only when someone asks), no model call."""
     if clients is None:
         if str(SCRIPTS / "bench") not in sys.path:
             sys.path.insert(0, str(SCRIPTS / "bench"))
-        from live_chat_guard import _foreign_requests, port_owners
+        from live_chat_guard import CONFIRM_S, STAGING_PORTS, _foreign_requests, port_owners
         own = port_owners(STAGING_PORTS)
 
-        def clients() -> list:
-            return [c for c in _foreign_requests(OLLAMA) or [] if c.pid not in own]
+        def clients() -> list:                   # still asking CONFIRM_S later: a quick look at Ollama is no load
+            first = [c for c in _foreign_requests(OLLAMA) or [] if c.pid not in own]
+            if not first:
+                return []
+            time.sleep(CONFIRM_S)
+            still = {c.pid for c in _foreign_requests(OLLAMA) or []}
+            return [c for c in first if c.pid in still]
     found = [c for c in clients() if c.name not in CONTAINER_RELAYS]
     if not found:
         return ""
