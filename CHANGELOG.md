@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0792 - 2026-12-23
+
+- The engine switching trial now clears the graphics card of models that another program left in Ollama before each
+  repetition and before starting each engine, as the trials already do when they start. That program's next
+  request loads its model again. The trial's own models are never touched. Today another application's model stayed
+  in the card after that program had stopped using it, Strata could not start, and the trial measured nothing for
+  the third time.
+
 ## G:001.0791 - 2026-12-23
 
 - The coding comparison with OpenHands no longer waits forever by day. Before each task it waits for a quiet minute
