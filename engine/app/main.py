@@ -76,8 +76,7 @@ async def lifespan(app: FastAPI):
             if getattr(settings.paths, "person_dir", None) is None:
                 settings.paths.person_id = persons.MAIN
                 stand_in_chats.adopt(data_dir, persons.MAIN)   # a new installation's first chats follow its owner
-    services = build_services(settings)
-    app.state.services = services
+    app.state.services = services = build_services(settings)
     quiet.watch(getattr(getattr(settings, "engines", None), "quiet_lock_files", None) or ())
     gpu = getattr(getattr(services, "ollama", None), "gpu", None)
     if gpu is not None and hasattr(gpu, "bind"):           # the helper workers' threads reach the GPU coordination
