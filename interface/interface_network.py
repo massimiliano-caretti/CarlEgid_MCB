@@ -101,3 +101,25 @@ def is_vpn_peer(host: str, server_address: str | None) -> bool:
     if not VPN_ACCESS["enabled"] or not isinstance(address, ipaddress.IPv4Address) or address not in SHARED_ADDRESS_SPACE:
         return False
     return server is not None and server in SHARED_ADDRESS_SPACE and _vpn_address(server)
+
+
+_CONTAINER_LINK: list = []        # engine/core/container_link.py, loaded once by file (stdlib only: no engine import)
+
+
+def container_kit_file(method: str, path: str) -> bool:
+    """A GET / HEAD of the container add-on's kit files (engine/core/container_link.py, the one rule): forwarded to the
+    engine at any address so the browser imports the kit from this page's own origin (script-src 'self')."""
+    if method not in ("GET", "HEAD") or not path.startswith("/api/ext/container/"):
+        return False
+    if not _CONTAINER_LINK:
+        import importlib.util
+        from pathlib import Path
+
+        spec = importlib.util.spec_from_file_location(
+            "carlegid_container_link", Path(__file__).resolve().parents[1] / "engine" / "core" / "container_link.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CONTAINER_LINK.append(module)
+    from urllib.parse import unquote
+
+    return _CONTAINER_LINK[0].static_request(method, unquote(path))

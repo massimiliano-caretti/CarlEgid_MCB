@@ -50,7 +50,7 @@ import yaml
 INTERFACE_DIR = Path(__file__).resolve().parent
 if str(INTERFACE_DIR) not in sys.path:               # loaded by path (tests, launchers): its sibling module
     sys.path.insert(0, str(INTERFACE_DIR))
-from interface_network import VPN_ACCESS, host_allowed, is_local_network, is_vpn_peer  # noqa: E402
+from interface_network import VPN_ACCESS, container_kit_file, host_allowed, is_local_network, is_vpn_peer  # noqa: E402
 import pwa_manifest  # noqa: E402
 PROJECT_DIR = INTERFACE_DIR.parent
 # Same configuration file as the engine (CARLEGID_CONFIG overrides it, e.g. for a staging copy)
@@ -321,10 +321,12 @@ class InterfaceRequestHandler(SimpleHTTPRequestHandler):
 
     def _forwarded(self) -> bool:
         """True when the request was the engine's and has been forwarded (or refused); False: a file of the page."""
-        if not (self.single_address and urlsplit(self.path).path.startswith(("/api/", "/a/"))):   # /a/: artifacts
+        path = urlsplit(self.path).path
+        single = self.single_address and path.startswith(("/api/", "/a/"))   # /a/: artifacts
+        if not (single or container_kit_file(self.command, path)):   # the container kit's files: from this origin too
             return False
         if self._allowed():
-            self._proxy()
+            self._proxy(forwarded=single)
         return True
 
     def _share_without_worker(self) -> None:
@@ -373,7 +375,7 @@ class InterfaceRequestHandler(SimpleHTTPRequestHandler):
             self._sandbox_verdict = module.sandboxed(self.client_address[:2], server[:2])
         return self._sandbox_verdict
 
-    def _proxy(self) -> None:
+    def _proxy(self, forwarded: bool = True) -> None:
         import http.client
 
         if self._from_sandbox():
@@ -388,8 +390,9 @@ class InterfaceRequestHandler(SimpleHTTPRequestHandler):
             connection = http.client.HTTPConnection("127.0.0.1", self.engine_port, timeout=PROXY_TIMEOUT_S)
         headers = {name: value for name, value in self.headers.items() if name.lower() not in HOP_HEADERS}
         headers["Host"] = self.headers.get("Host") or "127.0.0.1"
-        headers["X-Forwarded-For"] = self.client_address[0]      # replaced, never appended: the device's own address
-        headers["X-Forwarded-Proto"] = self.scheme
+        if forwarded:         # the engine trusts them from this server only with server.single_address
+            headers["X-Forwarded-For"] = self.client_address[0]   # replaced, never appended: the device's own address
+            headers["X-Forwarded-Proto"] = self.scheme
         try:
             connection.request(self.command, self.path, body=body, headers=headers)
             response = connection.getresponse()

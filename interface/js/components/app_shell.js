@@ -17,6 +17,8 @@
  *   top bar     the open chat's title (a click renames it, Sidebar.update), Share (the share dialog) and "…" (the
  *               chat's own menu, Sidebar.openItemMenu: rename, pin, archive, export, tools, delete...)
  *   engine      the engine line under the user row keeps one quiet line; its tooltip has the whole text
+ *   talk with   the container add-on's dropdown in the top bar: talk_with.js only when the configuration says
+ *               container: true (the owner, extensions.container.url set); otherwise nothing is fetched
  */
 
 import { t } from "../i18n/index.js";
@@ -475,6 +477,18 @@ function startSettingsViewDefault() {
   settle(appState.get("config"));
 }
 
+/** "Talk with" of the container add-on: its module only when the configuration says container: true (the owner). */
+function startTalkWithSlot(sidebar) {
+  let started = false;
+  const check = (config) => {
+    if (started || config?.container !== true) return;
+    started = true;
+    import("./talk_with.js").then((m) => m.startTalkWith(sidebar.client)).catch(() => { started = false; });
+  };
+  appState.on("config", check);
+  check(appState.get("config"));
+}
+
 /** Everything above, once (sidebar.js). */
 export function startAppShell(sidebar) {
   startSidebarToggle();
@@ -499,4 +513,5 @@ export function startAppShell(sidebar) {
   startAdminEntry(sidebar);
   startAwayBanner(sidebar);
   startGraphPauses(sidebar);                           // PC-6.2: a script graph's pause, wherever the person is
+  startTalkWithSlot(sidebar);                          // the container add-on (off: nothing loads)
 }

@@ -75,6 +75,7 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                                    "engine/api/routes/devices/pronunciation.py"),
                  "research_plan": ("interface/js/components/research_plan_",),
                  "graph_pause": ("interface/js/components/graph_pause_",),    # a script graph's pause (PC-6.2)
+                 "talk_with": ("interface/js/components/talk_with",),     # the container add-on's dropdown
                  "desktop_agent": ("interface/js/components/desktop_chip", "engine/api/routes/system/desktop_capture.py", "engine/api/routes/system/desktop_overlay.py",
                                    "engine/tools/desktop/app_grants.py",    # the chat's Desktop chip, its per-app card
                                    "interface/js/components/desktop_voice",    # and the Desktop voice (DESK-10)

@@ -7912,6 +7912,7 @@
  "Talk to CarlEgid from your phone through a messaging service you already use. Only your paired account is answered; from a channel CarlEgid cannot use the computer (files, programs, desktop), and actions that need a permission are refused until you approve them here. CarlEgid only makes outgoing connections: no port is opened.",
  "Talk to CarlEgid: hold to talk, or click to start and click again to finish. Talking while it works pauses it.",
  "Talk to CarlEgid: what you say goes to its chat in VS Code",
+ "Talk with",
  "Talking, writing code, reading pictures",
  "Target language, e.g. Italian",
  "Target prompts (the behaviour the direction points to)",

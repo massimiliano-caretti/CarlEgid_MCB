@@ -240,6 +240,8 @@
         <div class="topbar-title">
           <button class="chat-title" id="chat-title" type="button" hidden title="Rename the chat" data-i18n-title></button>
         </div>
+        <!-- "Talk with" of the optional container add-on (js/components/talk_with.js, only when configured for the owner) -->
+        <div id="talk-with" hidden></div>
         <div class="model-selector" id="model-selector"></div>
         <div class="agents-badge" id="agents-badge" hidden></div>
         <button class="toggle-chip" id="code-project" data-feature="coding" hidden title="Code project: the folder CarlEgid works on and undo of the changes to the files" data-i18n-title></button>
@@ -267,6 +269,8 @@
       <section class="chat-scroll" id="chat-scroll">
         <div class="chat-column" id="chat-column"></div>
       </section>
+      <!-- The container add-on's chat, drawn by its kit in place of the chat above and the chat bar below (hidden) -->
+      <section id="person-chat" hidden></section>
       <button class="scroll-bottom-button" id="scroll-bottom" title="Scroll to bottom" aria-label="Scroll to bottom" data-i18n-title data-i18n-aria-label hidden>
         <svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
       </button>

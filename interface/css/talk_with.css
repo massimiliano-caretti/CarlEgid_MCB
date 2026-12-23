@@ -1,0 +1,25 @@
+/* "Talk with" of the optional container add-on (js/components/talk_with.js): loaded only when it is configured for the
+   owner. The kit draws inside shadow roots of the two slots and takes CarlEgid's look from the --hk-* properties below;
+   CarlEgid's chat bar (footer.composer-area) is never styled here: the kit only hides it as a whole. */
+
+#talk-with, #person-chat {
+  --hk-bg: var(--bg-app);
+  --hk-fg: var(--text);
+  --hk-muted: var(--text-muted);
+  --hk-border: var(--border);
+  --hk-accent: var(--accent);
+  --hk-radius: var(--radius-md);
+  --hk-font: var(--font-sans);
+}
+
+#talk-with:not([hidden]) { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 0; margin-left: 4px; }
+.talk-with-icon { width: 20px; height: 20px; flex: 0 0 auto; }
+.talk-with-select {
+  max-width: 180px; padding: 4px 8px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text-soft); font: 500 13px/1.2 var(--font-sans);
+}
+.talk-with-select:disabled { opacity: 1; cursor: default; }
+
+/* The other chat takes the place of CarlEgid's chat area and chat bar together (the kit hides those while it shows) */
+#person-chat:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+body.talk-with-entry #scroll-bottom { display: none !important; }
