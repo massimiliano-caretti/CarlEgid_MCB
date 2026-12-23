@@ -7,6 +7,12 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0795 - 2026-12-23
+- Quiet benchmark mode can switch itself on while another program holds a lock file, for example the lock a GPU
+  trial takes. List the lock files in the new setting `engines.quiet_lock_files` (empty by default, so nothing
+  changes). While a listed file is locked, CarlEgid starts no background work of its own; your chats and their
+  answers are never held back.
+
 ## G:001.0794 - 2026-12-23
 - Benchmarks and model turns no longer wait for another program's quick looks at the local model server. A request
   answered within a second is a finished look, not a conversation in progress; a reply still streaming in counts as
