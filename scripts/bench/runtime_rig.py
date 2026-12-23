@@ -11,8 +11,9 @@ The models (only what is on this computer; nothing is downloaded):
   colibri    the colibrì import of Inkling-2-Mini UD-IQ2_XXS (~/colibri-models)
   vllm       a Hugging Face folder given with --vllm-model (none in ~/00_MODELLI_LLM fits vLLM on 8 GB: the trials'
              Qwen3-1.7B folder, --base-model, is outside it: the owner's choice)
-Their own loopback ports: colibrì 8800, vLLM 8801, Strata 8802 (never 8770-8779; 8798-8799 stay free for TabbyAPI and
-the OpenHands API).
+Their own loopback ports: the first free ones from 8810 at the start of the run (engine_ports; never 8770-8799, where
+CarlEgid, the trials, TabbyAPI and the OpenHands API live). Fixed ports 8800-8802 met another application's server on
+2026-12-23 and vLLM / Strata could not start.
 
 A switch is one short chat turn on the engine's model: its seconds to the first token, the engine that answered
 checked in the copy's inference records (its canonical name: engine/llm/engines canonical, so CarlEgid's llama-server
@@ -67,7 +68,8 @@ COLIBRI_IMPORT = HOME / "colibri-models" / "Inkling-2-Mini-UD-IQ2_XXS.colibri"
 COLIBRI_NAME = "rt10-inkling-iq2"
 VLLM = HOME / "miniforge3" / "envs" / "carlegid_vllm" / "bin" / "vllm"
 VLLM_ID = "rt10-vllm-model"
-PORTS = {"colibri": 8800, "vllm": 8801, "strata": 8802}
+PORT_FROM = 8810                 # the engines' ports: the first free ones from here (engine_ports)
+_PORTS: dict[str, int] = {}
 THIRD_PARTY = "nomic-embed-text:latest"
 ONE_LINE = "Rispondi solo con la parola: pronto."
 LONG_ANSWER = "Scrivi i numeri da 1 a 40 in lettere, uno per riga, senza altro testo."
@@ -145,26 +147,51 @@ def discover(vllm_model: str = "") -> dict[str, dict]:
     return {engine: {"model": model, "detail": detail, "why_not": why} for engine, (model, detail, why) in rows.items()}
 
 
+def _free(port: int) -> bool:
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        try:
+            probe.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
+
+
+def engine_ports(free: Callable[[int], bool] = _free) -> dict[str, int]:
+    """colibrì, vLLM and Strata's loopback ports: the first free ones from PORT_FROM, chosen once per run (both modes
+    use the same)."""
+    if not _PORTS:
+        port = PORT_FROM
+        for name in ("colibri", "vllm", "strata"):
+            while not free(port):
+                port += 1
+            _PORTS[name] = port
+            port += 1
+    return dict(_PORTS)
+
+
 def settings_for(engines: list[str], on: bool, vllm_model: str = "") -> list[str]:
     """The staging copy's --set lines: the selector, the coordinator off or on, every engine of the campaign."""
     sets = [*BASE_SETS, f"engines.runtime_coordinator={'true' if on else 'false'}"]
+    ports = engine_ports()
     local = {}
     if "llamacpp" in engines:
         local[LLAMACPP_NAME] = str(LLAMACPP_GGUF)
     if "colibri" in engines:
         local[COLIBRI_NAME] = _colibri_gguf()
         sets += ["remote_models.colibri.enabled=true",
-                 f"remote_models.colibri.url=http://127.0.0.1:{PORTS['colibri']}/v1",
+                 f"remote_models.colibri.url=http://127.0.0.1:{ports['colibri']}/v1",
                  f"remote_models.colibri.model_path={COLIBRI_IMPORT}"]
     if local:
         sets.append("llamacpp.local_models={" + ", ".join(f"{name}: {{gguf: '{gguf}'}}" for name, gguf in
                                                           local.items()) + "}")
     if "vllm" in engines:
-        sets += ["remote_models.vllm.enabled=true", f"remote_models.vllm.url=http://127.0.0.1:{PORTS['vllm']}/v1",
+        sets += ["remote_models.vllm.enabled=true", f"remote_models.vllm.url=http://127.0.0.1:{ports['vllm']}/v1",
                  f"remote_models.vllm.model_path={Path(vllm_model).expanduser()}",
                  f"remote_models.vllm.model_id={VLLM_ID}"]
     if "strata" in engines:
-        sets += ["remote_models.strata.enabled=true", f"remote_models.strata.url=http://127.0.0.1:{PORTS['strata']}/v1",
+        sets += ["remote_models.strata.enabled=true", f"remote_models.strata.url=http://127.0.0.1:{ports['strata']}/v1",
                  f"remote_models.strata.model_path={STRATA_CONFIG}"]
     return sets
 

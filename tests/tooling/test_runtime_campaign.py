@@ -428,3 +428,17 @@ def test_the_third_party_is_loaded_in_ram_so_it_never_blocks_a_start(monkeypatch
     assert rig.third_party_load() == rig_module.THIRD_PARTY
     embed = [body for path, body in sent if path == "/api/embed"]
     assert embed and embed[0]["options"] == {"num_gpu": 0} and not said
+
+
+def test_the_engines_ports_are_free_ones_chosen_once_never_fixed(monkeypatch):
+    """2026-12-23 12:36: another application's server held 8800-8802, and vLLM and Strata could not start."""
+    rig = importlib.import_module("runtime_rig")
+    monkeypatch.setattr(rig, "_PORTS", {})
+    taken = {8810, 8812}
+    ports = rig.engine_ports(free=lambda port: port not in taken)
+    assert ports == {"colibri": 8811, "vllm": 8813, "strata": 8814}
+    assert rig.engine_ports(free=lambda port: False) == ports                    # once per run: both modes alike
+    assert not set(ports.values()) & set(range(8770, 8800))
+    sets = rig.settings_for(["vllm", "strata"], on=False, vllm_model="/m")
+    assert "remote_models.vllm.url=http://127.0.0.1:8813/v1" in sets
+    assert "remote_models.strata.url=http://127.0.0.1:8814/v1" in sets
