@@ -41,6 +41,7 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
+from typing import Any, Callable
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -430,3 +431,25 @@ class StagingRig:
                 _ollama("/api/embed", {"model": THIRD_PARTY, "input": "", "keep_alive": 0})
             except (OSError, ValueError):
                 pass
+
+
+def pause_while_busy(rig: Any, log: Callable[[str], None] = print, sleep: Callable[[float], None] = time.sleep,
+                     busy: Callable[[], str] | None = None) -> Callable[[], bool]:
+    """Before a repetition: while the owner pauses the trials or chats on CarlEgid, the engines are unloaded and the
+    campaign waits (no time limit). True when it waited."""
+    if busy is None:
+        from supervise import gpu_busy_reason as busy
+
+    def check() -> bool:
+        reason, waited = busy(), False
+        while reason:
+            if not waited:
+                log(f"paused: {reason} (the campaign's engines unloaded meanwhile)")
+                rig.unload_all()
+                waited = True
+            sleep(15)
+            reason = busy()
+        if waited:
+            log("going on")
+        return waited
+    return check

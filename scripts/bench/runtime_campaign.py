@@ -378,19 +378,10 @@ def run_campaign(rig: Rig, plan: dict, profile: str, engines: list[str], wait: C
 # Verdicts: LAB-2c's rule, quality first, cost second
 # --------------------------------------------------------------------------- #
 
-def _wilson(passes: int, total: int, z: float) -> tuple[float, float]:
-    rate = passes / total
-    centre = (rate + z * z / (2 * total)) / (1 + z * z / total)
-    half = z * math.sqrt(rate * (1 - rate) / total + z * z / (4 * total * total)) / (1 + z * z / total)
-    return max(0.0, centre - half), min(1.0, centre + half)
-
-
-def newcombe_upper(passes_base: int, total_base: int, passes_new: int, total_new: int, z: float = 1.6448536) -> float:
-    """One-sided upper bound of p_base - p_new (Newcombe 1998, hybrid score; z = 1.645: 95 % one-sided)."""
-    p1, p2 = passes_base / total_base, passes_new / total_new
-    _, upper1 = _wilson(passes_base, total_base, z)
-    lower2, _ = _wilson(passes_new, total_new, z)
-    return (p1 - p2) + math.sqrt((upper1 - p1) ** 2 + (p2 - lower2) ** 2)
+def newcombe_upper(passes_base: int, total_base: int, passes_new: int, total_new: int, alpha: float = 0.05) -> float:
+    """One-sided upper bound of p_base - p_new (Newcombe 1998, hybrid score; 95 % one-sided): LAB-2c's own rule."""
+    from engine.agents.lab.decision_rule import newcombe_upper as rule
+    return rule(passes_base, total_base, passes_new, total_new, alpha)
 
 
 def _percentile(values: list[float], share: float) -> float | None:
@@ -509,29 +500,6 @@ def available_engines(plan: dict, vllm_model: str) -> tuple[list[str], dict[str,
     return [e for e in plan["engines"] if not found.get(e, {}).get("why_not")], found, lines
 
 
-def pause_while_busy(rig: Any, log: Callable[[str], None] = print, sleep: Callable[[float], None] = time.sleep,
-                     busy: Callable[[], str] | None = None) -> Callable[[], bool]:
-    """Before a repetition: while the owner pauses the trials or chats on CarlEgid, the engines are unloaded and the
-    campaign waits (no time limit). True when it waited."""
-    if busy is None:
-        sys.path.insert(0, str(ROOT / "scripts" / "trials"))
-        from supervise import gpu_busy_reason as busy
-
-    def check() -> bool:
-        reason, waited = busy(), False
-        while reason:
-            if not waited:
-                log(f"paused: {reason} (the campaign's engines unloaded meanwhile)")
-                rig.unload_all()
-                waited = True
-            sleep(15)
-            reason = busy()
-        if waited:
-            log("going on")
-        return waited
-    return check
-
-
 def write_facts(path: Path, row: dict, engines: list[str], reps: int | None) -> None:
     text = (f"{SWITCH}: {row['verdict']} ({row['reason'][:200]}); engines {', '.join(engines)}"
             + (f"; the other pairs x{reps} to fit the limit" if reps else ""))
@@ -566,7 +534,7 @@ def run_live(args, plan: dict, engines: list[str], models: dict[str, str], reps:
     try:
         campaign = run_campaign(rig, plan, args.profile, engines, log=log,
                                 checkpoint=args.checkpoint or out / TRIAL / "checkpoint.json",
-                                pause=pause_while_busy(rig, log))
+                                pause=runtime_rig.pause_while_busy(rig, log))
     finally:
         rig.close()
     row = verdict(campaign, plan, args.profile, engines)

@@ -309,7 +309,8 @@ def test_a_pause_unloads_waits_and_starts_the_repetition_again_from_a():
     plan, rig = small_plan(), FakeRig()
     answers = iter(["a chat in progress", "", *([""] * 500)])
     slept, said = [], []
-    pause = campaign_module.pause_while_busy(rig, log=said.append, sleep=slept.append, busy=lambda: next(answers))
+    pause_while_busy = importlib.import_module("runtime_rig").pause_while_busy
+    pause = pause_while_busy(rig, log=said.append, sleep=slept.append, busy=lambda: next(answers))
     unloaded = []
     rig.unload_all = lambda: unloaded.append(True) or FakeRig.unload_all(rig)
     campaign = campaign_module.run_campaign(rig, plan, "reduced", ENGINES, wait=lambda s: None, log=lambda _: None,

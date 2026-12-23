@@ -124,8 +124,7 @@ class Trial:
                                                 # only when the trial time left is at least its cap
     resumable: bool = False                     # keeps a checkpoint (<trial>.checkpoint.json): stopped by the owner's
                                                 # --free-gpu, it goes on from it (trial_runner.py)
-    prepares: tuple[str, ...] = ()              # the preparation steps it reads (trial_preparation.STEPS: samples,
-                                                # yarn_gguf); a run prepares only its trials' steps
+    prepares: tuple[str, ...] = ()              # trial_preparation.STEPS it reads; a run prepares only these
 
 
 def _script(*parts: str) -> str:
