@@ -12,9 +12,10 @@ top stayed empty, against the owner's rule "every script in its pertinent folder
 
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path
+
+from engine.core import foreign_dirs
 
 MAX_DEPTH = 3
 MAX_DIRS = 400
@@ -39,7 +40,7 @@ def duplicate_note(root: Path) -> str:
     root = Path(root)
     by_name: dict[str, list[Path]] = {}
     seen = 0
-    for current, dirs, _files in os.walk(root):
+    for current, dirs, _files in foreign_dirs.walk(root):
         depth = len(Path(current).relative_to(root).parts)
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in SKIP and not d.endswith(".egg-info")]
         if depth >= MAX_DEPTH:

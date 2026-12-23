@@ -17,7 +17,8 @@ The structure ratchet of the code base (I205): the layout agreed in the restruct
     repository root only ROOT_FILES, and no tracked text file names a script's path from before the layout move
     (the history files HISTORY_FILES excepted).
 
-Stdlib only (import-linter for the import contracts), no engine import: runs in about a second.
+Stdlib only (import-linter for the import contracts), no engine import but the stdlib-only foreign-folder rule
+(engine/core/foreign_dirs.py): runs in about a second.
 """
 
 from __future__ import annotations
@@ -31,10 +32,14 @@ from pathlib import Path
 
 import pytest
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from engine.core import foreign_dirs  # noqa: E402  (stdlib only: the foreign-folder rule, nothing else of the engine)
+
 # TEST-PORT-1: a core test never skips (scripts/ci/verify.py fails the suite stage when one does)
 pytestmark = pytest.mark.core
 
-ROOT = Path(__file__).resolve().parents[1]
 ENGINE = ROOT / "engine"
 TESTS = ROOT / "tests"
 ALLOWLIST = TESTS / "support" / "structure_allowlist.json"
@@ -92,11 +97,14 @@ def _kind(path: Path) -> str | None:
 
 
 def measured() -> dict[str, int]:
-    """Line counts of every file the limits apply to (engine, scripts, tests, interface, integrations)."""
+    """Line counts of every file the limits apply to (engine, scripts, tests, interface, integrations); a foreign
+    folder below them (engine/core/foreign_dirs.py: an extension's manifest or a repository of its own) is not
+    CarlEgid's code and is never measured."""
     sizes = {}
+    inside = foreign_dirs.checker(ROOT)
     for top in ("engine", "scripts", "tests", "interface", "integrations"):
         for path in (ROOT / top).rglob("*"):
-            if path.is_file() and _kind(path):
+            if path.is_file() and _kind(path) and not inside(path.relative_to(ROOT).parts):
                 with path.open("rb") as handle:
                     sizes[str(path.relative_to(ROOT))] = sum(1 for _ in handle)
     return sizes
@@ -248,7 +256,7 @@ def _tracked() -> list[str]:
         done = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True, timeout=60)
     except (OSError, subprocess.SubprocessError):
         pytest.skip("not a git checkout")
-    return [path for path in done.stdout.decode("utf-8").split("\0") if path]
+    return foreign_dirs.outside_foreign(ROOT, [path for path in done.stdout.decode("utf-8").split("\0") if path])
 
 
 def test_no_loose_file_under_scripts():

@@ -49,6 +49,8 @@ import time
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
+from engine.core import foreign_dirs
+
 if TYPE_CHECKING:
     from engine.core.service_views import ConversationStorage
 
@@ -149,8 +151,8 @@ def moves(root: Path, revision: str, wanted: set[str] | None = None) -> dict[str
             deleted.append(parts[index + 1])
         index += 2
     deleted = [path for path in deleted if wanted is None or path in wanted][:MAX_DELETED_MATCHED]
-    untracked = [p for p in (_git(root, "ls-files", "--others", "--exclude-standard", "-z") or "").split("\0")
-                 if p][:MAX_UNTRACKED_HASHED] if deleted else []
+    listed = (_git(root, "ls-files", "--others", "--exclude-standard", "-z") or "").split("\0") if deleted else []
+    untracked = foreign_dirs.outside_foreign(root, [p for p in listed if p])[:MAX_UNTRACKED_HASHED]   # no foreign
     if untracked:
         blobs = (_git(root, "hash-object", "--", *untracked) or "").split()
         by_blob = {blob: path for blob, path in zip(blobs, untracked)}

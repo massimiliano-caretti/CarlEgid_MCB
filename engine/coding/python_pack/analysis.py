@@ -19,10 +19,11 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
+
+from engine.core import foreign_dirs
 
 MAX_FILES = 2000
 MAX_FILE_BYTES = 1_000_000
@@ -51,7 +52,7 @@ def python_files(root: Path, paths: list[str] | None = None) -> list[Path]:
         if target.is_file() and target.suffix in (".py", ".pyi"):
             found.append(target)
             continue
-        for directory, folders, files in os.walk(target):
+        for directory, folders, files in foreign_dirs.walk(target):
             folders[:] = sorted(f for f in folders if f not in IGNORED_DIRS and not f.startswith("."))
             for name in sorted(files):
                 if name.endswith(".py"):

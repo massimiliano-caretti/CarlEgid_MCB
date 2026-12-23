@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import ast
 import logging
-import os
 import re
 import threading
 import time
@@ -29,6 +28,7 @@ from pathlib import Path
 
 from engine.coding.workspace.paths import IGNORED_DIRS
 from engine.core.service_views import EditorWork
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -179,7 +179,7 @@ def source_files(root: Path) -> list[Path]:
     node_modules or .git is never listed at all (rglob walked every file inside them before filtering).
     """
     files: list[Path] = []
-    for folder, dirnames, filenames in os.walk(root):
+    for folder, dirnames, filenames in foreign_dirs.walk(root):
         dirnames[:] = sorted(d for d in dirnames if d not in IGNORED_DIRS and not d.startswith("."))
         for name in sorted(filenames):
             if Path(name).suffix.lower() in SOURCE_SUFFIXES:

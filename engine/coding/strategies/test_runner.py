@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from engine.core import foreign_dirs
+
 MAX_FAILURES_SHOWN = 8
 MAX_FAILURE_CHARS = 900
 LOCATION_LINE = re.compile(r"\.\w+:\d+")
@@ -95,12 +97,11 @@ def is_python_project(root: Path) -> bool:
 
 def node_test_files(root: Path) -> list[str]:
     """Project-owned *.test.mjs / *.test.js files (dependency, build and hidden folders are never entered)."""
-    import os
 
     from engine.coding.workspace.paths import IGNORED_DIRS
 
     found: list[str] = []
-    for folder, subdirs, names in os.walk(root):
+    for folder, subdirs, names in foreign_dirs.walk(root):
         subdirs[:] = sorted(d for d in subdirs if d not in IGNORED_DIRS and not d.startswith("."))
         for name in sorted(names):
             if name.endswith((".test.mjs", ".test.js")):

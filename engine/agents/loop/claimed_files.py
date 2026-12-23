@@ -12,12 +12,12 @@ no such file was ever written, and the next two answers told the person to open 
 
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path
 from typing import Any
 
 from engine.core.i18n import localized, mark, msg
+from engine.core import foreign_dirs
 
 FILE_NAME = re.compile(r"(?<![\w/.-])([\w][\w.-]{0,80}?\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|csv|txt|md|html?|png|jpe?g|"
                        r"svg|gif|webp|mp3|wav|ogg|flac|mid|mp4|webm|zip|tar\.gz|json|tex|epub))\b", re.IGNORECASE)
@@ -35,7 +35,7 @@ def _names_under(root: Path | None) -> set[str]:
     found: set[str] = set()
     if root is None or not Path(root).is_dir():
         return found
-    for count, (folder, dirs, files) in enumerate(os.walk(root)):
+    for count, (folder, dirs, files) in enumerate(foreign_dirs.walk(root)):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("node_modules", "__pycache__")]
         found.update(name.lower() for name in files)
         if count > MAX_SCANNED or len(found) > MAX_SCANNED:

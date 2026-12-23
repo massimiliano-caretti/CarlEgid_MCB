@@ -16,11 +16,11 @@ whole word are opened first: the answer (and a rename's edits) no longer depend 
 from __future__ import annotations
 
 import contextlib
-import os
 import re
 from pathlib import Path
 
 from engine.coding.lsp.protocol import LspError
+from engine.core import foreign_dirs
 
 MAX_FILES = 300                            # opened at most per request (a huge project: the server's own scan)
 MAX_BYTES = 1_000_000                      # a larger file is generated or data: not opened
@@ -51,7 +51,7 @@ def files_mentioning(root: Path, path: Path, name: str) -> list[Path]:
     word = re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
     asked = path.resolve()
     found: list[Path] = []
-    for folder, dirs, files in os.walk(root):
+    for folder, dirs, files in foreign_dirs.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in SKIPPED_DIRS and not d.startswith("."))
         for file_name in sorted(files):
             candidate = Path(folder, file_name)

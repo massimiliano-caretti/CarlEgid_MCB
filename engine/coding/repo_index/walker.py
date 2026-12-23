@@ -18,6 +18,7 @@ from pathlib import Path, PurePosixPath
 
 from engine.coding.workspace.paths import IGNORED_DIRS
 from engine.coding.repo_index.extractors import LANGUAGES
+from engine.core import foreign_dirs
 
 VENDORED_DIRS = IGNORED_DIRS | {
     "vendor", "third_party", "third-party", "thirdparty", "bower_components", "jspm_packages", "Pods", ".yarn",
@@ -99,7 +100,7 @@ def _walk_files(root: Path, limit: int, max_s: float = WALK_MAX_S) -> list[str]:
     patterns = _gitignore_patterns(root)
     found: list[str] = []
     deadline = time.monotonic() + max_s
-    for directory, subdirs, files in os.walk(root, followlinks=False):
+    for directory, subdirs, files in foreign_dirs.walk(root, followlinks=False):
         if time.monotonic() > deadline:
             found.append("")                    # marker: truncated by time
             return found
@@ -148,6 +149,6 @@ def list_source_files(root: Path, limit: int) -> tuple[list[str], bool]:
     else:
         files = sorted(p for p in listed if is_source(p) and not is_vendored(p)
                        and not any(part.startswith(".") for part in PurePosixPath(p).parts[:-1]))
-        files = _on_disk(root, files)
+        files = foreign_dirs.outside_foreign(root, _on_disk(root, files))   # never a foreign folder's files
     truncated = len(files) > limit
     return files[:limit], truncated

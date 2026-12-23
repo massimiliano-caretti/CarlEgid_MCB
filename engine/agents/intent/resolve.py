@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import difflib
 import logging
-import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -28,6 +27,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
 from engine.agents.modes.requirements import files_in, prose_of
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -220,7 +220,7 @@ def scan_files(root: Path, max_entries: int = SCAN_MAX_ENTRIES, max_s: float = S
     found: list[str] = []
     deadline = time.monotonic() + max_s
     try:
-        for directory, subdirs, names in os.walk(root):
+        for directory, subdirs, names in foreign_dirs.walk(root):
             subdirs[:] = sorted(d for d in subdirs if not d.startswith(".") and d not in SKIP_DIRS
                                 and not d.endswith(".egg-info"))
             relative = Path(directory).relative_to(root).as_posix()

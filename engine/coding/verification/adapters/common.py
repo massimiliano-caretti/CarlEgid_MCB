@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from engine.coding.workspace.paths import IGNORED_DIRS
+from engine.core import foreign_dirs
 
 if TYPE_CHECKING:
     from engine.coding.verification.frameworks import Framework
@@ -139,7 +140,7 @@ def scan_files(root: Path, predicate: Callable[[str], bool], limit: int = 5000) 
     """Relative paths (posix) of the project files accepted by the predicate (dependency/build folders skipped)."""
     found: list[str] = []
     seen = 0
-    for directory, subdirs, files in os.walk(root):
+    for directory, subdirs, files in foreign_dirs.walk(root):
         subdirs[:] = sorted(d for d in subdirs if d not in IGNORED_DIRS and not d.startswith(".")
                             and d not in ("bazel-out", "obj", "bin", "_build", "deps", "vendor", ".build", ".dart_tool")
                             and not d.startswith("bazel-") and not d.startswith("cmake-build"))

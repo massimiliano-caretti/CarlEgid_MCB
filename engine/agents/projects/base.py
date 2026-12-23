@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING, Any
 
 from engine.agents.projects.model import Project
 from engine.core.ids import utc_now_iso
+from engine.core import foreign_dirs
 
 if TYPE_CHECKING:
     from engine.agents.projects.store import ProjectStore
@@ -94,7 +95,7 @@ def _local(git: _Git) -> tuple[list[str], list[str]] | None:
     if code or code2:
         return None
     included, skipped = [], []
-    for name in _names(changed + b"\0" + untracked):
+    for name in foreign_dirs.outside_foreign(git.folder, _names(changed + b"\0" + untracked)):   # no foreign folder
         relative = Path(name)
         path = git.folder / relative
         if relative.is_absolute() or ".." in relative.parts or _excluded(relative) or path.is_symlink() \

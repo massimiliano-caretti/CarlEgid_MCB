@@ -54,6 +54,7 @@ from engine.coding.turn.task_detection import CODE_WORDS, FALSE_FRIENDS, has_cod
 from engine.coding.turn.turn_kind_votes import normalized, user_examples, user_not_code_words
 from engine.core.i18n import mark
 from engine.core.service_views import ChatContext, ConversationStorage, ModelAccess
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -369,7 +370,7 @@ def project_vocabulary(root: Path | None) -> frozenset:
         from engine.coding.analysis.code_map import SOURCE_SUFFIXES
         from engine.coding.workspace.paths import IGNORED_DIRS
         seen = 0
-        for folder, dirs, files in os.walk(root):
+        for folder, dirs, files in foreign_dirs.walk(root):
             dirs[:] = [d for d in dirs if d not in IGNORED_DIRS and not d.startswith(".")]   # pruned, never walked
             for name in files:
                 stem, suffix = os.path.splitext(name)

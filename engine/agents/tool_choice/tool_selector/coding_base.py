@@ -17,6 +17,7 @@ import re
 from pathlib import Path
 
 from engine.agents.strategy.harness_profile import LEAN_TOOLS
+from engine.core import foreign_dirs
 
 LARGE_PROJECT_FILES = 30         # source files from which a project gets explore
 MAX_DIRS_SCANNED = 400           # the count stops here: a project this wide is large
@@ -53,7 +54,7 @@ def is_large_project(root: Path | str | None) -> bool:
     if not root:
         return False
     found = 0
-    for visited, (_, directories, files) in enumerate(os.walk(root)):
+    for visited, (_, directories, files) in enumerate(foreign_dirs.walk(root)):
         directories[:] = [name for name in directories if name not in SKIPPED_DIRS]
         found += sum(1 for name in files if os.path.splitext(name)[1].lower() in SOURCE_SUFFIXES)
         if found >= LARGE_PROJECT_FILES or visited >= MAX_DIRS_SCANNED:

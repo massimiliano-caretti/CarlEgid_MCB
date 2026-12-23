@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from engine.core.i18n import msg
+from engine.core import foreign_dirs
 
 # Folders that are too broad or belong to the system: they cannot be opened as a project
 FORBIDDEN_FOLDERS = {Path("/"), Path("/etc"), Path("/usr"), Path("/bin"), Path("/boot"), Path("/var"), Path("/root"),
@@ -71,7 +72,7 @@ def project_profile(root: Path) -> str:
     counts: dict[str, int] = {}
     scanned = 0
     # Ignored and hidden folders are pruned, not walked: a large node_modules / .venv must not use up the scan budget
-    for folder, subdirs, names in os.walk(root):
+    for folder, subdirs, names in foreign_dirs.walk(root):
         subdirs[:] = [d for d in subdirs if d not in IGNORED_DIRS and not d.startswith(".")]
         if scanned > 20000:
             break

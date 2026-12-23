@@ -29,6 +29,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
+if str(PROJECT_DIR) not in sys.path:                   # engine/core/foreign_dirs.py (stdlib only)
+    sys.path.insert(0, str(PROJECT_DIR))
 INTERFACE_DIR = PROJECT_DIR / "interface"
 CATALOG_DIR = INTERFACE_DIR / "i18n"
 KEYS_FILE = CATALOG_DIR / "keys.json"
@@ -135,9 +137,17 @@ def decode_js_string(literal: str) -> str:
     return json.loads(f'"{body}"'.replace("\n", "\\n"))
 
 
+def _own(folder: Path, pattern: str) -> list[Path]:
+    """The files of CarlEgid's own tree below folder, sorted: never a foreign folder's (engine/core/foreign_dirs.py)."""
+    from engine.core.foreign_dirs import checker
+
+    inside = checker(folder)
+    return sorted(path for path in folder.rglob(pattern) if not inside(path.relative_to(folder).parts))
+
+
 def javascript_keys() -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    for path in sorted((INTERFACE_DIR / "js").rglob("*.js")):
+    for path in _own(INTERFACE_DIR / "js", "*.js"):
         for match in JS_CALL.finditer(path.read_text(encoding="utf-8")):
             try:
                 key = decode_js_string(match.group(1))
@@ -190,7 +200,7 @@ def html_keys() -> dict[str, set[str]]:
 
 def python_keys() -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    for path in sorted((PROJECT_DIR / "engine").rglob("*.py")):
+    for path in _own(PROJECT_DIR / "engine", "*.py"):
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
         except SyntaxError as exc:

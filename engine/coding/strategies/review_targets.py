@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from engine.coding.strategies.review_on_demand import ReviewOnDemandError, _git, working_tree_diff
+from engine.core import foreign_dirs
 
 WORKING_TREE, BRANCH, PULL_REQUEST, COMMIT = "working_tree", "branch", "pr", "commit"
 KINDS = (WORKING_TREE, BRANCH, PULL_REQUEST, COMMIT)
@@ -122,7 +123,8 @@ def working_tree_target(root: Path, max_chars: int) -> ReviewTarget:
         for status, relative in _name_status(root, "HEAD"):
             if status != "D":
                 changes[relative] = None if status == "A" else _show(root, head, relative)
-    untracked = [line for line in _git(root, "ls-files", "--others", "--exclude-standard").splitlines() if line.strip()]
+    listed = _git(root, "ls-files", "--others", "--exclude-standard").splitlines()
+    untracked = foreign_dirs.outside_foreign(root, [line for line in listed if line.strip()])   # no foreign folder's
     for relative in untracked[:MAX_CHANGED_FILES]:
         changes.setdefault(relative, None)
     return ReviewTarget(WORKING_TREE, root, diff, changes, files_root=root, on_disk=True, label="uncommitted changes")

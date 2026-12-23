@@ -20,6 +20,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 from engine.core.service_views import ChatModels, ConversationStorage
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +84,8 @@ def working_tree_diff(root: Path, max_chars: int, prefix: str = "") -> str:
         base = EMPTY_TREE                                 # a repository without commits yet: everything is new
     names = [f"--src-prefix=a/{prefix}", f"--dst-prefix=b/{prefix}"] if prefix else []
     parts = [_git(root, "diff", base, "--patch", "--no-color", *names)]
-    untracked = [line for line in _git(root, "ls-files", "--others", "--exclude-standard").splitlines() if line.strip()]
+    listed = _git(root, "ls-files", "--others", "--exclude-standard").splitlines()
+    untracked = foreign_dirs.outside_foreign(root, [line for line in listed if line.strip()])   # no foreign folder's
     for relative in untracked[:MAX_UNTRACKED_FILES]:
         path = root / relative
         try:

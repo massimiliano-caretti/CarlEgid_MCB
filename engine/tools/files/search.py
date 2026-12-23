@@ -24,10 +24,12 @@ import shutil
 import sys
 from pathlib import Path
 
+from engine.core import foreign_dirs
 from engine.core.platform import spawn
 from engine.coding.workspace.paths import IGNORED_DIRS, display_path, resolve_code_path
 from engine.coding.repo_index import semantic as _semantic
 from engine.tools.files.search_fallback import FILE_TYPES, SearchOptions, python_search, unknown_type_problem
+from engine.tools.files.search_foreign import ripgrep_lines
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, truncate
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.framework.path_repair import missing_path_hint, repair_read_path
@@ -332,7 +334,7 @@ async def run_search(pattern: str, root: Path, glob: str | None, ignore_case: bo
             if options.file_type and "unrecognized file type" in problem:
                 return [], unknown_type_problem(options.file_type, True)
             return [], f"invalid expression: {problem[:300]}"
-        lines = output.decode(errors="replace").splitlines()
+        lines = ripgrep_lines(output.decode(errors="replace"), mode, root)   # without foreign folders
         blocks = (options.before or options.after) and mode not in ("files", "count")
         return (lines if blocks else _by_path(lines, str(root))), None
     if options.file_type and options.file_type not in FILE_TYPES:
@@ -348,7 +350,7 @@ async def run_search(pattern: str, root: Path, glob: str | None, ignore_case: bo
 def _ripgrep_command(ripgrep: str, pattern: str, root: Path, glob: str | None, ignore_case: bool, mode: str,
                      options: SearchOptions) -> list[str]:
     """The ripgrep command line: without options, the one of before them, flag for flag."""
-    command = [ripgrep, "--no-heading", "--line-number", "--color", "never", "--max-columns", "300",
+    command = [ripgrep, "--no-heading", "--line-number", "--color", "never", "--max-columns", "300", "--null",
                "--max-filesize", "2M", *[f"--glob=!{d}" for d in sorted(IGNORED_DIRS)]]
     if ignore_case:
         command.append("--ignore-case")
@@ -554,10 +556,10 @@ class FindFilesTool(Tool):
             return part in IGNORED_DIRS or (part.startswith(".") and not hidden)
 
         def collect() -> list[Path]:
-            found = []
+            found, inside = [], foreign_dirs.checker(root)        # never inside a foreign folder (foreign_dirs.py)
             for path in root.glob(pattern):
                 relative = path.relative_to(root).parts
-                if path.is_file() and not any(skipped(part) for part in relative[:-1]):
+                if path.is_file() and not any(skipped(part) for part in relative[:-1]) and not inside(relative):
                     found.append(path)
                 if len(found) > MAX_FILES_COLLECTED:
                     break

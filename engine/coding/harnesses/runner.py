@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from engine.coding.harnesses.base import Endpoint, Harness
+from engine.core import foreign_dirs
 
 # (argv, cwd, env, timeout_s) -> (exit code, combined output, timed out)
 Executor = Callable[[list[str], Path, dict[str, str], float], Awaitable[tuple[int, str, bool]]]
@@ -79,7 +80,7 @@ def _digest(path: Path) -> str:
 
 def _snapshot(workspace: Path) -> dict[str, str]:
     files: dict[str, str] = {}
-    for folder, dirs, names in os.walk(workspace):
+    for folder, dirs, names in foreign_dirs.walk(workspace):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for name in names:
             path = Path(folder) / name
@@ -126,7 +127,7 @@ def changes(workspace: Path, before: Before, diff_chars: int) -> tuple[list[str]
         return [], ""
     _, diff = _git(repo, "diff", before.head, "--", *changed)
     _, untracked = _git(repo, "ls-files", "--others", "--exclude-standard", "--", *changed)
-    for path in [line for line in untracked.splitlines() if line][:UNTRACKED_DIFFS]:
+    for path in foreign_dirs.outside_foreign(repo, [line for line in untracked.splitlines() if line])[:UNTRACKED_DIFFS]:
         _, added = _git(repo, "diff", "--no-index", "--", os.devnull, path)    # a new file as an added diff
         diff += added
         if len(diff) > diff_chars:

@@ -20,10 +20,11 @@ than a missed one here.
 from __future__ import annotations
 
 import json
-import os
 import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
+
+from engine.core import foreign_dirs
 
 MISSING_PATH, MISSING_SCRIPT, MISSING_TARGET, TRUNCATED = "missing_path", "missing_script", "missing_target", "truncated"
 BLOCKED_IMPORT = "blocked_import"
@@ -72,7 +73,7 @@ def instruction_files(root: Path) -> list[Path]:
     root = Path(root)
     found = [root / name for name in INSTRUCTION_FILES + (CHAT_FILE,) if (root / name).is_file()]
     visited = 0
-    for current, directories, names in os.walk(root):
+    for current, directories, names in foreign_dirs.walk(root):
         visited += 1
         directories[:] = sorted(d for d in directories if d not in SKIPPED_DIRS and not d.startswith("."))
         if Path(current) != root:

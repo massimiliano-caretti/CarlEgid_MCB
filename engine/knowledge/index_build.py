@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +28,7 @@ from engine.knowledge.index_model import (
     STATUS_INDEXING, STATUS_READY, _redacted_rows, _to_blob, classify_import_error, fingerprint,
     import_status, logger
 )
+from engine.core import foreign_dirs
 
 READ_ATTEMPTS = 3                     # a file changing while it is read is read again, then left for the next scan
 CHANGING_DETAIL = ("the file kept changing while it was read: its previous index is kept, it is read again at the "
@@ -65,7 +65,7 @@ class IndexingMixin:
             logger.info("Indexing of %s: %s could not be listed (%s): nothing is removed from the index this time",
                         folder, getattr(error, "filename", "") or "a folder", error.strerror or error)
 
-        for listed, (root, directories, names) in enumerate(os.walk(folder, onerror=unlisted)):
+        for listed, (root, directories, names) in enumerate(foreign_dirs.walk(folder, onerror=unlisted)):
             if listed and stop is not None and stop():          # asked between two folders, never before the first
                 found.scan = SCAN_INTERRUPTED
                 return found

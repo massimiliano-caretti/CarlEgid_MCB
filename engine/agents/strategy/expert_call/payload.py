@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
 from engine.agents.strategy.expert_call.config import (
     MAX_FIELD_CHARS, MAX_OUTLINE_FILES, MAX_PAYLOAD_CHARS, OUTLINE_SKIP, TRIGGER_TEXT,
 )
+from engine.core import foreign_dirs
 
 
 # --------------------------------------------------------------------------- #
@@ -76,7 +76,7 @@ def project_outline(root: Any, limit: int = MAX_OUTLINE_FILES) -> list[str]:
     if not base.is_dir():
         return []
     found: list[str] = []
-    for current, folders, files in os.walk(base):
+    for current, folders, files in foreign_dirs.walk(base):
         folders[:] = sorted(f for f in folders if f not in OUTLINE_SKIP and not f.startswith("."))
         for name in sorted(files):
             if name.startswith("."):

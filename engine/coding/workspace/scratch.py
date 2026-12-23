@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 from engine.core.ids import new_id
 from engine.core.service_views import ConversationStorage
 from engine.sandbox.core.plan import SCRATCH_FOLDER
+from engine.core import foreign_dirs
 
 if TYPE_CHECKING:
     from engine.tools.framework.base import ToolContext
@@ -84,7 +85,7 @@ def _is_probe_name(name: str) -> bool:
 
 def _walk(root: Path, limit: int = MAX_WALK_FILES):
     count = 0
-    for folder, dirs, files in os.walk(root):
+    for folder, dirs, files in foreign_dirs.walk(root):
         dirs[:] = [d for d in dirs if d not in SKIPPED_DIRS and not d.startswith(".")]
         for name in files:
             count += 1

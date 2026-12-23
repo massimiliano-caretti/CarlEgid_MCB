@@ -6,6 +6,8 @@ It fails when:
   - a tracked path is under CarlEgid_corpo/ (the retired in-tree home of the hardware body) or names the private body
     repository (ELECTRONIC_NOSE...): only the paths are looked at, such a file is never read;
   - .gitignore no longer excludes CarlEgid_corpo/ (asked to git itself: `git check-ignore --no-index`);
+  - a tracked path is inside (or is) a foreign folder (engine/core/foreign_dirs.py: a nested folder with an extension's
+    manifest or a repository of its own, e.g. the container add-on's instance): never part of this repository;
   - a tracked file is a real env / secrets file (.env, secrets.yaml, .netrc...; *.example templates are fine);
   - a tracked text file holds a secret found by the engine's own detector
     (engine/coding/verification/security/secret_scan.py: private keys, provider tokens, passwords in URLs, high-entropy
@@ -64,6 +66,15 @@ def tracked_paths(root: Path) -> list[str]:
 def private_path_problems(paths: list[str]) -> list[str]:
     """Tracked paths of the hardware body (never read, only named)."""
     return [f"private body path is tracked: {path}" for path in paths if PRIVATE_PATH.search(path)]
+
+
+def foreign_path_problems(root: Path, paths: list[str]) -> list[str]:
+    """Tracked paths inside a foreign folder below the root, or a foreign folder tracked as a whole (a gitlink)."""
+    from engine.core.foreign_dirs import foreign, outside_foreign
+
+    kept = set(outside_foreign(root, paths))
+    return [f"a foreign folder's path is tracked: {path}" for path in paths
+            if path not in kept or ((root / path).is_dir() and foreign(root / path))]
 
 
 def gitignore_problem(root: Path) -> str | None:
@@ -173,7 +184,7 @@ def check(root: Path, baseline: Path = SECRET_BASELINE, email: str | None = None
     update_baseline: the secrets found now are accepted first.
     """
     paths = tracked_paths(root) if paths is None else paths
-    problems = private_path_problems(paths)
+    problems = private_path_problems(paths) + foreign_path_problems(root, paths)
     ignored = gitignore_problem(root)
     if ignored:
         problems.append(ignored)

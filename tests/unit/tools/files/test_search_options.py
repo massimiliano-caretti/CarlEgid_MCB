@@ -101,13 +101,13 @@ def test_the_ripgrep_command_without_options_is_unchanged(tmp_path, monkeypatch)
     asyncio.run(search.run_search("x", tmp_path, "*.py", True, "content", 2))
     ignored = [f"--glob=!{d}" for d in sorted(search.IGNORED_DIRS)]
     assert commands == [["rg", "--no-heading", "--line-number", "--color", "never", "--max-columns", "300",
-                         "--max-filesize", "2M", *ignored, "--ignore-case", "--glob=*.py", "--context", "2", "--sort",
+                         "--null", "--max-filesize", "2M", *ignored, "--ignore-case", "--glob=*.py", "--context", "2", "--sort",
                          "path", "--regexp", "x", str(tmp_path)]]
     commands.clear()
     options = search.SearchOptions(before=1, after=3, multiline=True, file_type="py", hidden=True)
     asyncio.run(search.run_search("x", tmp_path, "*", False, "content", options=options))
     assert commands == [["rg", "--no-heading", "--line-number", "--color", "never", "--max-columns", "300",
-                         "--max-filesize", "2M", *ignored, "--multiline", "--multiline-dotall", "--type=py", "--glob=*",
+                         "--null", "--max-filesize", "2M", *ignored, "--multiline", "--multiline-dotall", "--type=py", "--glob=*",
                          "--hidden", "--glob=!.git", "--glob=!.hg", "--glob=!.svn", "--before-context", "1",
                          "--after-context", "3", "--sort", "path", "--regexp", "x", str(tmp_path)]]
 

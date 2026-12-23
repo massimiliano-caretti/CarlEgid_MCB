@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
 
+from engine.core import foreign_dirs
 from engine.coding.workspace.paths import IGNORED_DIRS
 
 MAX_FILE_BYTES = 2_000_000
@@ -70,9 +71,13 @@ def _walk(root: Path, glob: str | None, options: SearchOptions):
         yield root
         return
     names = FILE_TYPES.get(options.file_type or "", ())
+    inside = foreign_dirs.checker(root)                  # a foreign folder (foreign_dirs.py) is never searched
     for path in root.rglob(glob or "*"):
-        folders = path.relative_to(root).parts[:-1]
+        parts = path.relative_to(root).parts
+        folders = parts[:-1]
         if any(part in IGNORED_DIRS or (part.startswith(".") and not options.hidden) for part in folders):
+            continue
+        if inside(parts):
             continue
         if path.name.startswith(".") and (not options.hidden or path.name in IGNORED_DIRS):
             continue

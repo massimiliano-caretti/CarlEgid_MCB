@@ -31,6 +31,7 @@ from pathlib import Path
 
 from engine.coding.workspace.paths import IGNORED_DIRS
 from engine.core.ids import is_valid_id, safe_child
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ def _excluded(relative: Path) -> bool:
 def walk_project(root: Path) -> list[Path]:
     """Files of the project worth copying/comparing (relative paths); symbolic links are not followed."""
     found: list[Path] = []
-    for directory, subdirs, files in os.walk(root, followlinks=False):
+    for directory, subdirs, files in foreign_dirs.walk(root, followlinks=False):
         current = Path(directory)
         subdirs[:] = [d for d in subdirs if d not in EXCLUDED_DIRS and not d.endswith(".egg-info")
                       and not (current / d).is_symlink()]
@@ -298,7 +299,8 @@ class WorktreeManager:
         code, untracked = await _git(["ls-files", "--others", "--exclude-standard", "-z"], source)
         if code != 0:
             return False
-        names = {name for name in (changed + "\0" + untracked).split("\0") if name.strip()}
+        names = set(foreign_dirs.outside_foreign(source, [name for name in (changed + "\0" + untracked).split("\0")
+                                                          if name.strip()]))       # never a foreign folder's
 
         def copy() -> None:
             for name in names:

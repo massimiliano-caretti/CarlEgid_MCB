@@ -100,6 +100,7 @@ from engine.coding.turn.project_knowledge import (JS_SUFFIXES, _is_local_python,
                                              _python_imports)
 from engine.coding.strategies.test_runner import project_python
 from engine.core.service_views import SettingsView
+from engine.core import foreign_dirs
 
 if TYPE_CHECKING:
     from engine.tools.framework.base import ToolContext
@@ -298,7 +299,7 @@ def project_python_imports(root: Path) -> list[str]:
 
     found: dict[str, None] = {}
     scanned = 0
-    for folder, dirs, files in os.walk(root):
+    for folder, dirs, files in foreign_dirs.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in IGNORED_DIRS and not d.startswith("."))
         for name in sorted(files):
             if not name.endswith(".py"):

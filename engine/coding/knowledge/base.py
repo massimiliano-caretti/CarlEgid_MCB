@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import difflib
 import json
-import os
 import re
 from pathlib import Path
 
 import yaml
 
 from engine.core import yaml_fast
+from engine.core import foreign_dirs
 
 KNOWLEDGE_FILE = ".carlegid/knowledge.md"
 CARLEGID_FILE = "CarlEgid.md"
@@ -100,7 +100,7 @@ def walk_sources(root: Path, limit: int = MAX_WALK_FILES) -> list[Path]:
     """Source files of the project (relative), dependencies / caches / hidden folders skipped."""
     ignored = _ignored_dirs()
     found: list[Path] = []
-    for directory, subdirs, files in os.walk(root):
+    for directory, subdirs, files in foreign_dirs.walk(root):
         subdirs[:] = sorted(d for d in subdirs if d not in ignored and not d.startswith(".") and not d.endswith(".egg-info"))
         for name in sorted(files):
             if Path(name).suffix.lower() in SOURCE_SUFFIXES:

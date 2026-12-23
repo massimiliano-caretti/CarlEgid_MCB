@@ -41,6 +41,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from engine.core import foreign_dirs
+
 logger = logging.getLogger(__name__)
 GIT_TIMEOUT_S = 10.0
 MAX_UNTRACKED = 2000
@@ -70,7 +72,8 @@ def _git_tree_id(root: Path) -> str:
     if diff is None or untracked is None:
         return ""
     digest = hashlib.sha1(head + b"\0" + diff)
-    names = sorted(name for name in untracked.decode("utf-8", "replace").split("\0") if name)
+    names = sorted(foreign_dirs.outside_foreign(root, [name for name in untracked.decode("utf-8", "replace").split("\0")
+                                                       if name]))             # never a foreign folder's files
     if len(names) > MAX_UNTRACKED:
         return ""
     for name in names:

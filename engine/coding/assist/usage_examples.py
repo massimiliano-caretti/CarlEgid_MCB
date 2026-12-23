@@ -23,7 +23,6 @@ caller: failures give fewer (or no) examples.
 from __future__ import annotations
 
 import logging
-import os
 import re
 import sys
 import textwrap
@@ -35,6 +34,7 @@ from typing import TYPE_CHECKING
 from engine.coding.assist.api_cards import package_dir, package_version, run_json_script
 from engine.coding.turn.project_knowledge import walk_sources
 from engine.coding.strategies.test_runner import project_python
+from engine.core import foreign_dirs
 
 if TYPE_CHECKING:
     from engine.tools.framework.base import ToolContext
@@ -267,7 +267,7 @@ def readme_examples(readme: str, name: str, label: str, limit: int) -> list[Exam
 def _example_files(base: Path, deadline: float) -> list[Path]:
     """Files under the example / test / docs folders of an installed package (bounded walk)."""
     found: list[Path] = []
-    for directory, subdirs, files in os.walk(base):
+    for directory, subdirs, files in foreign_dirs.walk(base):
         if time.monotonic() > deadline or len(found) >= MAX_PACKAGE_FILES:
             break
         subdirs[:] = sorted(d for d in subdirs if not d.startswith(".") and d not in ("node_modules", "__pycache__"))

@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from engine.coding.workspace.paths import IGNORED_DIRS
+from engine.core import foreign_dirs
 
 MAX_SCANNED_FILES = 4000
 
@@ -160,7 +161,7 @@ def detect_languages(root: Path | str, custom: dict[str, Any] | None = None) -> 
     scanned = 0
     if not root.is_dir():
         return counts
-    for directory, folders, files in os.walk(root):
+    for directory, folders, files in foreign_dirs.walk(root):
         folders[:] = [f for f in folders if f not in IGNORED_DIRS and not f.startswith(".")]
         for name in files:
             scanned += 1

@@ -34,11 +34,11 @@ files in the 10 tasks that were not test-writing tasks, against 11,095 on the so
 from __future__ import annotations
 
 import logging
-import os
 import re
 from pathlib import Path
 
 from engine.coding.verification.impact import is_test_file
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +131,7 @@ def tests_folder(root: Path) -> str:
 def _test_beside_module(root: Path) -> str:
     """A test file that lives next to the code it tests (Go, JS, Rust unit tests...), or ""; a bounded walk."""
     seen = 0
-    for folder, dirs, files in os.walk(root):
+    for folder, dirs, files in foreign_dirs.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
         parts = Path(folder).relative_to(root).parts
         if any(part in TEST_FOLDERS for part in parts):

@@ -23,6 +23,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from engine.core import foreign_dirs
+
 MAX_FILES = 6000                     # files looked at, at most (a huge tree is sampled, not walked whole)
 MAX_DEPTH = 7
 CACHE_TTL_S = 30.0
@@ -115,7 +117,8 @@ def _walk(root: Path) -> tuple[Counter, Counter]:
             name = entry.name
             try:
                 if entry.is_dir(follow_symlinks=False):
-                    if depth < MAX_DEPTH and name not in SKIPPED_DIRS and not name.startswith("."):
+                    if depth < MAX_DEPTH and name not in SKIPPED_DIRS and not name.startswith(".") \
+                            and not foreign_dirs.foreign(entry.path):      # never a foreign folder (foreign_dirs.py)
                         stack.append((Path(entry.path), depth + 1))
                     continue
                 if not entry.is_file(follow_symlinks=False):

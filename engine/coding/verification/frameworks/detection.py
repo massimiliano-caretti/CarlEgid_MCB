@@ -25,6 +25,7 @@ from engine.coding.verification.frameworks.common import (
     _import_cache,
     logger,
 )
+from engine.core import foreign_dirs
 
 
 def python_can_import(python: str, module: str) -> bool:
@@ -64,7 +65,7 @@ def js_test_files(root: Path, limit: int = 2000) -> list[str]:
     """Relative paths of the JS/TS test files (dependency / build folders are never entered: node_modules can hold
     hundreds of thousands of files, and detection asks for one file only)."""
     found: list[str] = []
-    for directory, subdirs, files in os.walk(root):
+    for directory, subdirs, files in foreign_dirs.walk(root):
         subdirs[:] = sorted(name for name in subdirs if name not in IGNORED_DIRS)
         base = Path(directory).relative_to(root)
         for name in sorted(files):

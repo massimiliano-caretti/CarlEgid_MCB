@@ -26,6 +26,8 @@ import stat
 from pathlib import Path
 from typing import Any, Callable
 
+from engine.core import foreign_dirs
+
 logger = logging.getLogger(__name__)
 
 MAX_FILES = 300
@@ -39,7 +41,8 @@ def listed_ignored(git: Callable, top: Path, pathspec: str) -> list[str]:
     done = git(top, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", "--", pathspec)
     if done.returncode != 0:
         return []
-    return [path for path in done.stdout.split("\0") if path and not path.endswith("/")]
+    listed = [path for path in done.stdout.split("\0") if path and not path.endswith("/")]
+    return foreign_dirs.outside_foreign(top, listed)          # never a foreign folder's files (foreign_dirs.py)
 
 
 def _wanted(top: Path, relative: str, ignored_dirs: set[str]) -> os.stat_result | None:

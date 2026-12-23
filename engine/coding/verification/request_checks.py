@@ -27,11 +27,12 @@ The patterns below are multilingual user-input data (what users write): keep the
 from __future__ import annotations
 
 import logging
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
+
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -189,7 +190,7 @@ def project_files(root: Path, protected: tuple = ()) -> list[tuple[str, str]]:
     """(relative path, text) of the project's text files, bounded; history, vendored and protected files left out."""
     from engine.coding.workspace.request_protections import match
     found = []
-    for folder, directories, names in os.walk(root):
+    for folder, directories, names in foreign_dirs.walk(root):
         directories[:] = sorted(d for d in directories if d not in SKIPPED_DIRS and not d.startswith("."))
         for name in sorted(names):
             path = Path(folder) / name

@@ -46,6 +46,7 @@ from engine.coding.workspace.ignored_snapshot import (FOLDER_SUFFIX as IGNORED_S
                                                        MAX_MB as IGNORED_MAX_MB, drop_ignored_copy, ignored_differences,
                                                        ignored_restore, saved_paths, take_ignored_copy)
 from engine.core.ids import utc_now_iso
+from engine.core import foreign_dirs
 
 if TYPE_CHECKING:
     from engine.tools.framework.base import ToolContext
@@ -176,7 +177,7 @@ def _scan(root: Path, exclude: set[Path] = frozenset(), max_files: int | None = 
     links: dict[str, str] = {}
     dirs: list[str] = []
     total = 0
-    for current, dirnames, filenames in os.walk(root):
+    for current, dirnames, filenames in foreign_dirs.walk(root):
         here = Path(current)
         kept = []
         for name in dirnames:

@@ -21,7 +21,6 @@ review_dialog.js). Never raises for a broken scanner: what did not run is listed
 from __future__ import annotations
 
 import logging
-import os
 import shutil
 import tempfile
 import time
@@ -30,6 +29,7 @@ from pathlib import Path
 from typing import Callable
 
 from engine.core.service_views import SettingsView
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -67,14 +67,15 @@ def _tracked(root: Path) -> list[str] | None:
     if not (root / ".git").exists():
         return None
     try:
-        return [line for line in _git(root, "ls-files", "-z").split("\x00") if line.strip()]
+        return foreign_dirs.outside_foreign(root, [line for line in _git(root, "ls-files", "-z").split("\x00")
+                                                   if line.strip()])           # never a foreign folder's files
     except ReviewOnDemandError:
         return None
 
 
 def _walked(root: Path, skipped: set[str]) -> list[str]:
     found: list[str] = []
-    for folder, folders, files in os.walk(root):
+    for folder, folders, files in foreign_dirs.walk(root):
         folders[:] = sorted(name for name in folders if name not in skipped and not name.startswith("."))
         found += [str((Path(folder) / name).relative_to(root)) for name in sorted(files)]
         if len(found) > MAX_FILES * 4:

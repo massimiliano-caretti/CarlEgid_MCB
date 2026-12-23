@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Callable
 
 from engine.domains.framework.spec import LINUX, MACOS, PROGRAM, PYTHON, R_PACKAGE, WINDOWS, Dependency, OnlineService
+from engine.core import foreign_dirs
 
 MAX_FILES = 200
 ACTIONS = ("lint", "format_check", "build", "audit")
@@ -444,7 +445,7 @@ def project_files(root: Path, extensions: tuple[str, ...], limit: int = MAX_FILE
     from engine.coding.language_packs.census import GENERATED_SUFFIXES, SKIPPED_DIRS
 
     found: list[str] = []
-    for folder, dirs, files in os.walk(root):
+    for folder, dirs, files in foreign_dirs.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in SKIPPED_DIRS and not d.startswith("."))
         for name in sorted(files):
             lower = name.lower()

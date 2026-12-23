@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import fnmatch
 import logging
-import os
 import random
 import time
 from dataclasses import dataclass, field
@@ -37,6 +36,7 @@ from engine.agents.review.evidence_port import TurnEvidence
 from engine.agents.review.findings import Finding, ParsedReview, parse_review
 from engine.core.i18n import msg
 from engine.core.service_views import ModelAccess
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -347,7 +347,7 @@ def project_test_files(root: Path, limit: int = MAX_TARGETS_LISTED) -> list[str]
 
     found: list[str] = []
     scanned = 0
-    for folder, subdirs, names in os.walk(root):
+    for folder, subdirs, names in foreign_dirs.walk(root):
         subdirs[:] = sorted(d for d in subdirs if d not in IGNORED_DIRS and not d.startswith("."))
         for name in names:
             scanned += 1

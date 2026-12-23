@@ -214,6 +214,17 @@ def run_slow(config) -> bool:
             or "slow" in str(config.getoption("-m") or ""))
 
 
+def pytest_ignore_collect(collection_path, config):
+    """A foreign folder below the tests (engine/core/foreign_dirs.py: an extension's manifest or a repository of its
+    own) is never collected; the whole run is bounded by pytest.ini's testpaths (tests/), so a foreign folder beside
+    the code (the container add-on's instance) is never reached either."""
+    from engine.core.foreign_dirs import foreign
+
+    if collection_path != config.rootpath and collection_path.is_dir() and foreign(collection_path):
+        return True
+    return None
+
+
 def pytest_collection_modifyitems(config, items):
     # A core test (marker "core") says so in the JUnit report (a "core" property): scripts/ci/verify.py fails the
     # suite stage when one of them skips, whatever the reason. A slow or network test is opt-in by design: never core

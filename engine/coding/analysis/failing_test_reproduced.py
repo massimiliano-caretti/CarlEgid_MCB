@@ -11,8 +11,9 @@ the code before reproducing", no VERIFY with no fix.
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
+
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +103,7 @@ def _register_read(loop, root: Path, functions: list) -> None:
 def _imported(stem: str, root: Path, skip: Path) -> bool:
     """Whether a source file of the project names the module (a bounded scan)."""
     read = 0
-    for folder, directories, files in os.walk(root):
+    for folder, directories, files in foreign_dirs.walk(root):
         directories[:] = [name for name in directories if name not in SKIPPED_DIRS]
         for name in files:
             path = Path(folder) / name
