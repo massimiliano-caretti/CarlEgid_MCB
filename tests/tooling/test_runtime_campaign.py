@@ -183,6 +183,27 @@ def test_an_engine_the_baseline_cannot_start_stops_the_campaign_and_is_not_measu
     assert any("NOT READY" in line for line in said)
 
 
+def test_an_engine_that_met_another_programs_model_gets_one_more_try_after_the_wait():
+    """2026-12-23 11:55: Strata could not start because another session's model filled the VRAM, and the campaign
+    ended. Now every engine waits like a repetition first, and a failed start is tried once more after the wait."""
+    class Crowded(FakeRig):
+        tries = 0
+
+        def ensure_ready(self, engine):
+            if engine == "llamacpp" and not self.on:
+                Crowded.tries += 1
+                if Crowded.tries == 1:
+                    return Call(False, 1.0, "fatal GPU error (CUDA error 2, allocating 4 MiB)")
+            return super().ensure_ready(engine)
+
+    plan, said, waits = small_plan(), [], []
+    campaign = campaign_module.run_campaign(Crowded(), plan, "reduced", ENGINES, wait=lambda s: None,
+                                            log=said.append, pause=lambda: waits.append(1) or False)
+    assert {o.mode for o in campaign.outcomes} == {"off", "on"} and Crowded.tries == 2
+    assert any("once more after unloading" in line for line in said)
+    assert len(waits) >= 2 * len(ENGINES) + 1                   # before every engine of both modes, and the retry
+
+
 def test_a_baseline_that_never_switches_to_an_engine_is_never_keep_off():
     """The night of 2026-12-23: the OFF arm never reached vLLM or Strata (0/18), the ON arm failed its hard checks
     for the same reason, and keep_off came out. Now the baseline gate says not measured."""

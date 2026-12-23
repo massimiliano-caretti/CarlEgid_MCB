@@ -315,18 +315,26 @@ def save_checkpoint(path: Path | None, campaign: Campaign, done: list[str]) -> N
     temporary.replace(path)                                    # a kill never leaves half a checkpoint
 
 
-def ready_engines(rig: Rig, campaign: Campaign, mode: str, engines: list[str],
-                  log: Callable[[str], None] = print) -> list[str]:
+def ready_engines(rig: Rig, campaign: Campaign, mode: str, engines: list[str], log: Callable[[str], None] = print,
+                  pause: Callable[[], bool] | None = None) -> list[str]:
     """The readiness check of a mode (module docstring): one engine_ready outcome per engine (an earlier attempt's of
-    this mode replaced), and the engines that are not ready, each with why."""
+    this mode replaced), the ones not ready with why. Each waits first like a repetition (pause); one not ready gets one
+    more try after the engines are unloaded and that wait (a start that met another program's model in VRAM)."""
     campaign.outcomes = [o for o in campaign.outcomes if not (o.check == READY and o.mode == mode)]
     timeout = float(getattr(rig, "ready_timeout_s", READY_TIMEOUT_S))
     problems = []
     for engine in engines:
-        try:
-            found = bounded(lambda: rig.ensure_ready(engine), timeout + 30)
-        except TimeoutError as exc:
-            found = Call(False, timeout + 30, f"hung: {exc}")
+        for attempt in (1, 2):
+            if pause is not None:
+                pause()
+            try:
+                found = bounded(lambda: rig.ensure_ready(engine), timeout + 30)
+            except TimeoutError as exc:
+                found = Call(False, timeout + 30, f"hung: {exc}")
+            if found.ok or attempt == 2:
+                break
+            log(f"[{mode}] {engine}: not ready ({str(found.error)[:160]}); once more after unloading the engines")
+            rig.unload_all()
         campaign.add(READY, mode, engine, found.ok, found.seconds, found.error)
         log(f"[{mode}] {engine}: " + (f"ready in {found.seconds:.0f} s" if found.ok else f"NOT READY: {found.error}"))
         if not found.ok:
@@ -345,7 +353,7 @@ def run_campaign(rig: Rig, plan: dict, profile: str, engines: list[str], wait: C
         if f"{mode}:end" in done:
             continue
         rig.set_coordinator(mode == "on")
-        problems = ready_engines(rig, campaign, mode, engines, log)
+        problems = ready_engines(rig, campaign, mode, engines, log, pause)
         save_checkpoint(checkpoint, campaign, done)
         if problems and mode == baseline:
             log(f"[{mode}] the baseline cannot reach every engine: nothing more is run ({'; '.join(problems)})")
