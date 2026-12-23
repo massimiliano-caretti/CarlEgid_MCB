@@ -479,6 +479,7 @@ def test_js_hook_keeps_the_prototype_of_an_es5_constructor(tmp_path):
 
 def test_source_files_prunes_ignored_folders_without_walking_them(tmp_path, monkeypatch):
     from engine.coding.analysis import code_map
+    from engine.core import foreign_dirs                    # code_map walks through foreign_dirs.walk (os.walk)
 
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "a.py").write_text("x = 1\n")
@@ -487,14 +488,14 @@ def test_source_files_prunes_ignored_folders_without_walking_them(tmp_path, monk
     (tmp_path / ".hidden").mkdir()
     (tmp_path / ".hidden" / "c.py").write_text("x\n")
     visited: list[str] = []
-    real_walk = code_map.os.walk
+    real_walk = foreign_dirs.os.walk
 
     def tracking_walk(top, *args, **kwargs):
         for folder, dirnames, filenames in real_walk(top, *args, **kwargs):
             visited.append(Path(folder).name)
             yield folder, dirnames, filenames
 
-    monkeypatch.setattr(code_map.os, "walk", tracking_walk)
+    monkeypatch.setattr(foreign_dirs.os, "walk", tracking_walk)
     assert code_map.source_files(tmp_path) == [tmp_path / "src" / "a.py"]
     assert "node_modules" not in visited and "lib" not in visited and ".hidden" not in visited
 
