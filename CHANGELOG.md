@@ -7,6 +7,28 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0788 - 2026-12-23
+
+Honest measurements: three performance trials that measured nothing on the night of 2026-12-23 are repaired, and
+a trial that measured nothing can no longer look like a result.
+
+- A trial whose reference arm could not work (for example, an engine that never started) now says "not measured"
+  instead of giving a verdict, and a trial that compared nothing is never shown as passed. A later run picks it up
+  again.
+- Engine switching trial (llama.cpp, vLLM, Strata): every engine is started through CarlEgid's own controls and
+  proven to answer before it is measured. A helper model of the trial itself had taken the graphics card and
+  blocked every start; it now stays in memory instead.
+- One name for each engine everywhere: "llama-server" and "llama.cpp" are recognised as the same engine in the
+  engine health, the engine choice and the speed profiles.
+- Fewer-summaries trial for long chats: its chats now really reach the point where a summary is needed, computed
+  from CarlEgid's own context budget and checked without a model before the run.
+- The trials prepare only what they use: the decoding speed trial no longer waits about 7 minutes for files it
+  never reads, and the preparation time is shown apart from the trial time.
+- The coding comparison with OpenHands can run by day: before every task, on every side, it waits until the chat
+  and the model server have been quiet for a minute; a task disturbed by the owner's chat is run again once, and if
+  disturbed again it counts as "not measured", never as failed. A stopped comparison can be resumed without
+  redoing the tasks already measured.
+
 ## G:001.0787 - 2026-12-23
 
 More of what people expect from the reference products, in four AppliCE kinds:
