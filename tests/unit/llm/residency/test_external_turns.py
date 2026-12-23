@@ -220,6 +220,10 @@ SS_SAMPLE = """0      0      127.0.0.1:50858 127.0.0.1:11434
 \t cubic rto:201 bytes_sent:900 lastsnd:60000 lastrcv:40 lastack:40
 0      0      127.0.0.1:41004 127.0.0.1:11434
 \t cubic rto:201 bytes_sent:900 lastack:40
+0      0      127.0.0.1:41008 127.0.0.1:11434
+\t cubic rto:201 bytes_sent:900 lastsnd:2100 lastrcv:2100 lastack:2100
+0      0      127.0.0.1:41010 127.0.0.1:11434
+\t cubic rto:201 bytes_sent:900 lastsnd:1500 lastrcv:300 lastack:300
 0      0      127.0.0.1:41006 127.0.0.1:8080
 \t cubic rto:201 lastsnd:90000 lastrcv:90000
 """
@@ -234,6 +238,8 @@ def test_an_idle_keep_alive_connection_is_not_a_request():
     assert 41002 not in idle                   # data came in 40 ms ago: an answer is streaming
     assert 41004 not in idle                   # figures missing: keeps counting, as before
     assert 41006 not in idle                   # another port
+    assert 41008 in idle                       # asked 2.1 s ago, answered in the same ms: a quick look, done
+    assert 41010 not in idle                   # asked 1.5 s ago, data still coming: a streaming answer
 
 
 def test_foreign_requests_leave_out_idle_connections(monkeypatch):

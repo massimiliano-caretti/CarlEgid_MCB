@@ -21,6 +21,12 @@ twice, for a "turn" nobody was taking). Where the kernel's TCP figures are reada
 since the socket last sent and last received data), a connection counts only while a request is outstanding (its
 client sent after it last received: queued, or a long answer not streamed) or data arrived within RECENT_MS (an
 answer streaming in). Unreadable figures keep the connection counting, as before.
+
+A quick look is not a request either (live 2026-12-23, 16:54-17:50: another program's engine asked Ollama something
+every 15 s and had its answer in the same millisecond; "data arrived within RECENT_MS" counted each look, so a
+coding trial waited 55 minutes for a quiet that never came). Data that arrived less than QUICK_MS after the last
+request went out is that request's whole answer: the connection is idle again. A streaming answer keeps receiving
+long after its request went out, so it still counts.
 """
 
 from __future__ import annotations
@@ -37,6 +43,7 @@ logger = logging.getLogger(__name__)
 
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "0.0.0.0")
 RECENT_MS = 5000                # data received this recently: an answer is streaming in
+QUICK_MS = 1000                 # ...unless it came this soon after the request: a quick look, already answered
 _SOCKET = re.compile(r"\S+:(\d+)\s+\S+:(\d+)\s*$")
 _LAST = re.compile(r"\blast(snd|rcv):(\d+)")
 
@@ -116,8 +123,10 @@ def parse_idle(text: str, port: int) -> set[int]:
             continue
         figures = dict((k, int(v)) for k, v in _LAST.findall(line))
         if client is not None and {"snd", "rcv"} <= figures.keys():
-            # idle: its last data came in after (or with) its last request went out, and not just now
-            if figures["rcv"] <= figures["snd"] and figures["rcv"] >= RECENT_MS:
+            # idle: its last data came in after (or with) its last request went out, and not just now, or just
+            # now but right after its request (a quick look, answered at once)
+            answered = figures["rcv"] <= figures["snd"]
+            if answered and (figures["rcv"] >= RECENT_MS or figures["snd"] - figures["rcv"] < QUICK_MS):
                 idle.add(client)
             client = None
     return idle
