@@ -311,6 +311,9 @@ engines:                               # OPTIONAL: the engine selector (docs/CLI
                                        # running answer or a running turn, a release counts only once the runtime and
                                        # the free VRAM confirm it, a start that fails goes back to the previous engine.
                                        # false = as before
+  quiet_lock_files: []                 # lock files of the GPU trials: while another program holds one, CarlEgid starts
+                                       # no background model work (topics, scheduled jobs...); your own turns are
+                                       # never held. [] = only a benchmark's explicit quiet mode
   total_time_selector: false          # with the selector on: "auto" picks the engine of least total time for the
                                        # turn (queue, release, load, prompt, generation, likely restarts), from the
                                        # turn's prompt and the answer length its kind of task usually has, with

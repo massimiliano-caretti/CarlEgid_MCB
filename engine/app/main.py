@@ -78,6 +78,7 @@ async def lifespan(app: FastAPI):
                 stand_in_chats.adopt(data_dir, persons.MAIN)   # a new installation's first chats follow its owner
     services = build_services(settings)
     app.state.services = services
+    quiet.watch(getattr(getattr(settings, "engines", None), "quiet_lock_files", None) or ())
     gpu = getattr(getattr(services, "ollama", None), "gpu", None)
     if gpu is not None and hasattr(gpu, "bind"):           # the helper workers' threads reach the GPU coordination
         gpu.bind(asyncio.get_running_loop())

@@ -7,7 +7,10 @@ tokens/s and L3 ran beside another GPU process.
   hold(label, ttl_s)   on for a run (the bench renews it every turn: a crashed bench never freezes the app, the hold
                        ends by itself after ttl_s)
   release()            off; the state says what was held back meanwhile
-  active()             on now (CARLEGID_QUIET_BENCH=1 in the environment: on for the whole process)
+  active()             on now (CARLEGID_QUIET_BENCH=1 in the environment: on for the whole process; or one of the
+                       watched lock files held by another program: a GPU trial's lock, settings
+                       engines.quiet_lock_files, probed with a shared non-blocking flock, the answer kept LOCK_CACHE_S)
+  watch(paths)         the lock files to watch (the engine's start)
   deferred(kind)       counts one piece of background work held back ("system_job", "user_task"...)
   state()              what the bench records in its run: on, label, since, until, the counts
 
@@ -23,12 +26,53 @@ from __future__ import annotations
 
 import os
 import time
+from pathlib import Path
 
 ENV = "CARLEGID_QUIET_BENCH"
 DEFAULT_TTL_S = 1800.0
 MAX_TTL_S = 12 * 3600.0
 
+LOCK_CACHE_S = 5.0
+LOCK_LABEL = "gpu lock"
+
 _state: dict = {"label": "", "since": 0.0, "until": 0.0, "deferred": {}}
+_locks: dict = {"paths": (), "at": -LOCK_CACHE_S, "held": False}
+
+
+def watch(paths) -> None:
+    """The lock files whose holder makes the machine quiet (settings engines.quiet_lock_files; [] = none)."""
+    _locks.update(paths=tuple(str(Path(p).expanduser()) for p in paths or () if str(p).strip()),
+                  at=-LOCK_CACHE_S, held=False)
+
+
+def _held(path: str) -> bool:
+    """Another program holds `path` (flock): a shared non-blocking probe, released at once, never waits. A missing or
+    unreadable file is not held."""
+    import fcntl
+
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return False
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return False
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+
+
+def lock_held(now: float | None = None) -> bool:
+    if not _locks["paths"]:
+        return False
+    clock = time.monotonic() if now is None else now
+    if clock - _locks["at"] >= LOCK_CACHE_S:
+        _locks.update(at=clock, held=any(_held(path) for path in _locks["paths"]))
+    return bool(_locks["held"])
 
 
 def env_on() -> bool:
@@ -36,7 +80,7 @@ def env_on() -> bool:
 
 
 def active(now: float | None = None) -> bool:
-    return env_on() or (time.time() if now is None else now) < _state["until"]
+    return env_on() or (time.time() if now is None else now) < _state["until"] or lock_held()
 
 
 def hold(label: str = "bench", ttl_s: float = DEFAULT_TTL_S, now: float | None = None) -> dict:
@@ -62,8 +106,10 @@ def deferred(kind: str) -> None:
 def state(now: float | None = None) -> dict:
     now = time.time() if now is None else now
     on = active(now)
-    return {"on": on, "env": env_on(), "label": _state["label"] if on else "", "since": _state["since"] or None,
+    held = now < _state["until"]
+    label = _state["label"] if held else (LOCK_LABEL if on and lock_held() else "")
+    return {"on": on, "env": env_on(), "label": label, "since": _state["since"] or None,
             "until": _state["until"] or None, "deferred": dict(_state["deferred"])}
 
 
-__all__ = ["ENV", "DEFAULT_TTL_S", "active", "hold", "release", "deferred", "state"]
+__all__ = ["ENV", "DEFAULT_TTL_S", "active", "hold", "release", "deferred", "state", "watch", "lock_held"]

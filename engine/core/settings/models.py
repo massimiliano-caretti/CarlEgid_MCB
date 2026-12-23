@@ -181,6 +181,9 @@ class EnginesSettings:
     # and turns counted per runtime, drained before a release, releases confirmed by the runtime and the free VRAM,
     # "not released" re-plans, rollback, process identity). False = the lifecycle and routing exactly as before
     runtime_coordinator: bool = False
+    # the quiet benchmark mode (engine/llm/residency/quiet.py: no background model work, scheduled jobs wait) is on
+    # while another program holds one of these lock files (a GPU trial's lock). [] = only a bench's explicit hold
+    quiet_lock_files: list[str] = field(default_factory=list)
     # RT-6 (engine/llm/engines/total_time.py, total_time_select.py, turn_workload.py): "auto" decides on the turn's
     # total time on each engine the owner accepted (queue, release, load, prompt, generation, likely restarts; the
     # prompt and answer sizes of the turn, hysteresis and a minimum residency), every decision in the turn's trace.

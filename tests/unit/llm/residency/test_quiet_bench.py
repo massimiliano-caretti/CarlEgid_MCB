@@ -84,3 +84,40 @@ def test_the_route_turns_it_on_and_off():
     assert on["on"] and on["label"] == "L3" and asyncio.run(quiet_bench.quiet_state())["on"]
     off = asyncio.run(quiet_bench.set_quiet(quiet_bench.QuietBody(on=False)))
     assert not off["on"] and "ended" in off
+
+
+def test_a_held_gpu_trial_lock_makes_the_machine_quiet_and_the_probe_never_takes_it(tmp_path):
+    """2026-12-23: the live CarlEgid's chat-topic pass and daily backup asked Ollama in the middle of a GPU trial and
+    stopped a measured task. A watched lock file held by another program now turns the quiet mode on by itself."""
+    import fcntl
+    import subprocess
+    import sys
+
+    from engine.llm.residency import quiet
+
+    lock = tmp_path / "gpu.lock"
+    lock.write_text("")
+    quiet.release()
+    quiet.watch([str(lock)])
+    try:
+        assert not quiet.active()                                                        # nobody holds it
+        quiet.watch([str(lock)])                                                         # (a fresh probe clock)
+        assert not quiet.lock_held(now=0.0)
+        holder = subprocess.Popen([sys.executable, "-c", "import fcntl,sys,time; f=open(sys.argv[1]);"
+                                   "fcntl.flock(f, fcntl.LOCK_EX); print('held', flush=True); time.sleep(30)", str(lock)],
+                                  stdout=subprocess.PIPE, text=True)
+        try:
+            assert holder.stdout.readline().strip() == "held"
+            assert not quiet.lock_held(now=1.0)                                          # the answer kept 5 s
+            assert quiet.lock_held(now=1.0 + quiet.LOCK_CACHE_S)
+            quiet.watch([str(lock)])
+            assert quiet.active() and quiet.state()["label"] == quiet.LOCK_LABEL
+        finally:
+            holder.kill()
+            holder.wait()
+        with open(lock) as handle:                                                       # the probe left it free
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        quiet.watch([str(tmp_path / "missing.lock")])
+        assert not quiet.active()                                                        # a missing file: not held
+    finally:
+        quiet.watch([])
