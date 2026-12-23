@@ -43,6 +43,8 @@ NETWORK_USER = Access(user={"id": "u2", "role": "user"}, local=False)
 HELLO = {"protocol": 1, "accepts": [1], "compatible": True, "kit": "js/host_kit/kit.js", "version": "x",
          "persons": False}
 
+FACE = b"\x89PNG\r\n\x1a\n\x00\xff" * 64                           # an entry's picture: bytes, never a path
+
 
 def _free_port() -> int:
     with socket.socket() as probe:
@@ -69,6 +71,8 @@ class Recorder:
             return httpx.Response(200, content=b"export function mount() {}",
                                   headers={"Content-Type": "text/javascript", "ETag": '"k1"',
                                            "Last-Modified": "Wed, 23 Dec 2026 08:00:00 GMT"})
+        if request.url.path.endswith("/face"):
+            return httpx.Response(200, content=FACE, headers={"Content-Type": "image/png", "Cache-Control": "private"})
         return httpx.Response(201, json={"path": request.url.path})
 
 
@@ -149,6 +153,16 @@ def test_paths_methods_and_owner(fake):
                                    headers={"Content-Type": "application/json"}))
         assert answer.status_code == 201 and fake.seen[-1].method == method and fake.bodies[-1] == b'{"a": 1}'
         assert fake.seen[-1].url.query == b"y=1"
+
+
+def test_an_entry_picture_passes_byte_for_byte_to_the_owner_only(fake):
+    """GET api/persons/{id}/face (contract of 1da062064): like any api/ path, its bytes and image type unchanged."""
+    answer = asyncio.run(_call(_minimal_app("http://127.0.0.1:8801"), "GET", "/api/ext/container/api/persons/p1/face"))
+    assert answer.status_code == 200 and answer.content == FACE
+    assert answer.headers["content-type"] == "image/png" and answer.headers["cache-control"] == "private"
+    other = _minimal_app("http://127.0.0.1:8801", access=NETWORK_USER)
+    assert asyncio.run(_call(other, "GET", "/api/ext/container/api/persons/p1/face")).status_code == 403
+    assert len(fake.seen) == 1
 
 
 def test_off_and_not_loopback_answer_404_and_contact_nothing(fake):

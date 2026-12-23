@@ -145,7 +145,7 @@ console.log(JSON.stringify({ fetched, imported, count: mounts.length, headerHidd
     assert out["count"] == 1 and out["headerHidden"] is False and out["sameSlots"] and out["hostChat"]
     assert out["base"] == "http://127.0.0.1:8780/api/ext/container"
     assert out["headers"] == {"Authorization": "Bearer session-token"}
-    assert out["system"] == {"label": "CarlEgid", "icon": "http://127.0.0.1:8781/assets/carlegid.svg"}
+    assert out["system"] == {"label": "CarlEgid", "icon": "http://127.0.0.1:8781/assets/carlegid.svg", "initials": "CE"}
     assert out["lang"] == "en" and out["style"] == ["css/talk_with.css"]
 
 

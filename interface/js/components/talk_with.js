@@ -14,6 +14,9 @@
  *   otherwise   SYSTEM alone (CarlEgid's icon and a one-entry disabled list), the reason in the console, and the
  *               handshake again every 60 s while the page is visible: the kit mounts as soon as it answers
  *
+ * The kit owns everything inside the slots: the entries of its list (its last one, "Manage persons…", opens the
+ * container's own window in #person-chat), the pictures, its own chat view. CarlEgid adds, removes or filters none.
+ *
  * The kit draws inside shadow roots of the slots; its look follows CarlEgid's theme through the --hk-* custom
  * properties of css/talk_with.css. A configuration without `container: true` (signed out, another account, switched
  * off) removes everything this module drew and gives CarlEgid's chat back.
@@ -28,7 +31,8 @@ export const PROTOCOL = 1;
 const CONNECTOR = "/api/ext/container/";                 // the connector's prefix (a route of CarlEgid's engine)
 const RETRY_MS = 60_000;
 const STYLE_ID = "talk-with-style";
-const SYSTEM_LABEL = "CarlEgid";                         // SYSTEM is CarlEgid itself: its own name and icon
+const SYSTEM_LABEL = "CarlEgid";                         // SYSTEM is CarlEgid itself: its own name, logo and initials
+const SYSTEM_INITIALS = "CE";                            // the kit's shield when the logo is missing or does not load
 const KIT_PATH = /^js\/[A-Za-z0-9_\-/]+\.js$/;           // a module of the kit, relative to the connector
 
 /** @type {null | {client: any, importKit: (url: string) => Promise<any>, retryMs: number, mounted: any,
@@ -91,7 +95,7 @@ function mountOptions(client) {
     hostChat: hostChat(),
     base: `${client.baseUrl}${CONNECTOR.slice(0, -1)}`,
     headers: () => client.authHeaders(),
-    system: { label: SYSTEM_LABEL, icon: systemIcon() },
+    system: { label: SYSTEM_LABEL, icon: systemIcon(), initials: SYSTEM_INITIALS },
     lang: currentLanguage(),
     onChange: (/** @type {any} */ entry) => document.body.classList.toggle("talk-with-entry", Boolean(entry) && entry.kind !== "system"),
   };
