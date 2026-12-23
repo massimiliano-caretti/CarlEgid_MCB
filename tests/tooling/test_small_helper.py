@@ -161,5 +161,8 @@ def test_the_waiting_trials_run_only_when_named_pause_themselves_and_resume():
 
 
 def test_a_run_of_only_the_waiting_trials_skips_the_plans_preparation():
-    assert not run_all.needs_preparation(list(plan_waiting.WAITING))
-    assert run_all.needs_preparation([plan_waiting.WAITING[0], trial_plan.PLAN[0]])
+    import trial_preparation
+
+    assert trial_preparation.steps_for(plan_waiting.WAITING) == ()
+    screens = next(trial for trial in trial_plan.PLAN if trial.id == "screens-engine")
+    assert trial_preparation.steps_for([plan_waiting.WAITING[0], screens]) == ("samples", "yarn_gguf")

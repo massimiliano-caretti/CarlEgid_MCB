@@ -122,7 +122,9 @@ def plain_words(rows: list[dict], stopped_by_budget: bool) -> list[str]:
 
 def write_summary(out: Path, rows: list[dict], skipped_by_plan, pending_later, total_s: float, paused_s: float,
                   stopped_by_budget: bool, now: datetime | None = None, owner_paused_s: float = 0.0,
-                  given_back_s: float = 0.0) -> Path:
+                  given_back_s: float = 0.0, preparation: str = "") -> Path:
+    """SUMMARY.md; `preparation`: trial_preparation.summary_line, the time before the first trial, apart from
+    the trial time."""
     now = now or datetime.now()
     paused = (f"the time paused for your chats and by you, {_minutes(paused_s)} ({_minutes(owner_paused_s)} by you)"
               if owner_paused_s else f"the time the GPU was busy with your chats, {_minutes(paused_s)}")
@@ -131,6 +133,7 @@ def write_summary(out: Path, rows: list[dict], skipped_by_plan, pending_later, t
     lines = [f"# Trials of {out.name}", "",
              f"Written {now.isoformat(timespec='minutes')}. Trial time {_minutes(total_s)} of the 5-hour budget "
              f"({paused}, is not counted).{back}", "",
+             *([preparation, ""] if preparation else []),
              "| # | Item | Trial | Status | Reduced | Trial time | Key numbers |", "|---|---|---|---|---|---|---|"]
     for number, row in enumerate(rows, 1):
         status = row["status"] + (", reduced" if row.get("reduced") and row["status"] != "skipped" else "")

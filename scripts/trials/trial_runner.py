@@ -25,6 +25,7 @@ import owner_pause as op
 import supervise
 import trial_collect as collect
 import trial_plan as plan
+import trial_preparation as preparation
 import trial_summary as summary
 import verdicts as vd
 
@@ -290,7 +291,8 @@ class Runner:
         rows = [self.rows.get(trial.id) or self._skip(trial, "not reached") for trial in self.trials]
         path = summary.write_summary(self.ctx.out, rows, plan.SKIPPED_BY_OWNER, plan.PENDING_LATER,
                                      self.budget.used(), self.budget.paused_s, self.budget_spent,
-                                     owner_paused_s=self.budget.owner_paused_s, given_back_s=self.budget.refunded_s)
+                                     owner_paused_s=self.budget.owner_paused_s, given_back_s=self.budget.refunded_s,
+                                     preparation=preparation.summary_line(self.ctx.preparation))
         words = vd.plain_words(vd.read_all(self.ctx.out))
         with Path(path).open("a", encoding="utf-8") as handle:
             handle.write("\n## Switches\n\n" + "\n".join(f"- {line}" for line in words) + "\n")

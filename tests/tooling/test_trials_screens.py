@@ -446,10 +446,22 @@ def test_the_preparation_makes_samples_and_calls_agent_as_step(tmp_path):
     module = types.SimpleNamespace(prepare=lambda log: calls.append(log) or {"matrix": {"error": ""},
                                                                          "ldap": {"error": "no network"}})
     found = run_all.prepare(ctx, module, log=lambda text: None,
-                            make_samples=lambda folder, python: {"a.mp4": "", "b.wav": "ffmpeg is not installed"})
-    assert len(calls) == 1 and found["samples"] == "1 of 2 not made" and found["plan_cpu_extra"] == "ldap: no network"
-    assert run_all.prepare(ctx, None, log=lambda text: None,
-                           make_samples=lambda folder, python: {})["plan_cpu_extra"].startswith("absent")
+                            make_samples=lambda folder, python: {"a.mp4": "", "b.wav": "ffmpeg is not installed"},
+                            make_gguf=lambda ctx, log: "")
+    assert len(calls) == 1 and found["samples"]["why"] == "1 of 2 not made"
+    assert found["cpu_extra"]["why"] == "ldap: no network" and found["yarn_gguf"]["why"] == ""
+    assert all(row["seconds"] >= 0 for row in found.values())
+    assert run_all.prepare(ctx, None, log=lambda text: None, make_samples=lambda folder, python: {},
+                           make_gguf=lambda ctx, log: "")["cpu_extra"]["why"].startswith("absent")
+
+
+def test_the_preparation_runs_only_the_steps_asked(tmp_path):
+    ctx = plan.Ctx(out=tmp_path / "o", work=tmp_path / "w")
+    boom = lambda *args, **kwargs: pytest.fail("a step that was not asked ran")  # noqa: E731
+    assert run_all.prepare(ctx, None, log=lambda text: None, make_samples=boom, make_gguf=boom, steps=()) == {}
+    found = run_all.prepare(ctx, None, log=lambda text: None, make_samples=boom, make_gguf=lambda ctx, log: "",
+                            steps=("yarn_gguf",))
+    assert list(found) == ["yarn_gguf"]
 
 
 def test_adopt_runs_last_as_its_default_dry_run_only_when_present(tmp_path, monkeypatch):

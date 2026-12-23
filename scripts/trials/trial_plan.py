@@ -76,6 +76,7 @@ class Ctx:
     staging_error: str = ""
     date: str = ""
     samples: Path | None = None                 # screen_samples.py's folder
+    preparation: dict | None = None             # {step: {why, seconds}} of this run's preparation (trial_preparation)
     vision_ok: bool = False                     # VISION_MODEL in Ollama (the frame-labels step)
     skip_text: dict = field(default_factory=dict)   # agent A's SKIP_TEXT (plan_cpu_extra.py), never merged globally
 
@@ -123,6 +124,8 @@ class Trial:
                                                 # only when the trial time left is at least its cap
     resumable: bool = False                     # keeps a checkpoint (<trial>.checkpoint.json): stopped by the owner's
                                                 # --free-gpu, it goes on from it (trial_runner.py)
+    prepares: tuple[str, ...] = ()              # the preparation steps it reads (trial_preparation.STEPS: samples,
+                                                # yarn_gguf); a run prepares only its trials' steps
 
 
 def _script(*parts: str) -> str:
@@ -174,6 +177,7 @@ PLAN: tuple[Trial, ...] = (
           _screens("engine", lambda c: c.editor_model),
           reduced="one probe and one control per switch, one repetition", pause="self", quiet=True,
           own_staging=True, needs=("editor_model",), switches=group_switches("engine"), resumable=True,
+          prepares=("samples", "yarn_gguf"),
           cannot_show="effects beyond the probed turn; a gain smaller than the 10 % margin"),
     Trial("pc51-techniques", "PC-5.1", "own training techniques on Qwen3-1.7B QLoRA", GPU, 11, 10,
           "each technique alone against its baseline: median step time, peak VRAM, loss within 0.02; keep / drop",
@@ -200,7 +204,7 @@ PLAN: tuple[Trial, ...] = (
                              "--training-python", c.training_python, "--work", str(c.work / "gpu-benches"),
                              "--samples", str(c.sample_dir()), *(["--vision-ok"] if c.vision_ok else [])),
           reduced="each step in its own slot (4-5.5 min): few steps, few clips, 4 of 10 scenes, 1 repetition",
-          quiet=True, switches=GPU_BENCH_SWITCHES,
+          quiet=True, switches=GPU_BENCH_SWITCHES, prepares=("samples",),
           cannot_show="small differences and variance: one repetition per arm"),
     Trial("pc24-editor-clients", "PC-2.4", "first-token latency added by the editor clients (fake engine)", GPU,
           4, 3, "overhead of VS Code, JetBrains (render debounce = before, throttle = after) and ACP per send",
@@ -276,13 +280,14 @@ PLAN: tuple[Trial, ...] = (
           _screens("chat", lambda c: c.editor_model),
           reduced="one probe and the shared controls per switch, one repetition, the smallest local model",
           pause="self", own_staging=True, needs=("editor_model",), switches=group_switches("chat"), resumable=True,
+          prepares=("samples",),
           cannot_show="effects on other models or messages; a switch whose gain is rarer than its one probe"),
     Trial("screens-media", "B-GPU", "media description screens (files of known content)", GPU, 10, 9,
           SCREEN_RULE + "; the file decides the answer (a short red shot, speech after silence, a tracked change, a "
           "table in a scan)",
           _screens("media", lambda c: c.editor_model),
           reduced="one sample per switch, one repetition", pause="self", own_staging=True, needs=("editor_model",),
-          switches=group_switches("media"), resumable=True,
+          switches=group_switches("media"), resumable=True, prepares=("samples",),
           cannot_show="real recordings and documents (synthetic samples only)"),
     # ---- after the CPU lane: times again -----------------------------------------------------------------------
     Trial("training-switches", "B-GPU", "packing and the llama-server GRPO rollout, one short run per arm", GPU, 13,
@@ -299,7 +304,7 @@ PLAN: tuple[Trial, ...] = (
           _screens("code", lambda c: c.model),
           reduced="a micro task as probe and one as control per group, 150 s a task, one repetition",
           pause="self", quiet=True, own_staging=True, needs=("model",), switches=group_switches("code"),
-          resumable=True,
+          resumable=True, prepares=("samples",),
           cannot_show="which switch of a jointly screened group gives the gain; tasks longer than 150 s"),
     Trial("pc8-proof-live", "PC-8 C", "PC-8 part C live: a bug fix and a visual change delivered with their proof",
           GPU, 15, 12, "the bug's reproduction red before (190) and green after (verdict fixed, never fixed without "
@@ -346,7 +351,7 @@ IF_TIME: tuple[Trial, ...] = (
           reduced="the smallest search with its own verdict: -tb / -ub fixed, only the threads searched (3 "
                   "candidates, 3 samples each, at most 5 natural starts instead of 24)",
           pause="self", quiet=True, own_staging=True, needs=("yarn_gguf", "editor_model"),
-          switches=("llamacpp.self_calibration",), if_time=True,
+          switches=("llamacpp.self_calibration",), if_time=True, prepares=("yarn_gguf",),
           cannot_show="-tb / -ub; a MoE with experts in RAM (a dense 1.7B on the CPU instead); args_ab.py's check"),
     Trial("agent-reliability", "B-ENGINE", "a delegated run on the most reliable measured model",
           GPU, 13, 10, "10 measured tool steps per candidate (qwen3.5:4b, qwen3.5:9b), then a delegation: keep_off "

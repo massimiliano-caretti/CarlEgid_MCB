@@ -13,8 +13,10 @@ skipped and why, what is pending for later and the preconditions. The owner laun
 and the tests (tests/tooling/test_trials_runner.py, test_trials_screens.py, with fakes).
 
 How it runs:
-  - first, outside the 5 hours, the preparation (also alone with --prepare): the screens' sample files (CPU, nothing
-    downloaded), agent A's prepare step (its container images), the models checked (a missing one is never pulled);
+  - first, outside the 5 hours, the preparation (also alone with --prepare), only the steps the run's trials read
+    (trial_preparation.py): the screens' sample files (CPU, nothing downloaded), the Qwen3-1.7B GGUF, agent A's
+    prepare step (its container images); each step timed and kept apart from the trial time (RUN_STATE.json,
+    SUMMARY.md); then the models checked (a missing one is never pulled);
   - the GPU trials one at a time; before each, a wait while the GPU is busy (a chat on the live CarlEgid, ComfyUI);
     while one runs and you chat, it pauses (supervise.py) and resumes when the GPU is free; paused time is not
     trial time;
@@ -57,6 +59,7 @@ import measure_queue  # noqa: E402
 import owner_pause as op  # noqa: E402
 import supervise  # noqa: E402
 import trial_plan as plan  # noqa: E402
+import trial_preparation as preparation  # noqa: E402
 from plan_waiting import WAITING  # noqa: E402
 import trial_summary as summary  # noqa: E402
 import verdicts as vd  # noqa: E402
@@ -210,44 +213,29 @@ def make_yarn_gguf(ctx: plan.Ctx, log=print, run=subprocess.run, find=None) -> s
     return ""
 
 
-def prepare(ctx: plan.Ctx, module, log=print, make_samples=None, make_gguf=None) -> dict[str, str]:
-    """{step: '' done | why not}: the samples (CPU, nothing downloaded), the Qwen3-1.7B GGUF (written from
-    --base-model), agent A's prepare step (its container images, pulled), never a model (the preconditions say which
-    is missing)."""
-    if make_samples is None:
-        import screen_samples
-        make_samples = screen_samples.make_all
-    found: dict[str, str] = {}
-    try:
-        made = make_samples(ctx.sample_dir(), ctx.python)
+def prepare(ctx: plan.Ctx, module, log=print, make_samples=None, make_gguf=None,
+            steps: tuple[str, ...] = preparation.STEPS) -> dict[str, dict]:
+    """{step: {"why": '' done | why not, "seconds"}} for the steps asked (trial_preparation: only what the run's
+    trials read): the samples (CPU, nothing downloaded), the Qwen3-1.7B GGUF (written from --base-model), agent A's
+    prepare step (its container images, pulled), never a model (the preconditions say which is missing)."""
+    def samples() -> str:
+        maker = make_samples
+        if maker is None:
+            import screen_samples
+            maker = screen_samples.make_all
+        made = maker(ctx.sample_dir(), ctx.python)
         missing = {name: why for name, why in made.items() if why}
         for name, why in missing.items():
             log(f"sample {name}: not made ({why}); its screens will be not_measured")
-        found["samples"] = "" if not missing else f"{len(missing)} of {len(made)} not made"
-    except Exception as exc:                                    # noqa: BLE001
-        found["samples"] = f"{type(exc).__name__}: {exc}"
-    try:
-        found["yarn_gguf"] = (make_gguf or make_yarn_gguf)(ctx, log)
-    except Exception as exc:                                    # noqa: BLE001
-        found["yarn_gguf"] = f"{type(exc).__name__}: {exc}"
-    function = getattr(module, "prepare", None) if module is not None else None
-    if callable(function):
-        try:
-            found[CPU_EXTRA] = _failures(_call(function, ctx=ctx, log=log))
-        except Exception as exc:                                # noqa: BLE001
-            found[CPU_EXTRA] = f"{type(exc).__name__}: {exc}"
-    else:
-        found[CPU_EXTRA] = "absent: nothing to pull"
-    for step, why in found.items():
-        log(f"prepare {step}: {why or 'done'}")
-    return found
+        return "" if not missing else f"{len(missing)} of {len(made)} not made"
 
+    def cpu_extra() -> str:
+        function = getattr(module, "prepare", None) if module is not None else None
+        return _failures(_call(function, ctx=ctx, log=log)) if callable(function) else "absent: nothing to pull"
 
-def needs_preparation(trials: list) -> bool:
-    """The preparation serves the 5-hour plan; the trials waiting for the owner's go (plan_waiting.WAITING) need none
-    of it, so a run of only those skips it (no sample made, no GGUF written, no image pulled)."""
-    waiting = {trial.id for trial in WAITING}
-    return any(trial.id not in waiting for trial in trials)
+    actions = {preparation.SAMPLES: samples, preparation.YARN_GGUF: lambda: (make_gguf or make_yarn_gguf)(ctx, log),
+               preparation.CPU_EXTRA: cpu_extra}
+    return preparation.run(tuple(steps), actions, log)
 
 
 def _failures(result) -> str:
@@ -265,8 +253,9 @@ def _failures(result) -> str:
 # --------------------------------------------------------------------------- #
 
 def render_plan(trials: list, checks: dict, ctx: plan.Ctx, cap_h: float, extra_note: str = "",
-                optional: tuple = ()) -> str:
+                optional: tuple = (), steps: tuple[str, ...] = ()) -> str:
     times = plan.estimate(tuple(trials))
+    trials_max = min(cap_h * 60, times["max_min"] + times["if_time_max_min"])
     judged = {switch for trial in trials for switch in trial.switches}
     lines = [f"Trials: {len(trials)}, results in {ctx.out}", "", "GPU lane, one at a time, in this order:"]
     for number, trial in enumerate(trials, 1):
@@ -291,6 +280,11 @@ def render_plan(trials: list, checks: dict, ctx: plan.Ctx, cap_h: float, extra_n
               f"min expected, {times['cpu_max_min']} min at most, beside it (its window before the next trial that "
               f"measures times: about {times['cpu_window_min']} min; longer, that trial waits for it). Hard stop: "
               f"{cap_h:g} h of trial time (paused time, while you use the GPU, is not counted).",
+              f"Wall time to allow (a scheduler's cap): about {preparation.wall_min(steps, trials_max):g} min = "
+              f"the runner ~{preparation.RUNNER_OVERHEAD_MIN:g} min + the preparation ~"
+              f"{preparation.estimate_min(steps):g} min ({', '.join(steps) or 'none'}) + the trials at most "
+              f"{trials_max:g} min (every trial to its cap, the 'if time remains' block included, never past the "
+              f"hard stop), plus any time paused for your chats.",
               f"If time remains: {sum(1 for t in trials if t.if_time)} trial(s), about "
               f"{times['if_time_expected_min']} min expected, {times['if_time_max_min']} min at most; with them the "
               f"run takes about {times['expected_min'] + times['if_time_expected_min']} min expected "
@@ -465,19 +459,19 @@ def main(argv: list[str] | None = None) -> int:
         if pause:
             print(f"PAUSED by you since {pause['since']} ({pause['mode']}): the preparation runs, then the run waits "
                   "for `python scripts/trials/pause.py resume`", flush=True)
-    if not args.dry_run and needs_preparation(trials):
-        print("Preparation (outside the 5 hours):", flush=True)
-        prepare(ctx, extra)
-    elif not args.dry_run:
-        print("Preparation: not needed by these trials (the screens' samples, the Qwen3-1.7B GGUF and agent A's "
-              "images are for the 5-hour plan)", flush=True)
+    steps = preparation.steps_for(trials, {trial.id for trial in (*extra_cpu, *extra_gpu)})
+    print(preparation.plan_line(steps, [trial.id for trial in trials]), flush=True)
+    if not args.dry_run:
+        ctx.preparation = prepare(ctx, extra, steps=steps) if steps else {}
+        if state is not None:
+            state.update(preparation=ctx.preparation, preparation_s=preparation.total_s(ctx.preparation))
     checks = {**plan.preconditions(ctx, STAGING_ROOT), **extra_preconditions(extra, ctx)}
     ctx.vision_ok = bool(checks.get("vision_model", {}).get("ok"))
     if args.prepare:
         print("\nPreconditions (a missing model is never pulled: `ollama pull` needs the owner's OK):")
         print("\n".join(f"  [{'ok' if row['ok'] else 'MISSING'}] {row['detail']}" for row in checks.values()))
         return 0
-    print(render_plan(trials, checks, ctx, args.total_cap_h, extra_note, () if args.only else optional),
+    print(render_plan(trials, checks, ctx, args.total_cap_h, extra_note, () if args.only else optional, steps),
           flush=True)
     if args.dry_run:
         return 0
@@ -498,7 +492,8 @@ def main(argv: list[str] | None = None) -> int:
         cleanup_extra(extra)                               # at the end, and on an abort (Ctrl+C, SIGTERM)
     for handle in reversed([lock for lock in locks if lock is not None]):
         handle.close()                                     # staging.lock first, then gpu.lock
-    print(f"\nDone in {(time.monotonic() - started) / 60:.0f} min of wall time: {out / 'SUMMARY.md'}")
+    print(f"\nDone in {(time.monotonic() - started) / 60:.0f} min of wall time after the preparation "
+          f"({preparation.total_s(ctx.preparation or {}) / 60:.1f} min): {out / 'SUMMARY.md'}")
     adopt_dry_run(out, ctx.python)
     return 0 if all(row["status"] in ("passed", "skipped") for row in rows) else 1
 

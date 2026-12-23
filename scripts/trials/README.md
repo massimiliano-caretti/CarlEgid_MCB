@@ -9,7 +9,7 @@ fixed order, within a hard 5 hours of trial time. You launch it; nothing starts 
 
 # optional, any time before: the preparation alone (the screens' sample files, the Qwen3-1.7B folder written as a
 # GGUF, agent A's container images, the models checked; a missing model is never pulled). The run does it too,
-# before its 5 hours start.
+# before its 5 hours start, but only the steps its trials read (below).
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --prepare --base-model <Qwen3-1.7B folder>
 
 # the run (from the main checkout, when you do not need the GPU for a while; pause it at any time: below)
@@ -31,8 +31,8 @@ optional trials (`gpu-artifact-proactive`, already measured and adopted; `gpu-ar
 Five more trials run only when named (`scripts/trials/plan_waiting.py`); they pause themselves before each
 repetition, case, request or turn (your pause, or your chat on CarlEgid), and all but `exl3-vs-gguf` keep a
 checkpoint, so `pause`, `pause --free-gpu`, `resume` and `--resume` below work for them too (`exl3-vs-gguf`, ~30 min,
-runs again from its start). Use a new `--date`. A run of only these skips the 5-hour plan's preparation (no samples,
-no GGUF, no image pulled).
+runs again from its start). Use a new `--date`. None of these reads the 5-hour plan's preparation, so a run of only
+these prepares nothing (no samples, no GGUF, no image pulled; see "Preparation and wall time" below).
 
 ```bash
 # RT-10: llama-server, vLLM (on the --base-model folder) and Strata, the runtime coordinator off then on (~2 h, cap 2.5 h)
@@ -141,6 +141,31 @@ for f in scripts/trials/desktop/*.desktop; do
 done
 ```
 
+## Preparation and wall time (size a scheduler's cap with this)
+
+Before the first trial the run prepares, outside the 5 hours of trial time, only the steps its trials read
+(`trial_preparation.py`; each trial names them in `trial_plan.Trial.prepares`):
+
+| Step | Read by | Time measured here |
+|---|---|---|
+| `samples` (documents, clips, synthetic voices; once per `--date`) | the four screens trials, GPU benches | ~7 min |
+| `yarn_gguf` (the Qwen3-1.7B folder written as a 1.8 GB GGUF; once) | engine screens, llama.cpp self-calibration | ~1 min |
+| `cpu_extra` (agent A's container images) | agent A's trials | ~1 min with the images here |
+
+The runner itself (the preconditions, the plan, the locks) takes ~25 s (an `--only inf7-decode --dry-run`, timed
+2026-12-23); it is counted as 1 min. Each step prints its real time, and RUN_STATE.json (`preparation`,
+`preparation_s`) and SUMMARY.md keep it apart from the trial time. The dry run prints the total as "Wall time to allow
+(a scheduler's cap)": the runner + the preparation + every trial to its cap (the "if time remains" block included,
+never past the 5-hour hard stop), plus any time paused for your chats. A wrapper that caps the run must allow at least
+that, plus a margin:
+
+- `--only inf7-decode`: no preparation, no staging copy, no Ollama model; about 9 min (1 + 0 + the 8 min cap); allow
+  10-12 min. On 2026-12-23 an 8-minute wrapper cap killed it in the preparation it did not need (7 min of samples and
+  the GGUF); since then it prepares nothing.
+- the whole plan: about 310 min (1 + 9 min of preparation + the 300 min hard stop); the samples and the GGUF are
+  then reused by a `--resume` on the same `--date`, whose preparation takes seconds.
+- the trials waiting for the owner's go: no preparation; their own wall times are in their sections above.
+
 ## The plan
 
 GPU lane at most 284 min with every trial to its cap (staging setup included), about 244 min (4.1 h) expected; the
@@ -153,7 +178,7 @@ CPU lane beside it (47 min expected, in a window of about 91 min); then the "if 
 | 1 | L2.2 latency | 8 | `trial_latency.py`: whole-request bench, light lane off vs auto, 3 runs a cell | 1 |
 | 2 | engine screens | 14 | `trial_screens.py --group engine` (llama-server kept in two copies; YaRN) | 9 |
 | 3 | PC-5.1 own techniques | 11 | `bench_pc51.py --rounds 1 --steps 20` | 4 |
-| 4 | INF-7 + INF-8 decode | 8 | `inf7_decode_bench.py --rounds 1` | 2 |
+| 4 | INF-7 + INF-8 decode | 8 | `inf7_decode_bench.py --rounds 1` (no preparation; alone: ~9 min wall) | 2 |
 | 5 | GPU benches | 19 | `trial_gpu_benches.py`: NF4 keep, compile, Parakeet, speculation, frame labels | 5 |
 | 6 | PC-2.4 editor clients | 4 | `trial_editor.py` (fake engine) | - |
 | 7 | PC-2.4 editor live | 10 | `editor_first_token_live.py --reps 2` | 1 |

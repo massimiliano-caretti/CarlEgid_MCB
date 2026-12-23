@@ -489,6 +489,10 @@ def test_only_runs_the_named_trials_and_the_decode_trial_is_in_the_plan(monkeypa
     assert run_all.main(["--dry-run", "--date", "test-dry", "--only", "inf7-decode"]) == 0
     text = capsys.readouterr().out
     assert "inf7-decode" in text and "pc51-techniques" not in text
+    # 2026-12-23: the night run spent the whole 8-minute cap on the samples and the GGUF, which INF-7 never reads
+    assert "Preparation: none needed by these trials (inf7-decode)" in text
+    wall = re.search(r"Wall time to allow \(a scheduler's cap\): about ([\d.]+) min", text)
+    assert wall and float(wall.group(1)) == 1.0 + plan.estimate((decode,))["max_min"]
     (ctx.out).mkdir(parents=True)
     result = {"arms": {"current": {"median_tok_s": 55.0}, "own": {"median_tok_s": 101.0}},
               "verdicts": {"INF-7": "KEEP", "INF-8": "DROP"}, "agreement": {"own_vs_current": 0.995}}
