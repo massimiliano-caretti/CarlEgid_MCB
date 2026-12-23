@@ -12,6 +12,10 @@ NETWORK_REACHABLE = {
     "routes.system.network_block": {"GET /api/system/network-block", "PUT /api/system/network-block",
                                     "GET /api/system/network-attempts", "DELETE /api/system/network-attempts",
                                     "GET /api/system/agents-block", "PUT /api/system/agents-block"},
+    # the container connector (CLAUDE.md "Only door to persons"): 404 while off; "api/..." checks access.owner inside
+    # the route (403 for anyone else, container_ext._refused); only the kit's static files (no data, no names) are open
+    "routes.integrations.container_ext": {f"{m} /api/ext/container/{{path:path}}"
+                                          for m in ("GET", "POST", "PATCH", "DELETE", "HEAD")},
     # CarlEgid's version: names the software, nothing of anyone (every client compares it with its own)
     "routes.system.version": {"GET /api/version"},
     # Redo and compare (SG-4): a user replays and pins only turns of HIS OWN chats (owned_conversation, find_turn by

@@ -75,7 +75,10 @@ def test_the_page_without_the_add_on_is_the_page_of_before():
     added = [line for line in INDEX.splitlines(keepends=True) if "talk-with" in line or "person-chat" in line
              or ("container add-on" in line and line.strip().startswith("<!--"))]
     assert len(added) == 4
-    assert "".join(line for line in INDEX.splitlines(keepends=True) if line not in added) == done.stdout
+    # the same release turned the porthole frame off by default (appearance.js): the only other line that changed
+    before = done.stdout.replace('"data-frame": p.frame === "none" ? "none" : null',
+                                 '"data-frame": p.frame === "porthole" ? "porthole" : null')
+    assert "".join(line for line in INDEX.splitlines(keepends=True) if line not in added) == before
 
 
 def test_app_shell_imports_the_module_only_when_the_configuration_says_container():

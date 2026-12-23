@@ -46,7 +46,7 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "wallpaper": ("none", "dawn", "aurora", "dunes", "blueprint", "dots", "waves", "grain", "earth", "picture"),
     "wallpaperStrength": ("faint", "soft", "vivid"),
     "earthTime": ("real", "day", "night"),       # the Earth wallpaper: the ISS now, or its next day / night stretch
-    "frame": ("porthole", "none"),               # the work area framed as the space station's window, or plain
+    "frame": ("none", "porthole"),               # plain (the default since 2026-12-23), or framed as the station window
 }
 PICTURE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"}
 

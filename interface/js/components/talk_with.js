@@ -40,7 +40,9 @@ const KIT_PATH = /^js\/[A-Za-z0-9_\-/]+\.js$/;           // a module of the kit,
 let state = null;
 
 const slot = (/** @type {string} */ id) => document.getElementById(id);
-const hostChat = () => [slot("chat-scroll"), document.querySelector("footer.composer-area")].filter(Boolean);
+/** @returns {HTMLElement[]} */
+const hostChat = () => /** @type {HTMLElement[]} */ (
+  [slot("chat-scroll"), document.querySelector("footer.composer-area")].filter(Boolean));
 
 /** The stylesheet, once (the --hk-* theme mapping and the two slots' layout). */
 function loadStyle() {

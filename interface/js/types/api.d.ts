@@ -3655,6 +3655,7 @@ export type InterfaceConfig = {
   assistant_name: string;
   auto_mode?: boolean;
   auto_open_canvas_min_lines: number;
+  container?: boolean | null;
   continue_on_phone?: boolean;
   default_model: string;
   default_voice: string;
