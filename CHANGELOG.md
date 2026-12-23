@@ -7,6 +7,16 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0791 - 2026-12-23
+
+- The coding comparison with OpenHands no longer waits forever by day. Before each task it waits for a quiet minute
+  with no other program using Ollama. It used to count the copy of CarlEgid it had started itself as "another
+  program", and it also counted the quick looks that other applications take at Ollama. This morning it waited 35
+  minutes and measured nothing. Now its own copies never count, and a program counts only when its request is still
+  there 2 seconds later. The trials use the same rule.
+- The engine switching trial no longer uses the fixed ports 8800-8802 for vLLM, Strata and colibrì. It picks the
+  first free ports from 8810 when it starts, because another application's server was already using 8800-8802 today.
+
 ## G:001.0790 - 2026-12-23
 
 - Trials that need a cool graphics card (the decoding speed trial and the training techniques trial) now wait for
