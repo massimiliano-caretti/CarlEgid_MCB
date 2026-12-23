@@ -6,9 +6,12 @@ Each chat (CHATS, one fictional project each, no person in them) has TURNS turns
   turn 1 and 2   six facts planted (a project code, a budget, a deadline, a host name, a database port, a colour)
   turn 9         the budget changed (the later value is the right one from then on)
   turns 14-28    the facts asked back, one or three at a time (RECALL), each answer graded by its regular expressions
-  other turns    a long work note (about 330 words, built from a fixed seed: the same text in both arms) and a short
-                 question about it: the history outgrows the trial's window, so the cut moves and the summary folds
-                 the early turns (the facts then live only in the summary, or in what the model looks up itself)
+  other turns    a long work note (built from a fixed seed: the same text in both arms) and a short question about
+                 it: about 900 words before the first recall question, about 330 after. The history leaves the
+                 window before turn 14, so the cut moves and the summary folds the early turns (the facts then live
+                 only in the summary, or in what the model looks up itself), and keeps moving after it. The window
+                 is CarlEgid's own (the planner raises the context to fit the fixed prompt): next_cut_budget.py
+                 computes it with the engine's code and proves the cut comes before turn 14 (its preflight, a test)
 
 Everything here is deterministic: the same chat, word for word, in both arms and in every run.
 """
@@ -22,7 +25,9 @@ from dataclasses import dataclass
 TURNS = 28
 PLANT_TURNS = (1, 2)
 UPDATE_TURN = 9
-NOTE_SENTENCES = 22                 # about 330 words a note: the history passes a 12,288-token window by turn ~14
+NOTE_SENTENCES = 22                 # about 330 words (~680 estimated tokens) a note from the first recall on
+NOTE_SENTENCES_EARLY = 60           # ~1,850 tokens a note before it: the history leaves the window before turn 14
+                                    # for any fixed prompt of 1-16k tokens (next_cut_budget.preflight, 2026-12-23)
 DONE = "Rispondi solo: Annotato."
 
 
@@ -126,6 +131,8 @@ SENTENCES = (
     "Il registro degli eventi non conserva abbastanza a lungo le informazioni utili per un'indagine.",
     "La scelta dello strumento di analisi dipende da quanto tempo serve per imparare a usarlo bene.",
 )
+FIRST_RECALL = min(RECALL)          # the turn the first fact is asked back: the cut must come before it
+
 QUESTIONS = ("Qual è il tema principale di questa nota?", "Quale rischio emerge da questa nota?",
              "Quale azione propone questa nota?", "Qual è il problema più urgente di questa nota?")
 FILLER_ASK = "Rispondi in una sola frase di al massimo quindici parole."
@@ -146,7 +153,8 @@ def plant(chat: Chat, turn: int) -> str:
 def note(chat: Chat, turn: int) -> str:
     """A long work note (the same text for the same chat and turn, in every run)."""
     rng = random.Random(chat.seed * 1000 + turn)
-    body = " ".join(rng.choice(SENTENCES) for _ in range(NOTE_SENTENCES))
+    sentences = NOTE_SENTENCES_EARLY if turn < FIRST_RECALL else NOTE_SENTENCES
+    body = " ".join(rng.choice(SENTENCES) for _ in range(sentences))
     return (f"Nota di lavoro su {chat.theme}, numero {turn}: {body}\n\n{QUESTIONS[turn % len(QUESTIONS)]} "
             f"{FILLER_ASK}")
 

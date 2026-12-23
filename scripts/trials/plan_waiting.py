@@ -79,10 +79,13 @@ WAITING: tuple[Trial, ...] = (
           reduced="5 repetitions a block, one GGUF/EXL3/EXL3/GGUF cycle", pause="self", needs=("model",),
           cannot_show="long contexts past 16k, tool calls, the vision path (TabbyAPI runs without it)"),
     Trial("perf-1c-next-cut", "memory.next_cut_with_request (PERF-1c, paired: a recommendation, the owner decides)",
-          "the next-cut forecast saves summary calls on long chats and loses no recalled fact", GPU, 75, 55,
+          "the next-cut forecast saves summary calls on long chats and loses no recalled fact", GPU, 75, 62,
           "4 scripted long chats x 28 turns (facts planted in turns 1, 2 and 9, asked back 7 times from turn 14, "
-          "graded by fixed patterns), each in both arms on two staging copies in the order OFF ON ON OFF, a "
-          "12,288-token window, temperature 0 and seed 4242; a loopback proxy counts every Ollama request: summary "
+          "graded by fixed patterns), each in both arms on two staging copies in the order OFF ON ON OFF, "
+          "CarlEgid's own window for the fixed prompt (12,288 the floor) with no growth before compaction, the "
+          "history out of it before turn 14 (proved with no model before the run, and again on each copy's "
+          "warm-up: else not_measured at once), temperature 0 and seed 4242; a loopback proxy counts every Ollama "
+          "request: summary "
           "calls, model calls, prompt tokens read; turn time median and p90; the answers OFF vs ON (exact match); "
           "rule fixed before the run: ON recommended only if recall ON >= OFF, failed turns ON <= OFF and summary "
           "calls ON < OFF, else keep OFF; no setting is ever changed",
@@ -90,8 +93,8 @@ WAITING: tuple[Trial, ...] = (
                      "--date", c.date, "--out", str(c.out / "perf-1c-next-cut"),
                      "--checkpoint", str(c.out / "perf-1c-next-cut.checkpoint.json"),
                      "--facts", str(c.facts("perf-1c-next-cut"))],
-          reduced="4 chats x 28 turns per arm (112 turns), one repetition, a fixed 12,288-token window instead of "
-                  "the adaptive one", pause="self", own_staging=True, needs=("editor_model",), resumable=True,
+          reduced="4 chats x 28 turns per arm (112 turns), one repetition, the window planned for the fixed "
+                  "prompt (no adaptive context, no growth before compaction)", pause="self", own_staging=True, needs=("editor_model",), resumable=True,
           cannot_show="other models and windows; the summaries' own sampling (the summary call is not seeded by the "
                       "engine: part of any OFF/ON difference may be noise); chats with tools or files"),
     Trial("rsn-m2-pilot", "reasoning.method_ranker's pilot (RSN-M2: a feasibility check, no switch decided here)",

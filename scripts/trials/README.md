@@ -45,7 +45,7 @@ no GGUF, no image pulled).
 # quality set, order GGUF EXL3 EXL3 GGUF (~30 min, cap 60 min; refused below 6,500 MB free VRAM)
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only exl3-vs-gguf --date <date>-exl3
 # PERF-1c: memory.next_cut_with_request off then on, paired, on --editor-model (default qwen3.5:4b, the live default
-# and summary model): 4 scripted long chats x 28 turns per arm, order OFF ON ON OFF (~55 min, cap 75 min)
+# and summary model): 4 scripted long chats x 28 turns per arm, order OFF ON ON OFF (~62 min, cap 75 min)
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only perf-1c-next-cut --date <date>-perf1c
 # RSN-M2: the method-ranker pilot, ONLY after the owner's second yes ("prima la prova a secco"): one session of at most
 # 4.75 h (cap 290 min) runs the next of its 144 runs and keeps them in data/trials/rsn-m2-pilot/ (the same folder on
@@ -65,15 +65,22 @@ or a fixed action that explains the gains stops the line of work); the D, N and 
 the exact worst case); tests: `tests/tooling/test_reasoning_pilot.py`, the graders `test_reasoning_pilot_tasks.py`.
 
 **PERF-1c (`trial_next_cut.py`).** The chats (`next_cut_chats.py`) plant six facts in turns 1-2, change one in turn 9,
-fill the window with long work notes (a fixed 12,288-token window, so the cut moves) and ask the facts back seven
-times from turn 14, graded by fixed patterns (no judge). Each chat runs in both arms on its own staging copy
+fill the window with long work notes and ask the facts back seven times from turn 14, graded by fixed patterns (no
+judge). The window is CarlEgid's own for the turn's fixed prompt (`ollama.num_ctx` 12,288 the floor, raised by the
+planner to fit the system prompt and the tools: 16-32k), with `performance.grow_before_compaction=false` (on, the
+history first grows to 64k and 28 turns never reach a summary: 0 calls in both arms on 2026-12-23).
+`next_cut_budget.py` computes that threshold with the engine's planner and context builder (no model) and proves the
+history leaves the window before turn 14 for any fixed prompt of 1-16k tokens (`trial_next_cut.py --preflight`;
+checked before the run), then again on each copy's warm-up with the window and the fixed prompt the copy really sent
+(the proxy reads them): a gate that fails stops the run at once, `not_measured`. Each chat runs in both arms on its own staging copy
 (`trials-<date>-perf1c-off` / `-on`, port 8783, one at a time), temperature 0 and seed 4242 (a custom profile and the
 turn's seed; the summary call keeps its own sampling), thinking off, `freeze_memory`. A loopback counting proxy
 (`count_proxy.py`, a port the system picks) sits between the copy and Ollama: summary calls, all model calls, prompt
 tokens read and tokens written, per chat and arm; after each turn the trial waits until no model request ran for 3 s.
 Results: `<run>/perf-1c-next-cut/report.txt` and `report.json` (every answer of both arms). The rule, written before
 any run: with at least 2 chats complete in both arms and a summary call OFF, switching it ON is **recommended** only if
-recall ON >= OFF, failed turns ON <= OFF and summary calls ON < OFF (`trial_rule.py`); otherwise keep it OFF. It
+recall ON >= OFF, failed turns ON <= OFF and summary calls ON < OFF (`trial_rule.py`); otherwise keep it OFF; no
+summary call OFF is `not_measured` (trial_rule's baseline gate), never "passed". It
 writes no verdict line and changes no setting: you decide. Without a model: `python scripts/trials/trial_next_cut.py
 --dry-run`; tests (fakes only): `tests/tooling/test_trial_next_cut.py`.
 

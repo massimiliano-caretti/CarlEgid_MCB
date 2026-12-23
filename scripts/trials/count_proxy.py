@@ -11,7 +11,8 @@ engine drops is dropped upstream too) and counted by kind:
   other     the rest (tags, show, ps, version, a load or unload with nothing to read)
 
 Per request: its kind, seconds and Ollama's own prompt_eval_count / eval_count (the prompt tokens really read, the
-tokens written) from the final record. Only loopback: it listens on 127.0.0.1 on a port the system picks (never
+tokens written) from the final record; with `inspect`, what it returns for a model request's JSON body too (the trial's
+next_cut_budget.request_shape: the window and the fixed prompt the copy sent). Only loopback: it listens on 127.0.0.1 on a port the system picks (never
 8770-8779, never the live app's ports); nothing is kept but counts. Behind it the copy's engine sees Ollama on another
 port: its own wait for other programs is off in every trial copy (residency.external_wait_s=0), and only its stall
 diagnosis texts may name its Ollama's runner as another server's; the same in both arms.
@@ -85,10 +86,11 @@ def final_record(tail: bytes) -> dict:
 
 class CountingProxy:
     def __init__(self, upstream: str = "http://127.0.0.1:11434", host: str = "127.0.0.1", port: int = 0,
-                 clock=time.monotonic):
+                 clock=time.monotonic, inspect=None):
         parts = urlsplit(upstream)
         self.upstream = (parts.hostname or "127.0.0.1", parts.port or 11434)
         self.clock = clock
+        self.inspect = inspect                             # model request JSON -> extra fields of its record
         self.records: list[dict] = []
         self.lock = threading.Lock()
         self.busy = 0
@@ -143,6 +145,15 @@ class CountingProxy:
                 "cancelled": sum(1 for record in model if record.get("cancelled")),
                 "model_seconds": round(sum(record.get("seconds") or 0 for record in model), 2)}
 
+    def mark(self) -> int:
+        """A point in the records (since() gives what came after it)."""
+        with self.lock:
+            return len(self.records)
+
+    def since(self, mark: int) -> list[dict]:
+        with self.lock:
+            return [dict(record) for record in self.records[mark:]]
+
     @staticmethod
     def delta(after: dict, before: dict) -> dict:
         return {key: round(value - before.get(key, 0), 2) if isinstance(value, float) else value - before.get(key, 0)
@@ -173,6 +184,11 @@ class CountingProxy:
         kind = classify(handler.path, body)
         counted = kind != "other"
         record = {"kind": kind, "path": handler.path.split("?", 1)[0], "started": self.clock()}
+        if self.inspect is not None and kind in ("model", "summary"):
+            try:
+                record.update(self.inspect(json.loads(body or b"{}")) or {})
+            except Exception:                              # noqa: BLE001 - a count never fails on its extras
+                pass
         self._mark(counted, 1)
         upstream = http.client.HTTPConnection(*self.upstream, timeout=1800)
         try:

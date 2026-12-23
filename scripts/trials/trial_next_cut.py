@@ -11,8 +11,17 @@ with a real model shows the same answers. This is that run; it never changes a s
             both arms, half of them OFF first and half ON first; one copy at a time
   model     --model (the runner gives its --editor-model, qwen3.5:4b: the live default model and the summary model),
             a custom profile with temperature 0 and seed 4242, the turn's seed 4242, thinking off, freeze_memory (no
-            learning side calls); window fixed at 12,288 tokens (ollama.adaptive_context=false) so the cut moves
-            within 28 turns; summaries as shipped (memory.summary_model, its own sampling: not seeded by the engine)
+            learning side calls); summaries as shipped (memory.summary_model, its own sampling: not seeded by the
+            engine)
+  window    CarlEgid's own for the turn's fixed prompt: ollama.num_ctx 12,288 the floor, raised by the planner to fit
+            the system prompt, the tools and the reply (16-32k), no adaptive context and NO growth before compaction
+            (performance.grow_before_compaction=false: on, the history grows to 64k first and 28 turns never reach a
+            summary: 0 calls in both arms on 2026-12-23)
+  gates     no model needed: next_cut_budget.preflight proves with the engine's own planner and context builder that
+            every chat leaves the window before its first recall question (turn 14) for any fixed prompt of 1-16k
+            tokens (printed by --dry-run and --preflight, checked before the run); then, after each copy's warm-up,
+            next_cut_budget.live_gate does it again with the window and the fixed prompt that copy really sent (read
+            by the proxy). A gate that fails stops the trial at once: not_measured, no chat run in vain
   counts    a loopback counting proxy in front of Ollama (count_proxy.py, a port the system picks): per chat and arm
             the summary calls, all model calls, the prompt tokens really read and the tokens written; per turn the
             wall time (send -> done) and the answer; after each turn the trial waits until no model request ran for
@@ -22,7 +31,8 @@ with a real model shows the same answers. This is that run; it never changes a s
             goes on from it (a chat cut half way runs again from its start)
 
 DECISION RULE (fixed before any run): with at least 2 chats complete in both arms and at least one summary call in the
-OFF arm, the LAB-2c rule (trial_rule.py) with
+OFF arm (else trial_rule's baseline gate: "not measured", the status not_measured), the LAB-2c rule (trial_rule.py)
+with
   no loss  = recall accuracy ON >= OFF (graded answers to the 7 recall questions of each paired chat) AND failed
              turns ON <= OFF
   gain     = summary model calls ON < OFF
@@ -30,7 +40,8 @@ OFF arm, the LAB-2c rule (trial_rule.py) with
 nothing is written to any setting); anything else means: keep it OFF. Exact-match rate, prompt tokens and times are
 reported, not decided on.
 
-    python scripts/trials/trial_next_cut.py --dry-run [--model M]          the plan and the estimate, no model
+    python scripts/trials/trial_next_cut.py --dry-run [--model M]          the plan, the estimate, the preflight
+    python scripts/trials/trial_next_cut.py --preflight                    the summary threshold check only, no model
     python scripts/trials/trial_next_cut.py --model M --out DIR --checkpoint FILE --facts FILE [--date D]
 """
 
@@ -46,6 +57,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import next_cut_budget as budget  # noqa: E402
 import next_cut_chats as chats  # noqa: E402
 import trial_common as common  # noqa: E402
 import trial_rule  # noqa: E402
@@ -54,23 +66,28 @@ TRIAL = "perf-1c-next-cut"
 SWITCH = "memory.next_cut_with_request"
 ARMS = ("off", "on")
 SEED = 4242
-NUM_CTX = 12288
 PROFILE = {"id": "trial-greedy", "label": "Trial greedy (perf-1c)", "description": "temperature 0, fixed seed",
            "options": {"temperature": 0, "seed": SEED}}
+NUM_CTX = budget.FLOOR_CTX       # the floor of the window (the planner raises it to fit the fixed prompt)
 BASE_SETS = ("features.disabled=[channels, automations, desktop, cameras, home, browser, backends]",
-             "ollama.adaptive_context=false", f"ollama.num_ctx={NUM_CTX}")
+             "ollama.adaptive_context=false", f"ollama.num_ctx={NUM_CTX}", "performance.grow_before_compaction=false")
 QUIET_S = 3.0                    # no model request for this long after a turn: its summary update is over
 DRAIN_MAX_S = 240.0
 TURN_TIMEOUT_S = 300.0
 PAUSE_POLL_S = 15.0
 MIN_PAIRS = 2
 BUDGET_MIN = 70.0                # stop starting chats past this much active time (the runner's cap is 75)
-# the estimate (qwen3.5:4b on the 8 GB card, 12k window): a staging start, the model's first load, a turn with its
-# summary drain
-STAGING_START_S, WARMUP_S, TURN_S = 90.0, 40.0, 13.0
+# the estimate (qwen3.5:4b on the 8 GB card): a staging start, the model's first load, a turn with its summary drain
+# (2026-12-23 with the short notes and no summary: 49 min for 224 turns, a turn median 8.9 s p90 13.4 s; the early
+# notes are now 2.7 x longer and every cut re-reads the window and makes summary calls)
+STAGING_START_S, WARMUP_S, TURN_S = 90.0, 40.0, 15.0
 RULE = ("ON recommended only if, over the chats complete in both arms (at least 2) with at least one summary call "
         "OFF: recall accuracy ON >= OFF and failed turns ON <= OFF (no loss), and summary model calls ON < OFF "
-        "(gain); otherwise keep OFF. The trial never changes a setting.")
+        "(gain); otherwise keep OFF; no summary call OFF: not measured. The trial never changes a setting.")
+
+
+class NotMeasured(RuntimeError):
+    """A gate found that the run cannot compare (next_cut_budget): stop at once, status not_measured."""
 
 
 # --------------------------------------------------------------------------- #
@@ -103,11 +120,17 @@ def plan_text(model: str, budget_min: float = BUDGET_MIN) -> str:
              f"  order: {order} (one staging copy at a time, port 8783, empty data folder)",
              f"  settings, both arms: {', '.join(BASE_SETS)}; profile temperature 0, seed {SEED}; thinking off; "
              "freeze_memory; ollama.base_url = the counting proxy (loopback, a port the system picks)",
+             f"  preflight (no model): {preflight_line()}",
              f"  estimate: {found['staging_starts']} staging starts, {found['turns']} turns at ~{TURN_S:g} s with "
              f"their summary drain -> about {found['minutes']} min (it stops starting chats past {budget_min:g} min "
              "of active time; paused time is not counted)",
              f"  rule: {RULE}"]
     return "\n".join(lines)
+
+
+def preflight_line() -> str:
+    ok, text = budget.preflight()
+    return ("ok: " if ok else "FAILED: ") + text
 
 
 def arm_sets(arm: str, model: str, proxy_url: str) -> list[str]:
@@ -183,11 +206,13 @@ def compare(records: dict) -> dict:
 def decide(comparison: dict) -> dict:
     """{kind, reason, recommendation} by RULE (trial_rule decides; 'adopt' = ON recommended to the owner)."""
     off, on = comparison["arms"]["off"], comparison["arms"]["on"]
+    gap = ""
     if len(comparison["pairs"]) < MIN_PAIRS:
         no_loss = gain = None
         figure = f"only {len(comparison['pairs'])} chat(s) complete in both arms (at least {MIN_PAIRS} needed)"
     elif not off["summary_calls"]:
         no_loss = gain = None
+        gap = trial_rule.baseline_gap("summary calls", 0, off["model_calls"])
         figure = "no summary call in the OFF arm: the window never moved, the trigger did not happen"
     else:
         no_loss = on["recall_right"] >= off["recall_right"] and on["failed_turns"] <= off["failed_turns"]
@@ -197,7 +222,7 @@ def decide(comparison: dict) -> dict:
                   f"summary calls ON {on['summary_calls']} vs OFF {off['summary_calls']} (model calls "
                   f"{on['model_calls']} vs {off['model_calls']}, prompt tokens {on['prompt_tokens']} vs "
                   f"{off['prompt_tokens']}), exact match {comparison['exact_match']}")
-    kind, reason = trial_rule.decide(no_loss=no_loss, gain=gain, figure=figure)
+    kind, reason = trial_rule.decide(no_loss=no_loss, gain=gain, figure=figure, baseline=gap)
     recommended = kind == trial_rule.ADOPT
     return {"kind": kind, "reason": reason, "recommended": recommended,
             "recommendation": (f"switch {SWITCH} ON (recommended; the owner decides, nothing was changed)"
@@ -333,11 +358,24 @@ def run_chat(client, chat: chats.Chat, model: str, profile: str, proxy, busy=Non
             "calls": proxy.delta(proxy.snapshot(), before)}
 
 
-def warm_up(client, model: str, profile: str, proxy) -> None:
-    """The model loaded once before a block's measured chats (outside the counts)."""
+def warm_up(client, model: str, profile: str, proxy) -> dict:
+    """The model loaded once before a block's measured chats (outside the counts); the window and the fixed prompt of
+    its turn as the proxy saw them ({} when none was seen)."""
+    mark = proxy.mark()
     conversation = str((client.create_conversation(model) or {}).get("id") or "")
     one_turn(client, conversation, model, "Rispondi solo: pronto.", profile)
     proxy.wait_quiet(QUIET_S, DRAIN_MAX_S)
+    return budget.turn_shape(proxy.since(mark))
+
+
+def check_window(shape: dict, model: str, arm: str, log=print) -> None:
+    """The live gate (next_cut_budget.live_gate) on the warm-up's window: NotMeasured when the chats cannot cross it."""
+    if not shape:
+        raise NotMeasured(f"the {arm} copy's warm-up sent no model request the proxy could read: its window is unknown")
+    ok, text = budget.live_gate(shape["fixed_tokens"], shape["num_ctx"], model)
+    log(f"{arm.upper()} window gate: {'ok' if ok else 'FAILED'}: {text}")
+    if not ok:
+        raise NotMeasured(text)
 
 
 def run(args, state: dict, checkpoint: Path, log=print, busy=None) -> None:
@@ -345,7 +383,7 @@ def run(args, state: dict, checkpoint: Path, log=print, busy=None) -> None:
     from count_proxy import CountingProxy
     from trial_staging import StagingCopy
 
-    proxy = CountingProxy(args.ollama)
+    proxy = CountingProxy(args.ollama, inspect=budget.request_shape)
     proxy.start()
     copy = None
     started, budget_s = time.monotonic(), args.budget_min * 60
@@ -377,7 +415,7 @@ def run(args, state: dict, checkpoint: Path, log=print, busy=None) -> None:
             profile = str((client.post("/api/profiles", PROFILE) or {}).get("id") or PROFILE["id"])
             log(f"{arm.upper()} copy on {copy.url}: chats {', '.join(todo)}")
             paused_total += wait_if_paused(busy, log=log)
-            warm_up(client, args.model, profile, proxy)
+            check_window(warm_up(client, args.model, profile, proxy), args.model, arm, log)
             for cid in todo:
                 if no_time():
                     return
@@ -393,9 +431,14 @@ def run(args, state: dict, checkpoint: Path, log=print, busy=None) -> None:
         proxy.stop()
 
 
-def finish(args, state: dict, error: str) -> tuple[str, dict, str]:
+def finish(args, state: dict, error: str, gate: str = "") -> tuple[str, dict, str]:
+    """(status, numbers, text). gate: why a gate stopped the run (next_cut_budget): not_measured whatever was run."""
     comparison = compare(state["records"])
     decision = decide(comparison)
+    if gate:
+        kind, reason = trial_rule.decide(baseline=f"the chats cannot trigger a summary: {gate}")
+        decision = {**decision, "kind": kind, "reason": reason, "recommended": False,
+                    "recommendation": f"keep {SWITCH} OFF (not measured)"}
     text = report_text(args.model, comparison, decision)
     if error:
         text += f"\n  stopped early: {error}"
@@ -410,13 +453,18 @@ def finish(args, state: dict, error: str) -> tuple[str, dict, str]:
                **{f"{key}_{arm}": stats[key] for arm, stats in (("off", off), ("on", on))
                   for key in ("summary_calls", "model_calls", "prompt_tokens", "recall_right", "recall_asked",
                               "failed_turns", "turn_s_median", "turn_s_p90")}}
-    status = "passed" if len(comparison["pairs"]) >= MIN_PAIRS else "failed"
+    if gate or (len(comparison["pairs"]) >= MIN_PAIRS and decision["kind"] == trial_rule.NOT_MEASURED):
+        status = "not_measured"                            # ran, compared nothing: never a pass (trial_summary)
+    else:
+        status = "passed" if len(comparison["pairs"]) >= MIN_PAIRS else "failed"
     return status, numbers, text
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0].strip())
     parser.add_argument("--dry-run", action="store_true", help="print the plan and the estimate; no model, no engine")
+    parser.add_argument("--preflight", action="store_true",
+                        help="only the summary threshold check (CarlEgid's planner and context builder; no model)")
     parser.add_argument("--model", default="qwen3.5:4b", help="the chats' model (the runner's --editor-model)")
     parser.add_argument("--out", type=Path, default=common.ROOT / "data" / "trials" / f"{date.today()}-{TRIAL}")
     parser.add_argument("--checkpoint", type=Path, default=None, help="default: OUT.checkpoint.json")
@@ -433,6 +481,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(plan_text(args.model, args.budget_min))
         return 0
+    if args.preflight:
+        ok, text = budget.preflight()
+        print(("ok: " if ok else "FAILED: ") + text)
+        return 0 if ok else 1
     common.finish_on_sigterm()
     checkpoint = args.checkpoint or args.out.with_name(args.out.name + ".checkpoint.json")
     facts = args.facts or args.out.with_name(args.out.name + ".facts.json")
@@ -440,15 +492,20 @@ def main(argv: list[str] | None = None) -> int:
     print(plan_text(args.model, args.budget_min), flush=True)
     if resumed:
         print(f"resuming: {len(state['records'])} chat run(s) kept from {checkpoint.name}", flush=True)
-    error = ""
+    error = gate = ""
     try:
+        ok, text = budget.preflight()
+        if not ok:
+            raise NotMeasured(text)
         run(args, state, checkpoint, log=lambda line: print(line, flush=True))
+    except NotMeasured as exc:
+        gate = str(exc)
     except KeyboardInterrupt:
         error = "stopped (cap, pause --free-gpu or Ctrl+C): decided on the chats complete in both arms"
     except Exception as exc:                               # noqa: BLE001 - the trial records any failure
         error = f"{type(exc).__name__}: {exc}"
     finally:
-        status, numbers, text = finish(args, state, error)
+        status, numbers, text = finish(args, state, error, gate)
         common.write_facts(facts, status, numbers, text)
     print(text, flush=True)
     return 0 if status == "passed" else 1

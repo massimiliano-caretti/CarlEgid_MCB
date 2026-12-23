@@ -2,7 +2,10 @@
 Trial perf-1c-next-cut (PERF-1c, scripts/trials/trial_next_cut.py): memory.next_cut_with_request off vs on, paired, on
 the real local model. Here with fakes only (no engine, no model, no GPU): the scripted chats and their grading, the
 counting proxy against a fake Ollama on loopback, the order of the arms, the estimate, the rule fixed in advance, the
-checkpoint and a whole run through main() with a fake staging copy, client and proxy.
+checkpoint and a whole run through main() with a fake staging copy, client and proxy. The summary threshold is
+CarlEgid's own (next_cut_budget.py, its planner and context builder, no model): the chats cross it before the first
+recall, the night's chats (2026-12-23: 0 summary calls in both arms) did not, and a run that cannot cross it, or whose
+OFF arm made no summary call, is not_measured, never "passed".
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from tests.support.script_folders import add_script_folders
 
 add_script_folders("trials")
 import count_proxy  # noqa: E402
+import next_cut_budget as budget  # noqa: E402
 import next_cut_chats as chats  # noqa: E402
 import plan_waiting  # noqa: E402
 import trial_common  # noqa: E402
@@ -149,12 +153,78 @@ def test_the_proxy_streams_through_and_counts(fake_ollama):
             assert summary["message"]["content"] == "- summary"
             assert http.get(f"{url}/api/tags").json() == {"models": []}
         assert proxy.wait_quiet(0.05, 5, poll_s=0.01) < 5
+        assert proxy.since(proxy.mark()) == [] and len(proxy.since(0)) == 3
         counts = proxy.delta(proxy.snapshot(), before)
         assert counts["summary"] == 1 and counts["model"] == 2 and counts["other"] == 1
         assert counts["prompt_tokens"] == 1020 and counts["summary_prompt_tokens"] == 900
         assert counts["output_tokens"] == 47
     finally:
         proxy.stop()
+
+
+def test_the_proxy_keeps_what_inspect_reads_of_a_model_request(fake_ollama):
+    import httpx
+
+    proxy = count_proxy.CountingProxy(fake_ollama, inspect=budget.request_shape)
+    url = proxy.start()
+    try:
+        mark = proxy.mark()
+        with httpx.Client(timeout=10) as http:
+            http.post(f"{url}/api/chat", json={"model": "m", "stream": False, "options": {"num_ctx": 20480},
+                                              "tools": [{"type": "function", "function": {"name": "t"}}],
+                                              "messages": [{"role": "system", "content": "s " * 600},
+                                                           {"role": "user", "content": "ciao"}]})
+            http.get(f"{url}/api/tags")
+        model = [r for r in proxy.since(mark) if r["kind"] == "model"]
+        assert model[0]["num_ctx"] == 20480 and model[0]["tools"] and model[0]["fixed_tokens"] > 100
+        assert "num_ctx" not in [r for r in proxy.since(mark) if r["kind"] == "other"][0]
+    finally:
+        proxy.stop()
+
+
+# --------------------------------------------------------------------------- the summary threshold (no model)
+
+def test_the_chats_cross_carlegids_own_summary_threshold_before_the_first_recall():
+    ok, text = budget.preflight()
+    assert ok, text
+    assert f"before the first recall (turn {chats.FIRST_RECALL})" in text
+
+
+def test_the_nights_chats_would_fail_the_preflight(monkeypatch):
+    """2026-12-23: notes of 22 sentences throughout. Even in the window the trial now asks for, they cross it too late
+    (and with growth before compaction, the default, never): the preflight says so before any model runs."""
+    monkeypatch.setattr(chats, "NOTE_SENTENCES_EARLY", chats.NOTE_SENTENCES)
+    ok, text = budget.preflight()
+    assert not ok and "no summary before the first recall" in text
+
+
+def test_the_threshold_follows_carlegids_window_and_a_grown_window_is_refused():
+    import asyncio
+
+    small, large = (asyncio.run(budget.window_for(fixed)) for fixed in (2000, 16000))
+    assert budget.FLOOR_CTX <= small < large                     # the planner fits the fixed prompt, 12,288 the floor
+    assert budget.history_budget(6000, 20480) < budget.history_budget(6000, 61440)
+    assert budget.live_gate(6000, 20480)[0]
+    ok, text = budget.live_gate(6000, 61440)                     # a copy still at a 60k context (grown or held)
+    assert not ok and "61440-token window" in text
+
+
+def test_request_shape_and_the_warm_up_turn():
+    body = {"options": {"num_ctx": 16384}, "tools": [{"function": {"name": "x"}}],
+            "messages": [{"role": "system", "content": "sistema " * 200}, {"role": "user", "content": "pronto?"}]}
+    shape = budget.request_shape(body)
+    assert shape["num_ctx"] == 16384 and shape["tools"] and shape["messages"] == 2
+    assert shape["fixed_tokens"] < budget.request_shape({**body, "messages": body["messages"][:1] * 2})["fixed_tokens"]
+    assert budget.request_shape({"prompt": "x"}) == {}
+    records = [{"num_ctx": 4096, "fixed_tokens": 900, "tools": False}, {"num_ctx": 20480, "fixed_tokens": 6000,
+                                                                       "tools": True}, {"kind": "embed"}]
+    assert budget.turn_shape(records) == {"num_ctx": 20480, "fixed_tokens": 6000}
+    assert budget.turn_shape([{"kind": "other"}]) == {}
+
+
+def test_the_trial_settings_turn_growth_before_compaction_off():
+    assert "performance.grow_before_compaction=false" in trial.BASE_SETS
+    assert f"ollama.num_ctx={budget.FLOOR_CTX}" in trial.BASE_SETS
 
 
 # --------------------------------------------------------------------------- the plan
@@ -180,8 +250,9 @@ def test_it_fits_about_an_hour_and_the_dry_run_starts_nothing(capsys, monkeypatc
     monkeypatch.setattr(trial_staging, "StagingCopy", refuse)
     assert trial.main(["--dry-run"]) == 0
     printed = capsys.readouterr().out
-    assert "about 55 min" in printed and "OFF c1, c2; ON c1, c2, c3, c4; OFF c3, c4" in printed
-    assert "ON recommended only if" in printed
+    assert f"about {found['minutes']} min" in printed and "OFF c1, c2; ON c1, c2, c3, c4; OFF c3, c4" in printed
+    assert "ON recommended only if" in printed and "preflight (no model): ok: summary triggered" in printed
+    assert trial.main(["--preflight"]) == 0
 
 
 def test_the_runner_entry_pauses_itself_resumes_and_uses_the_chat_model():
@@ -272,7 +343,11 @@ DELTA = count_proxy.CountingProxy.delta                    # kept: the fakes rep
 class FakeProxy:
     url = "http://127.0.0.1:40123"
 
-    def __init__(self, upstream):
+    window = {"num_ctx": 20480, "fixed_tokens": 6000, "tools": True}     # what the copy's warm-up sent
+    summaries = True
+
+    def __init__(self, upstream, inspect=None):
+        assert inspect is budget.request_shape
         self.arm = "off"
         self.counts = {"summary": 0, "model": 0, "embed": 0, "other": 0, "prompt_tokens": 0,
                        "summary_prompt_tokens": 0, "output_tokens": 0, "cancelled": 0, "model_seconds": 0.0}
@@ -291,8 +366,14 @@ class FakeProxy:
 
     def wait_quiet(self, quiet_s, max_s):
         self.counts["model"] += 1
-        self.counts["summary"] += 1 if self.arm == "off" else 0          # OFF: one summary more each turn
+        self.counts["summary"] += 1 if self.arm == "off" and FakeProxy.summaries else 0    # OFF: one more a turn
         return 0.1
+
+    def mark(self):
+        return 0
+
+    def since(self, mark):
+        return [{"kind": "model", **FakeProxy.window}]
 
 
 class FakeCopy:
@@ -340,11 +421,13 @@ class FakeClient:
 def fakes(monkeypatch):
     client = FakeClient()
 
-    def make_proxy(upstream):
-        FakeProxy.current = FakeProxy(upstream)
+    def make_proxy(upstream, inspect=None):
+        FakeProxy.current = FakeProxy(upstream, inspect)
         return FakeProxy.current
 
     FakeCopy.started_arms = []
+    monkeypatch.setattr(FakeProxy, "window", dict(FakeProxy.window))
+    monkeypatch.setattr(FakeProxy, "summaries", True)
     monkeypatch.setattr(count_proxy, "CountingProxy", make_proxy)
     monkeypatch.setattr(trial_staging, "StagingCopy", FakeCopy)
     monkeypatch.setattr(trial_common, "client", lambda url: client)
@@ -384,3 +467,35 @@ def test_no_time_left_starts_no_copy_and_decides_nothing(tmp_path, fakes):
     assert code == 1 and FakeCopy.started_arms == []
     written = json.loads(facts.read_text(encoding="utf-8"))
     assert written["status"] == "failed" and written["numbers"]["recommended_on"] is False
+
+
+def test_a_copy_whose_window_the_chats_cannot_cross_stops_at_once_not_measured(tmp_path, fakes):
+    FakeProxy.window = {"num_ctx": 61440, "fixed_tokens": 6000, "tools": True}
+    facts = tmp_path / "t.facts.json"
+    code = trial.main(["--out", str(tmp_path / "out"), "--checkpoint", str(tmp_path / "c.json"), "--facts",
+                       str(facts), "--budget-min", "1000"])
+    written = json.loads(facts.read_text(encoding="utf-8"))
+    assert code == 1 and written["status"] == "not_measured" and FakeCopy.started_arms == ["off"]
+    assert fakes.chats == 1                                                # the warm-up only: no chat in vain
+    assert trial_rule.UNAVAILABLE in written["text"] and "61440-token window" in written["text"]
+
+
+def test_an_off_arm_without_summary_calls_is_not_measured_never_passed(tmp_path, fakes):
+    """The night of 2026-12-23: 0 summary calls in both arms, and the run said 'passed (reduced)'."""
+    FakeProxy.summaries = False
+    facts = tmp_path / "t.facts.json"
+    code = trial.main(["--out", str(tmp_path / "out"), "--checkpoint", str(tmp_path / "c.json"), "--facts",
+                       str(facts), "--budget-min", "1000"])
+    written = json.loads(facts.read_text(encoding="utf-8"))
+    assert code == 1 and written["status"] == "not_measured" and written["numbers"]["pairs"] == 4
+    assert written["numbers"]["rule_kind"] == trial_rule.NOT_MEASURED
+    assert "summary calls: 0/" in written["text"] and trial_rule.UNAVAILABLE in written["text"]
+
+
+def test_a_failed_preflight_runs_nothing(tmp_path, fakes, monkeypatch):
+    monkeypatch.setattr(budget, "preflight", lambda *a, **k: (False, "no summary before the first recall (test)"))
+    facts = tmp_path / "t.facts.json"
+    code = trial.main(["--out", str(tmp_path / "out"), "--checkpoint", str(tmp_path / "c.json"), "--facts",
+                       str(facts)])
+    written = json.loads(facts.read_text(encoding="utf-8"))
+    assert code == 1 and written["status"] == "not_measured" and FakeCopy.started_arms == [] and fakes.chats == 0
