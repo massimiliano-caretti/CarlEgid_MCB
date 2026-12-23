@@ -1,7 +1,7 @@
 """
 The legacy profiles' names never leave with the export (the owner, 2026-11-18: the profiles belong to the users,
 not to CarlEgid). Every card under data/accounts/ (person.json, at any depth: a user's folder or the old top level;
-also under the folder's old name Synthetic_Person/ while it is a real folder: engine/core/accounts_folder.py) gives its
+also under the folder's old name (accounts_folder.LEGACY_NAME) while it is a real folder: engine/core/accounts_folder.py) gives its
 first name, surname, id and the name in its wake word; a line of an exported text file that
 holds one of them as a whole word is a hit. Names count with their case ("Rosa" the person, not "rosa" the colour),
 an id in any case ("main_person", "MAIN_PERSON"). A further legacy card is covered with no change here: it is read like the others.

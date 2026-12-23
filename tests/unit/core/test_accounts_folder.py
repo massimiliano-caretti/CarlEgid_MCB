@@ -1,6 +1,6 @@
 """
 engine/core/accounts_folder.py: the accounts' folder <data>/accounts, renamed at the start from its old name
-Synthetic_Person. The rename moves the real folder and leaves a relative link under the old name (the previous
+LEGACY_NAME. The rename moves the real folder and leaves a relative link under the old name (the previous
 version reads the same files), a second run changes nothing, a start cut between its steps is finished at the next
 one, both real folders are reported and never touched, and a filesystem that refuses links keeps the old folder, read
 by the code under its old name. Temporary data folders only (real files, real links).

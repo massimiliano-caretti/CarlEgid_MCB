@@ -23,11 +23,6 @@
 # Retired in-tree home of the hardware body (now the private repo ELECTRONIC_NOSE_MCB); kept ignored as a safeguard. Never `git add -f` anything here.
 /CarlEgid_corpo/
 
-# --- The optional container add-on's installed instance (a foreign folder: its own git, never part of CarlEgid) ---
-# Reached only through the container connector (settings extensions.container); every walker skips it by its markers
-# (engine/core/foreign_dirs.py). Never `git add -f` anything here.
-Synthetic_Human/
-
 # --- Python ---------------------------------------------------------------------------------------------------
 __pycache__/
 *.py[cod]

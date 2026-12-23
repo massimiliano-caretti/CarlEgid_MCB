@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+from engine.core import accounts_folder
 from engine.maintenance import backup_manifest
 from engine.maintenance.cache_cleanup import catalog
 
@@ -38,7 +39,7 @@ def test_user_data_and_models_are_never_offered():
     stores = {item.store for item in catalog.ITEMS}
     for never in ("files", "workspace", "recordings", "backups", "trash", "models", "deletion_snapshots", "worktrees",
                   "TEMPORARY_CHAT", backup_manifest.DATABASE_NAME, "memory", "personality", "accounts",
-                  "Synthetic_Person"):
+                  accounts_folder.LEGACY_NAME):
         assert never not in stores
     assert catalog.BY_ID["hf:hub"].mode == catalog.INFO and catalog.BY_ID["hf:hub"].group == catalog.PROTECTED
     assert len(catalog.BY_ID) == len(catalog.ITEMS)

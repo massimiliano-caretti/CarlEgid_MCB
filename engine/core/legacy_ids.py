@@ -7,7 +7,7 @@ placeholder second profile's, whatever the environment, the local settings or th
 storage.legacy_persons: true (the rollback to the legacy profiles) reads them exactly as before:
 
 A legacy profile (name, surname, id, studies) belongs to its user, not to CarlEgid: it lives in its card,
-data/accounts/<user>/<Name>_<date>/person.json (Synthetic_Person/ until 2026-12: engine/core/accounts_folder.py).
+data/accounts/<user>/<Name>_<date>/person.json (another name until 2026-12: engine/core/accounts_folder.py).
 The first installations, though, wrote two person ids into their folders, logs, talk records and settings (the
 legacy layout, engine/core/persons.py: the default ids, the second profile's old settings section named by its id).
 Those ids and the default cards are READ, at import, from local sources only, in this order:

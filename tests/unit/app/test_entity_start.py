@@ -3,7 +3,7 @@ The engine starts as the Entity, CarlEgid (storage.legacy_persons off, the defau
 an earlier layout's legacy person data (cards, a first session's chats, a self, chat spaces) nothing of it is read,
 created, moved or changed, /api/config names CarlEgid with no person, and Settings > Health reports the data
 (engine/maintenance/doctor_legacy_data.py). With the switch on, the start does what it did before (the rollback): the
-first session's chats follow the owner's person. A data folder of the previous version has its Synthetic_Person/
+first session's chats follow the owner's person. A data folder of the previous version has its old folder (LEGACY_NAME)
 renamed to accounts/ before anything reads it (engine/core/accounts_folder.py), and Health reports two real folders.
 """
 
@@ -131,7 +131,7 @@ class SimpleServices:
 
 
 def test_the_start_renames_the_old_accounts_folder_before_reading_it(isolated_settings):
-    """A data folder of the previous version (Synthetic_Person/): renamed to accounts/ with a link under the old name,
+    """A data folder of the previous version (LEGACY_NAME/): renamed to accounts/ with a link under the old name,
     every file kept byte for byte, and its legacy data still reported (engine/core/accounts_folder.py)."""
     from engine.core import accounts_folder
     from engine.main import create_app

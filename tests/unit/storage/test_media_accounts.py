@@ -1,6 +1,6 @@
 """
 A user account's own media home (engine/storage/media_accounts.py): his account's folder under accounts/ (the
-one its persons live in; Synthetic_Person/ until 2026-12, engine/core/accounts_folder.py), found by the id's start or
+one its persons live in; LEGACY_NAME until 2026-12, engine/core/accounts_folder.py), found by the id's start or
 named from his username, under the old name too until the start renames it; his saved voices, his watch's copies,
 his cameras' files, his voice-tone readings, his recordings and his memory photos go there, a voice moved to a person
 is still found, and the animated photograph keeps restoring her head from the place of before until it is moved.
@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine.core import persons
+from engine.core import accounts_folder, persons
 from engine.storage import media_accounts, media_home, media_places
 
 USER, OTHER = "b7" * 16, "c8" * 16
@@ -78,9 +78,9 @@ def test_the_account_s_media_is_found_under_the_old_name_and_after_the_rename(da
     saved = media_home.account_home(data, USER) / "media" / "voices" / USER / "sam_01.wav"
     saved.parent.mkdir(parents=True)
     saved.write_bytes(b"RIFF")
-    (data / "accounts").rename(data / "Synthetic_Person")                      # a data folder of the old layout
+    (data / "accounts").rename(data / accounts_folder.LEGACY_NAME)                      # a data folder of the old layout
     old = media_home.account_home(data, USER)
-    assert old == data / "Synthetic_Person" / saved.relative_to(data / "accounts").parts[0]
+    assert old == data / accounts_folder.LEGACY_NAME / saved.relative_to(data / "accounts").parts[0]
     assert (old / "media" / "voices" / USER / "sam_01.wav").read_bytes() == b"RIFF"
     assert accounts_folder.migrate(data) == accounts_folder.MOVED
     assert media_home.account_home(data, USER) == _account(data) == data / "accounts" / old.name

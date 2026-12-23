@@ -1,38 +1,27 @@
 """
-The legacy person profiles (person.json cards) and the one place that knows where everything of a profile is kept.
+The legacy account profiles (person.json cards of an earlier layout) and the one place that knows where a profile's
+files are kept.
 
-CarlEgid has no persons: only the Entity, named CarlEgid, whose data are the data folder itself (the legacy layout
-below: <data>/memory, <data>/chat_history.sqlite3, <data>/assistant_identity.json). With storage.legacy_persons off
-(the default, legacy() False) configure() binds the Entity and reads no card: name() is "CarlEgid", person() has no
-body or studies, known_names() / everyone() hold the Entity only, main_of() is None, person_dir() is always the
-legacy place, and nothing is created or moved in the data folder. storage.legacy_persons: true (the rollback) reads
-the profiles as described below. The names of this module stay as thin shims for their callers.
+CarlEgid has only the Entity, named CarlEgid, whose data are the data folder itself (<data>/memory,
+<data>/chat_history.sqlite3, <data>/assistant_identity.json). With storage.legacy_persons off (the default, legacy()
+False) configure() binds the Entity and reads no card: name() is "CarlEgid", known_names() / everyone() hold the Entity
+only, main_of() is None, person_dir() is always the data folder's own place, and nothing is created or moved.
+storage.legacy_persons: true (a rollback kept until the layer is retired) reads the earlier profiles. The names of this
+module stay as thin shims for their callers.
 
-The profiles of the earlier layout: the MAIN one (the user's reference profile) and a second one. Their names are
-the users' data (person.json), never the code's (engine/core/legacy_ids.py keeps the ids of the first installation).
-A profile is ONE folder that holds all of its data, so it is saved, moved or restored by copying that folder.
-Profiles belong to user accounts: each account's profiles are in one folder, named by user_folder_name (the username
-and the start of the account id):
+In the earlier layout a profile is ONE folder of a user account (named by user_folder_name: the username and the
+start of the account id), so it is saved, moved or restored by copying that folder:
 
-    <data>/accounts/<username>_<id start>/<First>_<Last>_<YYYY-MM-DD>/
-        person.json        the card: id, role, name, surname, date, grammatical gender, former names
-        identity/          the profile's images (self_image/) and grammatical gender (gender.json)
-        mind/              the retired personality store (personality.sqlite3)
-        memories/          long-term memories (one Markdown file each, MEMORY.md, INSTRUCTIONS.md, users/)
-        conversations/     the profile's conversations (conversations.sqlite3)
-        relationships/     the talks with another profile (talks_with_<id>.sqlite3)
-        works/             the gallery (music, poems, drawings)
-        works_archive/     the works dropped from the bounded gallery, each with its record (never deleted)
-        body/              the devices file (devices.json)
-        health/            the legacy checkup records (records/)
-        logs/              process logs (<id>.log, stderr.log)
+    <data>/accounts/<username>_<id start>/<profile folder>/
+        person.json        the card (id, role, names, date, grammatical gender)
+        ...                the profile's stores, each named by layout() (memories, conversations, logs...)
 
-The accounts' folder is named in engine/core/accounts_folder.py (Synthetic_Person until 2026-12, renamed at the start;
-persons_root() follows it). A profile not yet under an account's folder (an installation of before 2026-11-06) is
-directly under it: folders() reads both levels. Before that folder exists (the layout of before 2026-11-05, and every
-test that builds a bare data folder) the same names resolve to the LEGACY places (<data>/personality/...,
-<data>/memory, <data>/<second profile id>/...); nothing here moves them. Every module asks layout() for a profile's
-path; tests/unit/core/test_persons.py fails on a profile path built anywhere else.
+The card's names are the users' data, never the code's (engine/core/legacy_ids.py keeps the ids of the first
+installation). The accounts' folder is named in engine/core/accounts_folder.py (persons_root() follows it); a profile
+of before 2026-11-06 sits directly under it (folders() reads both levels). Before that folder exists (the layout of
+before 2026-11-05, and every test that builds a bare data folder) the same names resolve to the LEGACY places; nothing
+here moves them. Every module asks layout() for a profile's path; tests/unit/core/test_persons.py fails on a profile
+path built anywhere else.
 """
 
 from __future__ import annotations

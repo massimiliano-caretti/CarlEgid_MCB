@@ -56,13 +56,13 @@ def _composer_block() -> str:
 
 def test_the_slots_are_empty_hidden_and_outside_the_chat_bar():
     assert INDEX.count('<div id="talk-with" hidden></div>') == 1
-    assert INDEX.count('<section id="person-chat" hidden></section>') == 1
+    assert INDEX.count('<section id="ext-chat" hidden></section>') == 1
     topbar = INDEX[INDEX.index('<header class="topbar">'):INDEX.index("</header>")]
     title_end = topbar.index('<div class="topbar-title">')
     assert topbar.index('<div id="talk-with" hidden>') > title_end                  # right after .topbar-title
     assert topbar.index('<div id="talk-with" hidden>') < topbar.index('id="model-selector"')
-    assert INDEX.index('id="chat-scroll"') < INDEX.index('id="person-chat"') < INDEX.index('<footer class="composer-area">')
-    assert "talk-with" not in _composer_block() and "person-chat" not in _composer_block()
+    assert INDEX.index('id="chat-scroll"') < INDEX.index('id="ext-chat"') < INDEX.index('<footer class="composer-area">')
+    assert "talk-with" not in _composer_block() and "ext-chat" not in _composer_block()
     assert hashlib.sha256(_composer_block().encode()).hexdigest() == COMPOSER_SHA256
     assert re.search(r"<(script|link)[^>]*talk_with", INDEX) is None                 # nothing loaded at start
 
@@ -72,7 +72,7 @@ def test_the_page_without_the_add_on_is_the_page_of_before():
     done = subprocess.run(["git", "show", "aad21365a:interface/index.html"], cwd=ROOT, capture_output=True, text=True)
     if done.returncode != 0:
         pytest.skip("not a git checkout with the commit before the add-on")
-    added = [line for line in INDEX.splitlines(keepends=True) if "talk-with" in line or "person-chat" in line
+    added = [line for line in INDEX.splitlines(keepends=True) if "talk-with" in line or "ext-chat" in line
              or ("container add-on" in line and line.strip().startswith("<!--"))]
     assert len(added) == 4
     # the same release turned the porthole frame off by default (appearance.js): the only other line that changed
@@ -103,7 +103,7 @@ def test_the_theme_maps_every_kit_property_and_never_styles_the_chat_bar():
 NODE_SETUP = """
 const { appState } = await import("__JS__/state/app_state.js");
 const header = mount("talk-with"); header.hidden = true;
-const chat = mount("person-chat", "section"); chat.hidden = true;
+const chat = mount("ext-chat", "section"); chat.hidden = true;
 const scroll = mount("chat-scroll", "section");
 const footer = mount("composer", "footer"); footer.className = "composer-area";
 document.querySelector = (selector) => selector === "footer.composer-area" ? footer : null;
@@ -111,7 +111,7 @@ document.baseURI = "http://127.0.0.1:8781/";
 document.visibilityState = "visible";
 globalThis.location = { origin: "http://127.0.0.1:8781", href: "http://127.0.0.1:8781/" };
 const fetched = [];
-let hello = { protocol: 1, accepts: [1], compatible: true, kit: "js/host_kit/kit.js", version: "x", persons: false };
+let hello = { protocol: 1, accepts: [1], compatible: true, kit: "js/host_kit/kit.js", version: "x" };
 let reachable = true;
 globalThis.fetch = async (url, options) => {
   fetched.push({ url, headers: options?.headers });

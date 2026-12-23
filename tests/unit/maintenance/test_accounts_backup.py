@@ -1,8 +1,8 @@
 """
 The accounts' folder in the backups (engine/maintenance/backup_manifest.py "accounts", RENAMED; engine/core/
-accounts_folder.py): archived once, as accounts/, whether the old name Synthetic_Person is the link the rename left
+accounts_folder.py): archived once, as accounts/, whether the old name (LEGACY_NAME) is the link the rename left
 (never archived a second time, never "unclassified") or still the real folder (a filesystem with no links); an archive
-of the previous version, which holds Synthetic_Person/, restores into accounts/. Temporary data folders only.
+of the previous version, which holds LEGACY_NAME/, restores into accounts/. Temporary data folders only.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def test_the_old_folder_kept_by_a_filesystem_with_no_links_is_archived_as_accoun
 
 
 def _as_previous_version(services, name: str) -> str:
-    """The archive rewritten as the previous version wrote it: the store and its members named Synthetic_Person."""
+    """The archive rewritten as the previous version wrote it: the store and its members named LEGACY_NAME."""
     source = services.backups.backup_dir / name
     old = source.with_name("carlegid_20200101_000000.zip")
     with zipfile.ZipFile(source) as reading, zipfile.ZipFile(old, "w") as writing:

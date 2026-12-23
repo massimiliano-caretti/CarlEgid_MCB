@@ -1,5 +1,5 @@
 """
-The container connector (protocol 1, CLAUDE.md "Only door to persons"): one generic, owner-only route prefix that
+The container connector (protocol 1, an optional local add-on of the owner): one generic, owner-only route prefix that
 forwards to the optional container's one loopback address (settings extensions.container,
 engine/core/container_link.py).
 

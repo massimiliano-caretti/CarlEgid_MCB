@@ -1,7 +1,7 @@
 """
 engine/core/legacy_ids.py: with storage.legacy_persons off (the default) the default cards are the Entity's whatever
 the environment, the local settings or the data folder hold; on (the rollback) they come from local sources only (a
-fixture file, the local settings, the cards under data/accounts, or under its old name Synthetic_Person before the
+fixture file, the local settings, the cards under data/accounts, or under its old name (LEGACY_NAME) before the
 rename), else neutral placeholders; the friend's legacy settings section is her id.
 """
 

@@ -58,7 +58,7 @@ programs.
   it is never shown, logged or sent to the browser.
 - Folders that belong to another program are never read by CarlEgid's tools. A folder inside a project that holds
   its own `.git` or an `extension.json` is skipped by the code index, the searches, the coding tools, the checks
-  and the tests. `Synthetic_Human/` is never added to the repository.
+  and the tests. Such a folder is never added to the repository.
 - The space-station window frame around the chat is now off by default. Settings > Appearance turns it on.
 - The performance trials now also pause while another program is asking the local model server something, as
   they do for the owner's chat. This morning another application kept the model server busy with a large model,
@@ -2573,7 +2573,7 @@ Fixes from a check of every AppliCE, each driven in a real browser with mouse an
   questions the right passage came first more often (MRR 0.897 -> 0.983). On the CPU it takes about 1.5 s a passage,
   so `knowledge.reranker: auto` uses it only when `knowledge.reranker_gpu_layers` is not 0;
   `knowledge.reranker: llamacpp` uses it on the CPU too. Searches are as fast as before by default.
-- The cache cleanup page offers the reranker's log; the last leftover message about the persons' free time is gone.
+- The cache cleanup page offers the reranker's log; the last leftover message about an old free-time feature is gone.
 - Action: `requirements/media.txt` is new: the audio separation and Granite-Docling run in the optional environment
   `carlegid_media`. Create it with `~/miniforge3/envs/chatbot_agent/bin/python -m venv --system-site-packages
   ~/miniforge3/envs/carlegid_media`, then `~/miniforge3/envs/carlegid_media/bin/python -m pip install -r
@@ -2665,7 +2665,7 @@ Fixes from a check of every AppliCE, each driven in a real browser with mouse an
   and fonts are now included next to them. The VS Code extension's manifest says MIT.
 
 ## G:001.0627 - 2026-12-07
-- The data folder `Synthetic_Person` is now called `accounts`. It is renamed automatically at the first start; a link
+- The accounts' data folder has its new name, `accounts`. It is renamed automatically at the first start; a link
   with the old name stays, so going back to the previous version still sees the same files. If both folders exist,
   nothing is moved and Settings > Health shows both paths. On a drive that does not allow links, the folder keeps its
   old name and keeps working. Backups now hold `accounts/`, and older backups still restore into it.
@@ -2674,12 +2674,12 @@ Fixes from a check of every AppliCE, each driven in a real browser with mouse an
   keeps the old one under a saved reference (`refs/carlegid/before-rewrite/...`). A copy with commits of its own is
   never moved and stays "diverged" as before. The page lists the files the rewrite removes. docs/UPDATES.md, "A
   rewritten history", explains the rule and the manual command for copies older than this version.
-- The comments, docstrings and docs no longer describe the removed persons: dead pointers to deleted files are gone,
-  CarlEgid is "it". The documents that were only about the persons (personality reviews and audits, leisure and
-  emotion evaluations, art variety) and the dead art-variety report script are deleted. No code changed.
+- The comments, docstrings and docs no longer describe the removed profiles: dead pointers to deleted files are gone,
+  CarlEgid is "it". The documents that were only about the removed profiles and the dead art-variety report script
+  are deleted. No code changed.
 
 ## G:001.0626 - 2026-12-07
-- CarlEgid is always CarlEgid: the code inherited for synthetic persons is removed or switched off.
+- CarlEgid is always CarlEgid: the inherited profile code is removed or switched off.
   - The assistant's name is always CarlEgid, with no body, studies or voice of a person in any prompt. A new setting
     `storage.legacy_persons` (off) brings the old profile reading back only as a rollback.
   - The chat spaces per person, the interlocutors and the group-chat participants are removed (they were off since

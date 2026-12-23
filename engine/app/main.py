@@ -61,7 +61,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     data_dir = getattr(getattr(settings, "paths", None), "data_dir", None)
     if data_dir is not None:
-        from engine.core import accounts_folder            # Synthetic_Person/ -> accounts/, before anything reads it
+        from engine.core import accounts_folder            # the old folder name -> accounts/, first
         try:
             accounts_folder.migrate(data_dir)
         except Exception:                                  # never blocks the start: the old folder is still read

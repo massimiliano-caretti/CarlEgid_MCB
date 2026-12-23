@@ -1,21 +1,21 @@
 // @ts-check
 /**
- * "Talk with" in the chat header: the front piece of the optional container add-on (protocol 1; CLAUDE.md "Only door
- * to persons"). app_shell.js imports this module only when GET /api/config says `container: true` (the owner, with
+ * "Talk with" in the chat header: the front piece of an optional local add-on (protocol 1, the owner only).
+ * app_shell.js imports this module only when GET /api/config says `container: true` (the owner, with
  * extensions.container.url set): with nothing configured it is never fetched and nothing here runs.
  *
  *   handshake   GET <engine>/api/ext/container/api/host_kit/hello?protocol=1 through CarlEgid's own connector
  *               (engine/api/routes/integrations/container_ext.py), with CarlEgid's own headers
  *   compatible  the kit is imported from this page's own origin (/api/ext/container/<kit>: script-src 'self' holds;
  *               the interface server forwards the kit's static files) and mounted in the two empty slots of
- *               index.html: #talk-with (in header.topbar) and #person-chat (beside #chat-scroll). SYSTEM is CarlEgid,
+ *               index.html: #talk-with (in header.topbar) and #ext-chat (beside #chat-scroll). SYSTEM is CarlEgid,
  *               first and chosen; the kit hides CarlEgid's chat area and its chat bar AS A WHOLE (hostChat) while
  *               another entry is chosen and shows them again for SYSTEM; nothing of CarlEgid's chat is changed
  *   otherwise   SYSTEM alone (CarlEgid's icon and a one-entry disabled list), the reason in the console, and the
  *               handshake again every 60 s while the page is visible: the kit mounts as soon as it answers
  *
- * The kit owns everything inside the slots: the entries of its list (its last one, "Manage persons…", opens the
- * container's own window in #person-chat), the pictures, its own chat view. CarlEgid adds, removes or filters none.
+ * The kit owns everything inside the slots: the add-on's entries of its list (its last one opens the add-on's own
+ * window in #ext-chat), the pictures, its own chat view. CarlEgid adds, removes or filters none.
  *
  * The kit draws inside shadow roots of the slots; its look follows CarlEgid's theme through the --hk-* custom
  * properties of css/talk_with.css. A configuration without `container: true` (signed out, another account, switched
@@ -93,7 +93,7 @@ async function handshake(client) {
 function mountOptions(client) {
   return {
     header: slot("talk-with"),
-    chat: slot("person-chat"),
+    chat: slot("ext-chat"),
     hostChat: hostChat(),
     base: `${client.baseUrl}${CONNECTOR.slice(0, -1)}`,
     headers: () => client.authHeaders(),
@@ -136,7 +136,7 @@ function follow(config) {
   if (!state) return;
   const on = config?.container === true;
   const header = slot("talk-with");
-  const chat = slot("person-chat");
+  const chat = slot("ext-chat");
   if (on && state.on) { state.mounted?.refresh?.(); return; }       // signed in again: the kit asks again
   state.on = on;
   if (on) {

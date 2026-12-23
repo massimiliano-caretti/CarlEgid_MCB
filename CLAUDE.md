@@ -1,21 +1,19 @@
 # CarlEgid_MCB — project rules
 
-CarlEgid is a standalone application. In CarlEgid there are no persons: there is only the Entity, and its name is
-CarlEgid.
+CarlEgid is a standalone application. In CarlEgid there is only the Entity, and its name is CarlEgid.
 
-Only door to persons (owner, 2026-12-23): the owner's own instance may reach the synthetic persons' container
-(`Synthetic_Human/`, a foreign folder with its own git) through two generic, nameless pieces, off by default and
-owner-only: the container connector (`extensions.container.url`, loopback only) and the "Talk with" dropdown in the
-chat header (CarlEgid = SYSTEM first and default). Everything about the persons ships from the container; CarlEgid's
-tree never holds persons' code, texts, settings, data or names, and with nothing configured CarlEgid is as before.
+One optional local add-on (owner, 2026-12-23): the owner's own instance may reach it through two generic, nameless
+pieces, off by default and owner-only: the container connector (`extensions.container.url`, loopback only) and the
+"Talk with" dropdown in the chat header (CarlEgid = SYSTEM first and default). Everything about the add-on ships from
+it; CarlEgid's tree never holds its code, texts, settings, data or names, and with nothing configured CarlEgid is as
+before. The details are in the owner's local notes (`CLAUDE.local.md`, never versioned).
 
 Goal (owner, 2026-11-25):
 - an Unsloth-Studio-like base (training, data, Arena, Hub);
 - multi-model media (music, speech, images, video);
 - RAG and, above all, coding;
 - custom agents can be created;
-- NO synthetic persons or personality in CarlEgid itself (the container add-on above is the only door), NO domain
-  agents.
+- only the Entity, with no personality (the add-on above stays outside), NO domain agents.
 The owner will give the list of what to trim, rename and adapt.
 
 ## Never touch the source repositories
@@ -51,4 +49,4 @@ The owner will give the list of what to trim, rename and adapt.
 - Commits only in the owner's name, with no Co-Authored-By line.
 - The private hardware repository ELECTRONIC_NOSE_MCB is never copied here; `CarlEgid_corpo/` stays excluded (never
   `git add -f`).
-- No synthetic persons' names in code, docs or history.
+- Nothing of the add-on (its names, folder or contents) in code, docs or history.

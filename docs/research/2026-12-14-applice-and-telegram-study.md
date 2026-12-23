@@ -17,7 +17,7 @@ points of view. Study only: nothing here is built yet.
 - Each proposal states the evidence, the expected gain, the cost, and a measurable acceptance rule in the style of
   the trials (pre-registered, a loss keeps it off).
 - Fixed limits that shape every proposal: local models (qwen3.5:9b on an 8 GB card), no port opened and nothing
-  listening for the Internet, no synthetic persons, strongest disclaimers and the AI mark on generated audio and
+  listening for the Internet, only the Entity, strongest disclaimers and the AI mark on generated audio and
   video, the chat bar unchanged.
 
 ## 2. What the leading assistants ship (late 2026)

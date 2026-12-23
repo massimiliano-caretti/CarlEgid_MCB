@@ -6,12 +6,12 @@ The folder of the user accounts in the data folder, named in this one place: <da
 
 A legacy profile's card (person.json) below it is read only with storage.legacy_persons on (engine/core/persons.py).
 
-Until 2026-12 the folder was named Synthetic_Person (LEGACY_NAME). migrate(data_dir) renames it once, at the
+Until 2026-12 the folder had another name (LEGACY_NAME). migrate(data_dir) renames it once, at the
 engine's start before anything reads it; it is idempotent, crash-safe, and never merges, overwrites or deletes:
 
     old folder real, accounts/ missing    1. a relative link LINK_TEMP -> accounts is made next to it
                                           2. the folder is renamed to accounts/ (os.replace: atomic, same filesystem)
-                                          3. the link takes the old name (os.replace): Synthetic_Person -> accounts,
+                                          3. the link takes the old name (os.replace): LEGACY_NAME -> accounts,
                                              so the previous version, which knows only the old name, reads the same
                                              files after a rollback
                                           A start cut after step 2 finishes step 3 at the next start (the temporary

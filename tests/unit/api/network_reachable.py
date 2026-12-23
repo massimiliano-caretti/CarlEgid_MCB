@@ -12,7 +12,7 @@ NETWORK_REACHABLE = {
     "routes.system.network_block": {"GET /api/system/network-block", "PUT /api/system/network-block",
                                     "GET /api/system/network-attempts", "DELETE /api/system/network-attempts",
                                     "GET /api/system/agents-block", "PUT /api/system/agents-block"},
-    # the container connector (CLAUDE.md "Only door to persons"): 404 while off; "api/..." checks access.owner inside
+    # the container connector (CLAUDE.md, the optional local add-on): 404 while off; "api/..." checks access.owner inside
     # the route (403 for anyone else, container_ext._refused); only the kit's static files (no data, no names) are open
     "routes.integrations.container_ext": {f"{m} /api/ext/container/{{path:path}}"
                                           for m in ("GET", "POST", "PATCH", "DELETE", "HEAD")},

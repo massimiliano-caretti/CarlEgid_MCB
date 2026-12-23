@@ -1,8 +1,8 @@
-/* "Talk with" of the optional container add-on (js/components/talk_with.js): loaded only when it is configured for the
+/* "Talk with" of an optional local add-on (js/components/talk_with.js): loaded only when it is configured for the
    owner. The kit draws inside shadow roots of the two slots and takes CarlEgid's look from the --hk-* properties below;
    CarlEgid's chat bar (footer.composer-area) is never styled here: the kit only hides it as a whole. */
 
-#talk-with, #person-chat {
+#talk-with, #ext-chat {
   --hk-bg: var(--bg-app);
   --hk-fg: var(--text);
   --hk-muted: var(--text-muted);
@@ -21,5 +21,5 @@
 .talk-with-select:disabled { opacity: 1; cursor: default; }
 
 /* The other chat takes the place of CarlEgid's chat area and chat bar together (the kit hides those while it shows) */
-#person-chat:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+#ext-chat:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 body.talk-with-entry #scroll-bottom { display: none !important; }

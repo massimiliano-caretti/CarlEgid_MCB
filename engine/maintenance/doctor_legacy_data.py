@@ -14,14 +14,14 @@ whether any is there, so the owner knows before deciding what to do with it. It 
   CARLEGID_SYSTEM/*/conversations/*.sqlite3         the chat spaces' files
   chat_spaces, chat_sides                           rows of the chat-space tables of the database
 
-(accounts/ is engine/core/accounts_folder.py's root: Synthetic_Person/ while only the old name is there, and both
+(accounts/ is engine/core/accounts_folder.py's root: the old name (LEGACY_NAME) while only it is there, and both
 while both are real folders.)
 
 Read-only: nothing is opened for writing, moved or deleted. WARN when anything is found (INFO with
 storage.legacy_persons on: then it is in use), OK otherwise.
 
 accounts_folder_check is the row of the accounts' folder's rename (engine/core/accounts_folder.py): WARN when both
-the old folder (Synthetic_Person) and accounts/ are real folders (nothing was moved or merged; accounts/ is used),
+the old folder (LEGACY_NAME) and accounts/ are real folders (nothing was moved or merged; accounts/ is used),
 INFO when the old folder is still read under its old name (links refused, or the rename failed: tried again at
 each start); no row otherwise.
 """

@@ -410,7 +410,7 @@ class BackupManager:
                 archive_path.unlink(missing_ok=True)
             # Checked before anything is replaced: a missing or damaged database would otherwise empty the chats
             _check_database(extracted / DATABASE_NAME)
-            manifest = manifest_rules.renamed_stores(extracted, _archive_manifest(extracted))   # Synthetic_Person
+            manifest = manifest_rules.renamed_stores(extracted, _archive_manifest(extracted))   # the old folder name
             stores, skipped = self._restorable(manifest, extracted)
             members: set[str] = set()
             safety = self.create_backup(keep=name, members=members)

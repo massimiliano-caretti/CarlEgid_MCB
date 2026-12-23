@@ -6,7 +6,7 @@ what a legacy profile made, to that profile; the rest, to CarlEgid.
     <data>/accounts/<user folder>/          the account's folder: its legacy profiles below it (persons.py)
     <data>/accounts/<user folder>/media/    the account's own media (never a person: no person.json)
 
-The folder's name is engine/core/accounts_folder.py's (Synthetic_Person until 2026-12, renamed at the engine's start;
+The folder's name is engine/core/accounts_folder.py's (another name until 2026-12, renamed at the engine's start;
 read under the old name while only that one is there): persons.persons_root follows it.
 
     home(data_dir, user_id, username="")   the account's folder: the one on disk whose name ends with the id's start

@@ -294,9 +294,8 @@ def test_pytest_never_collects_a_foreign_folder(tree):
     assert conftest.pytest_ignore_collect(tree, config) is None                 # the root's own .git
 
 
-def test_git_never_tracks_the_container_folder():
-    done = subprocess.run(["git", "check-ignore", "-q", "--no-index", "Synthetic_Human/extension.json"], cwd=ROOT)
-    assert done.returncode == 0
-    status = subprocess.run(["git", "status", "--porcelain", "--", "Synthetic_Human"], cwd=ROOT,
-                            capture_output=True, text=True)
-    assert status.stdout == ""
+def test_git_tracks_nothing_inside_a_foreign_folder():
+    """No tracked file lies in a folder of the checkout that holds its own .git or extension.json (a local add-on)."""
+    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True)
+    files = [name for name in tracked.stdout.split("\0") if name]
+    assert files and outside_foreign(ROOT, files) == files

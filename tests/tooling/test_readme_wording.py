@@ -6,8 +6,8 @@ Code (fenced blocks, `inline`) is skipped: option values such as `--effort fast`
 not claims. A threshold of a rule ("kept only if at least 2 % faster") is skipped too: it says when CarlEgid does
 something, not how well it does it, so it counts only inside a sentence that states the rule (if, when, only...).
 
-The README describes no persons either: CarlEgid has only the Entity (CLAUDE.md, "Entity, not persons"). The manual
-may speak of the people who use CarlEgid (quotas per person), never of synthetic persons or a personality.
+The README speaks only of the Entity, CarlEgid (CLAUDE.md). The manual may speak of the people who use CarlEgid
+(quotas per person), never of characters of its own or a personality.
 """
 
 from __future__ import annotations
@@ -29,8 +29,8 @@ THRESHOLD = re.compile(
     r"\b(?:at\s+least|at\s+most|no\s+more\s+than)\s+\d+(?:\.\d+)?\s*(?:%|x|×|times)"
     r"(?:\s+(?:faster|slower|quicker|leaner|heavier|more|less|fewer|later|earlier|smaller|larger))?", re.IGNORECASE)
 RULE_WORDS = re.compile(r"\b(?:if|when|where|until|unless|only|must|rule|kept)\b", re.IGNORECASE)
-PERSONS = re.compile(r"\bsynthetic\s+persons?\b|\bpersons?\b|\bpersonalit(?:y|ies)\b", re.IGNORECASE)
-SYNTHETIC_PERSONS = re.compile(r"\bsynthetic\s+persons?\b|\bpersonalit(?:y|ies)\b", re.IGNORECASE)
+PERSONS = re.compile(r"\bsynth\w*\s+pers\w*|\bpersons?\b|\bpersonalit(?:y|ies)\b", re.IGNORECASE)
+CHARACTERS = re.compile(r"\bsynth\w*\s+pers\w*|\bpersonalit(?:y|ies)\b", re.IGNORECASE)
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 
 
@@ -81,12 +81,12 @@ def test_the_manual_states_no_quality_or_speed_without_a_claims_link():
     assert {name: words for name, words in found.items() if words} == {}
 
 
-def test_the_readme_describes_no_persons():
+def test_the_readme_speaks_only_of_the_entity():
     assert person_words(README.read_text(encoding="utf-8")) == []
 
 
-def test_the_manual_describes_no_synthetic_persons():
-    found = {page.name: person_words(page.read_text(encoding="utf-8"), SYNTHETIC_PERSONS) for page in MANUAL}
+def test_the_manual_describes_no_characters():
+    found = {page.name: person_words(page.read_text(encoding="utf-8"), CHARACTERS) for page in MANUAL}
     assert {name: words for name, words in found.items() if words} == {}
 
 
@@ -94,10 +94,10 @@ def test_the_checks_find_what_they_must_and_skip_code():
     text = ("CarlEgid is fast.\nIt answers 3x faster than before.\nIt saves 40 % of the memory.\n"
             "It is the best ([claims](docs/CLAIMS.md)).\nRun `--effort fast` or the `accurate` mode.\n"
             "```\nfast code block\n```\nFastAPI routes, a personal assistant, 4x upscaling.\n"
-            "The synthetic persons sleep.\nA person rests.\n")
+            "A synthetic personality sleeps.\nA person rests.\n")
     assert unbacked_words(text) == ["1: fast", "2: 3x faster", "3: 40 %"]
-    assert person_words(text) == ["10: synthetic persons", "11: person"]
-    assert person_words(text, SYNTHETIC_PERSONS) == ["10: synthetic persons"]
+    assert person_words(text) == ["10: synthetic personality", "11: person"]
+    assert person_words(text, CHARACTERS) == ["10: synthetic personality"]
 
 
 def test_a_rule_threshold_is_not_a_claim_but_a_bare_number_is():

@@ -118,7 +118,7 @@ Already present: accounts, invites, RAG with citations, audit log, scale-out not
 Today: 52 descriptors, the coding team (explorer → implementer → tester → reviewer in isolated worktrees, file
 ownership), resumable YAML workflows, `carlegid batch`, the live agents board (PC-3.5). The gap: running ONE project
 with several agents, sessions and days from the same view, knowing who does what, on which files, with which budget
-and which evidence. No synthetic persons: roles are job names, not characters.
+and which evidence. Roles are job names, not characters.
 
 | ID | Item |
 |---|---|

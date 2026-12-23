@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from engine.core import accounts_folder
 from engine.maintenance import backup_manifest as rules
 from engine.maintenance.backup_manager import BackupArchiveError
 
@@ -73,8 +74,8 @@ def test_the_manifest_is_well_formed():
     assert all(store.policy in (rules.INCLUDE, rules.CREDENTIALS, rules.EXCLUDE) and store.reason for store in rules.STORES)
     assert all(rules.BY_NAME[name].policy == rules.INCLUDE for name in rules.LEGACY_STORES)
     assert rules.BY_NAME["personality"].policy == rules.INCLUDE and rules.BY_NAME["backups"].policy == rules.EXCLUDE
-    # a renamed store: its old name is no store of its own, its new one is archived (Synthetic_Person -> accounts)
-    assert rules.RENAMED == {"Synthetic_Person": "accounts"}
+    # a renamed store: its old name is no store of its own, its new one is archived (LEGACY_NAME -> accounts)
+    assert rules.RENAMED == {accounts_folder.LEGACY_NAME: "accounts"}
     assert all(old not in rules.BY_NAME and rules.BY_NAME[new].policy == rules.INCLUDE
                for old, new in rules.RENAMED.items())
     for name in ("secrets", "mcp_servers.json", "mcp_oauth_tokens.json"):

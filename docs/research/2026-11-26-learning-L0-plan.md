@@ -126,7 +126,7 @@ The exam runs **before the study** (the contamination floor), **right after** th
   product's chat sampling for a person, read once and recorded. Seed = the repetition.
 - **Context.** num_ctx 16384 for every arm and task. A prompt that would pass it is refused and never cut by Ollama.
 - **The person.** One generic invented persona, given by the harness base prompt (`runner.BASE_PROMPT`). She is an
-  isolated person in the run folder, never under data/Synthetic_Person.
+  isolated person in the run folder, never under the data folder's accounts.
 - **The script.** The teacher's texts, the opponent's seed, the case order and the filler chats.
 - **Answer room.** num_predict per kind: move 60, procedure 80, request 300, exam 250, judge 120.
 - **Order and judge.** The arm order alternates by seed. The judge model is fixed.
