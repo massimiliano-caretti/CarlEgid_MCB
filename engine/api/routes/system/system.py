@@ -9,6 +9,7 @@ from engine.agents.prompts.identity import FRAMEWORK_NAME
 from engine.api.dependencies import get_access, get_services, require_owner, recent_sign_in
 from engine.security.auth import ai_disclosure
 from engine.security.auth.access_policy import Access, proof_missing
+from engine.core import container_link
 from engine.core.features import active as _active_features
 from engine.core.i18n import msg
 from engine.core.platform.network import lan_ipv4_addresses
@@ -174,6 +175,7 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
         "mods": access.owner and getattr(settings.interface, "mods", False) is True,
         # UX-1 (engine/api/settings_view.py): the first Settings view of a new browser, the More entries switched off
         "settings_view": settings_view.settings_view(getattr(services, "database", None)), "switched_off": settings_view.switched_off(settings),
+        **container_link.offered(settings, access.owner),   # the container add-on: container true, owner only
     }
 
 

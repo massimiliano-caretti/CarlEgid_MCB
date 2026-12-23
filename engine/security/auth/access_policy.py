@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 
 from starlette.requests import HTTPConnection
 
+from engine.core.container_link import static_request
 from engine.core.i18n import msg
 from engine.core.platform.network import is_local_network, is_this_computer
 from engine.security.auth.local_proof import HEADER as PROOF_HEADER, QUERY as PROOF_QUERY, SESSION_PREFIX
@@ -191,6 +192,8 @@ def gate_problem(connection: HTTPConnection, find_user: Callable[[], dict[str, A
         return None                                           # shared read-only chats: the link is the key
     if connection.scope.get("method") == "GET" and path.startswith("/a/"):
         return None                                           # artifact pages: the key in the address, or 404
+    if static_request(connection.scope.get("method") or "", path):
+        return None                                           # the container add-on's kit files: no data, no names
     # Files by id are secret links (images in <img> tags send no headers)
     if (connection.scope.get("method") == "GET" and path.startswith("/api/files/") and path.count("/") == 3
             and not path.endswith("/by-path")):

@@ -1,4 +1,5 @@
 {
+  "DELETE /api/ext/container/{path}": "a stream (the container connector: the container's answer forwarded as it arrives, files and Server-Sent Events)",
   "GET /api/admin/audit.csv": "a file (the audit log of every account as a CSV download)",
   "GET /api/agents/{name}/export": "a file (the agent definition as a Markdown download)",
   "GET /api/api-monitor/stream": "Server-Sent Events (the API monitor's live log)",
@@ -9,6 +10,7 @@
   "GET /api/chat/{conversation_id}/terminal/stream": "Server-Sent Events (the terminal panel's state and output)",
   "GET /api/companion-feed/stream": "Server-Sent Events (the companion window's feed)",
   "GET /api/earth/clouds": "a file (today's cloud map, PNG)",
+  "GET /api/ext/container/{path}": "a stream (the container connector: the container's answer forwarded as it arrives, files and Server-Sent Events)",
   "GET /api/files/{file_id}/midi.wav": "a file (the MIDI rendered as WAV)",
   "GET /api/files/{file_id}/model.glb": "a file (the 3D model as GLB)",
   "GET /api/knowledge/open": "a file (an indexed document, served inline for the citations)",
@@ -24,9 +26,12 @@
   "GET /api/skill-evals/file": "a file (one output file of a Skill Creator test run, served as a download type)",
   "GET /api/skill-evals/package": "a file (the .skill archive of a skill folder, a zip download)",
   "GET /api/skills/{skill_id}/export": "a file (the skill folder as a ZIP download)",
+  "HEAD /api/ext/container/{path}": "a stream (the container connector: the container's answer forwarded as it arrives, files and Server-Sent Events)",
+  "PATCH /api/ext/container/{path}": "a stream (the container connector: the container's answer forwarded as it arrives, files and Server-Sent Events)",
   "POST /api/arena/{arena_id}/apply": "Server-Sent Events (the permission dialog, then arena_update and done)",
   "POST /api/arena/{arena_id}/merge": "Server-Sent Events (the permission dialog, the status lines, then arena_update with the merge report and done)",
   "POST /api/chat/{conversation_id}/terminal/run": "Server-Sent Events (the permission dialog, then terminal_result and done)",
+  "POST /api/ext/container/{path}": "a stream (the container connector: the container's answer forwarded as it arrives, files and Server-Sent Events)",
   "POST /api/model-arena/run": "Server-Sent Events (the two models' answers as they stream)",
   "POST /api/packages/export": "a file (the package ZIP)",
   "POST /api/speech/synthesize": "a file (the spoken answer, WAV)"

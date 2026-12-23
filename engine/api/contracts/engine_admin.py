@@ -58,6 +58,7 @@ class InterfaceConfig(Contract):
     desktop_overlay: bool = False                  # DESK-05 (desktop_agent.overlay): the floating bar and the ink
     settings_view: str = "expert"            # UX-1 P3: "simple" while the install is new (engine/api/settings_view.py)
     switched_off: list[str] = []             # UX-1 P2: the More entries whose own setting is off now
+    container: bool | None = None            # extensions.container.url set (the owner only; else not sent)
 
 
 class OllamaTuning(Contract):

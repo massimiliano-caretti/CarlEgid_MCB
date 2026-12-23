@@ -3753,3 +3753,13 @@ interface:
                                        # of values), in Settings > Mods (preview, enable, disable, remove to the Trash);
                                        # CarlEgid drafts one from a chat (mod_create, saved off, enabled with one click);
                                        # the chat bar is never changed by a mod
+
+extensions:                            # separate programs placed beside CarlEgid, reached only through a generic connector
+  container:                           # the optional container add-on (owner only; nothing loads, runs or shows while url is "")
+    url: ""                            # its one address, loopback only (http:// or https:// at 127.0.0.1, ::1 or localhost;
+                                       # https is not verified, only because it is loopback), e.g. http://127.0.0.1:8801;
+                                       # any other address = off (said once in the log). On: GET|POST|PATCH|DELETE
+                                       # /api/ext/container/... forwards to it and the chat header shows "Talk with"
+    token: ""                          # the container's dedicated, revocable host token, bound to the owner's account
+                                       # (not a sign-in session): set it in config/settings.local.yaml only; sent as
+                                       # "Authorization: Bearer ..." when set, never logged, returned or shown

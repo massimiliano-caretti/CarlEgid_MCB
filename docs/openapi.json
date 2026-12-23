@@ -15694,6 +15694,17 @@
       "title": "Auto Open Canvas Min Lines",
       "type": "integer"
      },
+     "container": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Container"
+     },
      "continue_on_phone": {
       "default": false,
       "title": "Continue On Phone",
@@ -57998,6 +58009,206 @@
      "models"
     ]
    }
+  },
+  "/api/ext/container/{path}": {
+   "delete": {
+    "description": "Forwards one request to the container (see the module's docstring); 404 while the connector is off.",
+    "operationId": "container_delete_api_ext_container__path__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Container Delete",
+    "tags": [
+     "extensions"
+    ]
+   },
+   "get": {
+    "description": "Forwards one request to the container (see the module's docstring); 404 while the connector is off.",
+    "operationId": "container_get_api_ext_container__path__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Container Get",
+    "tags": [
+     "extensions"
+    ]
+   },
+   "head": {
+    "description": "Forwards one request to the container (see the module's docstring); 404 while the connector is off.",
+    "operationId": "container_head_api_ext_container__path__head",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Container Head",
+    "tags": [
+     "extensions"
+    ]
+   },
+   "patch": {
+    "description": "Forwards one request to the container (see the module's docstring); 404 while the connector is off.",
+    "operationId": "container_patch_api_ext_container__path__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Container Patch",
+    "tags": [
+     "extensions"
+    ]
+   },
+   "post": {
+    "description": "Forwards one request to the container (see the module's docstring); 404 while the connector is off.",
+    "operationId": "container_post_api_ext_container__path__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Container Post",
+    "tags": [
+     "extensions"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/features": {
    "get": {

@@ -88,6 +88,7 @@ from engine.core.settings.safety import AuthSettings, SafetySettings, ToolsSetti
 from engine.core.settings.assets3d import Assets3DSettings
 from engine.core.settings.lab import LabSettings, ReasoningSettings
 from engine.core.settings.games import GamesSettings
+from engine.core.settings.extensions import ExtensionsSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
 from engine.core.settings.agent_tool_runs import DesktopAgentSettings
 from engine.core.settings.science_engineering import (
@@ -546,6 +547,7 @@ class Settings:
     desktop_agent: DesktopAgentSettings = field(default_factory=DesktopAgentSettings)
     updates: UpdatesSettings = field(default_factory=UpdatesSettings)
     media: MediaSettings = field(default_factory=MediaSettings)
+    extensions: ExtensionsSettings = field(default_factory=ExtensionsSettings)   # the container add-on, off
 
     def ensure_directories(self) -> None:
         """Creates the data folder. The chats' files and working folders are made on demand in the media folder of

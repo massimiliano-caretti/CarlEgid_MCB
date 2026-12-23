@@ -167,6 +167,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("api", "engine.api.compat.batches:router"),                       # /v1/batches, opt-in (A63-07)
     ("core", "engine.api.routes.chat.replay:router"),                  # redo a request and compare (SG-4)
     ("core", "engine.api.routes.system.eval_lab:router"),              # the evaluation lab (LAB-1), owner only
+    ("core", "engine.api.routes.integrations.container_ext:router"),   # the container connector (off: 404)
 )
 
 
