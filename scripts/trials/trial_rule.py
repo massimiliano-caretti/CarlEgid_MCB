@@ -18,6 +18,12 @@ The forms of evidence a wrapper gives:
            its gain, e.g. INF-7: agreement >= 99 % AND >= 1.5 x tokens/s): True/False, None = no verdict
   opt_in   a switch that stays the owner's choice whatever its check says: keep_off, with the check's answers cited
 
+Before any form, the baseline gate: a comparison needs a baseline arm that really ran what the trial compares. When
+the wrapper says its baseline could not do it (`baseline`: why, e.g. the OFF arm could not switch to an engine, or
+the trigger the trial counts never fired in it), the verdict is not_measured ("not measured: harness/engine
+unavailable"), whatever the other arm shows: a broken baseline never becomes adopt or keep_off. baseline_gap() words
+the common case, an action the baseline never once completed.
+
 Every reason starts with the rule's line and its numbers ("LAB-2c rule ..."), then the wrapper's figure.
 """
 
@@ -34,6 +40,7 @@ if str(ROOT) not in sys.path:
 ADOPT, KEEP_OFF, NOT_MEASURED = "adopt", "keep_off", "not_measured"
 VERDICTS = (ADOPT, KEEP_OFF, NOT_MEASURED)
 RULE = "LAB-2c rule"
+UNAVAILABLE = "not measured: harness/engine unavailable"
 _SEPARATOR = "; "
 
 
@@ -50,6 +57,14 @@ def figure_of(reason: str) -> str:
     return reason.split(_SEPARATOR, 1)[1] if reason.startswith(RULE) and _SEPARATOR in reason else reason
 
 
+def baseline_gap(what: str, passed: int, total: int) -> str:
+    """Why the baseline arm cannot carry a comparison ('' = it can): `what` was tried `total` times in it and never
+    completed (total 0: never even tried)."""
+    if total <= 0:
+        return f"{what}: never tried in the baseline arm"
+    return f"{what}: 0/{total} in the baseline arm" if passed <= 0 else ""
+
+
 def counts(turns: int, verified: int, seconds: float) -> Any:
     """One arm's paired counts for the counts form (decision_rule.Counts)."""
     from engine.agents.lab.decision_rule import Counts
@@ -59,8 +74,11 @@ def counts(turns: int, verified: int, seconds: float) -> Any:
 
 def decide(*, no_loss: bool | None = None, gain: bool | None = None, both: bool | None = None,
            opt_in: bool = False, figure: str = "", on: Any = None, off: Any = None,
-           needed: int = 1) -> tuple[str, str]:
-    """(verdict, reason) by the rule (module docstring), quality first."""
+           needed: int = 1, baseline: str = "") -> tuple[str, str]:
+    """(verdict, reason) by the rule (module docstring), quality first; `baseline`: why the baseline arm could not
+    run what the trial compares ('' = it could): then not_measured before anything else."""
+    if baseline:
+        return NOT_MEASURED, _with(f"{RULE} (the baseline gate): {UNAVAILABLE} ({baseline}) -> {NOT_MEASURED}", figure)
     if on is not None and off is not None:
         from engine.agents.lab import decision_rule
 

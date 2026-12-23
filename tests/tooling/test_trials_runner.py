@@ -438,6 +438,17 @@ def test_the_summary_has_the_table_plain_words_and_the_claims_line(tmp_path):
     assert "## Pending, later\n\n- none" in text and "cloud step" in text
 
 
+def test_a_trial_that_measured_nothing_is_never_counted_as_passed(tmp_path):
+    rows = [{"trial": "a", "item": "PERF-1c", "title": "next cut", "status": "not_measured",
+             "reason": "", "text": "no summary call in the OFF arm"}]
+    text = summary.write_summary(tmp_path, rows, plan.SKIPPED_BY_OWNER, plan.PENDING_LATER, 60, 0, False) \
+        .read_text(encoding="utf-8")
+    assert "0 trial(s) passed" in text and "1 trial(s) ran but measured nothing" in text
+    assert "PERF-1c not_measured: no summary call in the OFF arm" in text
+    assert not summary.done({"a": rows[0]}, "a")                     # --resume runs it again
+    assert summary.short_text(rows[0]).startswith("PERF-1c next cut: not_measured")
+
+
 # --------------------------------------------------------------------------- #
 # The dry run and the collectors
 # --------------------------------------------------------------------------- #

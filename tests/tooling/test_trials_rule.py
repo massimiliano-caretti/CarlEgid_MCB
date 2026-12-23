@@ -98,6 +98,25 @@ def test_counts_cite_the_lab_rule_numbers():
     assert kind == "not_measured"
 
 
+@pytest.mark.parametrize("measures", [
+    {"no_loss": True, "gain": True}, {"no_loss": False}, {"both": True}, {"opt_in": True, "no_loss": True},
+    {"on": trial_rule.counts(64, 64, 64 * 180), "off": trial_rule.counts(64, 64, 64 * 900)},
+])
+def test_a_broken_baseline_is_never_a_verdict(measures):
+    """The baseline gate: whatever the other arm shows, a baseline that could not run what the trial compares is
+    not measured (RT-10 2026-12-23: vLLM and Strata never started in the OFF arm, and 'keep_off' came out)."""
+    kind, reason = trial_rule.decide(baseline="switch to vllm: 0/18 in the baseline arm", figure="f", **measures)
+    assert kind == "not_measured" and trial_rule.UNAVAILABLE in reason and "vllm: 0/18" in reason
+    assert reason.startswith(trial_rule.RULE) and reason.endswith("; f")
+    assert vd.row("x.y", "t", kind, reason)["verdict"] == "not_measured"
+
+
+def test_baseline_gap_words_an_action_the_baseline_never_completed():
+    assert trial_rule.baseline_gap("summary calls", 0, 112) == "summary calls: 0/112 in the baseline arm"
+    assert trial_rule.baseline_gap("switch", 0, 0) == "switch: never tried in the baseline arm"
+    assert trial_rule.baseline_gap("switch", 1, 18) == ""
+
+
 def test_figure_of_strips_the_rule_line():
     _, reason = trial_rule.decide(no_loss=True, gain=False, figure="probe: no gain")
     assert trial_rule.figure_of(reason) == "probe: no gain"

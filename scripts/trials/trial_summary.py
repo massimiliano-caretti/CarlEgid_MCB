@@ -2,8 +2,10 @@
 The trials' results (scripts/trials/run_all.py): one data/trials/<date>/<trial>.json plus a short <trial>.txt written
 as each trial ends, which trials --resume finds done, and SUMMARY.md at the end of a run.
 
-Status: passed | failed | skipped | stopped (its cap, the run's 5 hours, a pause too long, Ctrl+C) | paused (the
-owner's pause.py --free-gpu stopped it: it runs again after the resume, or with --resume; never a failure). A shortened
+Status: passed | failed | not_measured (it ran, but what it compares did not happen: a baseline that could not do
+it, an engine or a harness unavailable; its facts say why; never a pass, and --resume runs it again) | skipped |
+stopped (its cap, the run's 5 hours, a pause too long, Ctrl+C) | paused (the owner's pause.py --free-gpu stopped it:
+it runs again after the resume, or with --resume; never a failure). A shortened
 trial also carries "reduced" (how it was shortened): its numbers are indications, never full measurements.
 """
 
@@ -14,7 +16,8 @@ from datetime import datetime
 from pathlib import Path
 
 DONE = ("passed", "failed")          # --resume skips these; skipped / stopped / paused trials run again
-STATUSES = ("passed", "failed", "skipped", "stopped", "paused")
+NOT_MEASURED = "not_measured"
+STATUSES = ("passed", "failed", NOT_MEASURED, "skipped", "stopped", "paused")
 NOT_RESULTS = (".facts.json", ".bench.json", ".checkpoint.json", ".verdicts.json")   # beside the results
 NOT_CLAIMS = "Reduced runs are indications, not claims for docs/CLAIMS.md."
 
@@ -95,6 +98,9 @@ def plain_words(rows: list[dict], stopped_by_budget: bool) -> list[str]:
     reduced = [row["item"] for row in rows if row.get("reduced") and row["status"] not in ("skipped", "paused")]
     lines = [f"{counts['passed']} trial(s) passed, {counts['failed']} failed, {counts['skipped']} skipped and "
              f"{counts['stopped']} stopped before their end."]
+    if counts[NOT_MEASURED]:
+        lines.append(f"{counts[NOT_MEASURED]} trial(s) ran but measured nothing (not_measured: no verdict, never a "
+                     "pass): --resume runs them again.")
     if counts["paused"]:
         lines.append(f"{counts['paused']} trial(s) paused by you and not run again yet: the same command with "
                      "--resume runs them (a trial with a checkpoint goes on from it).")
@@ -103,7 +109,7 @@ def plain_words(rows: list[dict], stopped_by_budget: bool) -> list[str]:
     for row in rows:
         if row["status"] == "skipped":
             lines.append(f"{row['item']} did not run: {row.get('reason') or 'no reason recorded'}.")
-        elif row["status"] in ("failed", "stopped"):
+        elif row["status"] in ("failed", "stopped", NOT_MEASURED):
             lines.append(f"{row['item']} {row['status']}: {row.get('reason') or row.get('text') or 'see its log'}.")
         if row.get("contended"):
             lines.append(f"{row['item']}: {row['contended']}")
