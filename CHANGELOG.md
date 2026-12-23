@@ -7,6 +7,30 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0789 - 2026-12-23
+
+The "Talk with" menu and the container connector, a plainer look by default, and trials that wait for other
+programs.
+
+- "Talk with" menu in the chat's top bar, for the owner only and off by default. CarlEgid is the first entry and
+  is always chosen at the start. When an external container is connected on this computer, its entries follow,
+  drawn by the container itself. Without a container, or while it is stopped, CarlEgid looks and starts exactly
+  as before: nothing extra is loaded or contacted. The message box is never changed.
+- Container connector: one setting, `extensions.container.url`, accepts only an address on this computer (http,
+  or https with its own certificate). Only the owner's requests are forwarded, the answers stream as they arrive,
+  and a stopped container answers "unreachable" at once. The optional container key stays in the local settings:
+  it is never shown, logged or sent to the browser.
+- Folders that belong to another program are never read by CarlEgid's tools. A folder inside a project that holds
+  its own `.git` or an `extension.json` is skipped by the code index, the searches, the coding tools, the checks
+  and the tests. `Synthetic_Human/` is never added to the repository.
+- The space-station window frame around the chat is now off by default. Settings > Appearance turns it on.
+- The performance trials now also pause while another program is asking the local model server something, as
+  they do for the owner's chat. This morning another application kept the model server busy with a large model,
+  and one trial lost three turns.
+- The engine switching trial was split into smaller parts, with no change in what it measures.
+- Action: to use the container, install it, then set `extensions.container.url` (for example
+  `http://127.0.0.1:8801`) in `config/settings.local.yaml` and restart CarlEgid. Nothing is needed otherwise.
+
 ## G:001.0788 - 2026-12-23
 
 Honest measurements: three performance trials that measured nothing on the night of 2026-12-23 are repaired, and
