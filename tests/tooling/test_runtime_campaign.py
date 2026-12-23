@@ -442,3 +442,24 @@ def test_the_engines_ports_are_free_ones_chosen_once_never_fixed(monkeypatch):
     sets = rig.settings_for(["vllm", "strata"], on=False, vllm_model="/m")
     assert "remote_models.vllm.url=http://127.0.0.1:8813/v1" in sets
     assert "remote_models.strata.url=http://127.0.0.1:8814/v1" in sets
+
+
+def test_another_programs_model_left_in_the_card_is_unloaded_never_the_campaigns_own(monkeypatch, tmp_path):
+    """2026-12-23 13:09: another app's qwen3.5:9b stayed in the card after it stopped asking: Strata could not start."""
+    rig_module = importlib.import_module("runtime_rig")
+    calls = []
+
+    def ollama(path, body=None, timeout=60):
+        calls.append((path, body))
+        return {"models": [{"name": "qwen3.5:9b", "size_vram": 6 << 30}, {"name": rig_module.THIRD_PARTY,
+                "size_vram": 0}, {"name": rig_module.OLLAMA_MODEL, "size_vram": 3 << 30}]} if path == "/api/ps" else {}
+    monkeypatch.setattr(rig_module, "_ollama", ollama)
+    said = []
+    rig = rig_module.StagingRig(tmp_path, ["llamacpp", "ollama"], {}, log=said.append)
+    assert rig.free_foreign_vram() == ["qwen3.5:9b"]                           # the campaign's own ollama model stays
+    assert ("/api/generate", {"model": "qwen3.5:9b", "keep_alive": 0}) in calls
+    assert said == ["another program's model unloaded from the card: qwen3.5:9b"]
+    freed = []
+    rig.free_foreign_vram = lambda: freed.append(1) or []
+    check = rig_module.pause_while_busy(rig, log=lambda _: None, sleep=lambda s: None, busy=lambda: "")
+    assert check() is False and freed == [1]                                    # before every repetition and start

@@ -433,6 +433,28 @@ class StagingRig:
             self.log(f"the third party's model could not be loaded: {exc}")
         return THIRD_PARTY
 
+    def free_foreign_vram(self) -> list[str]:
+        """The models another program left in Ollama's VRAM, unloaded (keep_alive 0; its next request loads them
+        again), as the run's start does (supervise.free_ollama_gpu): never the campaign's own (its Ollama engine's
+        model, the third party kept in RAM). Live 2026-12-23 13:09: another app's qwen3.5:9b stayed in the card after
+        it stopped asking, and Strata could not start. The names unloaded."""
+        own = {THIRD_PARTY, *([OLLAMA_MODEL] if "ollama" in self.engines else [])}
+        try:
+            held = [str(m.get("name") or "") for m in _ollama("/api/ps", timeout=10).get("models") or []
+                    if int(m.get("size_vram") or 0) > 0]
+        except (OSError, ValueError):
+            return []
+        done = []
+        for name in [n for n in held if n and n not in own]:
+            try:
+                _ollama("/api/generate", {"model": name, "keep_alive": 0}, timeout=60)
+                done.append(name)
+            except (OSError, ValueError):
+                pass
+        if done:
+            self.log(f"another program's model unloaded from the card: {', '.join(done)}")
+        return done
+
     def third_party_loaded(self, model: str) -> bool:
         try:
             return model in {str(m.get("name") or "") for m in _ollama("/api/ps", timeout=10).get("models") or []}
@@ -462,8 +484,9 @@ class StagingRig:
 
 def pause_while_busy(rig: Any, log: Callable[[str], None] = print, sleep: Callable[[float], None] = time.sleep,
                      busy: Callable[[], str] | None = None) -> Callable[[], bool]:
-    """Before a repetition: while the owner pauses the trials or chats on CarlEgid, the engines are unloaded and the
-    campaign waits (no time limit). True when it waited."""
+    """Before a repetition (and an engine's start): while the owner pauses the trials or chats on CarlEgid, or another
+    program asks Ollama, the engines are unloaded and the campaign waits (no time limit); then the models another
+    program left in the card are unloaded (rig.free_foreign_vram, when the rig has it). True when it waited."""
     if busy is None:
         from supervise import gpu_busy_reason as busy
 
@@ -478,5 +501,8 @@ def pause_while_busy(rig: Any, log: Callable[[str], None] = print, sleep: Callab
             reason = busy()
         if waited:
             log("going on")
+        free = getattr(rig, "free_foreign_vram", None)
+        if free is not None:
+            free()
         return waited
     return check
