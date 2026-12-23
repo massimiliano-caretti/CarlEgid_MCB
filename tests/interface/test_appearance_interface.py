@@ -95,18 +95,19 @@ def test_the_lines_in_head_and_the_module_give_the_same_look():
                                                False, False, False]
     assert out[1]["attrs"]["data-scheme"] == "light" and out[2]["scheme"] == "light"
     assert out[9]["attrs"]["data-wallpaper-strength"] == "vivid" and "data-wallpaper" not in out[10]["attrs"]
-    # the porthole is on by default: only turning it off sets data-frame (its rules are in shell.css, always linked)
-    assert out[13]["attrs"].get("data-frame") == "none" and "data-frame" not in out[14]["attrs"] and "data-frame" not in out[15]["attrs"]
+    # the porthole is off by default (owner, 2026-12-23): only turning it on sets data-frame (its rules are in shell.css)
+    assert "data-frame" not in out[13]["attrs"] and out[14]["attrs"].get("data-frame") == "porthole"
+    assert "data-frame" not in out[15]["attrs"]
 
 
 def test_the_porthole_frame_hangs_from_the_top_bar_and_its_drawing_matches_the_css():
     """The owner, 2026-12-10: the space station's window frames the work area on the left and top (computer widths),
-    drawn by scripts/dev/render_porthole.py; off with data-frame="none" (Settings > Appearance), nothing drawn then."""
+    drawn by scripts/dev/render_porthole.py; on only with data-frame="porthole" (Settings > Appearance; off by default since 2026-12-23)."""
     topbar = INDEX[INDEX.index('<header class="topbar">'):INDEX.index("</header>", INDEX.index('<header class="topbar">'))]
     assert 'class="porthole" aria-hidden="true"' in topbar
     shell = (INTERFACE / "css" / "shell.css").read_text(encoding="utf-8")
     assert "frame-wave" not in shell                                   # the wave it replaced is gone
-    assert ':root:not([data-frame="none"]) .porthole' in shell and "pointer-events: none" in shell
+    assert ':root[data-frame="porthole"] .porthole' in shell and "pointer-events: none" in shell
     script = (INTERFACE.parent / "scripts" / "dev" / "render_porthole.py").read_text(encoding="utf-8")
     sizes = {name: int(re.search(rf"^{name} = (\d+)", script, re.M).group(1)) for name in ("B", "RI", "TILE")}
     assert f"--porthole-band: {sizes['B']}px" in shell and f"--porthole-radius: {sizes['RI']}px" in shell

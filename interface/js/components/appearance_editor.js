@@ -92,7 +92,7 @@ function motionSwitch() {
   ]);
 }
 
-/** The porthole frame: the work area seen through the space station's window (on by default), or plain. */
+/** The porthole frame: the work area seen through the space station's window or plain (the default). */
 function frameSwitch() {
   const box = /** @type {HTMLInputElement} */ (el("input", { type: "checkbox",
     checked: appearanceOf(appState.get("preferences")).frame === "porthole" }));

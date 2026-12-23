@@ -21,7 +21,7 @@
       "data-accent": own("accent", "terracotta"), "data-font": own("font", "system"), "data-text-size": own("textSize", "normal"),
       "data-motion": p.motion === "reduce" || has("(prefers-reduced-motion: reduce)") ? "reduce" : null,
       "data-wallpaper": wall, "data-wallpaper-strength": wall ? own("wallpaperStrength", "soft") : null,
-      "data-frame": p.frame === "none" ? "none" : null }, extra = false;
+      "data-frame": p.frame === "porthole" ? "porthole" : null }, extra = false;
     for (var name in set) if (set[name]) { root.setAttribute(name, set[name]); extra = extra || (name !== "data-theme" && name !== "data-scheme" && name !== "data-frame"); }
     root.style.colorScheme = set["data-scheme"];
     if (extra) {

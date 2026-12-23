@@ -26,10 +26,10 @@ export const CHOICES = {
   wallpaper: ["none", "dawn", "aurora", "dunes", "blueprint", "dots", "waves", "grain", "earth", "picture"],
   wallpaperStrength: ["faint", "soft", "vivid"],
   earthTime: ["real", "day", "night"],          // the Earth wallpaper: the ISS now, or its next day / night stretch
-  frame: ["porthole", "none"],                  // the work area framed as the space station's window, or plain
+  frame: ["none", "porthole"],                  // plain (the default, owner 2026-12-23), or the space station's window
 };
 export const DEFAULTS = { theme: "system", contrast: "system", accent: "terracotta", font: "system", textSize: "normal",
-  motion: "system", wallpaper: "none", wallpaperStrength: "soft", earthTime: "real", frame: "porthole" };
+  motion: "system", wallpaper: "none", wallpaperStrength: "soft", earthTime: "real", frame: "none" };
 export const APPEARANCE_KEYS = /** @type {(keyof typeof DEFAULTS)[]} */ (Object.keys(DEFAULTS));
 export const STYLE_ID = "appearance-style";
 const STYLE_HREF = "css/appearance.css";
