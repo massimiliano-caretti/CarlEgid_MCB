@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0800 - 2026-12-24
+
+- The VS Code chat panel now shows coding answers as a work log, like the web chat: each tool step says what it does
+  ("Run the tests in tests/test_calc.py") with a coloured dot for running, done or failed, a test or exit-code badge,
+  how many lines it printed, how long it took (ticking while it runs) and, when it failed, the line with the error.
+- In the panel, three or more reading or searching steps in a row fold into one row ("Read 4 files · 2 searches"),
+  and answers with two or more steps get an Expand all / Collapse all button.
+- A step's details (the IN / OUT box) are built only when you open it, so long coding chats open faster in VS Code
+  (measured on a stored chat of 300 steps: 14% fewer page elements, no layout reads while drawing).
+- The panel's activity line shows how many tokens went into thinking and, while CarlEgid thinks, one playful word per
+  answer; the new VS Code setting `carlegid.playfulWords` turns the word off.
+- The text of the steps is now one file shared by the web chat and the VS Code panel; a test fails if the two copies
+  drift apart.
+
 ## G:001.0799 - 2026-12-24
 
 - New, off by default (`agent.background_commands` in Settings): the coding agent's long shell commands can keep
