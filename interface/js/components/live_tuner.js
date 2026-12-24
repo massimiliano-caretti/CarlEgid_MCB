@@ -64,7 +64,7 @@ export async function openTuner(options = {}) {
   const cancel = options.cancel || ((id) => clearTimeout(id));
   const getUserMedia = options.getUserMedia
     || ((constraints) => navigator.mediaDevices.getUserMedia(constraints));
-  const AudioContextClass = options.AudioContext || globalThis.AudioContext || globalThis.window?.webkitAudioContext;
+  const AudioContextClass = options.AudioContext || globalThis.AudioContext || /** @type {any} */ (globalThis).webkitAudioContext;
 
   const noteName = el("span.tuner-note-name", { text: "–" });
   const octave = el("sub.tuner-octave", { text: "" });
@@ -121,7 +121,11 @@ export async function openTuner(options = {}) {
     live.timer = schedule(read, EVERY_MS);
   };
 
+  let asked = 0;                     // the current Start: a Stop or a close while the browser asks makes it stale
+  let starting = false;
   const stop = () => {
+    asked += 1;
+    starting = false;
     if (!live) return;
     cancel(live.timer);
     for (const track of live.stream?.getTracks?.() || []) track.stop();
@@ -132,11 +136,21 @@ export async function openTuner(options = {}) {
   };
 
   const start = async () => {
-    if (live) return;
+    if (live || starting) return;
     if (!AudioContextClass) { rest(t("Microphone not available in this browser")); return; }
+    const mine = ++asked;
+    starting = true;
+    /** @type {any} */
+    let stream = null;
+    const release = () => { for (const track of stream?.getTracks?.() || []) track.stop(); };
     try {
-      const stream = await getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false,
+      stream = await getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false,
                                                    autoGainControl: false } });
+      if (mine !== asked) {          // closed or hidden meanwhile: the microphone is released at once
+        release();
+        return;
+      }
+      starting = false;
       const context = new AudioContextClass();
       const analyser = context.createAnalyser();
       analyser.fftSize = FRAME;
@@ -146,6 +160,9 @@ export async function openTuner(options = {}) {
       rest(t("Listening: play or sing one note"));
       read();
     } catch (error) {
+      release();                     // granted, but the audio could not be read
+      if (mine !== asked) return;
+      starting = false;
       rest(t("Microphone not available: {reason}", { reason: String(error?.message || error) }));
     }
   };
@@ -153,10 +170,10 @@ export async function openTuner(options = {}) {
   button.addEventListener("click", () => (live ? stop() : start()));
   const onHidden = () => { if (document.hidden) stop(); };
   document.addEventListener("visibilitychange", onHidden);
-  const dialog = openDialog({ title: t("Live tuner"), onClose: () => {
+  const dialog = openDialog(/** @type {any} */ ({ title: t("Live tuner"), onClose: () => {
     stop();
     document.removeEventListener("visibilitychange", onHidden);
-  } });
+  } }));
   dialog.dialog.classList.add("live-tuner");
   dialog.body.append(note, gauge, readout,
                      el("label.tuner-reference", {}, [el("span", { text: t("Reference A4 (Hz)") }), a4Input]), privacy);

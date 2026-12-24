@@ -117,6 +117,28 @@ console.log(JSON.stringify({ readout: textOf(page.readout), button: textOf(page.
     assert out["readout"] == "Microphone not available: Permission denied" and out["button"] == "Start"
 
 
+@needs_node
+def test_the_microphone_is_released_when_closed_while_the_browser_asks():
+    out = run_node(TUNER_SETUP + """
+const tuner = await import("__JS__/components/live_tuner.js");
+let grant = null;
+const page = await tuner.openTuner({ schedule, cancel() {}, AudioContext: FakeContext,
+  getUserMedia: (constraints) => { asked.push(constraints); return new Promise((done) => { grant = done; }); } });
+const first = page.start();
+await page.start();                                  // a second click while the browser asks: no second microphone
+const requests = asked.length;
+page.close();
+grant(stream);
+await first;
+const afterClose = stopped.length;
+class Broken { constructor() { throw new Error("no audio"); } }
+const broken = await tuner.openTuner({ schedule, cancel() {}, AudioContext: Broken, getUserMedia: async () => stream });
+await broken.start();
+console.log(JSON.stringify({ requests, afterClose, pending: pending.length, afterError: stopped.length }));
+""")
+    assert out == {"requests": 1, "afterClose": 1, "pending": 0, "afterError": 2}
+
+
 def test_off_by_default_and_never_loaded_while_off():
     from engine.core.settings import MusicSettings
 
