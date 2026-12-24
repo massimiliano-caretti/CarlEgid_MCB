@@ -1,8 +1,9 @@
 """
 The settings CarlEgid no longer reads, dropped from a local overlay (config/settings.local.yaml) before it is merged.
 
-The settings loader stops the engine on an unknown KEY of a known section and only warns on an unknown SECTION
-(engine/core/settings/loading.py). An installation's overlay may still hold what an earlier version read: those
+The settings loader stops the engine on an unknown KEY of a known section of settings.yaml and only warns on an
+unknown SECTION (engine/core/settings/loading.py); an unknown key of the overlay is dropped with a warning
+(config_files.without_unknown). An installation's overlay may still hold what an earlier version read: those
 sections and keys are dropped here, silently, so an update never stops the engine nor fills its log with warnings.
 
     RETIRED_SECTIONS   whole sections of the overlay that nothing reads any more:

@@ -157,6 +157,9 @@ is what the other copies receive on their next click.
    the update, but the owner still has to wait for a fix.
 7. **Bring new settings with their defaults.** A new setting is added to `config/settings.yaml` with its default.
    Local values stay in `settings.local.yaml`, which is never versioned and never touched by an update.
+   From 0797 on, a key of `settings.local.yaml` that the running version does not know (set for a newer version,
+   or a typo) is ignored with a warning and listed by the doctor's Settings row, instead of stopping the engine;
+   an unknown key of `settings.yaml` itself still stops it, named.
 
 ### The push check
 

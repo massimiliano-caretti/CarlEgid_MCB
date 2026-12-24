@@ -21,6 +21,9 @@ DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "settings.yaml"
 # Machine- and person-specific values (paths of models, environments, voices...): a file next to the configuration,
 # never versioned, merged over it (CARLEGID_LOCAL_CONFIG names another file)
 LOCAL_CONFIG_SUFFIX = ".local"
+# "section.key" of the last local overlay read that this version does not know (written by a newer version, or a
+# typo): dropped instead of stopping the engine, logged, and listed by the doctor's settings row
+IGNORED_LOCAL_KEYS: list[str] = []
 
 
 def local_config_path(config_path: Path) -> Path:
@@ -59,7 +62,33 @@ def load_raw_config(config_path: Path) -> dict:
         raw = migrate_settings(raw)
         return merge_config(raw or {}, migrate_settings(overlay)) if overlay is not None else raw or {}
     raw = {key: value for key, value in raw.items() if key != LOCAL_SECTION} if isinstance(raw, dict) else {}
-    return merge_config(raw, without_retired(overlay, known=raw)) if overlay is not None else raw
+    IGNORED_LOCAL_KEYS.clear()
+    if overlay is None:
+        return raw
+    return merge_config(raw, without_unknown(without_retired(overlay, known=raw), base=raw, path=local))
+
+
+def without_unknown(overlay: dict, base: dict, path: Path) -> dict:
+    """The local overlay without the keys of known sections that this version does not know: an overlay written for
+    a newer version (the owner went back one version, or set a newer option early) must not stop an older engine
+    (docs/UPDATES.md: readable by the previous version). A key the versioned file holds too is kept, so the loader
+    still names a typo of settings.yaml itself. Each dropped key: one warning and IGNORED_LOCAL_KEYS."""
+    from engine.core.settings.loading import unknown_keys
+
+    _sections, unknown = unknown_keys(overlay)
+    drop = [name for name in unknown if name.split(".", 1)[1] not in (base.get(name.split(".", 1)[0]) or {})]
+    if not drop:
+        return overlay
+    import logging
+
+    IGNORED_LOCAL_KEYS.extend(drop)
+    logging.getLogger("engine.core.settings").warning(
+        "%s: settings this version does not know (a newer version's, or a typo), ignored: %s", path, ", ".join(drop))
+    out = dict(overlay)
+    for name in drop:
+        section, key = name.split(".", 1)
+        out[section] = {k: v for k, v in out[section].items() if k != key}
+    return out
 
 
 def resolve_path(raw: str | os.PathLike) -> Path:

@@ -235,7 +235,8 @@ def unknown_keys(raw: dict) -> tuple[list[str], list[str]]:
     """
     (unknown sections, unknown keys "section.key") of a raw configuration: a typo ("agnet:", "max_stepz") or an
     option that no longer exists. Sections kept as free mappings (integrations, mcp_servers, calendar) accept any key
-    here: integration_sections.config_problems() checks them as warnings.
+    here: integration_sections.config_problems() checks them as warnings. The local overlay's unknown keys never
+    reach this check: config_files.without_unknown drops them with a warning.
     """
     import dataclasses
 

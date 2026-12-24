@@ -11127,6 +11127,7 @@
  "settings.goose_model {name} is not installed here or does not fit this computer: the chat's model runs the recipe",
  "settings.goose_model {name} not used: the model chosen for this run is {model}",
  "settings.goose_provider ignored: CarlEgid runs on the local models",
+ "settings.local.yaml: unknown to this version, ignored: {keys}",
  "setup not run yet",
  "shared",
  "shared with you",

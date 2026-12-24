@@ -191,11 +191,15 @@ def desktop_platform_check(services: SettingsView) -> dict | None:
 def settings_check(services: SettingsView) -> dict:
     """The free settings sections (integrations, calendar, agent.specialists, mcp_servers): unknown names / keys
     with the nearest valid key and wrong types (engine/core/settings/integration_sections.py; keys, never values);
-    an unknown features profile or feature name (engine/app/features.py)."""
+    an unknown features profile or feature name (engine/app/features.py); the local overlay's keys this version
+    does not know, ignored at load (config_files.without_unknown)."""
     from engine.core.features import problems as feature_problems
+    from engine.core.settings.config_files import IGNORED_LOCAL_KEYS
     from engine.core.settings.integration_sections import config_problems
 
     problems = config_problems(services.settings) + feature_problems(services.settings)
+    if IGNORED_LOCAL_KEYS:
+        problems.append(msg("settings.local.yaml: unknown to this version, ignored: {keys}", keys=", ".join(IGNORED_LOCAL_KEYS)))
     if not problems:
         return check("settings", "system", OK, msg("Settings"), msg("no problem"))
     return check("settings", "system", WARN, msg("Settings"), "; ".join(problems),
