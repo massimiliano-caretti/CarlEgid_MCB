@@ -17,6 +17,7 @@ import pytest
 
 from engine.core import accounts_folder, persons
 from engine.storage import media_accounts, media_home, media_places
+from tests.support.legacy_cards import write_card
 
 USER, OTHER = "b7" * 16, "c8" * 16
 CHAT = "d" * 32
@@ -38,8 +39,8 @@ class _Users:
 def data(tmp_path):
     before = media_home._data_dir, media_home._lookup, media_accounts._store
     folder = tmp_path / "data"
-    persons.create(folder, persons.Person(PERSON, "main", "Iris", "Stone", "2026-01-01", owner=USER),
-                   persons.user_folder_name("sam.user", USER))
+    write_card(folder, persons.Person(PERSON, "main", "Iris", "Stone", "2026-01-01", owner=USER),
+               accounts_folder.user_folder_name("sam.user", USER))
     media_home.configure(folder)
     media_accounts.use_store(_Users([{"id": USER, "username": "sam.user", "role": "admin"},
                                      {"id": OTHER, "username": "guest.two", "role": "user"}]))
@@ -49,7 +50,7 @@ def data(tmp_path):
 
 
 def _account(data: Path) -> Path:
-    return persons.persons_root(data) / persons.user_folder_name("sam.user", USER)
+    return accounts_folder.root(data) / accounts_folder.user_folder_name("sam.user", USER)
 
 
 def _settings(data: Path):
@@ -65,7 +66,8 @@ def _as(function, person: str | None = PERSON):
 def test_the_accounts_folder_is_the_one_of_its_persons(data):
     assert media_accounts.home(data, USER) == _account(data)
     assert media_accounts.homes(data) == [_account(data)]                      # never a person's folder
-    assert media_accounts.home(data, OTHER) == persons.persons_root(data) / persons.user_folder_name("guest.two", OTHER)
+    other = accounts_folder.root(data) / accounts_folder.user_folder_name("guest.two", OTHER)
+    assert media_accounts.home(data, OTHER) == other
     assert media_accounts.home(data, None) is None and media_accounts.owner_id() == USER
     assert _account(data) in media_home.homes(data)
     assert media_home.account_home(data, None) == data / "CARLEGID_SYSTEM"     # the guest: CarlEgid's

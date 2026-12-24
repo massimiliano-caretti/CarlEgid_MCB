@@ -1,7 +1,8 @@
 """
 engine/core/settings/retired.py: a local overlay's sections that nothing reads any more (the legacy person profiles'
 cards, friend, personality, the friend's section of before named by her id) are dropped silently before the merge,
-so an update never stops the engine nor warns; with storage.legacy_persons on the files are read as before.
+so an update never stops the engine nor warns; the retired rollback switch storage.legacy_persons still loads and
+changes nothing.
 """
 
 from __future__ import annotations
@@ -50,11 +51,17 @@ def test_a_known_section_is_never_taken_for_the_friend_s_one():
     assert retired.without_retired(None) == {}
 
 
-def test_with_the_switch_on_the_files_are_read_as_before(tmp_path, monkeypatch):
+def test_the_retired_switch_still_loads_and_changes_nothing(tmp_path, monkeypatch, caplog):
+    """An overlay of before that switched the rollback on: read like any other (the retired sections dropped), the
+    key loads with no warning, and nothing reads it."""
     overlay = {**RETIRED_OVERLAY, "storage": {"legacy_persons": True}}
     raw = settings_module.load_raw_config(_files(tmp_path, monkeypatch, overlay))
-    assert raw["friend"] == {"enabled": True} and raw["personality"] == {"dreams": True}
-    assert "legacy_persons" not in raw and raw["storage"] == {"legacy_persons": True}
+    assert not {"legacy_persons", "personality", "two", OLD_FRIEND} & set(raw)
+    assert raw["friend"] == {"enabled": False} and raw["storage"] == {"legacy_persons": True}
+    raw.pop("friend")
+    with caplog.at_level(logging.WARNING, logger="engine.core.settings"):
+        settings = settings_module._build_settings(raw)
+    assert settings.storage.legacy_persons is True and not caplog.text
 
 
 def test_a_retired_key_of_a_section_that_stays_is_dropped_silently(tmp_path, monkeypatch, caplog):

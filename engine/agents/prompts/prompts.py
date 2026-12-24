@@ -29,7 +29,7 @@ from engine.memory import state_memories
 from engine.memory.long_term_memory.helpers import DOCUMENT_MARK, ORIGIN_DOCUMENT
 from engine.memory.plan_dates import INDEX_RULE, plan_label, superseded
 
-# the identity at use time (persons.name()); ASSISTANT_NAME, ORCHESTRATOR_IDENTITY, CODING_IDENTITY stay importable
+# the identity (the Entity's name, persons.name()); ASSISTANT_NAME, ORCHESTRATOR_IDENTITY, CODING_IDENTITY stay importable
 from engine.agents.prompts.identity import FRAMEWORK_NAME, coding_identity, orchestrator_identity
 from engine.agents.prompts.identity import __getattr__  # noqa: F401
 

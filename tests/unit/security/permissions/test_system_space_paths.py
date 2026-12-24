@@ -1,6 +1,7 @@
 """
-CarlEgid's own chats (data/CARLEGID_SYSTEM/<user>/conversations, storage.chat_spaces) are protected as a legacy
-profile's folder is: the file tools and the coding turn's write scope (in `ask` mode too) refuse every way of naming it.
+CarlEgid's own chats (data/CARLEGID_SYSTEM/<user folder>/conversations, the retired chat spaces) are protected as a
+left profile folder is: the file tools and the coding turn's write scope (in `ask` mode too) refuse every way of
+naming it.
 """
 
 from __future__ import annotations
@@ -9,7 +10,8 @@ import asyncio
 import os
 
 from engine.coding.workspace.protected_paths import write_problem
-from engine.core import persons
+from engine.core import accounts_folder
+from engine.storage import media_home
 from tests.unit.security.permissions.test_path_rules import context_for
 
 
@@ -19,7 +21,9 @@ def _setup(services):
     async def emit(event):
         pass
 
-    target = persons.system_conversations_file(services.settings.paths.data_dir, "some.user", "a1b2c3d4e5f6")
+    user_folder = accounts_folder.user_folder_name("some.user", "a1b2c3d4e5f6")
+    target = media_home.system_home(services.settings.paths.data_dir) / user_folder / "conversations" / \
+        "conversations.sqlite3"
     target.parent.mkdir(parents=True)
     conversation = services.conversations.create_conversation()
     services.permissions.set_full_access(conversation["id"], True)      # "approve all" opens nothing of it

@@ -23,7 +23,7 @@ from engine.api.contracts.engine_admin import (
 from engine.api.contracts.system import Health, McpServerEntry, ReadyReport, Resources
 from engine.api.contracts import typed
 from engine.core.service_views import ChatActivity, ConversationStorage, EngineReadiness, McpAccess, McpTools, \
-    MediaBackends, ModelAccess, ModelMedia, SettingsView
+    ModelAccess, ModelMedia, SettingsView
 
 router = APIRouter(prefix="/api", tags=["system"])
 
@@ -72,43 +72,6 @@ async def features(services: SettingsView = Depends(get_services)):
     return describe(services.settings)
 
 
-def _person_of(settings, access: Access) -> dict:
-    """The name the interface shows: CarlEgid, person null; with storage.legacy_persons on, the account's legacy
-    profile when one exists (persons.main_of is None otherwise)."""
-    from engine.core import persons
-
-    main = persons.main_of(settings.paths.data_dir, access.user_id)
-    if main is None:
-        return {"assistant_name": FRAMEWORK_NAME, "person": None}
-    return {"assistant_name": main.name, "person": {"id": main.id, "name": main.name, "full_name": main.full_name,
-                                                     "first_name": main.first_name, "last_name": main.last_name,
-                                                     "gender": main.gender,
-                                                     # the default portrait (assets/person-192.png) is the default
-                                                     # legacy profile's (engine/core/legacy_ids.py), others a shield
-                                                     "default_portrait": main.id == persons.DEFAULT_MAIN}}
-
-
-def _reading_voice(services: MediaBackends, access: Access) -> str:
-    """The voice the interface reads with: speech.tts_default_voice; with storage.legacy_persons on, the user's own
-    legacy profile's (person.json "voice") when it can speak here. A saved voice needs its declaration of consent and
-    the voice environment."""
-    from engine.core import persons
-
-    default = services.settings.speech.tts_default_voice
-    main = persons.main_of(services.settings.paths.data_dir, access.user_id)
-    voice = (getattr(main, "voice", "") or "") if main is not None else ""
-    if not voice:
-        return default
-    from engine.assistant.style.personas import SAVED_VOICE_PREFIX
-    if voice.startswith(SAVED_VOICE_PREFIX):
-        from engine.assistant.speech.cloned_voice import any_installed, consented_voices
-
-        usable = any_installed() and voice[len(SAVED_VOICE_PREFIX):] in consented_voices(
-            services.settings.paths.data_dir, access.user_id)
-        return voice if usable else default
-    return voice if voice in services.tts.available_voices() else default
-
-
 @router.get("/config", **typed(InterfaceConfig))
 async def interface_config(request: Request, services: ModelMedia = Depends(get_services),
                            access: Access = Depends(get_access)):
@@ -137,13 +100,12 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
             **({"local_proof_missing": True} if proof_missing(request) else {}),
         },
         "network": network_info(services) if access.owner else None,
-        # CarlEgid before sign-in and for a user with no person yet; his reference person's name once he has one
-        **_person_of(settings, access),
+        "assistant_name": FRAMEWORK_NAME, "person": None,   # only the Entity: its name, no person
         "default_model": "auto" if services.router else settings.ollama.default_model,
         "router": {"fast_model": settings.router.fast_model, "agent_model": settings.router.agent_model} if services.router else None,
         "auto_open_canvas_min_lines": settings.interface.auto_open_canvas_min_lines,
         "voices": voices,
-        "default_voice": _reading_voice(services, access) if voice_on else settings.speech.tts_default_voice,
+        "default_voice": settings.speech.tts_default_voice,
         "wake_word": services.wake_word.available if services.wake_word else False,
         "first_run_wizard": bool(getattr(settings.interface, "first_run_wizard", True)) and access.owner,
         "memory_clock": bool(getattr(settings.interface, "memory_clock", True)),

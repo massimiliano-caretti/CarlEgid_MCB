@@ -1,9 +1,9 @@
 """
 The doctor's row about the data of the legacy person profiles (Settings > Health, group "system").
 
-CarlEgid has no persons: only the Entity, named CarlEgid, whose data are the data folder itself. With
-storage.legacy_persons off (the default) the data an earlier layout left behind are never read; this row says
-whether any is there, so the owner knows before deciding what to do with it. It looks for:
+CarlEgid has no persons: only the Entity, named CarlEgid, whose data are the data folder itself. The data an
+earlier layout left behind are never used as a profile (the rollback, storage.legacy_persons, is retired); this row
+says whether any is there, so the owner knows before deciding what to do with it. It looks for:
 
   accounts/**/person.json                           a legacy profile's card (the folder also holds the accounts'
                                                     media, engine/storage/media_accounts.py: not counted)
@@ -17,8 +17,7 @@ whether any is there, so the owner knows before deciding what to do with it. It 
 (accounts/ is engine/core/accounts_folder.py's root: the old name (LEGACY_NAME) while only it is there, and both
 while both are real folders.)
 
-Read-only: nothing is opened for writing, moved or deleted. WARN when anything is found (INFO with
-storage.legacy_persons on: then it is in use), OK otherwise.
+Read-only: nothing is opened for writing, moved or deleted. WARN when anything is found, OK otherwise.
 
 accounts_folder_check is the row of the accounts' folder's rename (engine/core/accounts_folder.py): WARN when both
 the old folder (LEGACY_NAME) and accounts/ are real folders (nothing was moved or merged; accounts/ is used),
@@ -92,9 +91,6 @@ def legacy_data_check(services: SettingsView) -> dict:
     title = msg("Legacy person data")
     if not items:
         return check("legacy_person_data", GROUP, OK, title, msg("None in the data folder"))
-    if getattr(getattr(settings, "storage", None), "legacy_persons", False):
-        return check("legacy_person_data", GROUP, INFO, title,
-                     msg("In use (storage.legacy_persons is on): {items}", items="; ".join(items)))
     return check("legacy_person_data", GROUP, WARN, title,
                  msg("Found and left untouched, never read while storage.legacy_persons is off: {items}",
                      items="; ".join(items)),

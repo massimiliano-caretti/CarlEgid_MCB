@@ -44,7 +44,7 @@ FORMER_LABEL = "CarlEgid:"                     # the label until 2026-11-05: row
 def answer_label() -> str:
     """The speaker label of the answer (CarlEgid's name: persons.name()); the text of an exchange indexed without its
     answer ends with it."""
-    return f"{persons.name(persons.MAIN)}:"
+    return f"{persons.name()}:"
 
 
 def exchange_text(question: str, answer: str) -> str:

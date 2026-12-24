@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 
-from engine.core import legacy_ids
 from engine.core.settings.agent import LoopSettings
 from engine.core.settings.config_files import PROJECT_ROOT
 from engine.core.settings.data import BatchJobSettings, KnowledgeSettings, StorageSettings
@@ -247,12 +246,12 @@ class ServerSettings:
 class PathSettings:
     data_dir: Path = PROJECT_ROOT / "data"
     models_dir: Path = Path.home() / "models"
-    person_id: str = field(default_factory=lambda: legacy_ids.MAIN_ID)   # the person these settings serve (persons.py)
-    person_dir: Path | None = None           # its folder; None = found from data_dir (persons.person_dir)
+    person_id: str = "main_person"           # whose stores these settings serve: the Entity's (persons.MAIN)
+    person_dir: Path | None = None           # their folder; None = the data folder itself (persons.person_dir)
 
     @property
     def person(self):
-        """Where each part of the person these settings serve is kept (persons.Layout)."""
+        """Where the stores these settings serve are kept (persons.Layout)."""
         from engine.core import persons
         return persons.of(self)
 

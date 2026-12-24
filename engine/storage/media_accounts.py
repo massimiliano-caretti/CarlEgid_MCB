@@ -3,15 +3,15 @@ A user account's own media home (the owner, 2026-11-25): what is the user's own 
 his cameras, his voice-tone readings, his wallpaper, his meeting recordings, his bench copies) goes to his account;
 what a legacy profile made, to that profile; the rest, to CarlEgid.
 
-    <data>/accounts/<user folder>/          the account's folder: its legacy profiles below it (persons.py)
-    <data>/accounts/<user folder>/media/    the account's own media (never a person: no person.json)
+    <data>/accounts/<user folder>/          the account's folder: an earlier layout's profiles below it (persons.py)
+    <data>/accounts/<user folder>/media/    the account's own media (never a profile: no person.json)
 
 The folder's name is engine/core/accounts_folder.py's (another name until 2026-12, renamed at the engine's start;
-read under the old name while only that one is there): persons.persons_root follows it.
+read under the old name while only that one is there): accounts_folder.root follows it.
 
     home(data_dir, user_id, username="")   the account's folder: the one on disk whose name ends with the id's start
-                                           (a renamed account keeps it), else named as persons.create would name it
-                                           (persons.user_folder_name, from the username the store gives)
+                                           (a renamed account keeps it), else named by accounts_folder.user_folder_name
+                                           (from the username the store gives)
     homes(data_dir)                        every account folder on disk (a folder of accounts/ with no
                                            person.json of its own)
     owner_id()                             the framework owner's account (the admin): his watch and his cameras
@@ -26,7 +26,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from engine.core import persons
+from engine.core import accounts_folder
+from engine.core.persons import IDENTITY_FILE
 
 _lock = threading.Lock()
 _store: Any = None
@@ -39,7 +40,7 @@ def use_store(users: Any) -> None:
 
 
 def _suffix(user_id: str) -> str:
-    return re.sub(r"[^A-Za-z0-9]", "", str(user_id or ""))[:persons.USER_ID_CHARS]
+    return re.sub(r"[^A-Za-z0-9]", "", str(user_id or ""))[:accounts_folder.USER_ID_CHARS]
 
 
 def _username(user_id: str) -> str:
@@ -51,12 +52,12 @@ def _username(user_id: str) -> str:
 
 
 def homes(data_dir: Path | str) -> list[Path]:
-    root = persons.persons_root(Path(data_dir))
+    root = accounts_folder.root(Path(data_dir))
     try:
         entries = sorted(entry for entry in root.iterdir() if entry.is_dir() and not entry.is_symlink())
     except OSError:
         return []
-    return [entry for entry in entries if not (entry / persons.IDENTITY_FILE).is_file()]
+    return [entry for entry in entries if not (entry / IDENTITY_FILE).is_file()]
 
 
 def home(data_dir: Path | str, user_id: str | None, username: str = "") -> Path | None:
@@ -68,7 +69,7 @@ def home(data_dir: Path | str, user_id: str | None, username: str = "") -> Path 
         if entry.name.rsplit("_", 1)[-1] == suffix:
             return entry
     name = username or _username(str(user_id)) or str(user_id)
-    return persons.persons_root(Path(data_dir)) / persons.user_folder_name(name, str(user_id))
+    return accounts_folder.root(Path(data_dir)) / accounts_folder.user_folder_name(name, str(user_id))
 
 
 def owner_id() -> str | None:

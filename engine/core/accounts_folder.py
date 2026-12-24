@@ -1,10 +1,10 @@
 """
 The folder of the user accounts in the data folder, named in this one place: <data>/accounts/ (NAME).
 
-    <data>/accounts/<user folder>/          an account's folder (persons.user_folder_name: his username, his id's start)
+    <data>/accounts/<user folder>/          an account's folder (user_folder_name: his username, his id's start)
     <data>/accounts/<user folder>/media/    his own media (engine/storage/media_accounts.py, media_home.account_home)
 
-A legacy profile's card (person.json) below it is read only with storage.legacy_persons on (engine/core/persons.py).
+A profile folder an earlier layout left below it (person.json) is only found, never written (engine/core/persons.py).
 
 Until 2026-12 the folder had another name (LEGACY_NAME). migrate(data_dir) renames it once, at the
 engine's start before anything reads it; it is idempotent, crash-safe, and never merges, overwrites or deletes:
@@ -25,13 +25,14 @@ engine's start before anything reads it; it is idempotent, crash-safe, and never
                                           (engine/maintenance/doctor_legacy_data.py accounts_folder_check)
     neither                               nothing (a new installation makes accounts/ when an account first saves)
 
-Stdlib only: engine/core/legacy_ids.py reads through root() at import.
+Stdlib only.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import re
 from pathlib import Path
 
 logger = logging.getLogger("carlegid")
@@ -41,6 +42,15 @@ LEGACY_NAME = "Synthetic_Person"
 LINK_TEMP = f".{LEGACY_NAME}.link"       # the link of step 1, before it takes the old name (a dot: never listed)
 
 MOVED, DONE, NOTHING, CONFLICT, KEPT = "moved", "done", "nothing", "conflict", "kept"
+USER_ID_CHARS = 8                       # the account id's start in its folder's name: unique, readable
+
+
+def user_folder_name(username: str, user_id: str) -> str:
+    """An account's folder under accounts/: "<username>_<id start>" (e.g. alex.example_0f3c9a2e). The id makes it
+    unique and stable (a display name never enters it; a renamed account keeps its folder, found by the id's start);
+    the username keeps it readable."""
+    readable = re.sub(r"[^A-Za-z0-9._-]+", "_", str(username or "").strip()).strip("._-")[:40] or "user"
+    return f"{readable}_{re.sub(r'[^A-Za-z0-9]', '', str(user_id or ''))[:USER_ID_CHARS] or 'none'}"
 
 
 def _real_dir(path: Path) -> bool:
@@ -123,5 +133,5 @@ def migrate(data_dir: Path | str) -> str:
     return MOVED
 
 
-__all__ = ["CONFLICT", "DONE", "KEPT", "LEGACY_NAME", "LINK_TEMP", "MOVED", "NAME", "NOTHING", "conflict", "migrate",
-           "root", "roots"]
+__all__ = ["CONFLICT", "DONE", "KEPT", "LEGACY_NAME", "LINK_TEMP", "MOVED", "NAME", "NOTHING", "USER_ID_CHARS", "conflict",
+           "migrate", "root", "roots", "user_folder_name"]

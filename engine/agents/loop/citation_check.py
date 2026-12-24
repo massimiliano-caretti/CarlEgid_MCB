@@ -129,7 +129,7 @@ def _context(loop: Any) -> tuple[str, str]:
     person = " ".join(str(m.get("content") or "") for m in messages if m.get("role") == "user")
     try:                                                 # CarlEgid's own name is never a source
         from engine.core import persons
-        person = f"{person} {persons.name(persons.speaker())}"
+        person = f"{person} {persons.name()}"
     except Exception:                                    # noqa: BLE001
         pass
     return tools, f"{person} {getattr(loop, 'echo_request', '') or ''}"

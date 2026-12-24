@@ -16,10 +16,11 @@ from pathlib import Path
 
 import pytest
 
-from engine.core import persons
+from engine.core import accounts_folder, persons
 from engine.maintenance.media_migration import moves, report
 from engine.maintenance.media_migration.__main__ import build_plan, main
 from engine.storage import media_home, media_moves
+from tests.support.legacy_cards import write_card
 
 C1, C2, C9 = "a" * 32, "b" * 32, "9" * 32           # the person's chat, CarlEgid's chat, a chat that is gone
 ART = "c" * 32
@@ -48,10 +49,9 @@ def _database(path: Path, script: str) -> None:
 
 @pytest.fixture()
 def tree(tmp_path, monkeypatch):
-    monkeypatch.setattr(persons, "_LEGACY", True)        # a legacy profile's folder: storage.legacy_persons on
     data, comfy = tmp_path / "data", tmp_path / "ComfyUI"
-    folder = persons.create(data, persons.Person(PERSON, "main", "Person", "One", "2026-01-01", owner="u1"),
-                            persons.user_folder_name("u1", "u1"))
+    folder = write_card(data, persons.Person(PERSON, "main", "Person", "One", "2026-01-01", owner="u1"),
+                        accounts_folder.user_folder_name("u1", "u1"))
     _write(folder / "identity" / "self_image" / "me.png", _png(body=b"her face"))
     _database(data / "chat_history.sqlite3", f"""
         CREATE TABLE users (id TEXT, role TEXT); INSERT INTO users VALUES ('u1', 'admin');
@@ -102,7 +102,7 @@ def test_the_dry_run_attributes_every_file_and_moves_nothing(tree, tmp_path):
         f"workspace/{C9}/outputs/old.png": ("unattributed", system / "unattributed" / "workspace" / C9 / "outputs" / "old.png"),
         f"files/{C1}/photo.png": (f"person:{PERSON}", mine / "files" / C1 / "photo.png"),
         f"artifacts/{ART}/blobs/f": (f"person:{PERSON}", mine / "artifacts" / ART / "blobs" / "f"),
-        "heads/current.npz": (f"person:{PERSON}", mine / "avatar" / "heads" / "current.npz"),
+        "heads/current.npz": ("system", system / "avatar" / "heads" / "current.npz"),   # no profile folder of MAIN
         "heads/carlegid_head.npz": ("system", system / "avatar" / "heads" / "carlegid_head.npz"),
         "voices/u1/mine.wav": ("account:u1", data / "accounts" / "u1_u1" / "media" / "voices" / "u1" / "mine.wav"),
         "music_i76/a.mp3": ("system", system / "test_runs" / "music_i76" / "a.mp3"),

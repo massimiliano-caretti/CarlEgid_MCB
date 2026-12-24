@@ -23,11 +23,9 @@ def comfy_root_of(settings) -> Path | None:
 def build_plan(data_dir: Path, comfy_root: Path | None, comfy_url: str = "",
                scratch: Path | None = None) -> tuple[list[plan.Entry], list[str]]:
     """Every source attributed and given its destination (nothing written anywhere but the scratch copies)."""
-    from engine.core import persons
     from engine.storage import media_home
 
     data_dir = Path(data_dir)
-    persons.configure(data_dir, bind=False)   # the names; the reference person: the admin's (evidence.py)
     found = sources.everything(data_dir, comfy_root)
     chat_folders = [(source.key, data_dir / source.kind / source.key) for source in found
                     if source.kind in ("workspace", "files")]

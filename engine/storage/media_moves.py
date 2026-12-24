@@ -12,15 +12,16 @@ import os
 import threading
 from pathlib import Path
 
-from engine.core import persons
-
 FILE = "moved.tsv"
 _lock = threading.Lock()
 _cache: dict[str, tuple[tuple[int, int], dict[str, str]]] = {}
 
 
 def file_of(data_dir: Path | str) -> Path:
-    return Path(data_dir) / persons.SYSTEM_ROOT / "media" / FILE
+    from engine.storage import media_home
+
+    home = media_home.system_home(data_dir)                # <data>/CARLEGID_SYSTEM
+    return media_home.media_of(home) / FILE
 
 
 def table(data_dir: Path | str) -> dict[str, str]:

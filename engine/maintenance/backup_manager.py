@@ -433,12 +433,7 @@ class BackupManager:
         journal = {"version": 1, "archive": name, "safety": safety["name"], "phase": restore_journal.SWITCHING,
                    "work": str(work), "steps": steps}
         restore_journal.switch(self._journal, journal, self._db)
-        try:
-            from engine.core import persons, stand_in_chats   # storage.legacy_persons: a first session's archive
-            if persons.legacy():
-                stand_in_chats.restore_into_main(self._settings.paths.data_dir, self._settings.paths.person_id, extracted)
-        finally:
-            kept_aside = restore_journal.finish(self._journal, journal)
+        kept_aside = restore_journal.finish(self._journal, journal)
         if skipped:
             logger.warning("Backup %s: entries not restored (unknown or never restored by this version): %s",
                            name, ", ".join(skipped))

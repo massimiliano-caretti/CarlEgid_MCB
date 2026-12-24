@@ -33,10 +33,5 @@ comfyui:
 #   local_sources:                      # your local newspapers (RSS / Atom), added to the default sources as local ones
 #     - {name: My local paper, url: "https://example.com/feed/"}
 
-# CarlEgid has no persons: only the Entity, named CarlEgid. The legacy person profiles of an earlier layout are read
-# only as a rollback (engine/core/legacy_ids.py); otherwise their sections here are ignored:
-# storage:
-#   legacy_persons: true
-# legacy_persons:                       # their ids and cards, when data/accounts holds no card yet
-#   main: {id: <id>, first_name: <name>, last_name: <surname>}
-#   friend: {id: <id>, first_name: <name>, last_name: <surname>}
+# CarlEgid has no persons: only the Entity, named CarlEgid. The rollback to an earlier layout's profiles is retired:
+# storage.legacy_persons and a `legacy_persons:` section of before are still accepted here and read by nothing.

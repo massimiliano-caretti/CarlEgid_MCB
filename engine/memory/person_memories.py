@@ -10,8 +10,8 @@ a lunch "vicino casa di <a relative>" became "User had lunch at a small restaura
 into a place.
 
 THE CHECK (persons_as_relations, deterministic, before saving)
-  An item is dropped when it names a profile of the framework (every user's: engine/core/persons.py, by first
-  or full name) next to a relation word of a person's life (friend, partner, girlfriend, sister, amica, fidanzata,
+  An item is dropped when it names a profile of the framework (engine/core/persons.py everyone(): now the Entity, by
+  first or full name) next to a relation word of a person's life (friend, partner, girlfriend, sister, amica, fidanzata,
   moglie ... within RELATION_WORDS words), unless the relation is the profile's own: framed as another person's ("amica
   di <N>", "<N>'s friend", "her friend", "la sua amica") or as the assistant's. The user's own words keep it ("la mia
   amica <N>": a human of his life who shares the name).
@@ -33,6 +33,7 @@ RELATION_WORDS = 6
 HERS = (r"(?:her|his|its|the assistant's|sua|suo|la sua|il suo|dell'assistente|of the assistant)\s+(?:own\s+)?"
         r"(?:{relation})")
 WORD = re.compile(r"[\wÀ-ÿ']+")
+FRIEND_EXAMPLE = "Friend"            # the rule's example friend (the earlier layout's default second profile's name)
 RULE = ("\nThese names belong to the assistant's own profiles in this program, not to people of the user's life: "
         "{names}. Never save one of them as the user's friend, partner or relative; what the user asks of them is "
         "about the assistant (e.g. \"the user asked {main} to talk with her friend {friend}\"). \"casa di X\" / \"X's home\" is "
@@ -40,7 +41,7 @@ RULE = ("\nThese names belong to the assistant's own profiles in this program, n
 
 
 def synthetic_names() -> list[str]:
-    """Every profile's first and full name, of every user (as configured at start; the defaults before)."""
+    """The first and full name of everyone of the framework (persons.everyone(): the Entity)."""
     found: list[str] = []
     for who in persons.everyone():
         for value in (who.full_name, who.first_name):
@@ -54,7 +55,7 @@ def persons_rule() -> str:
     names = synthetic_names()
     if not names:
         return ""
-    return RULE.format(names=", ".join(names), main=persons.name(persons.MAIN), friend=persons.name(persons.FRIEND))
+    return RULE.format(names=", ".join(names), main=persons.name(), friend=FRIEND_EXAMPLE)
 
 
 def _his_own(name: str, user_text: str) -> bool:

@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))                           # engine.core.persons
+sys.path.insert(0, str(ROOT))                           # engine.storage.task_store_files
 OUT = ROOT / "data" / "eval" / "present_world" / "candidates.jsonl"
 CUES = re.compile(
     r"\b(?:oggi|stasera|adesso|ora|in questo momento|attualmente|domani|stamattina|today|tonight|now|currently|right "
@@ -38,8 +38,8 @@ TOOL_CHARS = 3000
 
 
 def candidates(limit: int) -> list[dict]:
-    from engine.core import persons                     # the Entity's conversations: the data folder's own file
-    database = persons.conversations_of(ROOT / "data")
+    from engine.storage.task_store_files import chats_file   # the Entity's conversations: the data folder's own file
+    database = chats_file(ROOT / "data")
     connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
     rows = connection.execute("SELECT conversation_id, seq, role, content FROM messages WHERE hidden IS NOT 1 "
                               "ORDER BY conversation_id, seq").fetchall()

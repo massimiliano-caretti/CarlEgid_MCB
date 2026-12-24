@@ -2,7 +2,7 @@
 Where every file of a profile, an account and CarlEgid itself is kept (the owner, 2026-11-25: no more folders around
 that may hold images, sounds, documents...; each one in the folder of whoever makes it).
 
-    <person folder>/media/          a legacy profile's: what it makes or is given
+    <profile folder>/media/         a profile folder's an earlier layout left (engine/core/persons.py)
     <user folder>/media/            a user account's own: his voice, his watch, his cameras... (media_accounts.py)
     <data>/CARLEGID_SYSTEM/media/   CarlEgid's own: its chats with the users, the checks, the framework's tools
 
@@ -14,9 +14,8 @@ that may hold images, sounds, documents...; each one in the folder of whoever ma
     media/voices/<user id>/            the voices a user saved with consent (cloned_voice.py)
     media/unattributed/                (CarlEgid's only) what the migration could not give to anyone
 
-Whose a piece of work is (owner_home): CarlEgid's when nobody speaks (a check, a system tool, a script); else the
-legacy profile the turn or task speaks as (persons.speaking), when it has a folder of its own (a profile still
-at the legacy places: CarlEgid's). A chat's folder stays where it was first made (chat_home): one already on disk,
+Whose a piece of work is (owner_home): CarlEgid's when no turn runs (a check, a system tool, a script); in a turn
+(persons.speaking) the profile folder of that id an earlier layout left, when there is one, else CarlEgid's. A chat's folder stays where it was first made (chat_home): one already on disk,
 else the configured lookup (the profile of its account), else whoever works now. Unconfigured, or for another data
 folder than the configured one (a store built alone in a unit test), nothing is redirected: every caller keeps its
 folder of before. A temporary chat keeps its own folder (engine/storage/temporary_chat). Units kept whole (an artifact,
@@ -37,6 +36,7 @@ from engine.core import persons
 from engine.core.ids import is_valid_id
 
 MEDIA = "media"
+SYSTEM_ROOT = "CARLEGID_SYSTEM"           # <data>/CARLEGID_SYSTEM: CarlEgid's own home (its media; once its chat spaces)
 SYSTEM = "carlegid"                       # what the lookup answers for CarlEgid's own chats
 PARTS = ("workspace", "files")            # the chat folders that live in the media folder (checkpoints stay apart)
 MAX_REMEMBERED = 4096
@@ -84,7 +84,7 @@ def governs(data_dir: Path | str | None) -> bool:
 # -- the homes --------------------------------------------------------------------------------------------------------
 
 def system_home(data_dir: Path | str) -> Path:
-    return Path(data_dir) / persons.SYSTEM_ROOT
+    return Path(data_dir) / SYSTEM_ROOT
 
 
 def person_home(data_dir: Path | str, person_id: str | None) -> Path | None:
@@ -250,6 +250,6 @@ def forget(conversation_id: str) -> None:
         _chats.pop(conversation_id, None)
 
 
-__all__ = ["MEDIA", "PARTS", "SYSTEM", "account_home", "active", "cache_dir", "governs", "chat_bases", "chat_dir", "chat_dirs",
+__all__ = ["MEDIA", "PARTS", "SYSTEM", "SYSTEM_ROOT", "account_home", "active", "cache_dir", "governs", "chat_bases", "chat_dir", "chat_dirs",
            "chat_home", "configure", "data_dir", "forget", "homes", "media_of", "owner_home", "owner_media",
            "person_home", "remove_chat", "system_home", "unit_folder", "use_lookup", "working_on"]

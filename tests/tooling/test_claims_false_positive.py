@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from engine.core import persons
+from engine.storage.task_store_files import chats_file
 from scripts.bench import profile_runs
 from scripts.bench.rewrite_counts import CHECK_OF, rewrite_counts
 from scripts.eval import claims_false_positive as fp
@@ -81,7 +81,7 @@ def _store(file, runs, events):
 
 def test_the_rewrites_of_real_use_are_counted_per_reason(tmp_path):
     claim = "Final report makes a claim the evidence contradicts"
-    _store(persons.conversations_of(tmp_path), [("r1", 1), ("r2", 1), ("r3", 0)], [
+    _store(chats_file(tmp_path), [("r1", 1), ("r2", 1), ("r3", 0)], [
         ("r1", "decision", {"type": "final_rewrite", "text": claim, "problem": True}),
         ("r2", "decision", {"type": "final_rewrite", "text": claim, "problem": True}),
         ("r2", "decision", {"type": "edit_claim", "text": "Rejected edit reported as completed"}),

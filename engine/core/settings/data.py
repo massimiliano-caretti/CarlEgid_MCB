@@ -200,12 +200,12 @@ class KnowledgeSettings:
 
 @dataclass
 class StorageSettings:
-    """Where the chats and the Entity's data are kept (the data folder; engine/core/persons.py for the rollback)."""
+    """Where the chats and the Entity's data are kept: the data folder itself."""
     # Retired, read by nothing: the chat spaces are gone (every chat is in the main file); kept so an older local
     # settings file that sets it still loads; removed in a later version
     chat_spaces: bool = False
-    # The legacy person profiles (engine/core/legacy_ids.py, persons.py): false = only the Entity, CarlEgid, in the
-    # data folder itself (no card, body or studies read, nothing moved); true = read as before (the rollback)
+    # Retired, read by nothing: the rollback to the profiles of an earlier layout is gone (only the Entity, CarlEgid);
+    # kept so an older local settings file that sets it, true or false, still loads; removed in a later version
     legacy_persons: bool = False
 
 

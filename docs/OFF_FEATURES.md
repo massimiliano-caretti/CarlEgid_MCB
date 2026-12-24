@@ -293,7 +293,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `storage.chat_spaces` | `false` | retired, read by nothing (the chat spaces are gone); kept so older local settings that set it still load; removed in a later version | off by the owner's decision | retired, read by nothing (the chat spaces were removed in G:001.0626); the key is kept so older local settings load | never; the key is removed in a later version |
-| `storage.legacy_persons` | `false` | keep false: only the Entity, CarlEgid, whose data are the data folder itself; true reads the legacy person profiles as before (a rollback only: their cards, names and folders, engine/core/legacy_ids.py). Settings > Health says when such data are in the data folder; nothing is moved or deleted | off by the owner's decision | CarlEgid has no persons, only the Entity (CLAUDE.md); the legacy person profiles are read only as a rollback | never by default; a rollback only, until their code is deleted |
+| `storage.legacy_persons` | `false` | retired, read by nothing (only the Entity, CarlEgid, whose data are the data folder itself); kept so older local settings that set it still load; removed in a later version. Settings > Health says when an earlier layout's profile data are in the data folder; nothing is moved or deleted | off by the owner's decision | retired, read by nothing (CarlEgid has no persons, only the Entity; the rollback's code was deleted); the key is kept so older local settings load | never; the key is removed in a later version |
 
 ## web
 

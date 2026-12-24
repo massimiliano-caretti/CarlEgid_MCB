@@ -88,9 +88,9 @@ class Probe:
             raw = yaml.safe_load(Path(self.args.settings).read_text(encoding="utf-8")) or {}
             data_dir = Path((raw.get("paths") or {}).get("data_dir") or "data").expanduser()
             # relative to the project folder, as the engine resolves it (engine/core/settings/ resolve_path)
-            from engine.core import persons
+            from engine.storage.task_store_files import chats_file
             root = data_dir if data_dir.is_absolute() else PROJECT_DIR / data_dir
-            return persons.conversations_of(root)       # the data folder's own file (the Entity's)
+            return chats_file(root)                     # the data folder's own file (the Entity's)
         return None
 
     def turn(self, conversation_id: str, text: str) -> dict:

@@ -21,7 +21,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from engine.core import accounts_folder, legacy_ids
+from engine.core import accounts_folder
 
 MANIFEST_VERSION = 2                     # 1 = the archives before the manifest (fixed list, no manifest.json)
 MANIFEST_NAME = "manifest.json"
@@ -63,14 +63,14 @@ STORES: tuple[Store, ...] = (
     Store("mcp_sandbox", INCLUDE, "the own folders of the local MCP connectors run in the sandbox (SR26-28): "
           "what they saved there, e.g. a memory or notes file"),
     Store("personality", INCLUDE, "the self (personality.sqlite3 by the SQLite backup API, its art and notes)"),
-    Store(legacy_ids.FRIEND_ID, INCLUDE, "a legacy profile's friend folder, when one is left (its id: "
-          "engine/core/legacy_ids.py): her mind (personality.sqlite3), log and talks"),
+    Store("friend_person", INCLUDE, "an earlier layout's second profile's folder, when one is left (named by its "
+          "default id): its mind (personality.sqlite3), log and talks"),
     Store(accounts_folder.NAME, INCLUDE, "the users' account folders and their media (engine/storage/"
-          "media_accounts.py) and any legacy profile left from an earlier layout (engine/core/persons.py; read only "
-          "with storage.legacy_persons on): kept as they are (the camera clips, meeting recordings, slice-viewer and "
+          "media_accounts.py) and any profile folder left from an earlier layout (engine/core/persons.py: only "
+          "found, never written): kept as they are (the camera clips, meeting recordings, slice-viewer and "
           "Piper caches left out)", skip_any=LARGE_MEDIA),
-    Store("CARLEGID_SYSTEM", INCLUDE, "CarlEgid's own chats with each user, one folder per user (storage.chat_spaces: "
-                                      "the system's chat space, engine/core/persons.py system_conversations_file), "
+    Store("CARLEGID_SYSTEM", INCLUDE, "CarlEgid's own chats with each user, one folder per user (the retired chat "
+                                      "spaces: <user folder>/conversations/conversations.sqlite3), "
                                       "and its media folder (engine/storage/media_home.py; the camera clips, "
                                       "meeting recordings, slice-viewer and Piper caches left out)",
           skip_any=LARGE_MEDIA),

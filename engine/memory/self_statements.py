@@ -195,18 +195,18 @@ TRANSIENT_PATTERN = (
 
 @lru_cache(maxsize=4)
 def _patterns(name: str) -> tuple[re.Pattern, re.Pattern]:
-    names = "|".join(dict.fromkeys(re.escape(each.lower()) for each in (name, *persons.default(persons.MAIN).formerly)))
+    names = "|".join(dict.fromkeys(re.escape(each.lower()) for each in (name, *persons.ENTITY.formerly)))
     return (re.compile(NAMES_PATTERN.replace("{names}", names), re.IGNORECASE),
             re.compile(TRANSIENT_PATTERN.replace("{names}", names), re.IGNORECASE))
 
 
 def assistant_names() -> re.Pattern:
     """The assistant's names and the words that name it (ASSISTANT_NAMES of before)."""
-    return _patterns(persons.name(persons.MAIN))[0]
+    return _patterns(persons.name())[0]
 
 
 def transient() -> re.Pattern:
-    return _patterns(persons.name(persons.MAIN))[1]
+    return _patterns(persons.name())[1]
 
 
 LASTING = re.compile(r"(?<!\w)(?:vuole|vorrebbe|preferisce|wants|prefers|indichi|mostr\w*|shows?|modul\w*|module|"

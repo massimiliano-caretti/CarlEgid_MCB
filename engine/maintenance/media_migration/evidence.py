@@ -2,9 +2,9 @@
 What says whose a file is, read from COPIES (every chat database copied by SQLite's backup API from a read-only
 connection into a scratch folder first: a live file is never opened for writing, never by a bare Database()):
 
-    chats       chat id -> owner: a legacy profile's conversations file is the profile's, CarlEgid's file per user
-                is CarlEgid's, a chat of the framework's own file (the default space) is the main profile of its
-                account
+    chats       chat id -> owner: a left profile folder's conversations file is the profile's, CarlEgid's file per
+                user is CarlEgid's, a chat of the framework's own file (the default space) is the Entity's (its
+                profile folder when one was left, else CarlEgid's)
     mentions    a file path or file name -> the chats that name it (the files table, the messages: tool results and
                 answers that delivered it, attachments)
     artifacts   artifact id -> its chat and its user (the framework's artifacts table)
@@ -33,7 +33,8 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from engine.core import persons
+from engine.core import accounts_folder, persons
+from engine.storage import media_home
 
 SYSTEM = ("system", "")
 SUFFIX_WORDS = r"\.(?:png|jpe?g|webp|gif|svg|wav|mp3|ogg|flac|mp4|webm|mov|pdf|docx|glb|mid|midi|ly|npz|xlsx|pptx)\b"
@@ -46,7 +47,7 @@ def space_files(data_dir: Path) -> list[Path]:
     """The framework's file, then every conversations file of a person or of CarlEgid that exists."""
     data_dir = Path(data_dir)
     found = [data_dir / "chat_history.sqlite3"]
-    for root in (persons.persons_root(data_dir), data_dir / persons.SYSTEM_ROOT):
+    for root in (accounts_folder.root(data_dir), media_home.system_home(data_dir)):
         if root.is_dir():
             found += sorted(path for path in root.rglob("conversations/conversations.sqlite3") if path.is_file())
     return [path for path in found if path.is_file()]
@@ -82,15 +83,10 @@ class Evidence:
     identity: dict[str, str] = field(default_factory=dict)                    # sha256 -> person id
     hashes: dict[str, set[str]] = field(default_factory=dict)                 # sha256 -> chat ids
     history: dict[str, str] = field(default_factory=dict)                     # file name -> prompt words
-    main_of_user: dict[str, str] = field(default_factory=dict)                # user id -> the account's main profile id
     admin: str = ""                                                            # the framework owner's account
     home_hashes: dict[str, set[tuple[str, str]]] = field(default_factory=dict)  # sha256 -> owners whose media hold it
     accounts: dict[str, dict] = field(default_factory=dict)                   # user id -> {username, display_name, role}
     chat_users: dict[str, str] = field(default_factory=dict)                  # chat id -> its account
-
-    def reference_person(self) -> str | None:
-        """The framework owner's reference person (the animated photograph's), None when unknown."""
-        return self.main_of_user.get(self.admin) if self.admin else None
 
     def owner_of_chat(self, chat: str) -> tuple[str, str] | None:
         return self.chats.get(chat)
@@ -123,7 +119,7 @@ def _owner_of_file(data_dir: Path, database: Path) -> tuple[str, str] | None:
     for person_id, folder in persons.folders(data_dir).items():
         if database == persons.layout(folder, person_id).conversations_file:
             return ("person", person_id)
-    if database.is_relative_to((data_dir / persons.SYSTEM_ROOT)):
+    if database.is_relative_to(media_home.system_home(data_dir)):
         return SYSTEM
     return None
 
@@ -158,9 +154,6 @@ def read_databases(evidence: Evidence, scratch: Path) -> list[str]:
                 for row in connection.execute("SELECT * FROM users"):
                     evidence.accounts.setdefault(row["id"], {key: row[key] for key in ("username", "display_name",
                                                                                      "role") if key in columns})
-                    main = persons.main_of(data_dir, row["id"])
-                    if main is not None:
-                        evidence.main_of_user[row["id"]] = main.id
                     if "role" in columns and row["role"] == "admin" and not evidence.admin:
                         evidence.admin = row["id"]
             if "chat_spaces" in tables:
@@ -188,9 +181,9 @@ def read_databases(evidence: Evidence, scratch: Path) -> list[str]:
                     for column in ("content", "attachments", "tool_calls"):
                         _mention(evidence, row[column], row["conversation_id"])
         copy.unlink(missing_ok=True)
-    for chat, user in framework_chats:                     # the default space: the main profile of its account
-        main = evidence.main_of_user.get(user) or persons.MAIN
-        evidence.chats.setdefault(chat, ("person", main) if main in persons.folders(data_dir) else SYSTEM)
+    main = ("person", persons.MAIN) if persons.MAIN in persons.folders(data_dir) else SYSTEM
+    for chat, _user in framework_chats:                    # the default space: the Entity's (its profile folder, if left)
+        evidence.chats.setdefault(chat, main)
     return problems
 
 
@@ -225,8 +218,6 @@ def hash_chat_folders(evidence: Evidence, folders: list[tuple[str, Path]]) -> No
 
 def hash_homes(evidence: Evidence) -> None:
     """sha256 of every file already in a home's media folder -> that home's owner (a copy already filed)."""
-    from engine.storage import media_home
-
     from engine.storage import media_accounts
 
     data_dir = evidence.data_dir

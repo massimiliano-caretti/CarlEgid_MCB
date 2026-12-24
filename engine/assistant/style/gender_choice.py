@@ -29,9 +29,7 @@ CHOICES = ("feminine", "masculine", "machine")
 
 
 def settings_file(data_dir: Path) -> Path:
-    """<data>/assistant_identity.json (with storage.legacy_persons on: the reference profile's own file, as before)."""
-    if persons.legacy():
-        return persons.layout(Path(data_dir), persons.MAIN).gender_file
+    """<data>/assistant_identity.json."""
     return Path(data_dir) / FILE_NAME
 
 

@@ -1,8 +1,7 @@
 """
 The chats' file as read-only tools see it (scripts/bench/profile_runs.py, rewrite_counts.py): no engine, no store.
 
-The task store of the runs lives in the chats' file (persons.conversations_of: data/chat_history.sqlite3, or the
-split conversations file of person_split.py).
+The task store of the runs lives in the chats' file (chats_file: data/chat_history.sqlite3).
 """
 
 from __future__ import annotations
@@ -11,12 +10,17 @@ import json
 import sqlite3
 from pathlib import Path
 
-from engine.core import persons
+CHATS_FILE = "chat_history.sqlite3"     # the engine's database in the data folder (PathSettings.database_file)
+
+
+def chats_file(data_dir: Path | str) -> Path:
+    """The chats' file of a data folder (the Entity's conversations, the task store too)."""
+    return Path(data_dir) / CHATS_FILE
 
 
 def chat_files(data_dir: Path) -> list[Path]:
     """The chats' file when it exists on disk ([] otherwise)."""
-    found = persons.conversations_of(Path(data_dir))
+    found = chats_file(data_dir)
     return [found] if found.is_file() else []
 
 
@@ -56,4 +60,4 @@ def _parts_of(database: Path, part: str) -> list[dict]:
     return parts
 
 
-__all__ = ["chat_files", "read_only", "task_parts"]
+__all__ = ["CHATS_FILE", "chat_files", "chats_file", "read_only", "task_parts"]

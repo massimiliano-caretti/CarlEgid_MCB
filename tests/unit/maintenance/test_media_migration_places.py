@@ -14,9 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from engine.core import persons
+from engine.core import accounts_folder, persons
 from engine.maintenance.media_migration.__main__ import build_plan
 from engine.storage import media_home
+from tests.support.legacy_cards import write_card
 
 C1 = "a" * 32
 REC, TOKEN = "e" * 32, "f" * 32
@@ -38,8 +39,8 @@ def _database(path: Path, script: str) -> None:
 @pytest.fixture()
 def tree(tmp_path):
     data = tmp_path / "data"
-    folder = persons.create(data, persons.Person(PERSON, "main", "Person", "One", "2026-01-01", owner="u1"),
-                            persons.user_folder_name("u1", "u1"))
+    folder = write_card(data, persons.Person(PERSON, "main", "Person", "One", "2026-01-01", owner="u1"),
+                        accounts_folder.user_folder_name("u1", "u1"))
     _database(data / "chat_history.sqlite3", "CREATE TABLE users (id TEXT, role TEXT); "
                                              "INSERT INTO users VALUES ('u1', 'admin');")
     _database(folder / "conversations" / "conversations.sqlite3", f"""

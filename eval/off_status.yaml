@@ -208,8 +208,8 @@ storage.chat_spaces:
   on_when: never; the key is removed in a later version
 storage.legacy_persons:
   status: off by the owner's decision
-  item: CarlEgid has no persons, only the Entity (CLAUDE.md); the legacy person profiles are read only as a rollback
-  on_when: never by default; a rollback only, until their code is deleted
+  item: retired, read by nothing (CarlEgid has no persons, only the Entity; the rollback's code was deleted); the key is kept so older local settings load
+  on_when: never; the key is removed in a later version
 integrations.huggingface.token_enabled:
   status: off by the owner's decision
   item: TODO_LIST UNS-D1 ("lo prevedi ma per ora non lo attivi", 2026-11-25); built (setting, secret, gated downloads only)

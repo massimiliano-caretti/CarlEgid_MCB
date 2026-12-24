@@ -1,85 +1,64 @@
-"""The Entity and the legacy profiles' folders (engine/core/persons.py). With storage.legacy_persons off (the default)
-only the Entity, CarlEgid, in the data folder itself, whatever cards the folder holds; on (the rollback), one folder
-holds everything of a profile and before the move the same names resolve to the legacy places; no module builds a
-person's path by itself."""
+"""The Entity and the profile folders an earlier layout left (engine/core/persons.py): only the Entity, CarlEgid, in
+the data folder itself, whatever cards the folder holds; a left folder is found and read, never written; no module
+builds a profile's path by itself."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-import pytest
-
 from engine.core import persons
+from tests.support.legacy_cards import write_card
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
-@pytest.fixture()
-def legacy():
-    persons.configure(Path("/nonexistent"), legacy=True)
-    yield
-    persons.configure(Path("/nonexistent"), legacy=False)
+def _card(data_dir: Path, person_id: str = "ref", owner: str = "u1") -> Path:
+    return write_card(data_dir, persons.Person(person_id, "main", "Someone", "Else", "2026-10-11", "masculine",
+                                               owner=owner), "user_u1")
 
 
-def _card(data_dir: Path, person_id: str = "", owner: str = "u1") -> Path:
-    return persons.create(data_dir, persons.Person(person_id or persons.DEFAULT_MAIN, "main", "Someone", "Else",
-                                                   "2026-10-11", "masculine", height_cm=190, human_age=40,
-                                                   background=("a degree",), owner=owner), "user_u1")
-
-
-def test_the_entity_is_carlegid_with_no_body_and_no_studies(tmp_path):
-    _card(tmp_path)
-    persons.configure(tmp_path, "u1", legacy=False)
-    assert not persons.legacy()
-    assert persons.name() == "CarlEgid" and persons.person() is persons.ENTITY
-    assert persons.ENTITY.body == "" and persons.ENTITY.background == () and persons.ENTITY.voice == ""
+def test_the_entity_is_carlegid_whatever_cards_the_folder_holds(tmp_path):
+    _card(tmp_path, persons.MAIN)
+    assert persons.name() == "CarlEgid" and persons.ENTITY.full_name == "CarlEgid"
     assert persons.known_names() == ("CarlEgid",) and persons.everyone() == [persons.ENTITY]
-    assert persons.main_of(tmp_path, "u1") is None and persons.speaker_of(tmp_path, "u1") == persons.MAIN
     assert persons.person_dir(tmp_path, persons.MAIN) == tmp_path               # never the card's folder
     entity = persons.layout(persons.person_dir(tmp_path, persons.MAIN), persons.MAIN)
     assert entity.legacy and entity.memories_dir == tmp_path / "memory"
     assert entity.conversations_file == tmp_path / "chat_history.sqlite3"
-    assert entity.gender_file == tmp_path / "assistant_identity.json"
+    assert persons.identity(entity.root, persons.MAIN) == persons.ENTITY
 
 
-def test_before_the_move_the_legacy_places(tmp_path):
-    main = persons.layout(persons.person_dir(tmp_path, persons.MAIN), persons.MAIN)
-    friend = persons.layout(persons.person_dir(tmp_path, persons.FRIEND), persons.FRIEND)
-    assert main.legacy and main.mind_store == tmp_path / "personality" / "personality.sqlite3"
-    assert main.memories_dir == tmp_path / "memory" and main.conversations_file == tmp_path / "chat_history.sqlite3"
-    assert main.talks_with(persons.FRIEND) == tmp_path / "personality" / f"{persons.FRIEND}_talks.sqlite3"
-    assert friend.mind_store == tmp_path / persons.FRIEND / "personality" / "personality.sqlite3"
-    assert friend.talks_with(persons.MAIN) == tmp_path / persons.FRIEND / "talks.sqlite3"
-    assert persons.identity(main.root, persons.MAIN).full_name == "CarlEgid"
-
-
-def test_with_the_switch_on_a_created_person_holds_every_part_in_her_folder(tmp_path, legacy):
-    folder = _card(tmp_path, "ref")
+def test_a_left_profile_folder_is_found_and_read(tmp_path):
+    folder = _card(tmp_path)
     assert folder == tmp_path / "accounts" / "user_u1" / "Someone_Else_2026-10-11"
-    assert persons.person_dir(tmp_path, "ref") == folder
+    assert persons.folders(tmp_path) == {"ref": folder}
+    card = persons.identity(folder, "ref")
+    assert (card.full_name, card.owner, card.gender) == ("Someone Else", "u1", "masculine")
     layout = persons.layout(folder, "ref")
-    assert not layout.legacy
-    parts = [layout.mind_store, layout.memories_dir, layout.conversations_file, layout.works_dir,
-             layout.self_image_dir, layout.gender_file, layout.talks_with("other"), layout.records_dir,
-             layout.devices_file, layout.logs_dir, layout.questionnaire_file]
-    assert all(folder in path.parents for path in parts)
-    persons.configure(tmp_path, "u1", legacy=True)
-    assert persons.MAIN == "ref" and persons.name() == "Someone"
-    assert "a man of 40, 190 cm tall" in persons.person().body
-    assert persons.main_of(tmp_path, "u1").id == "ref" and "Someone" in persons.known_names()
+    assert not layout.legacy and layout.identity_file == folder / "person.json"
+    assert layout.conversations_file == folder / "conversations" / "conversations.sqlite3"
+    assert layout.memories_dir == folder / "memories"
+    assert persons.person_dir(tmp_path, "ref") == tmp_path / "ref"              # nothing redirected to it
 
 
-def test_settings_of_her_friend_point_to_her_folder(tmp_path, legacy):
+def test_a_profile_of_before_the_accounts_level_is_found_too(tmp_path):
+    folder = write_card(tmp_path, persons.Person("old", "main", "Old", "One", "2026-10-01"))
+    assert persons.folders(tmp_path) == {"old": folder} and folder.parent == tmp_path / "accounts"
+
+
+def test_settings_point_to_the_data_folder_or_the_configured_one(tmp_path):
     from engine.core.settings.root import PathSettings
-    folder = persons.create(tmp_path, persons.default(persons.FRIEND))
-    paths = PathSettings(data_dir=tmp_path, person_id=persons.FRIEND, person_dir=folder)
-    assert paths.person.mind_store == folder / "mind" / "personality.sqlite3"
-    assert PathSettings(data_dir=tmp_path).memory_dir == tmp_path / "memory"           # the main person, legacy
+
+    assert PathSettings(data_dir=tmp_path).memory_dir == tmp_path / "memory"
+    assert PathSettings(data_dir=tmp_path).conversations_file == tmp_path / "chat_history.sqlite3"
+    folder = _card(tmp_path)
+    paths = PathSettings(data_dir=tmp_path, person_dir=folder)
+    assert paths.conversations_file == folder / "conversations" / "conversations.sqlite3"
 
 
 def test_no_module_builds_a_persons_path_by_itself():
-    """A person's parts are named only by persons.Layout: no `/ "personality" / "personality.sqlite3"` elsewhere."""
+    """A profile's parts are named only by persons.Layout: no `/ "personality" / "personality.sqlite3"` elsewhere."""
     pattern = re.compile(r'/\s*"personality"\s*/\s*"(?:personality\.sqlite3|gallery|self_image|\w+_talks\.sqlite3)"')
     found = [f"{path.relative_to(ROOT)}:{number}" for path in (ROOT / "engine").rglob("*.py")
              for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1) if pattern.search(line)]

@@ -405,23 +405,16 @@ def _person_split_database(request, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _entity_as_it_was():
-    """The process-wide state a test may set, restored after every test: the Entity's binding (persons.configure: the
-    storage.legacy_persons switch, the ids, the legacy cards a test of the switch read), the turn's speaker, and the
+    """The process-wide state a test may set, restored after every test: the turn's mark (persons.speak_as) and the
     last place found (location_awareness._LATEST): the delegation golden changed with test order."""
     from engine.core import persons
     from engine.core.awareness import location_awareness
 
-    names, people, place = dict(persons._NAMES), dict(persons._PEOPLE), list(location_awareness._LATEST)
-    bound = (persons.MAIN, persons.FRIEND, persons._LEGACY)
-    # the turn's speaker set by a sync test outside a copied context stays in the main thread's context for every
+    place = list(location_awareness._LATEST)
+    # the turn's mark set by a sync test outside a copied context stays in the main thread's context for every
     # later test (G:001.0483)
     speaker = persons._SPEAKER.get()
     yield
-    persons._NAMES.clear()
-    persons._NAMES.update(names)
-    persons._PEOPLE.clear()
-    persons._PEOPLE.update(people)
-    persons.MAIN, persons.FRIEND, persons._LEGACY = bound
     persons._SPEAKER.set(speaker)
     location_awareness._LATEST[:] = place          # the place a location test found never reaches a later prompt
 

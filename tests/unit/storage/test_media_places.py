@@ -15,8 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine.core import persons
+from engine.core import accounts_folder, persons
 from engine.storage import media_home, media_moves, media_places
+from tests.support.legacy_cards import write_card
 
 CHAT = "d" * 32
 PERSON = "p_one"
@@ -26,8 +27,8 @@ PERSON = "p_one"
 def data(tmp_path):
     before = media_home._data_dir, media_home._lookup
     folder = tmp_path / "data"
-    persons.create(folder, persons.Person(PERSON, "main", "Person", "One", "2026-01-01", owner="u1"),
-                   persons.user_folder_name("sam", "u1"))
+    write_card(folder, persons.Person(PERSON, "main", "Person", "One", "2026-01-01", owner="u1"),
+               accounts_folder.user_folder_name("sam", "u1"))
     media_home.configure(folder)
     yield folder
     media_home._data_dir, media_home._lookup = before
@@ -44,7 +45,7 @@ def _her(data: Path) -> Path:
 
 def _his(data: Path) -> Path:
     """The account's own media (engine/storage/media_accounts.py): the folder of his persons."""
-    return persons.persons_root(data) / persons.user_folder_name("sam", "u1") / "media"
+    return accounts_folder.root(data) / accounts_folder.user_folder_name("sam", "u1") / "media"
 
 
 def _system(data: Path) -> Path:

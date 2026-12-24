@@ -66,16 +66,6 @@ async def lifespan(app: FastAPI):
             accounts_folder.migrate(data_dir)
         except Exception:                                  # never blocks the start: the old folder is still read
             logger.warning("The accounts folder rename failed", exc_info=True)
-        from engine.core import persons                    # CarlEgid: no persons, the Entity lives in the data
-        legacy = bool(getattr(getattr(settings, "storage", None), "legacy_persons", False))   # folder itself
-        if not legacy:                                     # nothing of a person read, created or moved
-            persons.configure(data_dir, legacy=False)
-        else:                                              # the rollback: the legacy profiles, as before
-            from engine.core import person_roles, stand_in_chats
-            persons.configure(data_dir, person_roles.admin_account(settings.paths.database_file) or None, legacy=True)
-            if getattr(settings.paths, "person_dir", None) is None:
-                settings.paths.person_id = persons.MAIN
-                stand_in_chats.adopt(data_dir, persons.MAIN)   # a new installation's first chats follow its owner
     app.state.services = services = build_services(settings)
     quiet.watch(getattr(getattr(settings, "engines", None), "quiet_lock_files", None) or ())
     gpu = getattr(getattr(services, "ollama", None), "gpu", None)

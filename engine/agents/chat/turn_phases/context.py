@@ -189,8 +189,8 @@ def _prompt_diet(services: SettingsView, turn: TurnState) -> bool:
 async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     services, request, conversation_id = turn.services, turn.request, turn.conversation_id
     from engine.agents.chat.turn_phases.prepare import _timed     # every await timed (turn.prepare_s, PHASES)
-    # the account's home folder (engine/storage/media_home.py; CarlEgid's own without a legacy profile)
-    persons.speak_as(persons.speaker_of(services.settings.paths.data_dir, request.user_id))
+    # a turn's work: its files go to media_home's home of a turn (engine/storage/media_home.py owner_home)
+    persons.speak_as(persons.MAIN)
     from engine.core.awareness.calendar_names import dates_in
 
     dates_in(request.language)                             # every date of this turn's prompt and notes in its language

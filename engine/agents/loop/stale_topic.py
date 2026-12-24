@@ -83,7 +83,7 @@ def note(loop: Any, text: str) -> str:
     if not getattr(agent, "answer_stale_topic_check", False) or not applies(loop):
         return ""
     request = request_of(loop)
-    name = stale(text, request, previous_exchange(loop), persons.name(persons.speaker()), persons.known_names())
+    name = stale(text, request, previous_exchange(loop), persons.name(), persons.known_names())
     return NOTE.format(name=name, request=request.replace('"', "'")[:300]) if name else ""
 
 

@@ -13,10 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from engine.core import persons
+from engine.core import accounts_folder, persons
 from engine.maintenance.media_migration import moves, plan, sources
 from engine.maintenance.media_migration.__main__ import build_plan
 from engine.storage import media_accounts, media_home
+from tests.support.legacy_cards import write_card
 
 USER = "b7" * 16
 PERSON = "iris"
@@ -31,8 +32,8 @@ def _write(path: Path, data: bytes | str) -> Path:
 @pytest.fixture()
 def tree(tmp_path):
     data, comfy = tmp_path / "data", tmp_path / "ComfyUI"
-    account = persons.user_folder_name("sam.user", USER)
-    folder = persons.create(data, persons.Person(PERSON, "main", "Iris", "Stone", "2026-01-01", owner=USER), account)
+    account = accounts_folder.user_folder_name("sam.user", USER)
+    folder = write_card(data, persons.Person(PERSON, "main", "Iris", "Stone", "2026-01-01", owner=USER), account)
     data.mkdir(exist_ok=True)
     with sqlite3.connect(data / "chat_history.sqlite3") as connection:
         connection.executescript("CREATE TABLE users (id TEXT, username TEXT, display_name TEXT, role TEXT); "

@@ -1,57 +1,42 @@
 """
-The legacy account profiles (person.json cards of an earlier layout) and the one place that knows where a profile's
-files are kept.
+The Entity, CarlEgid, and the profile folders an earlier layout may have left in the data folder (read only, to find
+their files).
 
 CarlEgid has only the Entity, named CarlEgid, whose data are the data folder itself (<data>/memory,
-<data>/chat_history.sqlite3, <data>/assistant_identity.json). With storage.legacy_persons off (the default, legacy()
-False) configure() binds the Entity and reads no card: name() is "CarlEgid", known_names() / everyone() hold the Entity
-only, main_of() is None, person_dir() is always the data folder's own place, and nothing is created or moved.
-storage.legacy_persons: true (a rollback kept until the layer is retired) reads the earlier profiles. The names of this
-module stay as thin shims for their callers.
+<data>/chat_history.sqlite3, <data>/assistant_identity.json): name() is "CarlEgid", known_names() / everyone() hold
+the Entity only, person_dir() of the Entity is the data folder, and nothing here creates or moves a folder. The
+rollback to the earlier profiles (storage.legacy_persons) is retired: the key still loads and nothing reads it.
 
-In the earlier layout a profile is ONE folder of a user account (named by user_folder_name: the username and the
-start of the account id), so it is saved, moved or restored by copying that folder:
+An earlier layout kept a profile in ONE folder of a user account, with its card (person.json):
 
-    <data>/accounts/<username>_<id start>/<profile folder>/
+    <data>/accounts/<user folder>/<profile folder>/
         person.json        the card (id, role, names, date, grammatical gender)
-        ...                the profile's stores, each named by layout() (memories, conversations, logs...)
+        ...                the profile's stores (memories/, conversations/...)
 
-The card's names are the users' data, never the code's (engine/core/legacy_ids.py keeps the ids of the first
-installation). The accounts' folder is named in engine/core/accounts_folder.py (persons_root() follows it); a profile
-of before 2026-11-06 sits directly under it (folders() reads both levels). Before that folder exists (the layout of
-before 2026-11-05, and every test that builds a bare data folder) the same names resolve to the LEGACY places; nothing
-here moves them. Every module asks layout() for a profile's path; tests/unit/core/test_persons.py fails on a profile
-path built anywhere else.
+Those folders are still found (folders(), identity(), layout()) so their files are not lost: the media homes
+(engine/storage/media_home.py), the voices (engine/assistant/speech/voice_store.py) and the media migration
+(engine/maintenance/media_migration) read them; nothing writes a card. A profile of before 2026-11-06 sits directly
+under accounts/ (folders() reads both levels). The accounts' folder and an account folder's name belong to
+engine/core/accounts_folder.py.
 """
 
 from __future__ import annotations
 
-from contextvars import ContextVar
-
 import dataclasses
 import json
-import re
-from datetime import date
+from contextvars import ContextVar
 from pathlib import Path
-from typing import Any, Callable
-from engine.core import accounts_folder, legacy_ids
-from engine.core.service_views import SettingsView
 
-ROOT = accounts_folder.NAME              # <data>/accounts (engine/core/accounts_folder.py)
+from engine.core import accounts_folder
+
 IDENTITY_FILE = "person.json"
-# the DEFAULT ids (a fresh installation, the legacy layout); with storage.legacy_persons on, configure() binds
-# MAIN / FRIEND to the owner's reference profile and the second one by their ROLES (engine/core/person_roles.py)
-DEFAULT_MAIN, DEFAULT_FRIEND = legacy_ids.MAIN_ID, legacy_ids.FRIEND_ID
-MAIN, FRIEND = DEFAULT_MAIN, DEFAULT_FRIEND
-# storage.legacy_persons: as read at import (legacy_ids), then as configure() is told by the engine's settings
-_LEGACY = legacy_ids.ENABLED
-# the default cards: this installation's own (engine/core/legacy_ids.py reads them from local data), generic ones on
-# a fresh installation; a profile's card is its user's data, never the code's
-DEFAULTS = {MAIN: dict(legacy_ids.MAIN_CARD), FRIEND: dict(legacy_ids.FRIEND_CARD)}
+MAIN = "main_person"                    # the Entity's reference id (the id of the earlier layout's default profile)
+NAME = "CarlEgid"
 
 
 @dataclasses.dataclass(frozen=True)
 class Person:
+    """A card: the Entity's, or one an earlier layout left (only these fields are read)."""
     id: str
     role: str
     first_name: str
@@ -59,23 +44,7 @@ class Person:
     born: str = ""                       # YYYY-MM-DD, the day of the profile's first recorded event
     gender: str = "feminine"
     formerly: tuple[str, ...] = ()
-    height_cm: int = 0                   # legacy card field (read and written back, never used by the Entity)
-    build: str = ""                      # legacy card field, in words
-    # Legacy card fields of a profile created from the interface (2026-11-06): an age, the creation moment, a
-    # temperament, a language, a wake word. 0 / "" / () = not chosen
-    human_age: int = 0
-    created_at: str = ""                 # ISO date and time of the profile's creation
-    temperament: tuple[str, ...] = ()
-    language: str = ""
-    wake_word: str = ""
-    owner: str = ""                      # the user account the profile belongs to; "" = none yet
-    # The profile's reading voice: a ready voice name or "saved:<name>", a voice saved with consent by its user;
-    # "" = the default reading voice
-    voice: str = ""
-    background: tuple[str, ...] = ()     # legacy card field: studies and skills, as the user wrote them
-    # a legacy written profile (a mapping kept as read); None = none, and then not written back; left out of equality
-    # and hashing
-    profile: dict | None = dataclasses.field(default=None, compare=False)
+    owner: str = ""                      # the user account the profile belonged to; "" = none
 
     @property
     def name(self) -> str:
@@ -85,82 +54,44 @@ class Person:
     def full_name(self) -> str:
         return f"{self.first_name} {self.last_name}".strip()
 
-    @property
-    def appearance(self) -> str:
-        """The card's height and build in words ("170 cm tall, with <build>"; "" when none is known)."""
-        parts = ([f"{self.height_cm} cm tall"] if self.height_cm else []) + ([f"with {self.build}"] if self.build else [])
-        return ", ".join(parts)
-
-    @property
-    def folder_name(self) -> str:
-        return f"{self.first_name}_{self.last_name}_{self.born or date.today().isoformat()}"
-
-    @property
-    def body(self) -> str:
-        """The card's gender, age and appearance in one line ("" when none of them is known); the Entity has none."""
-        who = {"feminine": "a woman", "masculine": "a man"}.get(self.gender, "a person")
-        age = f" of {self.human_age}" if self.human_age else ""
-        looks = self.appearance
-        if not (age or looks):
-            return ""
-        return f"{who}{age}" + ((", " if age else " ") + looks if looks else "")   # the legacy line, word for word
-
-    def to_dict(self) -> dict:
-        found = {**dataclasses.asdict(self), "formerly": list(self.formerly), "temperament": list(self.temperament),
-                 "background": list(self.background)}
-        if self.profile is None:
-            found.pop("profile")
-        return found
-
     @classmethod
     def from_dict(cls, data: dict) -> Person:
         known = {field.name for field in dataclasses.fields(cls)}
         values = {key: value for key, value in data.items() if key in known}
         values["formerly"] = tuple(values.get("formerly") or ())
-        values["temperament"] = tuple(values.get("temperament") or ())
-        values["background"] = tuple(values.get("background") or ())
         return cls(**values)
 
 
-# the Entity (legacy_ids.ENTITY): its name, no body, no studies, no voice; the reference id of the legacy layout
-ENTITY = Person.from_dict({**legacy_ids.ENTITY, "id": DEFAULT_MAIN})
+# the Entity: its name, no body, no studies, no voice; its grammatical gender stays the one of before (own_gender reads
+# it; the owner's choice of how CarlEgid speaks of itself is assistant_identity.json, gender_choice.py)
+ENTITY = Person(MAIN, "main", NAME, "")
 
 
-def legacy() -> bool:
-    """storage.legacy_persons: the legacy profiles are read (True), else only the Entity."""
-    return _LEGACY
+def name() -> str:
+    """The Entity's name."""
+    return ENTITY.name
 
 
-def default(person_id: str) -> Person:
-    return Person.from_dict(DEFAULTS.get(person_id) or {"id": person_id, "role": "friend", "first_name": person_id,
-                                                        "last_name": ""})
+def known_names() -> tuple[str, ...]:
+    """Every name the Entity answers to: ("CarlEgid",)."""
+    return (ENTITY.name,)
 
 
-def persons_root(data_dir: Path) -> Path:
-    """<data>/accounts, or its old name while only that is there (accounts_folder.root: the rollback reading)."""
-    return accounts_folder.root(data_dir)
+def everyone() -> list[Person]:
+    """Who must never be taken for someone of a user's own life (engine/memory/person_memories.py): the Entity."""
+    return [ENTITY]
 
 
-USER_ID_CHARS = 8                       # the account id's start in its folder's name: unique, readable
+# -- the folders an earlier layout left ------------------------------------------------------------------------------
 
-
-def user_folder_name(username: str, user_id: str) -> str:
-    """The folder of a user's persons under accounts/: "<username>_<id start>" (e.g. alex.example_0f3c9a2e).
-    The id makes it unique and stable (a display name never enters it; a renamed account keeps its folder: persons
-    are found by their person.json, never by the folder's name); the username keeps it readable."""
-    readable = re.sub(r"[^A-Za-z0-9._-]+", "_", str(username or "").strip()).strip("._-")[:40] or "user"
-    return f"{readable}_{re.sub(r'[^A-Za-z0-9]', '', str(user_id or ''))[:USER_ID_CHARS] or 'none'}"
-
-
-# folders() is asked many times a turn (person_dir, of_runtime, the API): the folders are listed every time (a few
-# directory reads: a person added, moved or removed is seen at once), each person.json is read again only when it
-# changed (path, mtime, size): its id is what is kept
+# folders() is asked many times a turn (media_home): the folders are listed every time (a few directory reads), each
+# person.json is read again only when it changed (path, mtime, size): its id is what is kept
 _IDS: dict[str, tuple[int, int, str]] = {}
 
 
 def _candidates(root: Path) -> list[Path]:
-    """The person folders under root, at the user level (<root>/<user>/<person>) first, then at the level of before
-    (<root>/<person>)."""
+    """The profile folders under root, at the user level (<root>/<user>/<profile>) first, then at the level of before
+    (<root>/<profile>)."""
     try:
         top = sorted(entry for entry in root.iterdir() if entry.is_dir())
     except OSError:
@@ -168,7 +99,7 @@ def _candidates(root: Path) -> list[Path]:
     users, before = [], []
     for entry in top:
         if (entry / IDENTITY_FILE).is_file():
-            before.append(entry)                           # a person still at the level of before
+            before.append(entry)                           # a profile still at the level of before
             continue
         try:
             users += sorted(child for child in entry.iterdir() if (child / IDENTITY_FILE).is_file())
@@ -178,25 +109,25 @@ def _candidates(root: Path) -> list[Path]:
 
 
 def _id_of(folder: Path) -> str | None:
-    identity = folder / IDENTITY_FILE
+    identity_file = folder / IDENTITY_FILE
     try:
-        stat = identity.stat()
-        kept = _IDS.get(str(identity))
+        stat = identity_file.stat()
+        kept = _IDS.get(str(identity_file))
         if kept is not None and kept[:2] == (stat.st_mtime_ns, stat.st_size):
             return kept[2]
-        person_id = str(json.loads(identity.read_text(encoding="utf-8"))["id"])
+        person_id = str(json.loads(identity_file.read_text(encoding="utf-8"))["id"])
     except (ValueError, KeyError, OSError):
         return None
-    _IDS[str(identity)] = (stat.st_mtime_ns, stat.st_size, person_id)
+    _IDS[str(identity_file)] = (stat.st_mtime_ns, stat.st_size, person_id)
     return person_id
 
 
 def folders(data_dir: Path) -> dict[str, Path]:
-    """id -> folder of every profile whose folder holds a person.json (none before the move): under its account's
-    folder (<data>/accounts/<user>/<First_Last_date>) or, before move-to-users, directly under accounts/; a profile
-    at both levels (a move interrupted) is the one under its account."""
+    """id -> folder of every profile whose folder holds a person.json: under its account's folder
+    (<data>/accounts/<user>/<First_Last_date>) or directly under accounts/; a profile at both levels (a move
+    interrupted) is the one under its account."""
     found: dict[str, Path] = {}
-    for folder in _candidates(persons_root(data_dir)):
+    for folder in _candidates(accounts_folder.root(data_dir)):
         person_id = _id_of(folder)
         if person_id is not None:
             found.setdefault(person_id, folder)
@@ -204,31 +135,28 @@ def folders(data_dir: Path) -> dict[str, Path]:
 
 
 def person_dir(data_dir: Path, person_id: str, configured: str | Path = "") -> Path:
-    """The folder of a profile: its own under accounts/ once moved, else the legacy one (the reference profile's
-    legacy folder is the data folder itself, a second profile's <data>/<its id> or the configured folder). Only the
-    legacy one with storage.legacy_persons off."""
-    moved = folders(data_dir).get(person_id) if _LEGACY else None
-    if moved is not None:
-        return moved
+    """Where the stores of `person_id` are: the configured folder, else the data folder itself for the Entity
+    (another id: <data>/<its id>, the earlier layout's place)."""
     if str(configured or "").strip():
         return Path(configured).expanduser()
-    return Path(data_dir) if person_id == DEFAULT_MAIN else Path(data_dir) / person_id
+    return Path(data_dir) if person_id == MAIN else Path(data_dir) / person_id
 
 
 def identity(folder: Path, person_id: str) -> Person:
-    """The card of the profile in `folder` (its person.json; the defaults before the move)."""
+    """The card of the profile in `folder` (its person.json; a bare card named by its id when it cannot be read)."""
     path = Path(folder) / IDENTITY_FILE
     if path.is_file():
         try:
             return Person.from_dict(json.loads(path.read_text(encoding="utf-8")))
         except (ValueError, TypeError, OSError):
             pass
-    return default(person_id)
+    return ENTITY if person_id == MAIN else Person(person_id, "friend", person_id, "")
 
 
 @dataclasses.dataclass(frozen=True)
 class Layout:
-    """Where each part of one person is (see the module docstring); `legacy` = the places of before the move."""
+    """Where the stores of a folder are: a profile folder's own places (with its person.json), else the data folder's
+    (`legacy`: the Entity's places)."""
     root: Path
     person_id: str
     legacy: bool
@@ -241,72 +169,14 @@ class Layout:
         return self.root / IDENTITY_FILE
 
     @property
-    def mind_dir(self) -> Path:
-        return self._pick("mind", "personality")
-
-    @property
-    def mind_store(self) -> Path:
-        return self.mind_dir / "personality.sqlite3"
-
-    @property
-    def self_image_dir(self) -> Path:
-        return self._pick("identity/self_image", "personality/self_image")
-
-    @property
-    def gender_file(self) -> Path:
-        return self._pick("identity/gender.json", "assistant_identity.json")
-
-    @property
-    def works_dir(self) -> Path:
-        return self._pick("works", "personality/gallery")
-
-    @property
-    def works_archive_dir(self) -> Path:
-        """The works dropped from the bounded gallery: their files and <id>.json record (art_media.archive)."""
-        return self._pick("works_archive", "personality/gallery_archive")
-
-    @property
-    def questionnaire_file(self) -> Path:
-        return self._pick("mind/dependency_questionnaire.json", "personality/dependency_questionnaire.json")
-
-    @property
     def memories_dir(self) -> Path:
         return self._pick("memories", "memory")
 
     @property
     def conversations_file(self) -> Path:
-        """The profile's conversations (legacy: inside the framework's chat_history.sqlite3, the same file)."""
+        """The conversations (the data folder's: chat_history.sqlite3, the database's own file)."""
         return self._pick("conversations/conversations.sqlite3", "chat_history.sqlite3")
 
-    @property
-    def relationships_dir(self) -> Path:
-        return self._pick("relationships", "personality" if self.person_id == DEFAULT_MAIN else ".")
-
-    def talks_with(self, other_id: str) -> Path:
-        if not self.legacy:
-            return self.root / "relationships" / f"talks_with_{other_id}.sqlite3"
-        return self.root / (f"personality/{DEFAULT_FRIEND}_talks.sqlite3" if self.person_id == DEFAULT_MAIN else "talks.sqlite3")
-
-    @property
-    def body_dir(self) -> Path:
-        return self._pick("body", "medical")
-
-    @property
-    def devices_file(self) -> Path:
-        return self.body_dir / "devices.json"
-
-    @property
-    def records_dir(self) -> Path:
-        return self.root / "health" / "records" if not self.legacy else self.root / "medical" / "records"
-
-    @property
-    def medical_record_dir(self) -> Path:
-        """The legacy checkup folder: one dated certificate per checkup, and their history."""
-        return self.root / "medical_record" if not self.legacy else self.root / "medical" / "medical_record"
-
-    @property
-    def logs_dir(self) -> Path:
-        return self._pick("logs", ".")
 
 def layout(folder: Path, person_id: str) -> Layout:
     folder = Path(folder)
@@ -314,187 +184,28 @@ def layout(folder: Path, person_id: str) -> Layout:
 
 
 def of(paths, person_id: str | None = None) -> Layout:
-    """The layout of the person a PathSettings serves (paths.person_id, or `person_id`)."""
+    """The layout of the folder a PathSettings serves (paths.person_dir, else the data folder for the Entity)."""
     who = person_id or getattr(paths, "person_id", MAIN)
     folder = getattr(paths, "person_dir", None) if who == getattr(paths, "person_id", MAIN) else None
     return layout(Path(folder) if folder else person_dir(paths.data_dir, who), who)
 
 
-def of_runtime(runtime) -> Layout:
-    """The layout of the profile a runtime object serves (runtime.person; a bare one: the reference legacy layout)."""
-    found = getattr(runtime, "person", None)
-    return found if isinstance(found, Layout) else layout(Path(getattr(runtime, "data_dir", None) or "."), MAIN)
+# -- the work of a turn ------------------------------------------------------------------------------------------------
 
-
-SYSTEM_ROOT = "CARLEGID_SYSTEM"         # CarlEgid's own chats per user: the system, not a profile
-
-
-def system_conversations_file(data_dir: Path, username: str, user_id: str) -> Path:
-    """The legacy chat-space file of CarlEgid's chats with one user (the chat spaces are retired; the file is only
-    found and read): <data>/CARLEGID_SYSTEM/<user folder>/conversations/conversations.sqlite3, the folder named as
-    under accounts/; a renamed account keeps the folder its id already has."""
-    root, wanted = Path(data_dir) / SYSTEM_ROOT, user_folder_name(username, user_id)
-    try:
-        kept = sorted(entry for entry in root.iterdir() if entry.is_dir()
-                      and entry.name.rsplit("_", 1)[-1] == wanted.rsplit("_", 1)[-1])
-    except OSError:
-        kept = []
-    return (kept[0] if kept else root / wanted) / "conversations" / "conversations.sqlite3"
-
-
-def conversations_of(data_dir: Path) -> Path:
-    """The reference profile's conversations file (the task store too): its own once moved, the framework's file
-    before."""
-    return layout(person_dir(Path(data_dir), MAIN), MAIN).conversations_file
-
-
-def create(data_dir: Path, person: Person, user_folder: str = "") -> Path:
-    """A new profile's folder with its person.json and the empty parts (never overwrites one that exists): under its
-    account's folder (user_folder_name) when given, else directly under accounts/."""
-    folder = persons_root(data_dir) / user_folder / person.folder_name if user_folder else \
-        persons_root(data_dir) / person.folder_name
-    if (folder / IDENTITY_FILE).exists():
-        raise FileExistsError(f"{folder} already holds a person")
-    for part in ("identity", "mind", "memories", "conversations", "relationships", "works", "body", "health/records",
-                 "medical_record", "logs"):
-        (folder / part).mkdir(parents=True, exist_ok=True)
-    (folder / IDENTITY_FILE).write_text(json.dumps(person.to_dict(), ensure_ascii=False, indent=1) + "\n",
-                                        encoding="utf-8")
-    return folder
-
-
-# Each profile's name and card for the texts that name it (prompts, the interface): set once at start by
-# configure() (empty with storage.legacy_persons off: the Entity).
-_NAMES: dict[str, str] = {}
-_PEOPLE: dict[str, Person] = {}
-
-
-def configure(data_dir: Path, owner: str | None = None, bind: bool = True, legacy: bool | None = None) -> None:
-    """`legacy`: storage.legacy_persons (None = as it is). Off: the Entity, nothing read in the data folder. On: every
-    profile's name and card, read from its person.json; with `bind`, MAIN / FRIEND become the owner's reference
-    profile and the second one by their roles (person_roles.resolve; `owner` = the admin account)."""
-    global MAIN, FRIEND, _LEGACY
-    if legacy is not None:
-        _LEGACY = bool(legacy)
-    if not _LEGACY:
-        if bind:
-            MAIN, FRIEND = DEFAULT_MAIN, DEFAULT_FRIEND
-        _NAMES.clear()
-        _PEOPLE.clear()
-        return
-    if bind:
-        from engine.core import person_roles
-
-        MAIN, FRIEND = person_roles.resolve(Path(data_dir), owner, FRIEND)
-    for person_id in dict.fromkeys((MAIN, FRIEND, *folders(data_dir))):
-        who = identity(person_dir(data_dir, person_id), person_id)
-        _NAMES[person_id], _PEOPLE[person_id] = who.name, who
-
-
-def everyone() -> list[Person]:
-    """Every profile of the framework, of every user (as configured at start; the default profiles
-    before): who must never be taken for someone of a user's own life (engine/memory/person_memories.py). The
-    Entity only with storage.legacy_persons off."""
-    if not _LEGACY:
-        return [ENTITY]
-    return [_PEOPLE.get(person_id) or default(person_id) for person_id in dict.fromkeys((MAIN, FRIEND, *_PEOPLE))]
-
-
-def known_names() -> tuple[str, ...]:
-    """The first names of every profile (configured, the defaults before): a name in any case.
-    ("CarlEgid",) with storage.legacy_persons off."""
-    if not _LEGACY:
-        return (ENTITY.name,)
-    found = {**{person_id: default(person_id).name for person_id in (MAIN, FRIEND)}, **_NAMES}
-    return tuple(dict.fromkeys(name for name in found.values() if name))
-
-
-def person(person_id: str | None = None) -> Person:
-    """A profile's card, from its person.json as configured at start (the defaults before); the reference one by
-    default (MAIN read at call time: it follows the roles). The Entity with storage.legacy_persons off."""
-    person_id = person_id or MAIN
-    if not _LEGACY and person_id == MAIN:
-        return ENTITY
-    return _PEOPLE.get(person_id) or default(person_id)
-
-
-def main_of(data_dir: Path, owner: str | None) -> Person | None:
-    """The reference (main) profile of a user account (None for no account, one without a profile yet, or with
-    storage.legacy_persons off)."""
-    if not owner or not _LEGACY:
-        return None
-    for person_id, folder in folders(data_dir).items():
-        who = identity(folder, person_id)
-        if who.owner == owner and who.role == "main":
-            return who
-    return None
-
-
-# the profile a turn speaks as (legacy profiles only: live 2026-11-06, another account's profile answered as the
-# owner's): set for the turn task (a ContextVar: each turn its own)
+# set for each chat turn (a ContextVar: each turn its own): media_home files the turn's work in the home of MAIN when
+# an earlier layout left a profile folder of that id, CarlEgid's own home otherwise; None outside a turn (a check, a
+# system tool: CarlEgid's own work)
 _SPEAKER: ContextVar[str | None] = ContextVar("carlegid_speaker", default=None)
-
-
-def serving_self(services: SettingsView) -> Any:
-    """services.personality, which nothing sets any more (None): kept for its callers."""
-    return getattr(services, "personality", None)
 
 
 def speak_as(person_id: str | None) -> None:
     _SPEAKER.set(person_id or None)
 
 
-def speaker() -> str:
-    """The profile speaking in this turn (MAIN outside a turn, or for an account without a profile of its own)."""
-    return _SPEAKER.get() or MAIN
-
-
 def speaking() -> str | None:
-    """The profile a turn or task speaks as, None when none was set (CarlEgid's own work: a check, a system tool):
-    what speaker() reads before falling back to MAIN."""
+    """The id a turn or task works as, None when none was set (CarlEgid's own work: a check, a system tool)."""
     return _SPEAKER.get()
 
 
-def reference() -> str:
-    """The reference profile: the one speaking, else MAIN."""
-    return _SPEAKER.get() or MAIN
-
-
-def speaker_of(data_dir: Path, user_id: str | None) -> str:
-    """The id of the account's reference profile when it is configured here (else MAIN)."""
-    found = main_of(data_dir, user_id)
-    return found.id if found is not None and found.id in _PEOPLE else MAIN
-
-
-def name(person_id: str | None = None) -> str:
-    person_id = person_id or MAIN                       # read at call time: the reference profile by its role
-    if not _LEGACY and person_id == MAIN:
-        return ENTITY.name
-    return _NAMES.get(person_id) or default(person_id).name
-
-
-NAME_FIELD = "{name}"
-
-
-def named(text: str, person_id: str | None = None) -> str:
-    """`text` with every {name} as the name now (a template of a text that names CarlEgid; by default the profile
-    speaking in this turn, MAIN outside a turn: "CarlEgid" with storage.legacy_persons off)."""
-    return text.replace(NAME_FIELD, name(person_id or speaker()))
-
-
-def named_constants(module: str, templates: dict) -> Callable[[str], Any]:
-    """A module __getattr__ (PEP 562) serving each template (a text with {name}, or a dict of them) as a constant
-    named at use time: a module keeps its old constant names importable, with the configured name in them."""
-    def __getattr__(attribute: str):
-        found = templates.get(attribute)
-        if found is None:
-            raise AttributeError(f"module {module!r} has no attribute {attribute!r}")
-        return {key: named(value) for key, value in found.items()} if isinstance(found, dict) else named(found)
-    return __getattr__
-
-
-__all__ = ["DEFAULTS", "DEFAULT_FRIEND", "DEFAULT_MAIN", "ENTITY", "FRIEND", "IDENTITY_FILE", "MAIN", "ROOT", "Layout",
-           "Person", "USER_ID_CHARS", "configure", "conversations_of", "create", "default", "everyone", "folders",
-           "identity", "known_names", "layout", "legacy", "main_of", "name", "named", "named_constants", "of",
-           "of_runtime", "person", "person_dir", "persons_root", "reference", "serving_self", "speak_as", "speaker",
-           "speaker_of", "speaking", "user_folder_name"]
+__all__ = ["ENTITY", "IDENTITY_FILE", "Layout", "MAIN", "NAME", "Person", "everyone", "folders", "identity",
+           "known_names", "layout", "name", "of", "person_dir", "speak_as", "speaking"]

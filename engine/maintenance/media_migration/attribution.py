@@ -64,9 +64,8 @@ def _person(evidence: Evidence, person_id: str | None, why: str) -> Attribution 
 
 
 def _main(evidence: Evidence) -> tuple[str, str]:
-    """The animated photograph's profile: the framework owner's reference profile, when it has a folder."""
-    found = evidence.reference_person() or persons.MAIN
-    return ("person", found) if found in persons.folders(evidence.data_dir) else SYSTEM
+    """The animated photograph's profile: the Entity's profile folder an earlier layout left, else CarlEgid's."""
+    return ("person", persons.MAIN) if persons.MAIN in persons.folders(evidence.data_dir) else SYSTEM
 
 
 def _of_chat(evidence: Evidence, chat: str) -> Attribution:

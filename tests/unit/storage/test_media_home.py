@@ -16,6 +16,7 @@ import pytest
 from engine.core import persons
 from engine.storage import media_home, media_moves
 from engine.storage.temporary_chat import cache_folder, chat_folder
+from tests.support.legacy_cards import write_card
 
 CHAT, OTHER = "d" * 32, "e" * 32
 PERSON = "p_one"
@@ -25,7 +26,7 @@ PERSON = "p_one"
 def data(tmp_path):
     before = media_home._data_dir, media_home._lookup
     folder = tmp_path / "data"
-    persons.create(folder, persons.Person(PERSON, "main", "Person", "One", "2026-01-01", owner="u1"), "u_1")
+    write_card(folder, persons.Person(PERSON, "main", "Person", "One", "2026-01-01", owner="u1"), "u_1")
     media_home.configure(folder)
     yield folder
     media_home._data_dir, media_home._lookup = before

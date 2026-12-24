@@ -127,7 +127,7 @@ def note(loop: Any, text: str) -> str:
         return ""
     if getattr(loop, "desk_turn", None) is not None:     # a desktop request: CarlEgid is also a window on the screen
         return ""                                        # ("il Bottone Web di CarlEgid"), the answer tells its steps
-    name, request, lowered = persons.name(persons.speaker()), request_of(loop), (text or "").lower()
+    name, request, lowered = persons.name(), request_of(loop), (text or "").lower()
     found = third_person(text, name)
     if found:
         return NOTE.format(name=name, said=found[0].replace('"', "'"))

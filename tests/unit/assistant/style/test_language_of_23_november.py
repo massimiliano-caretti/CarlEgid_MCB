@@ -12,7 +12,6 @@ A male person's own words agree in the masculine and are read the same.
 
 from __future__ import annotations
 
-import dataclasses
 from datetime import datetime
 
 import pytest
@@ -21,21 +20,9 @@ from engine.agents.loop import formal_you
 from engine.assistant.language import talk_grammar
 from engine.assistant.style import (address_slips, article_forms, day_words, formal_address, greetings, italian_words,
                                     misforms, speech_slips)
-from engine.core import persons
 
 AFTERNOON, EVENING = datetime(2026, 11, 23, 15, 42), datetime(2026, 11, 23, 16, 5)
 needs_dictionary = pytest.mark.skipif(not italian_words.available(), reason="no Italian dictionary on this machine")
-
-
-@pytest.fixture
-def male_person(monkeypatch):
-    him = dataclasses.replace(persons.default(persons.MAIN), id="male_person", first_name="CarlEgid", last_name="",
-                              gender="masculine")                 # the Entity, speaking in the masculine
-    monkeypatch.setitem(persons._PEOPLE, "male_person", him)
-    monkeypatch.setitem(persons._NAMES, "male_person", "CarlEgid")
-    persons.speak_as("male_person")
-    yield him
-    persons.speak_as(None)
 
 
 def kinds(text: str, one_listener: bool = True) -> list[str]:
@@ -122,7 +109,7 @@ def test_voi_is_right_in_a_group_and_every_kind_has_its_note():
     assert set(address_slips.NOTES) <= set(speech_slips.NOTES)
 
 
-def test_a_male_person_is_read_the_same(male_person):
+def test_a_male_person_is_read_the_same():
     assert "kin_address" in kinds("Hai finito il tuo disegno, nonna?")              # a friend called by a family word
     assert "person_clash" in kinds("Mi ha trovato io qui, per caso.")
     assert misforms.fix("Mi fà piacere, sono contento.") == "Mi fa piacere, sono contento."

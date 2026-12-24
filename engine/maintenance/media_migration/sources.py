@@ -28,7 +28,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from engine.core import persons
+from engine.core import accounts_folder
+from engine.storage import media_home
 
 MEDIA_SUFFIXES = frozenset({
     ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".svg", ".heic", ".exr", ".psd",
@@ -125,7 +126,7 @@ def places(data_dir: Path) -> list[Source]:
 def stray(data_dir: Path) -> list[Source]:
     """Other files under data/ that may hold media, outside the homes and the shared folders above."""
     data_dir = Path(data_dir)
-    homes = {persons.persons_root(data_dir).name, persons.SYSTEM_ROOT}
+    homes = {accounts_folder.root(data_dir).name, media_home.SYSTEM_ROOT}
     found = []
     for entry in sorted(data_dir.iterdir()) if data_dir.is_dir() else []:
         if entry.name in SKIPPED or entry.name in homes or entry.name in SHARED or not entry.is_dir() \
