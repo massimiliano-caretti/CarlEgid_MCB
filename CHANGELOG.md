@@ -7,6 +7,12 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0796 - 2026-12-24
+- The optional local add-on now follows CarlEgid's temporary chats: while the temporary mode is on, the chats it
+  opens are temporary too, and when CarlEgid's temporary chat ends (the CANC button, or the temporary mode switched
+  off) the add-on removes its temporary chats at once instead of a day later. With no add-on configured nothing
+  changes.
+
 ## G:001.0795 - 2026-12-23
 - Quiet benchmark mode can switch itself on while another program holds a lock file, for example the lock a GPU
   trial takes. List the lock files in the new setting `engines.quiet_lock_files` (empty by default, so nothing
