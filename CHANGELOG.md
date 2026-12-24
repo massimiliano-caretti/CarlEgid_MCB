@@ -7,6 +7,12 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0797 - 2026-12-24
+- A setting in `config/settings.local.yaml` that the running version does not know (written for a newer version, or
+  a typo) no longer stops CarlEgid at start-up: it is ignored, the log says so once, and Settings > Doctor lists it
+  in its Settings row. This makes going back one version safe. An unknown setting in `config/settings.yaml` itself
+  still stops the start-up and is named, as before.
+
 ## G:001.0796 - 2026-12-24
 - The optional local add-on now follows CarlEgid's temporary chats: while the temporary mode is on, the chats it
   opens are temporary too, and when CarlEgid's temporary chat ends (the CANC button, or the temporary mode switched
