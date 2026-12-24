@@ -62,5 +62,6 @@
   "config.effort.normal": "Medio: CarlEgid sceglie modello e profondità per ogni richiesta",
   "config.effort.deep": "Alto: il modello più forte, ragionamento, più passi e verifica",
   "config.effort.heavy": "Massimo: come Alto, poi più risposte confrontate da un giudice (molto più lento)",
-  "config.allowApproveEverything": "Offre la modalità \"Approva tutto\" nella chat (Shift+Tab e il menu della modalità). CarlEgid chiede comunque per le azioni verso l'esterno, le installazioni, le cancellazioni e l'hardware. Spenta per impostazione predefinita, come la modalità bypass di Claude Code."
+  "config.allowApproveEverything": "Offre la modalità \"Approva tutto\" nella chat (Shift+Tab e il menu della modalità). CarlEgid chiede comunque per le azioni verso l'esterno, le installazioni, le cancellazioni e l'hardware. Spenta per impostazione predefinita, come la modalità bypass di Claude Code.",
+  "config.playfulWords": "Mentre CarlEgid pensa, la riga di attività della chat mostra una parola giocosa per risposta («Rimugino…») invece di «Sto pensando…»; la fase semplice resta nel suggerimento."
 }

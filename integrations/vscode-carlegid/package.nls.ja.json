@@ -62,5 +62,6 @@
   "config.effort.normal": "中: CarlEgid がリクエストごとにモデルと深さを選びます",
   "config.effort.deep": "高: 最も強いモデル、推論、より多くのステップと検証",
   "config.effort.heavy": "最大: 高と同様に動き、その後複数の回答を審査役が比較します（かなり遅い）",
-  "config.allowApproveEverything": "チャットで権限モード「すべて承認」を提供します（Shift+Tab とモードメニュー）。外部への操作、インストール、削除、ハードウェアについては CarlEgid が引き続き確認します。既定ではオフです（Claude Code のバイパスモードと同様）。"
+  "config.allowApproveEverything": "チャットで権限モード「すべて承認」を提供します（Shift+Tab とモードメニュー）。外部への操作、インストール、削除、ハードウェアについては CarlEgid が引き続き確認します。既定ではオフです（Claude Code のバイパスモードと同様）。",
+  "config.playfulWords": "CarlEgid が考えている間、チャットのアクティビティ行には「考え中…」の代わりに回答ごとに遊び心のある言葉（「思案中…」）を 1 つ表示します。通常のフェーズはツールチップに残ります。"
 }

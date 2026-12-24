@@ -62,5 +62,6 @@
   "config.effort.normal": "Medium: CarlEgid picks model and depth for each request",
   "config.effort.deep": "High: strongest model, reasoning, more steps and verification",
   "config.effort.heavy": "Max: like High, then several answers compared by a judge (much slower)",
-  "config.allowApproveEverything": "Offer the permission mode \"Approve everything\" in the chat (Shift+Tab and the mode menu). CarlEgid still asks for outward actions, installs, deletes and hardware. Off by default, as Claude Code's bypass mode."
+  "config.allowApproveEverything": "Offer the permission mode \"Approve everything\" in the chat (Shift+Tab and the mode menu). CarlEgid still asks for outward actions, installs, deletes and hardware. Off by default, as Claude Code's bypass mode.",
+  "config.playfulWords": "While CarlEgid thinks, the activity line of the chat shows one playful word per answer (\"Pondering…\") instead of \"Thinking…\"; the plain phase stays in its tooltip."
 }

@@ -8,15 +8,20 @@ const L = require("../lib/l10n");
 const R = require("../lib/render");
 
 const ROOT = path.join(__dirname, "..");
-const SOURCES = ["extension.js", ...fs.readdirSync(path.join(ROOT, "src")).map((f) => `src/${f}`), "lib/render.js", "lib/question_cards.js", "lib/delivery_lines.js", "lib/delivery_view.js", "lib/tour_view.js", ...require("../lib/webview_scripts").CHAT_SCRIPTS.map((name) => `media/${name}`)];
+const SOURCES = ["extension.js", ...fs.readdirSync(path.join(ROOT, "src")).map((f) => `src/${f}`), "lib/render.js", "lib/question_cards.js", "lib/delivery_lines.js", "lib/delivery_view.js", "lib/tour_view.js", "lib/tool_step_text.js", ...require("../lib/webview_scripts").CHAT_SCRIPTS.map((name) => `media/${name}`)];
 const placeholders = (text) => [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 function literalKeys() {
   const keys = new Set();
   for (const file of SOURCES) {
     const source = fs.readFileSync(path.join(ROOT, file), "utf8");
-    for (const match of source.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)) keys.add(JSON.parse(`"${match[1]}"`));
+    // t("..."), and mark("...") in lib/tool_step_text.js (its templates, translated where they are shown)
+    const call = file === "lib/tool_step_text.js" ? /\bmark\(\s*"((?:[^"\\]|\\.)*)"/g : /\bt\(\s*"((?:[^"\\]|\\.)*)"/g;
+    for (const match of source.matchAll(call)) keys.add(JSON.parse(`"${match[1]}"`));
   }
+  // The playful words of the activity line (media/chat_status.js PLAYFUL_WORDS, shown with t(word))
+  const words = fs.readFileSync(path.join(ROOT, "media", "chat_status.js"), "utf8").match(/const PLAYFUL_WORDS = \[([^\]]*)\]/);
+  for (const word of JSON.parse(`[${words[1]}]`)) keys.add(word);
   return keys;
 }
 

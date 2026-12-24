@@ -128,7 +128,8 @@
         "carlegid.completion.relatedChars": { "type": "number", "default": 1200, "minimum": 0, "maximum": 4000, "description": "%config.completion.relatedChars%" },
         "carlegid.completion.nextEdit": { "type": "boolean", "default": false, "description": "%config.completion.nextEdit%" },
         "carlegid.editorTitleButton": { "type": "boolean", "default": true, "description": "%config.editorTitleButton%" },
-        "carlegid.liveDiff": { "type": "string", "default": "inline", "enum": ["inline", "diffEditor", "off"], "enumDescriptions": ["%config.liveDiff.inline%", "%config.liveDiff.diffEditor%", "%config.liveDiff.off%"], "description": "%config.liveDiff%" }
+        "carlegid.liveDiff": { "type": "string", "default": "inline", "enum": ["inline", "diffEditor", "off"], "enumDescriptions": ["%config.liveDiff.inline%", "%config.liveDiff.diffEditor%", "%config.liveDiff.off%"], "description": "%config.liveDiff%" },
+        "carlegid.playfulWords": { "type": "boolean", "default": true, "description": "%config.playfulWords%" }
       }
     }
   }

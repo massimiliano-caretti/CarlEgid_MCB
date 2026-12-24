@@ -207,6 +207,7 @@ class CarlEgidApp {
       approveEverything: approveEverythingAllowed(),
       fullAccess: Boolean(stored.fullAccess) && !stored.planMode && approveEverythingAllowed(),
       autoMode: Boolean(stored.autoMode) && !stored.planMode,
+      playfulWords: settings().get("playfulWords") !== false,     // the activity line's playful word (a setting)
     };
   }
 

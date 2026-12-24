@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tests.interface.test_review_interface import needs_node, run_node  # noqa: E402
 
-LOAD = 'const T = await import("__JS__/utils/tool_step_text.js");\n'
+LOAD = 'await import("__JS__/utils/tool_step_text.js"); const T = globalThis.CarlEgidToolStepText;\n'
 
 
 def node(expression: str):

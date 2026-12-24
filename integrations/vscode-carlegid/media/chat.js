@@ -6,7 +6,8 @@
  * effort, verification, context in use, send / stop).
  *
  * Display only: every action is posted to the extension (src/chat_panel.js), which talks to the engine.
- * Cards: lib/render.js (window.CarlEgidRender); tool rows: lib/tool_rows.js (window.CarlEgidToolRows);
+ * Cards: lib/render.js (window.CarlEgidRender); tool rows: media/chat_steps.js with lib/tool_rows.js
+ * (window.CarlEgidToolRows) and lib/tool_step_text.js (window.CarlEgidToolStepText, shared with the browser);
  * code: lib/code_render.js (window.CarlEgidCodeRender: diffs, languages, ANSI) + media/highlight.min.js (window.hljs);
  * `@` mentions: lib/mentions.js (window.CarlEgidMentions); icons: media/icons.js (window.CarlEgidIcons).
  *
@@ -16,8 +17,9 @@
  *
  * The script is split into ordered parts sharing one global scope (lib/webview_scripts.js): chat_base.js (state,
  * helpers, header), chat_composer.js (input box), chat_popups.js ("/" and "@" pop-ups, model menu),
- * chat_status.js (busy, activity, memory clock, sub-agents), chat_turns.js (the conversation) and this file, the
- * last one: the permission prompt, the stream events, the clicks and the messages of the extension.
+ * chat_status.js (busy, activity, memory clock, sub-agents), chat_turns.js (the conversation), chat_steps.js (the
+ * tool steps of an answer), chat_cards.js, chat_web.js and this file, the last one: the permission prompt, the
+ * stream events, the clicks and the messages of the extension.
  */
 
 "use strict";
@@ -76,7 +78,7 @@ function onEvent(event) {
       break;
     case "tool_call":
       closeThinking();
-      rows.set(event.call_id || `${Date.now()}`, toolRow(event.name, event.arguments || {}));
+      rows.set(event.call_id || `${Date.now()}`, toolRow(event.name, event.arguments || {}, { live: true }));
       scrollDown();
       break;
     case "tool_result":
@@ -385,6 +387,7 @@ window.addEventListener("message", ({ data }) => {
       if (data.interjection) break;
       turn = null;
       newTurn();
+      pickTurnWord();                         // one playful word per turn (chat_status.js)
       activity = { phase: "queued", elapsed_s: 0 };
       activityAt = Date.now();
       setBusy(true);
@@ -409,8 +412,9 @@ window.addEventListener("message", ({ data }) => {
       if (data.error) notice(`${t("Error")}: ${data.error}`, "error");
       else if (data.stopped) notice(t("Stopped"), "");
       promptBox.querySelectorAll(".card-holder.permission button").forEach((button) => { button.disabled = true; });
-      for (const row of rows.values()) row.classList.remove("running");
+      settleSteps();                          // steps still running (a stopped turn): their clock stops
       rows.clear();
+      addStepsToggle(turn);
       turn = null;
       settleQueued(null, "read");             // the engine keeps the unread messages in the chat: nothing to take back
       break;

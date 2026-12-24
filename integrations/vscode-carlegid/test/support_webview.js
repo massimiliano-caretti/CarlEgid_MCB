@@ -2,7 +2,9 @@
 
 /**
  * The chat webview (media/chat*.js, lib/webview_scripts.js order) in a vm context with a small fake DOM, for the tests
- * of what it draws: loadWebview() -> {post(data), posted, log, byId}. Not a test file itself (no .test.js).
+ * of what it draws: loadWebview() -> {post(data), posted, log, byId, intervals}. Not a test file itself (no .test.js).
+ * loadWebview({tools: true}) gives it the real tool libraries (lib/tool_rows.js, lib/code_render.js,
+ * lib/tool_step_text.js) instead of stubs: the tool rows are drawn.
  */
 
 const fs = require("fs");
@@ -31,6 +33,8 @@ class Node {
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(""); }
   set innerHTML(value) { this.children = []; this._text = ""; }
   get lastElementChild() { return this.children[this.children.length - 1] || null; }
+  /** In the page: under one of the webview's own elements (the log, the body...). */
+  get isConnected() { let node = this; while (node.parentNode) node = node.parentNode; return Boolean(node.isRoot); }
   insertAdjacentHTML() {}
   adopt(n) {
     if (!(n instanceof Node)) { const text = new Node("#text"); text._text = String(n); return text; }
@@ -70,9 +74,9 @@ class Node {
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
 }
 
-function loadWebview({ lang = "en", face = "" } = {}) {
+function loadWebview({ lang = "en", face = "", tools = false, strings = {} } = {}) {
   const nodes = {};
-  for (const id of ["header", "log", "activity", "prompt", "composer", "agents"]) nodes[id] = new Node("div");
+  for (const id of ["header", "log", "activity", "prompt", "composer", "agents"]) nodes[id] = Object.assign(new Node("div"), { isRoot: true });
   const byId = (id) => {
     if (nodes[id]) return nodes[id];
     let found = null;
@@ -84,7 +88,7 @@ function loadWebview({ lang = "en", face = "" } = {}) {
   const posted = [];
   const document = new Node("document");
   document.documentElement = { lang };
-  document.body = new Node("body");
+  document.body = Object.assign(new Node("body"), { isRoot: true });
   if (face) document.body.dataset.face = face;       // the URI src/chat_panel.js puts on <body data-face>
   document.getElementById = byId;
   document.createElement = (tag) => new Node(tag);
@@ -95,16 +99,23 @@ function loadWebview({ lang = "en", face = "" } = {}) {
     CarlEgidCodeRender: {}, CarlEgidDayDivider: Days, CarlEgidIcons: new Proxy({}, { get: () => "<svg></svg>" }),
     innerHeight: 800, innerWidth: 600, addEventListener: (type, handler) => { (windowListeners[type] = windowListeners[type] || []).push(handler); },
   };
+  if (tools) {
+    Object.assign(window, { CarlEgidToolRows: require("../lib/tool_rows"), CarlEgidCodeRender: require("../lib/code_render"),
+      CarlEgidToolStepText: require("../lib/tool_step_text") });
+  }
+  const intervals = [];               // [{handler, cleared}]: the periodic redraws the webview asked for
   const context = {
     window, document, Date, Intl, navigator: {}, getComputedStyle: () => ({ getPropertyValue: () => "" }),
     acquireVsCodeApi: () => ({ postMessage: (m) => posted.push(m), getState: () => null, setState() {} }),
-    setInterval: () => 0, clearInterval: () => {}, setTimeout: () => 0, clearTimeout: () => {},
+    setInterval: (handler) => intervals.push({ handler, cleared: false }),
+    clearInterval: (id) => { if (intervals[id - 1]) intervals[id - 1].cleared = true; },
+    setTimeout: () => 0, clearTimeout: () => {},
     requestAnimationFrame: () => 0, cancelAnimationFrame: () => {}, console,
   };
   vm.runInNewContext(SOURCE, context);
   const post = (data) => (windowListeners.message || []).forEach((h) => h({ data }));
-  post({ type: "init", strings: {}, options: { model: "auto" }, efforts: [], verificationLevels: [], models: ["auto"], busy: false, features: [] });
-  return { post, posted, byId, log: nodes.log, document };
+  post({ type: "init", strings, options: { model: "auto" }, efforts: [], verificationLevels: [], models: ["auto"], busy: false, features: [] });
+  return { post, posted, byId, log: nodes.log, document, intervals, context };
 }
 
 module.exports = { loadWebview, Node };

@@ -131,7 +131,8 @@
 
   /**
    * The rows of a stored chat: for each assistant message, its tool calls paired with the tool messages that
-   * answer them (by tool_call_id, else in order). Returns [{messageId, rows: [{id, name, args, ok, output}]}].
+   * answer them (by tool_call_id, else in order). Returns [{messageId, rows: [{id, name, args, ok, output, startedAt,
+   * finishedAt}]}]: the times of the call's message and of its answer (a step's duration; null when unknown).
    */
   function rowsFromMessages(messages) {
     const list = (messages || []).filter(Boolean);
@@ -156,7 +157,8 @@
             try { args = JSON.parse(args); } catch (_) { args = {}; }
           }
           const answer = (call.id ? results.get(call.id) : unpaired.shift()) || null;
-          return { id: call.id || "", name, args, ok: answer ? answer.tool_ok !== false : null, output: answer ? answer.content || "" : "" };
+          return { id: call.id || "", name, args, ok: answer ? answer.tool_ok !== false : null, output: answer ? answer.content || "" : "",
+            startedAt: message.created_at || null, finishedAt: answer ? answer.created_at || null : null };
         }),
       });
     });

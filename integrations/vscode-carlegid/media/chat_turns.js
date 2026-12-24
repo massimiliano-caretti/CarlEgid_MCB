@@ -1,6 +1,6 @@
 /**
  * Chat webview, the conversation: your messages, the answers (streamed Markdown, highlighted code, coloured
- * diffs), the tool rows, the reasoning, the model dividers, the cards and the stored history.
+ * diffs), the reasoning, the model dividers, the cards and the stored history (the tool rows: chat_steps.js).
  *
  * Part of the chat webview script: media/chat_base.js, chat_composer.js, chat_popups.js, chat_status.js,
  * chat_turns.js and chat.js are loaded in this order (lib/webview_scripts.js) and share one global scope: the
@@ -319,145 +319,6 @@ function diffBlock(view) {
   return block;
 }
 
-/** "Wrote 12 lines" / "Added 3 lines, removed 1" of a diff. */
-function diffCounts(name, view) {
-  const counts = C.diffStats(view.files);
-  return name === "write_file" ? t("Wrote {added} lines", counts) : t("Added {added} lines, removed {removed}", counts);
-}
-
-// Rows that open a tab beside the chat when clicked (the file, or the diff of the edit); the others unfold in place
-const TAB_TOOLS = new Set(["read_file", "list_directory", "list_files", "open_project", "edit_file", "multi_edit", "write_file"]);
-
-function openToolTab(row) {
-  vscode.postMessage({ type: "openTool", name: row.call.name, args: row.call.args,
-    state: row.classList.contains("running") ? "running" : "done", output: row.call.output || "" });
-}
-
-/** A tool call as a compact row: ● Verb argument, the result under it, details folded. */
-function toolRow(name, args, root) {
-  const current = currentTurn();
-  flushAnswer();
-  current.answer = null;                         // text after the tool goes below it
-  const { verb, detail } = T.title(name, args || {}, root || setup.workspace || "");
-  const row = el("details", `tool running${TAB_TOOLS.has(name) ? " opens-tab" : ""}`);   // tool rows: no time stamp
-  row.call = { name, args: args || {}, output: "" };
-  const view = C.toolCodeView(name, args || {});
-  const diffView = asDiffView(view);
-  const summary = el("summary");
-  const head = el("div", "tool-head");
-  head.append(el("span", "dot"), el("span", "verb", verb));
-  if (detail) head.append(el("span", `arg${TAB_TOOLS.has(name) ? " file" : ""}`, detail));
-  if (name === "arena" && (!args || !args.action || args.action === "run")) {
-    const attempts = Number(args && args.attempts) || 0;
-    const badge = el("span", "arena-badge", attempts ? t("Arena · {count} attempts", { count: attempts }) : t("Arena"));
-    badge.title = t("Several complete attempts at the task, each in an isolated copy of the project; nothing is applied until you choose");
-    head.append(badge);
-  }
-  if (TAB_TOOLS.has(name)) {
-    summary.title = live(name) ? t("Open the diff beside the chat") : t("Open the file beside the chat");
-    summary.addEventListener("click", (event) => {
-      event.preventDefault();                     // a tab instead of folding: clickable while it runs too
-      openToolTab(row);
-    });
-  } else if (!diffView) {
-    const inputText = T.inputText(name, args || {});
-    const io = el("div", "io");
-    // One line of the box: the label (click: the whole text in a tab beside the chat) and the text, scrolling inside
-    const line = (label, kind, text) => {
-      const node = el("div", `io-line io-${kind}`);
-      const button = el("button", "io-label", label);
-      button.type = "button";
-      button.title = kind.startsWith("in") ? t("Open the input in a tab") : t("Open the full output in a tab");
-      const openTab = (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        vscode.postMessage({ type: "openTool", name: row.call.name, args: row.call.args, part: kind.startsWith("in") ? "in" : "out",
-          state: row.classList.contains("running") ? "running" : "done", output: row.call.output || "", input: inputText });
-      };
-      button.addEventListener("click", openTab);
-      const body = el("pre", "io-text");
-      body.title = button.title;
-      if (kind === "in" && view && view.kind === "command" && text === view.code) highlightInto(body, text, view.language);
-      else if (kind.startsWith("out")) ansiInto(body, text);
-      else body.textContent = text;
-      // No scrollbar inside the box: a click opens the whole text in a tab (selecting text does not)
-      body.addEventListener("click", (event) => {
-        const selection = window.getSelection && window.getSelection();
-        if (selection && !selection.isCollapsed && body.contains(selection.anchorNode)) { event.preventDefault(); return; }
-        openTab(event);
-      });
-      node.append(button, body);
-      return node;
-    };
-    if (inputText) {
-      const input = line("IN", "in", inputText);
-      io.append(input);
-      const body = input.querySelector(".io-text");
-      requestAnimationFrame(() => body.classList.toggle("whole", body.scrollHeight <= body.clientHeight + 1));
-    }
-    row.ioLine = line;
-    row.ioPending = io;
-  }
-  const result = el("div", "tool-result");
-  summary.append(head, result);
-  if (row.ioPending) {
-    summary.append(row.ioPending);
-    row.io = row.ioPending;
-    delete row.ioPending;
-  }
-  if (diffView) result.textContent = diffCounts(name, diffView);
-  row.append(summary);
-  if (diffView) {
-    row.codeBlock = diffBlock(diffView);
-    row.append(row.codeBlock);
-    row.open = true;                              // an edit shows its diff at once
-  }
-  current.body.append(row);
-  return row;
-}
-
-function live(name) {
-  return ["edit_file", "multi_edit", "write_file"].includes(name);
-}
-
-function finishToolRow(row, name, output, ok) {
-  if (!row) return;
-  if (row.call) row.call.output = String(output == null ? "" : output);
-  row.classList.remove("running");
-  row.classList.add(ok === false ? "failed" : "done");
-  const info = T.result(name, output, ok);
-  const result = row.querySelector(".tool-result");
-  if (row.io) {
-    // OUT under IN: the start of the output, cut off at the bottom of its box (the whole text in a tab with a click)
-    if (info.output) {
-      const out = row.ioLine("OUT", ok === false ? "out failed" : "out", info.more ? `${info.output}\n… ${t("… {count} more lines", { count: info.more })}` : info.output);
-      row.io.append(out);
-      const body = out.querySelector(".io-text");
-      requestAnimationFrame(() => body.classList.toggle("whole", body.scrollHeight <= body.clientHeight + 1));
-    } else if (!result.textContent) {
-      result.textContent = info.summary || "";
-    }
-    const changed = C.resultDiff(name, output, ok);       // a harness run's diff, drawn like an edit's
-    if (changed && !row.codeBlock) row.append(row.codeBlock = diffBlock(C.resultDiffView(changed)));
-    return;
-  }
-  // The result of an edit carries the real diff (line numbers of the file): it replaces the one from the arguments
-  const files = ok !== false && row.codeBlock ? C.resultDiff(name, output) : null;
-  if (files) {
-    const path = files.length === 1 ? files[0].path : "";
-    const next = { kind: "diff", numbered: true, files, path, language: C.languageFromPath(path) };
-    row.codeBlock.update(next);
-    result.textContent = diffCounts(name, next);
-  }
-  if (!result.textContent || ok === false) result.textContent = info.summary;
-  if (info.output && !row.querySelector("pre.diff")) {
-    const pre = el("pre", "tool-output");
-    ansiInto(pre, info.output);
-    row.append(pre);
-    if (info.more) row.append(el("div", "muted more", t("… {count} more lines", { count: info.more })));
-  }
-}
-
 /**
  * The reasoning of the model. Live: open, the text scrolling as it arrives ("Thinking…"); as soon as the answer or
  * a tool call starts it folds into "Thought for N s" (click to read it again). From a stored chat: folded.
@@ -547,6 +408,7 @@ function renderHistory(messages, title) {
     if (message.role === "user") {
       userBubble(message.content, { mentions: message.mentions || [], messageId: message.id,
         fromChat: R.chatMessageOrigin(message, t) });
+      addStepsToggle(turn);                       // the turn before it is complete: Expand all / Collapse all
       turn = null;
       visible += 1;
       continue;
@@ -571,12 +433,13 @@ function renderHistory(messages, title) {
       colourCodeBlocks(current.answer, false);
     }
     for (const call of toolRowsByMessage.get(message.id) || []) {
-      const row = toolRow(call.name, call.args);
-      finishToolRow(row, call.name, call.output, call.ok);
+      const row = toolRow(call.name, call.args, { startedAt: call.startedAt });
+      finishToolRow(row, call.name, call.output, call.ok, call.finishedAt);
     }
     for (const attachment of message.attachments || []) addCard(attachment, current.cards);
     if (message.stats) current.footer.textContent = R.turnFooter(message.stats, t);
   }
+  addStepsToggle(turn);
   turn = null;
   historyTime = null;
   if (!visible) log.append(emptyState());

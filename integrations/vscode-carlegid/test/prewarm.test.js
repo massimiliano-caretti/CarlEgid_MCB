@@ -58,7 +58,8 @@ test("the panel asks it when it starts, without waiting for the answer", () => {
 test("the webview: first words at once, a closing text block drawn before the tool row", () => {
   const source = fs.readFileSync(path.join(ROOT, "media", "chat_turns.js"), "utf8");
   assert.match(source, /return opening \? drawAnswer\(\) : scheduleAnswer\(\);/);
-  const tool = source.slice(source.indexOf("function toolRow("), source.indexOf("function toolRow(") + 200);
+  const steps = fs.readFileSync(path.join(ROOT, "media", "chat_steps.js"), "utf8");      // the tool rows
+  const tool = steps.slice(steps.indexOf("function toolRow("), steps.indexOf("function toolRow(") + 200);
   const flush = tool.indexOf("flushAnswer();");
   assert.ok(flush >= 0 && flush < tool.indexOf("current.answer = null"));
 });

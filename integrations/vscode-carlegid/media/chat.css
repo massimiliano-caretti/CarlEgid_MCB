@@ -115,9 +115,9 @@ pre code { background: none; padding: 0; }
 .tool-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .tool > summary::-webkit-details-marker { display: none; }
 .tool .dot { width: 8px; height: 8px; margin: 0 2px; border-radius: 50%; flex: none; background: var(--muted); transform: translateY(-1px); }
-.tool.done .dot { background: var(--vscode-testing-iconPassed, #3fb950); }
-.tool.failed .dot { background: var(--vscode-testing-iconFailed, #f85149); }
-.tool.running .dot { animation: blink 1s ease-in-out infinite; }
+.tool.done > summary .dot { background: var(--vscode-testing-iconPassed, #3fb950); }      /* its own dot (not its group's steps) */
+.tool.failed > summary .dot { background: var(--vscode-testing-iconFailed, #f85149); }
+.tool.running > summary .dot { animation: blink 1s ease-in-out infinite; }
 .tool .verb { font-weight: 600; white-space: nowrap; }
 .tool .arg { color: var(--muted); font-family: var(--mono); font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tool-result { color: var(--muted); padding-left: 16px; font-size: 0.95em; }
@@ -204,7 +204,7 @@ body.vscode-high-contrast, body.vscode-high-contrast-light {
 .ansi-fg-bright-cyan { color: var(--vscode-terminal-ansiBrightCyan); } .ansi-bg-bright-cyan { background: var(--vscode-terminal-ansiBrightCyan); }
 .ansi-fg-bright-white { color: var(--vscode-terminal-ansiBrightWhite); } .ansi-bg-bright-white { background: var(--vscode-terminal-ansiBrightWhite); }
 @keyframes blink { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .tool.running .dot, .working .carlegid-mark { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tool.running > summary .dot, .working .carlegid-mark { animation: none; } }
 
 .thinking { margin: 6px 0; color: var(--muted); }
 .thinking.live > summary { color: var(--carlegid-accent); font-style: normal; }
@@ -451,6 +451,36 @@ body.run-page { display: block; overflow: auto; padding: 8px 16px 24px; }
 .markdown hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
 code.file-link { color: var(--vscode-textLink-foreground); cursor: pointer; }
 code.file-link:hover { text-decoration: underline; }
+
+/* The work log of the tool steps (media/chat_steps.js): what the step does, the badge, lines and time, the error */
+.tool-head .verb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tool-head .tool-badge {
+  flex: none; padding: 0 7px; border-radius: 10px; font-size: 0.85em; font-weight: 600; white-space: nowrap;
+}
+.tool-badge.danger {
+  color: var(--vscode-testing-iconFailed, var(--vscode-errorForeground));
+  background: color-mix(in srgb, var(--vscode-testing-iconFailed, var(--vscode-errorForeground)) 16%, transparent);
+}
+.tool-badge.ok {
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+  background: color-mix(in srgb, var(--vscode-testing-iconPassed, var(--vscode-charts-green)) 14%, transparent);
+}
+.tool-head .tool-meta {
+  flex: none; margin-left: auto; padding-left: 8px; font-size: 0.9em; color: var(--muted); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tool-head .tool-meta:empty { display: none; }
+.tool-error {
+  padding-left: 16px; font-family: var(--mono); font-size: 0.92em; color: var(--vscode-errorForeground);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.turn-body > .tool .tool-error { padding-left: 0; }
+.tool-group > .tool-group-steps { margin: 2px 0 4px 2px; padding-left: 12px; border-left: 1px solid var(--border); }
+.tool-group > summary .verb { font-weight: 600; }
+.tool-group > .tool-group-steps > .tool { margin: 4px 0; }
+.message.assistant .steps-toggle { position: absolute; top: -4px; right: 42px; opacity: 0; transition: opacity 0.15s; }
+.message.assistant:hover .steps-toggle, .message.assistant .steps-toggle:focus-visible { opacity: 1; }
+.steps-toggle.steps-open .icon { transform: rotate(180deg); }
 
 /* Clickable tool rows: the file or the diff opens in a tab beside the chat (also while CarlEgid works) */
 .tool.opens-tab > summary .verb, .tool.opens-tab > summary .arg { cursor: pointer; }

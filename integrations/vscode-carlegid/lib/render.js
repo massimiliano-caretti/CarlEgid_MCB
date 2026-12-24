@@ -131,7 +131,7 @@
     return t(PHASE_TEXTS[phase] || PHASE_TEXTS.working);
   }
 
-  /** Parts of the line: {phase, elapsed, tokens, context, level}; extraSeconds = time since the event arrived. */
+  /** Parts of the line: {phase, elapsed, tokens, thinking, context, level}; extraSeconds = time since the event arrived. */
   function activityParts(activity, t = identity, extraSeconds = 0) {
     if (!activity) return null;
     const used = activity.context_used || activity.prompt_tokens;
@@ -139,6 +139,7 @@
       phase: phaseText(activity, t),
       elapsed: formatDuration((Number(activity.elapsed_s) || 0) + (activity.phase === "done" ? 0 : extraSeconds)),
       tokens: activity.output_tokens ? `↓ ${t("{count} tokens", { count: formatTokens(activity.output_tokens) })}` : "",
+      thinking: activity.thinking_tokens ? t("{count} thinking", { count: formatTokens(activity.thinking_tokens) }) : "",
       context: formatContext(used, activity.num_ctx),
       fraction: contextFraction(used, activity.num_ctx),
       level: contextLevel(used, activity.num_ctx),

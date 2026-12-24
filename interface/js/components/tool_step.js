@@ -24,7 +24,12 @@ import { actionButton } from "./message_buttons.js";
 import { ICONS } from "../utils/icons.js";
 import { mark, t } from "../i18n/index.js";
 import { CodeRender, OPEN_DIFF_ROWS, diffStatElement, fillToolOutput, renderCodeView, summaryDecoration } from "./code_view.js";
-import { backgroundRun, countLines, describeStep, failureLine, formatStepDuration, outcomeBadge, resultBody } from "../utils/tool_step_text.js";
+import "../utils/tool_step_text.js";
+
+// The pure part, shared with the VS Code chat panel (utils/tool_step_text.js: a UMD script setting this global)
+/** @type {typeof import("../utils/tool_step_text.js")} */
+const StepText = /** @type {any} */ (globalThis).CarlEgidToolStepText;
+const { backgroundRun, countLines, describeStep, failureLine, formatStepDuration, groupParts, outcomeBadge, resultBody } = StepText;
 
 export const COMMAND_ROWS = 3;          // a command's lines shown before "Show all N lines"
 
@@ -279,18 +284,7 @@ export class ToolStep {
 // ------------------------------------------------------------------ groups of reading steps
 
 /** Steps that only read or search: three or more in a row become one group row ("Read 4 files · 2 searches"). */
-export const GROUP_KINDS = {
-  read_file: "read", inspect_file: "read", file_outline: "read", fetch_webpage: "read", lookup_api: "read",
-  search_code: "search", find_files: "search", recall: "search", search_conversations: "search", web_search: "search",
-  list_directory: "list",
-};
-export const GROUP_MIN = 3;
-
-const GROUP_TEXTS = {
-  read: [mark("Read 1 file"), mark("Read {count} files")],
-  search: [mark("1 search"), mark("{count} searches")],
-  list: [mark("Listed 1 folder"), mark("Listed {count} folders")],
-};
+export const { GROUP_KINDS, GROUP_MIN } = StepText;
 
 /** The group row of consecutive reading steps: its dot follows its steps (running, failed, done). */
 export class StepGroup {
@@ -316,10 +310,8 @@ export class StepGroup {
   }
 
   refresh() {
-    const counts = { read: 0, search: 0, list: 0 };
-    for (const step of this.steps) counts[GROUP_KINDS[step.name]] += 1;
-    this.title.textContent = Object.entries(counts).filter(([, count]) => count)
-      .map(([kind, count]) => (count === 1 ? t(GROUP_TEXTS[kind][0]) : t(GROUP_TEXTS[kind][1], { count }))).join(" · ");
+    this.title.textContent = groupParts(this.steps.map((step) => step.name))
+      .map((part) => t(part.template, part.params || undefined)).join(" · ");
     const classes = this.steps.map((step) => step.details.classList);
     const state = classes.some((c) => c.contains("running")) ? "running" : classes.some((c) => c.contains("failed")) ? "failed" : "ok";
     this.details.classList.remove("running", "ok", "failed");

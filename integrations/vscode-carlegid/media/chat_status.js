@@ -141,6 +141,27 @@ function setVoice(state) {
     : state === "transcribing" ? t("Transcribing…") : t("Dictate (click again to stop)");
 }
 
+// While the model only thinks or works, the line shows one playful word per turn instead (setting
+// carlegid.playfulWords, on by default; the plain phase stays in its tooltip), as the browser's activity line
+// (interface/js/components/activity_line.js PLAYFUL_WORDS: the same words, a test checks it)
+const PLAYFUL_WORDS = ["Pondering…", "Mulling it over…", "Connecting the dots…", "Untangling…",
+  "Weighing the options…", "Puzzling it out…", "Tinkering…", "Brewing ideas…"];
+let turnWord = "";                    // the playful word of the running turn (chosen when it starts)
+let activityNodes = null;             // the line's spans, built once and only their text changed every second
+
+function pickTurnWord() {
+  turnWord = PLAYFUL_WORDS[Math.floor(Math.random() * PLAYFUL_WORDS.length)];
+}
+
+/** The text of the phase: the turn's playful word in place of the plain "Thinking…" / "Working…". */
+function shownPhase(parts) {
+  const phase = String(activity.phase || "working");
+  const plain = R.PHASE_TEXTS[phase] || (phase.startsWith("tool:") ? "" : R.PHASE_TEXTS.working);
+  const playful = options.playfulWords !== false && (plain === R.PHASE_TEXTS.thinking || plain === R.PHASE_TEXTS.working);
+  if (playful && !turnWord) pickTurnWord();
+  return playful ? { text: t(turnWord), title: parts.phase } : { text: parts.phase, title: "" };
+}
+
 function renderActivity() {
   if (!activity || !busy) {
     activityBox.hidden = true;
@@ -148,14 +169,22 @@ function renderActivity() {
   }
   const parts = R.activityParts(activity, t, (Date.now() - activityAt) / 1000);
   activityBox.hidden = false;
-  activityBox.replaceChildren();
-  const mark = el("span", "working");
-  mark.innerHTML = I.mark;
-  const meta = [parts.elapsed, parts.tokens, t("esc to interrupt")].filter(Boolean).join(" · ");
-  activityBox.append(mark, el("span", "phase", parts.phase));
-  if (activity.phase === "loading_model" && activity.model) activityBox.append(el("span", "model-name", activity.model));
-  activityBox.append(el("span", "meta", `(${meta})`));
-  if (parts.label) activityBox.append(el("span", "label", parts.label));
+  if (!activityNodes || activityNodes.phase.parentNode !== activityBox) {
+    const mark = el("span", "working");
+    mark.innerHTML = I.mark;
+    activityNodes = { phase: el("span", "phase"), model: el("span", "model-name"), meta: el("span", "meta"), label: el("span", "label") };
+    activityBox.replaceChildren(mark, activityNodes.phase, activityNodes.model, activityNodes.meta, activityNodes.label);
+  }
+  const phase = shownPhase(parts);
+  const meta = [parts.elapsed, parts.tokens, parts.thinking, t("esc to interrupt")].filter(Boolean).join(" · ");
+  const model = activity.phase === "loading_model" && activity.model ? activity.model : "";
+  const texts = { phase: phase.text, model, meta: `(${meta})`, label: parts.label };
+  for (const [name, text] of Object.entries(texts)) {
+    const node = activityNodes[name];
+    if (node.textContent !== text) node.textContent = text;
+    node.hidden = !text;
+  }
+  activityNodes.phase.title = phase.title;
   showContext(parts);
 }
 

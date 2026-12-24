@@ -62,5 +62,6 @@
   "config.effort.normal": "Medio: CarlEgid elige modelo y profundidad para cada petición",
   "config.effort.deep": "Alto: el modelo más potente, razonamiento, más pasos y verificación",
   "config.effort.heavy": "Máximo: como Alto, luego varias respuestas comparadas por un juez (mucho más lento)",
-  "config.allowApproveEverything": "Ofrece el modo de permisos \"Aprobar todo\" en el chat (Mayús+Tab y el menú de modo). CarlEgid sigue preguntando por las acciones hacia fuera, las instalaciones, los borrados y el hardware. Desactivado por defecto, como el modo bypass de Claude Code."
+  "config.allowApproveEverything": "Ofrece el modo de permisos \"Aprobar todo\" en el chat (Mayús+Tab y el menú de modo). CarlEgid sigue preguntando por las acciones hacia fuera, las instalaciones, los borrados y el hardware. Desactivado por defecto, como el modo bypass de Claude Code.",
+  "config.playfulWords": "Mientras CarlEgid piensa, la línea de actividad del chat muestra una palabra divertida por respuesta («Cavilando…») en lugar de «Pensando…»; la fase simple queda en su descripción emergente."
 }
