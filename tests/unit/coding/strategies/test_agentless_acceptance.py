@@ -209,3 +209,69 @@ def test_a_file_edited_during_the_run_is_not_overwritten(services, tmp_path):
 def test_safe_mode_is_for_fixes(request_text, skipped):
     from engine.coding.strategies.agentless import not_a_fix
     assert not_a_fix(request_text) is skipped
+
+
+# --------------------------------------------------------------------------- #
+# agent.agentless_require_proof (docs/research/2026-12-24-coding-failure-analysis.md: v2/02, 5 of 5 arms)
+# --------------------------------------------------------------------------- #
+
+UNNAMED = "slugify has a bug: accented titles get a wrong slug (Æble Café should become aeble-cafe). Fix it."
+PASSING_TESTS = 'from slugkit.slug import slugify\n\n\ndef test_basic():\n    assert slugify("Hello World") == "hello-world"\n'
+
+
+def run_unnamed(services, tmp_path, samples, name, tests=PASSING_TESTS, **settings):
+    """No test named, no reproduction test (the fake model writes none): only the related tests can prove a patch."""
+    project = make_project(tmp_path / name)
+    (project / "tests" / "test_slug.py").write_text(tests, encoding="utf-8")
+    fake = SlugModel(samples)
+    services.ollama.chat = fake.chat
+    services.settings.agent.agentless_mode = "on"
+    services.settings.agent.agentless_samples = 2
+    for key, value in settings.items():
+        setattr(services.settings.agent, key, value)
+    loop, _ = make_loop(services, project)
+    loop.localization = SimpleNamespace(ranges=[], files=[SimpleNamespace(path="slugkit/slug.py")],
+                                        tests=["tests/test_slug.py"], failing_tests=[], symbols=[])
+    return project, loop, fake, asyncio.run(A.run_safe_mode(loop, UNNAMED))
+
+
+def test_without_proof_a_patch_that_breaks_nothing_is_still_called_validated(services, tmp_path):
+    # the recorded behaviour (setting off): "validated" only means the related tests still pass
+    project, loop, fake, result = run_unnamed(services, tmp_path, [FULL, FULL], "unproven-off")
+    assert result.applied and not result.repro and not result.named
+    assert loop._pending_notes[-1].startswith("[Safe mode: a validated fix was applied]")
+
+
+def test_required_proof_stops_before_sampling_when_no_test_fails(services, tmp_path):
+    project, loop, fake, result = run_unnamed(services, tmp_path, [FULL, FULL], "unproven-on",
+                                              agentless_require_proof=True)
+    assert result is not None and not result.applied and not result.candidates
+    assert not any(prompt.startswith("You fix a bug") for prompt in fake.prompts)      # no patch sampled
+    assert (project / "slugkit" / "slug.py").read_text() == SLUG and not loop.modified_files
+    note = loop._pending_notes[-1]
+    assert note.startswith("[Safe mode: stopped before sampling] No test fails now") and "validated" not in note
+
+
+def test_required_proof_applies_a_patch_that_makes_a_failing_related_test_pass(services, tmp_path):
+    project, loop, fake, result = run_unnamed(services, tmp_path, [FULL, FULL], "proven", tests=TESTS,
+                                              agentless_require_proof=True)
+    assert result.applied and "unicodedata" in (project / "slugkit" / "slug.py").read_text()
+    project, loop, fake, result = run_unnamed(services, tmp_path, [PARTIAL, PARTIAL], "not-proven", tests=TESTS,
+                                              agentless_require_proof=True)
+    assert not result.applied and result.chosen is None and len(result.candidates) == 2
+    assert "no sample makes a test that fails now pass" in result.reason
+    assert (project / "slugkit" / "slug.py").read_text() == SLUG
+
+
+def test_proof_helpers():
+    from engine.coding.strategies.agentless_checks import proof_wanted, provable, proven
+    assert not proof_wanted(SimpleNamespace()) and proof_wanted(SimpleNamespace(agentless_require_proof=True))
+    assert proof_wanted(SimpleNamespace(agentless_require_proof="on"))
+    assert not provable("", [], None) and not provable("", [], 0)
+    assert provable("tests/test_repro.py", [], None) and provable("", [NAMED], None) and provable("", [], 2)
+    unknown = A.Candidate(1, 0.0, "", repro_passed=None, tests_ran=True, failures=0)
+    assert proven(unknown, "tests/test_repro.py", [], None) and not proven(unknown, "", [], None)
+    assert proven(A.Candidate(2, 0.0, "", named_failures=0, named_proven=True), "", [NAMED], None)
+    assert not proven(A.Candidate(3, 0.0, "", named_failures=0, named_proven=False), "", [NAMED], None)
+    assert proven(A.Candidate(4, 0.0, "", tests_ran=True, failures=1), "", [], 2)
+    assert not proven(A.Candidate(5, 0.0, "", tests_ran=True, failures=2), "", [], 2)

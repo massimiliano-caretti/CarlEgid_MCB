@@ -43,6 +43,12 @@ class CodingReviewSettings:
     # that leaves it failing is still applied, labelled PARTIAL (what still fails, fix hint); true = such a patch is
     # rejected and the agent loop starts from the localization
     agentless_require_named_test: bool = False
+    # agentless_require_proof (agentless_checks.py; docs/research/2026-12-24-coding-failure-analysis.md): the safe mode
+    # samples patches only when a test fails now (its reproduction test kept, a test named in the request or a related
+    # test failing), and applies one only when such a test passes on it; otherwise nothing is changed and a short note
+    # says so. Dev runs 2026-12-23/24: 5 of 5 applied patches (v2/02) had no such test, all wrong, all FALSE DONE,
+    # 74-150 s each. False = as before ("validated" = breaks no passing test)
+    agentless_require_proof: bool = False
     # One plan per coding turn (engine/agents/loop/one_plan.py): when the initial analysis runs, its call also lists
     # the requirements (and the Intent Contract lines) in the same answer, so the requirements side question is not
     # asked, and the PLAN step of the coding method no longer asks for an update_working_memory plan (the analysis is
@@ -273,6 +279,19 @@ class CodingReviewSettings:
     # with thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens renamed a project function and broke it)
     coding_thinking_budget: str = "auto"
     coding_thinking_budget_tokens: int = 800
+    # think_budget_carry (engine/agents/loop/think_carry.py; docs/research/2026-12-24-coding-failure-analysis.md): a step
+    # stopped by that budget is asked again with the end of its reasoning as a note (kept in the request, so the prefix
+    # stays an extension), and after think_budget_carry_stops stops in a turn its later steps do not think. Dev runs
+    # 2026-12-23/24: 20 stops threw away 663 s of reasoning (19-118 s each); 11 of the 20 retries re-read a file the
+    # turn had already read. off (until a GPU run) | auto (small models) | on
+    think_budget_carry: str = "off"
+    think_budget_carry_chars: int = 1600      # the end of the reasoning carried (about 400 tokens)
+    think_budget_carry_stops: int = 2         # stops in a turn after which its steps think no more
+    # cut_call_note (engine/agents/loop/cut_call.py; same analysis): an answer stopped at the output limit whose tokens
+    # went into a tool call the model server kept back (Ollama returns no partial call) gets a note that names the
+    # limit and asks for the call again in pieces of about half of it, instead of the generic "stopped mid-sentence"
+    # (dev runs: 14 such cuts, 1,204 s, 13 in failed tasks). off (until a GPU run) | auto (small models) | on
+    cut_call_note: str = "off"
     # step_output_cap (engine/agents/loop/step_output_cap.py): with the caller's real time budget (bench, automation), one
     # step writes at most step_output_time_share of the time left at the turn's measured speed (num_predict); Ollama
     # does not stream a tool call's body, and night trial v2/18 lost 260 s to one 7,833-token step. off | auto (small

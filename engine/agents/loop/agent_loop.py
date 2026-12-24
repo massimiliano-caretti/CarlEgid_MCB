@@ -408,7 +408,8 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
             if self._config.stream_to_user:
                 await self._ctx.emit(stream_events.message_end(saved))
 
-            if turn.done_reason == "length" and (turn.tool_calls or turn.unparsed_calls):
+            from engine.agents.loop import cut_call               # agent.cut_call_note (off): a call the server kept back
+            if turn.done_reason == "length" and (turn.tool_calls or turn.unparsed_calls or cut_call.hidden(self, turn, options)):
                 await self._reject_truncated_calls(turn, options)    # never executed: the model repeats them smaller
                 continue
             if not turn.tool_calls:

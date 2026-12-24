@@ -141,5 +141,13 @@ def first_code_block(text: str) -> str:
     return (match.group(1) if match else (text or "")).strip() + "\n"
 
 
+def current_text(path: Path) -> str | None:
+    """A project file's text as code_context read it (None: unreadable): a patch never overwrites a file edited since."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 __all__ = ["CONTEXT_FILES", "FILE_CHARS", "REGION_MARGIN", "COMMENT_LINE", "code_context", "parse_blocks", "apply_blocks",
-           "unified_diff", "normalize_diff", "first_code_block"]
+           "unified_diff", "normalize_diff", "first_code_block", "current_text"]

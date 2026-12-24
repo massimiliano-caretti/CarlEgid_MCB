@@ -91,7 +91,8 @@ class RobustnessMixin:
                 "agent": self._config.agent_label, "attachments": [],
             }))
         if not turn.tool_calls:
-            self.add_note(f"[System note] {TRUNCATED_CALL_NOTE}")
+            from engine.agents.loop import cut_call             # agent.cut_call_note (off): the limit and the piece size
+            self.add_note(cut_call.note(self, turn, options) or f"[System note] {TRUNCATED_CALL_NOTE}")
         self._plan_num_predict_boost(turn, options)
 
     def _plan_num_predict_boost(self, turn: ModelTurn, options: dict) -> None:

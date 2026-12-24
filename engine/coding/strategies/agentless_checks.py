@@ -16,6 +16,10 @@ Acceptance and static checks of the safe-mode samples (agentless.py).
   summed(results, targets)                   the counts (and failing test names) of several runs added up
   must_pass(results, targets, failing)       the reproduction / named tests judged by identity (same_test.py): the
                                              same test failing before must run and pass after (CRIT-5)
+  provable / proven / no_patch_note          agent.agentless_require_proof (off by default): no sampling without a test
+                                             failing now (a kept reproduction, a named or a related test), and a patch
+                                             applied only when such a test passes on it (2026-12-24 failure analysis:
+                                             5 of 5 patches applied on v2/02 had none, were wrong and ended FALSE DONE)
 """
 
 from __future__ import annotations
@@ -159,3 +163,41 @@ def introduced_note(candidates: list, baseline_failures: int | None, baseline_na
             if names:
                 return f"failing tests introduced: {shown_names(names)}"
     return "more failing tests than before"
+
+
+# agent.agentless_require_proof (docs/research/2026-12-24-coding-failure-analysis.md): the five patches the safe mode
+# applied in the dev runs of 2026-12-23/24 (v2/02, every arm) had no reproduction test kept, no named test and no related
+# test failing: "validated" meant only "breaks no passing test". All five were wrong (the agent then checked them, saw
+# green tests and stopped: FALSE DONE), after 74-150 s of the 300 s budget.
+NO_PROOF = "no test fails now (no reproduction test kept, no named or related test failing): no patch can be proven"
+NO_PROOF_NOTE = (
+    "[Safe mode: stopped before sampling] {why}, so nothing was changed. Fix the bug yourself: start with a test that "
+    "fails for the reported reason, then the code it points to (the localization above is a hint, not the answer).")
+
+
+def proof_wanted(settings) -> bool:
+    """agent.agentless_require_proof (off by default; YAML bare on accepted)."""
+    value = getattr(settings, "agentless_require_proof", False)
+    return value is True or str(value).strip().lower() in ("on", "true", "yes")
+
+
+def provable(repro_path: str, named: list[str], baseline_failures: int | None) -> bool:
+    """A test that fails now and can prove a patch: the kept reproduction, a named failing test, a failing related one."""
+    return bool(repro_path or named or baseline_failures)
+
+
+def proven(candidate, repro_path: str, named: list[str], baseline_failures: int | None) -> bool:
+    """The chosen patch makes a test that failed before pass (select() already keeps no patch failing the reproduction
+    or introducing a failure)."""
+    if repro_path and candidate.repro_passed is not False:
+        return True
+    if named and candidate.named_failures == 0 and candidate.named_proven:
+        return True
+    return bool(baseline_failures) and candidate.tests_ran and candidate.failures < baseline_failures
+
+
+def no_patch_note(template: str, result) -> str:
+    """The note of a safe mode that applied nothing: the stop before sampling has its own words."""
+    if result.reason == NO_PROOF and not result.candidates:
+        return NO_PROOF_NOTE.format(why=NO_PROOF[:1].upper() + NO_PROOF[1:])
+    return template.format(samples=len(result.candidates), why=result.reason or "none valid")

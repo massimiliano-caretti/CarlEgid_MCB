@@ -7,7 +7,8 @@ agent.coding_thinking_budget_tokens (default 800) is stopped there (the stream c
 request is asked again with thinking off, once: the step then acts on what the prompt already shows.
 
   guard(loop, think)   the counter of one model call (None: no budget for this call)
-  after_call(...)      the call that ran over: asked again without thinking (MixIn: model_call._call_model_recovering)
+  after_call(...)      the call that ran over: asked again without thinking (MixIn: model_call._call_model_recovering);
+                       with agent.think_budget_carry the end of its reasoning goes with it (think_carry.py)
 
 Without the setting, or for a model that does not think, nothing changes (no counter is made).
 """
@@ -76,6 +77,8 @@ async def after_call(loop, turn, messages: list[dict], message_id: str, options:
         return turn, message_id
     loop._think_budget_off = True
     try:
+        from engine.agents.loop import think_carry
+        think_carry.before_retry(loop, turn, messages)   # agent.think_budget_carry (off): the reasoning's end as a note
         message_id = await loop._restart_segment(message_id)
         return await loop._call_model_parsed(messages, message_id, options)
     finally:

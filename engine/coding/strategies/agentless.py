@@ -21,7 +21,8 @@ a fixed pipeline with many cheap samples and execution-based selection is more r
                  agent loop goes on with a note: check the change, run the tests, report. A winner that leaves a named
                  test failing is a PARTIAL fix: the note says what still fails and never "validated" (with
                  agent.agentless_require_named_test it is rejected instead). No valid patch -> a note and the normal
-                 loop (fallback)
+                 loop (fallback). agent.agentless_require_proof (off): no sampling without a test failing now, and no
+                 patch applied unless such a test passes on it (agentless_checks.provable / proven)
 
 Setting agent.agentless_mode: auto (bug-fix requests of a model measured weak at tool calls or edits, or of the
 smallest size class when nothing is measured: model_card.loop_fit) | on (every bug-fix request) | off. Budget:
@@ -49,9 +50,10 @@ from pathlib import Path
 from typing import Any
 
 from engine.coding.strategies.agentless_checks import (  # noqa: F401 (select, summed: also imported from here)
-    assertion_line, introduced_note, must_pass, named_tests, not_passing, select, static_problems, summed)
-from engine.coding.strategies.agentless_patches import (apply_blocks, code_context, first_code_block, normalize_diff,
-                                                       parse_blocks, unified_diff)
+    NO_PROOF, assertion_line, introduced_note, must_pass, named_tests, no_patch_note, not_passing, proof_wanted, provable,
+    proven, select, static_problems, summed)
+from engine.coding.strategies.agentless_patches import (apply_blocks, code_context, current_text, first_code_block,
+                                                       normalize_diff, parse_blocks, unified_diff)
 from engine.coding.verification import same_test
 from engine.core.ids import new_id
 
@@ -382,7 +384,10 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
         original_lint = {path: await diagnose_file(root / path, limit=None) for path in contents}
         baseline_failures = baseline["failed"] + baseline["errors"] if baseline else None
         baseline_names = baseline.get("failing_names") if baseline else None
-        require_named = bool(getattr(settings, "agentless_require_named_test", False))
+        require_named, require_proof = bool(getattr(settings, "agentless_require_named_test", False)), proof_wanted(settings)
+        if require_proof and not provable(repro_path, named, baseline_failures):   # agent.agentless_require_proof
+            result.reason, result.elapsed_s = NO_PROOF, time.monotonic() - started
+            return result
         seen: dict[str, Candidate] = {}
         # (temperature, approach hint, number of the invalid sample it replaces): an invalid sample appends one resample
         plan = [(SAMPLE_TEMPERATURES[(n - 1) % len(SAMPLE_TEMPERATURES)], SAMPLE_HINTS[(n - 1) % len(SAMPLE_HINTS)], 0)
@@ -470,6 +475,8 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
                 candidate.repro_passed = (same_test.proven(fates) if known else None) if counted else False
         vote(result.candidates)
         chosen = select(result.candidates, baseline_failures, require_named, baseline_names)
+        if chosen is not None and require_proof and not proven(chosen, repro_path, named, baseline_failures):
+            chosen = None                                 # no test that failed before passes on it: never "validated"
         result.elapsed_s = time.monotonic() - started
         if chosen is None:
             problems = sorted({c.problem for c in result.candidates if c.problem})
@@ -480,12 +487,12 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
             if baseline_failures is not None and any(not c.problem and not c.tests_ran for c in result.candidates):
                 problems.append("the related tests did not run on the patch")
             if not problems:
-                problems = ["the reproduction test still fails"] if repro_path else [
-                    introduced_note(result.candidates, baseline_failures, baseline_names)]
+                problems = ["the reproduction test still fails"] if repro_path else ["no sample makes a test that fails "
+                    "now pass" if require_proof else introduced_note(result.candidates, baseline_failures, baseline_names)]
             result.reason = "; ".join(problems)[:400]
             return result
         result.chosen = chosen
-        stale = [path for path in chosen.files if _current_text(root / path) != contents.get(path)]
+        stale = [path for path in chosen.files if current_text(root / path) != contents.get(path)]
         if stale:                                     # edited meanwhile: never overwritten (review 2026-10-29)
             result.reason = f"{', '.join(stale[:3])} changed after the patches were made: not applied"
             return result
@@ -494,13 +501,6 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
         return result
     finally:
         await copies.close()
-
-
-def _current_text(path: Path) -> str | None:
-    try:
-        return path.read_text(encoding="utf-8")       # read as code_context read the snapshot
-    except (OSError, UnicodeDecodeError):
-        return None
 
 
 def _apply(loop, candidate: Candidate) -> None:
@@ -585,7 +585,7 @@ async def run_safe_mode(loop, request_text: str) -> SafeModeResult | None:
                                      f"{', PARTIAL: the named test still fails' if result.chosen.partial else ''})",
                         problem=False)
     else:
-        loop.add_note(NO_PATCH_NOTE.format(samples=len(result.candidates), why=result.reason or "none valid"))
+        loop.add_note(no_patch_note(NO_PATCH_NOTE, result))
         if trace is not None:
             trace.event("safe_mode", f"no valid patch: {result.reason}", problem=False)
     recorder = getattr(loop, "task_recorder", None)

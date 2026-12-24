@@ -619,6 +619,10 @@ agent:
   agentless_require_named_test: false  # failing-test request: the test the user named is the acceptance criterion of
                                        # the safe mode. false = a patch that leaves it failing is applied but labelled
                                        # PARTIAL (what still fails, fix hint); true = rejected, the agent loop fixes it
+  agentless_require_proof: false       # safe mode: sample patches only when a test fails now (reproduction kept, named
+                                       # or related test failing) and apply one only when such a test passes on it;
+                                       # else nothing changes and a note says so (dev runs: 5 of 5 applied patches had
+                                       # no such test, all wrong). false = as before | true
   adaptive_strategies: auto            # extra coding strategies (best-of-N, tree search, safe mode, mutation and the
                                        # forced full suite at thorough) skipped when their cost, estimated from the speed
                                        # MEASURED for the model on this machine, exceeds a share of the time left: auto | off
@@ -801,6 +805,16 @@ agent:
   property_checks_max_s: 30            # time box of one property-check run (seconds)
   coding_thinking_budget: auto         # a step whose thinking passes coding_thinking_budget_tokens is asked again with
   coding_thinking_budget_tokens: 800   # thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens broke a function)
+  think_budget_carry: "off"            # coding: a step stopped by the thinking budget is asked again with the end of its
+                                       # reasoning as a note, and after think_budget_carry_stops stops a turn's later
+                                       # steps do not think (dev runs: 663 s of reasoning thrown away, 11 of 20 retries
+                                       # re-read a file). off until a GPU trial | auto (small models) | on
+  think_budget_carry_chars: 1600       # the end of the reasoning carried (about 400 tokens)
+  think_budget_carry_stops: 2          # stops in a turn after which its steps think no more
+  cut_call_note: "off"                 # coding: an answer cut at the output limit inside a tool call the server kept
+                                       # back gets a note naming the limit and asking for the call in pieces of about
+                                       # half of it (dev runs: 14 cuts, 1,204 s). off until a GPU trial | auto (small
+                                       # models) | on
   step_output_cap: auto                # with a real deadline (bench, automation) one step writes at most
   step_output_time_share: 0.6          # this share of the time left at the measured speed (num_predict): a tool call's
                                        # body is not streamed (night trial v2/18: one 7,833-token step, 260 s). off | auto

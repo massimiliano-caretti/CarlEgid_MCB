@@ -19,6 +19,7 @@ BENCH-HONEST (TODO 1.0 item 6): the coding comparison measures every arm the sam
   - ca0-prefix (CODE-SPEED): the rematch plus agent.stable_prefix, the rematch itself unchanged.
   - ca0-promptdiet (CODE-SPEED): the rematch plus agent.prompt_diet, the rematch itself unchanged.
   - ca0-testwrite (test writing): the rematch plus agent.test_evidence, the rematch itself unchanged.
+  - ca0-safeproof, ca0-thinkcarry, ca0-cutnote (CODE-WASTE, study 2026-12-24): the rematch plus one setting each.
 """
 
 from __future__ import annotations
@@ -342,3 +343,23 @@ def test_the_testwrite_plan_is_the_rematch_plus_one_setting():
     assert {k: v for k, v in plan["frozen"].items() if k != "carlegid_sets"} == \
         {k: v for k, v in rematch["frozen"].items() if k != "carlegid_sets"}
     assert campaign.estimate(plan)["longest_s"] == campaign.estimate(rematch)["longest_s"] <= campaign.OWNER_LIMIT_S
+
+
+def test_the_three_waste_plans_are_each_the_rematch_plus_one_setting():
+    """CODE-WASTE (docs/research/2026-12-24-coding-failure-analysis.md): three separate optional plans, one setting each;
+    the rematch's arms and settings are not changed by them, and each says the dev set is not clean for it."""
+    rematch = plans.load("ca0-rematch")
+    for plan_id, setting in (("ca0-safeproof", "agent.agentless_require_proof=true"),
+                             ("ca0-thinkcarry", 'agent.think_budget_carry="auto"'),
+                             ("ca0-cutnote", 'agent.cut_call_note="auto"')):
+        plan = plans.load(plan_id)
+        assert plans.problems(plan, plan_id) == []
+        assert campaign.plan_arms(plan) == campaign.plan_arms(rematch) == ("carlegid", "openhands")
+        assert plan["stopping"] == rematch["stopping"] and plan["sets"] == rematch["sets"]
+        assert campaign.plan_sets(plan) == (*campaign.plan_sets(rematch), setting)
+        name = setting.split("=")[0].removeprefix("agent.")
+        assert not any(name in item for item in campaign.plan_sets(rematch))
+        assert {k: v for k, v in plan["frozen"].items() if k != "carlegid_sets"} == \
+            {k: v for k, v in rematch["frozen"].items() if k != "carlegid_sets"}
+        assert campaign.estimate(plan)["longest_s"] == campaign.estimate(rematch)["longest_s"] <= campaign.OWNER_LIMIT_S
+        assert "none of the 19 is clean" in plans.PLANS.joinpath(f"{plan_id}.yaml").read_text(encoding="utf-8")
