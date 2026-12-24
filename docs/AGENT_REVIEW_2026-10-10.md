@@ -345,7 +345,7 @@ science, health and device agents, one case where it must decline or ask before 
 - WIP electrical / electronics / film / graphics: kvar for 100 kW from cosφ 0.7 to 0.95; LED resistor + colour bands;
   loudness to −14 LUFS measured before and after; WCAG contrast of #777 on #fff; one routing near-miss each.
 
-## 9. Status of the medium and low findings (I181, checked 2026-12-15, LEFT rows re-checked 2026-12-19, again later that day, and twice on 2026-12-22)
+## 9. Status of the medium and low findings (I181, checked 2026-12-15, LEFT rows re-checked 2026-12-19, again later that day, twice on 2026-12-22 and on 2026-12-24)
 
 Code moved since October (agents under `engine/domains/<area>/<name>/`), so the file:line references above are
 historical. Status words: FIXED <commit> = fixed in this pass; DONE = already fixed before, with where; N/A = the
@@ -356,7 +356,9 @@ tool / operation in a schema, a policy) or "by design". The 2026-12-22 pass re-c
 all still open for the reason given, except the chemistry row's 3D viewer and Bruker NMR spectra, built then. The
 second 2026-12-22 pass (offline only: no GPU, download, network or new tool / schema change) built the raw Bruker
 fid, Fermi-Dirac / Bose-Einstein statistics and the presence camera provider; every other LEFT row was read again in
-the code and stays open for the reason given (the mechanics row now names the standards the finding lists).
+the code and stays open for the reason given (the mechanics row now names the standards the finding lists). The
+2026-12-24 pass (offline, same rules) built the presence home-state provider and the music row's live tuner, each
+behind its own switch, off by default; every other LEFT row stays open for the reason given.
 
 ```text
 CAMERAS
@@ -620,10 +622,14 @@ WRITING
                                                  (sonnet, iambic pentameter, scansion)
 MUSIC
  Med Audiveris not in dependencies; MuseScore flatpak probe; live tuner ... DONE Audiveris (formats/notation/
-                                                 omr.py find_audiveris, formats.audiveris); LEFT needs owner: the MuseScore
-                                                 flatpak installed to verify headless export (flatpak is here, MuseScore
-                                                 is not); a live microphone tuner (a UI feature with the microphone;
-                                                 music_pitch tunes a recording)
+                                                 omr.py find_audiveris, formats.audiveris); BUILT 8c340729e the live
+                                                 tuner behind music.live_tuner (off by default: More > Media > Live tuner,
+                                                 the microphone read in the browser after Start, nothing recorded or
+                                                 sent; YIN in interface/js/audio/pitch_yin.js, 41.2-1760 Hz within 1.5
+                                                 cents on synthetic tones; components/live_tuner.js, never fetched while
+                                                 off; test_live_tuner.py), no tool schema changed; LEFT needs owner: the
+                                                 MuseScore flatpak installed to verify headless export (flatpak is here,
+                                                 MuseScore is not)
  Low python3 Windows Store stub ................. FIXED 15d108e38 config_files.resolve_executable skips the stub
  Low demucs fixed checkpoint name ............... DONE agent.py (audio-separator, models folder, never downloaded)
 JULIA
