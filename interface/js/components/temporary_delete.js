@@ -4,11 +4,20 @@
  * click deletes it at once, with no confirmation (the engine's remove_temporary: its folder, every row of it and its
  * runs, the files it made), then a fresh empty temporary chat opens (the temporary mode stays on). When the engine's
  * check finds something that still names the chat, the toast lists it instead of claiming success.
+ * Every end of a temporary chat dispatches the TEMPORARY_ENDED window event, so that an optional local add-on can end
+ * its own temporary chats too (nothing listens when none is configured).
  */
 
 import { appState } from "../state/app_state.js";
 import { t } from "../i18n/index.js";
 import { showToast } from "./toast.js";
+
+export const TEMPORARY_ENDED = "carlegid:temporary-ended";
+
+/** Tells the page that the temporary chat ended (CANC, or the temporary mode switched off). */
+export function announceTemporaryEnded() {
+  window.dispatchEvent(new CustomEvent(TEMPORARY_ENDED));
+}
 
 /** The places the engine reports after the deletion, as toast lines ("" when nothing is left). */
 export function leftoverReport(result) {
@@ -24,6 +33,7 @@ export function enableTemporaryDelete(controller) {
   button.addEventListener("click", async () => {
     const id = appState.get("currentConversationId");
     if (button.disabled) return;
+    announceTemporaryEnded();
     if (!id) { await controller.newChat(); showToast(t("Temporary chat deleted")); return; }   // nothing saved yet
     button.disabled = true;
     try {
@@ -38,6 +48,12 @@ export function enableTemporaryDelete(controller) {
     }
   });
   appState.on("currentConversation", render);
-  appState.on("temporaryChat", render);
+  let wasOn = Boolean(appState.get("temporaryChat"));
+  appState.on("temporaryChat", () => {                    // the temporary mode switched off ends its chat
+    const on = Boolean(appState.get("temporaryChat"));
+    if (wasOn && !on) announceTemporaryEnded();
+    wasOn = on;
+    render();
+  });
   render();
 }

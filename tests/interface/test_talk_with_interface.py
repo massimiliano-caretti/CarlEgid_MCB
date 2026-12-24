@@ -268,3 +268,49 @@ def test_the_interface_server_forwards_only_the_kit_files():
     finally:
         page.shutdown()
         engine.shutdown()
+
+
+@needs_node
+def test_the_temporary_mode_reaches_the_kit_and_its_end_ends_the_kit_chats():
+    out = run_node(NODE_SETUP.replace("return { refresh() {}, destroy() { destroyed += 1; } };",
+                                      "return { refresh() {}, destroy() { destroyed += 1; }, endTemporary: async () => { ended += 1; return []; } };")
+                   .replace("let destroyed = 0;", "let destroyed = 0; let ended = 0;") + """
+const { announceTemporaryEnded } = await import("__JS__/components/temporary_delete.js");
+appState.set({ config: { container: true, access: { owner: true } } });
+startTalkWith(client, { importKit, retryMs: 50 });
+await settle();
+const temporary = mounts[0].temporary;
+const before = temporary();
+appState.set({ temporaryChat: true });
+const modeOn = temporary();
+appState.set({ temporaryChat: false, currentConversation: { temporary: true } });
+const chatOpen = temporary();
+announceTemporaryEnded();
+await settle();
+console.log(JSON.stringify({ before, modeOn, chatOpen, ended }));
+""")
+    assert out == {"before": False, "modeOn": True, "chatOpen": True, "ended": 1}
+
+
+def test_carlegid_announces_every_end_of_its_temporary_chat():
+    delete = (JS / "components" / "temporary_delete.js").read_text(encoding="utf-8")
+    assert "    announceTemporaryEnded();\n    if (!id)" in delete           # CANC
+    assert "if (wasOn && !on) announceTemporaryEnded();" in delete         # the temporary mode switched off
+
+
+@needs_node
+def test_switching_the_temporary_mode_off_announces_its_end_once():
+    out = run_node("""
+const { appState } = await import("__JS__/state/app_state.js");
+const button = mount("temporary-chat-delete", "button");
+const { enableTemporaryDelete, TEMPORARY_ENDED } = await import("__JS__/components/temporary_delete.js");
+let ended = 0;
+window.addEventListener(TEMPORARY_ENDED, () => { ended += 1; });
+enableTemporaryDelete({ client: {}, newChat: async () => {} });
+appState.set({ temporaryChat: true });
+const afterOn = ended;
+appState.set({ temporaryChat: false });
+appState.set({ temporaryChat: false });
+console.log(JSON.stringify({ afterOn, afterOff: ended }));
+""")
+    assert out == {"afterOn": 0, "afterOff": 1}

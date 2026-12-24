@@ -20,11 +20,16 @@
  * The kit draws inside shadow roots of the slots; its look follows CarlEgid's theme through the --hk-* custom
  * properties of css/talk_with.css. A configuration without `container: true` (signed out, another account, switched
  * off) removes everything this module drew and gives CarlEgid's chat back.
+ *
+ * Temporary mode: the kit reads `temporary` at each new chat (CarlEgid's temporary mode on, or a temporary chat open);
+ * when CarlEgid's temporary chat ends (CANC, or the mode switched off: the TEMPORARY_ENDED window event) the kit's
+ * endTemporary() ends the add-on's temporary chats at once; the ones it could not end stay to the add-on's own sweep.
  */
 
 import { currentLanguage, t } from "../i18n/index.js";
 import { loadPageCatalog } from "../i18n/page_catalog.js";
 import { appState } from "../state/app_state.js";
+import { TEMPORARY_ENDED } from "./temporary_delete.js";
 import { el } from "../utils/dom.js";
 
 export const PROTOCOL = 1;
@@ -99,8 +104,19 @@ function mountOptions(client) {
     headers: () => client.authHeaders(),
     system: { label: SYSTEM_LABEL, icon: systemIcon(), initials: SYSTEM_INITIALS },
     lang: currentLanguage(),
+    temporary: () => Boolean(appState.get("temporaryChat") || appState.get("currentConversation")?.temporary),
     onChange: (/** @type {any} */ entry) => document.body.classList.toggle("talk-with-entry", Boolean(entry) && entry.kind !== "system"),
   };
+}
+
+/** CarlEgid's temporary chat ended: the kit ends its own temporary chats (the ids it could not end, in the console). */
+async function endTemporary() {
+  try {
+    const left = await state?.mounted?.endTemporary?.();
+    if (Array.isArray(left) && left.length) console.warn("Talk with: temporary chats left to the add-on's sweep", left);
+  } catch (error) {
+    console.warn("Talk with: the kit could not end its temporary chats", error);
+  }
 }
 
 /** One attempt: handshake, import, mount; SYSTEM alone when any step fails. */
@@ -165,6 +181,7 @@ export function startTalkWith(client, { importKit = (url) => import(url), retryM
   if (state) return;
   state = { client, importKit, retryMs, mounted: null, trying: false, timer: null, on: false };
   loadStyle();
+  window.addEventListener(TEMPORARY_ENDED, endTemporary);
   loadPageCatalog("talk_with").finally(() => {           // its few words: interface/i18n/pages/talk_with/
     appState.on("config", follow);
     follow(appState.get("config"));
