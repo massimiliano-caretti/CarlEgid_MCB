@@ -7,6 +7,16 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0802 - 2026-12-24
+
+- New, off by default: a live tuner for instruments and voice (setting `music.live_tuner`, then More > Media > Live
+  tuner). It shows the nearest note, how many cents it is off and a needle. The microphone starts only when you press
+  Start and is released on Stop, when the window closes or when the tab is hidden; nothing is recorded or sent.
+- New, off by default: `presence.home_state_note` tells the model what the last Home Assistant read showed (lights on,
+  doors and windows open, locks unlocked, heating, alarm, media playing) and how long ago. It never contacts Home
+  Assistant by itself, says nothing after 30 minutes, and is used only for the owner and only with a model that runs
+  on this computer or the home network.
+
 ## G:001.0801 - 2026-12-24
 
 - A study of why coding answers failed in the five development nights of 23-24 December (in
