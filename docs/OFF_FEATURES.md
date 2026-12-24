@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**332 settings are off by default**: 8 measured, adopted, 44 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 10 off by the owner's decision, 127 opt-in by design, 30 waiting for its A/B, 83 waiting for its GPU run, 27 waiting for its live check.
+**333 settings are off by default**: 8 measured, adopted, 44 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 10 off by the owner's decision, 128 opt-in by design, 30 waiting for its A/B, 83 waiting for its GPU run, 27 waiting for its live check.
 
 ## server
 
@@ -455,6 +455,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `presence.irony_expectation` | `false` | opt-in (R29.1, with irony_context): a positive remark on something you expected and that went wrong ("doveva essere facile... perfetto") reads as a likely irony | waiting for its A/B | R29.1 (was personality.irony_expectation, needs irony_context) | a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0 |
 | `presence.irony_sarcasm` | `false` | opt-in (R29.2, with irony_context): positive words on a negative situation of the same message or of today ("che bello, il treno di nuovo in ritardo") read as a likely sarcasm | waiting for its A/B | R29.2 (was personality.irony_sarcasm, needs irony_context) | a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0 |
 | `presence.irony_echo` | `false` | opt-in (R29.3, with irony_context): a remark that repeats something said earlier to distance from it ("«sarà una passeggiata», dicevi") reads as a likely irony | waiting for its A/B | R29.3 (was personality.irony_echo, needs irony_context) | a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0 |
+
+## music
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `music.live_tuner` | `false` | opt-in: More > Media > Live tuner, a tuner on the microphone in the browser (note, cents, needle; nothing recorded or sent; the A4 above) | opt-in by design | I181 (music: live microphone tuner): a new More entry that asks for the microphone; the owner switches it on |  |
 
 ## fabrication
 

@@ -489,6 +489,19 @@ function startTalkWithSlot(sidebar) {
   check(appState.get("config"));
 }
 
+/** More > Media > Live tuner (music.live_tuner): its module only when the configuration says live_tuner. */
+function startLiveTunerSlot() {
+  let module = null;
+  const check = (config) => {
+    if (module) { module.then((m) => m.startLiveTuner(config)).catch(() => {}); return; }
+    if (!config?.live_tuner) return;
+    module = import("./live_tuner.js");
+    module.then((m) => m.startLiveTuner(config)).catch(() => { module = null; });
+  };
+  appState.on("config", check);
+  check(appState.get("config"));
+}
+
 /** Everything above, once (sidebar.js). */
 export function startAppShell(sidebar) {
   startSidebarToggle();
@@ -514,4 +527,5 @@ export function startAppShell(sidebar) {
   startAwayBanner(sidebar);
   startGraphPauses(sidebar);                           // PC-6.2: a script graph's pause, wherever the person is
   startTalkWithSlot(sidebar);                          // the container add-on (off: nothing loads)
+  startLiveTunerSlot();                                // music.live_tuner (off: nothing loads)
 }

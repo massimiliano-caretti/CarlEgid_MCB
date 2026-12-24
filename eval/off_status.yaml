@@ -131,6 +131,7 @@ cameras.hls_transcode: {status: opt-in by design, item: "I142: only an H.265 cam
 presence.diary: {status: opt-in by design, item: keeps a diary of the day (privacy)}
 presence.proactive: {status: opt-in by design, item: speaks up by itself}
 presence.camera_watch_note: {status: opt-in by design, item: "I181 (presence layer 1): the camera watches running reach the here-and-now note; the owner chooses which providers feed the note"}
+music.live_tuner: {status: opt-in by design, item: "I181 (music: live microphone tuner): a new More entry that asks for the microphone; the owner switches it on"}
 presence.home_state_note: {status: opt-in by design, item: "I181 (presence layer 1): the home as last read from Home Assistant reaches the here-and-now note (local model only); the owner chooses which providers feed the note"}
 presence.tone_from_text: {status: opt-in by design, item: reads hurry / tiredness from the words}
 presence.tone_from_voice: {status: "opt-in by design", item: "the tone also from the voice: needs parselmouth installed by the deployer (never by CarlEgid) and voice turns from the microphone"}

@@ -175,6 +175,9 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
         "mods": access.owner and getattr(settings.interface, "mods", False) is True,
         # UX-1 (engine/api/settings_view.py): the first Settings view of a new browser, the More entries switched off
         "settings_view": settings_view.settings_view(getattr(services, "database", None)), "switched_off": settings_view.switched_off(settings),
+        # the live tuner of More > Media (music.live_tuner, off): the microphone read in the browser, nothing sent
+        "live_tuner": {"a4": settings.music.reference_a4}
+        if getattr(getattr(settings, "music", None), "live_tuner", False) is True else False,
         **container_link.offered(settings, access.owner),   # the container add-on: container true, owner only
     }
 

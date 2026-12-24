@@ -1,0 +1,45 @@
+/* Live tuner (js/components/live_tuner.js, music.live_tuner): loaded when the dialog first opens. */
+
+.live-tuner .dialog-body { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+
+.tuner-note { text-align: center; color: var(--text-soft); transition: color 160ms ease, transform 160ms ease; }
+.tuner-note-line { font: 600 72px/1 var(--font-sans); letter-spacing: -0.02em; }
+.tuner-octave { font-size: 28px; color: var(--text-muted); margin-left: 2px; }
+.tuner-solfege { font-size: 15px; color: var(--text-muted); min-height: 1.2em; }
+.tuner-note[data-state="in-tune"] { color: var(--success); transform: scale(1.04); }
+.tuner-note[data-state="flat"], .tuner-note[data-state="sharp"] { color: var(--warning); }
+.tuner-note[data-state="rest"] { color: var(--text-muted); }
+
+.tuner-gauge {
+  position: relative; width: 260px; height: 140px; overflow: hidden;
+  border-radius: 140px 140px 0 0; border: 1px solid var(--border-soft); border-bottom: 0;
+  background: radial-gradient(circle at 50% 100%, var(--accent-soft), transparent 70%), var(--bg-elevated);
+}
+.tuner-gauge[data-state="in-tune"] {
+  background: radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--success) 28%, transparent), transparent 72%),
+    var(--bg-elevated);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--success) 35%, transparent);
+}
+.tuner-tick, .tuner-needle { position: absolute; left: calc(50% - 1px); bottom: 0; transform-origin: 50% 100%; }
+.tuner-tick { width: 2px; height: 128px; background: linear-gradient(var(--border) 0 14px, transparent 14px); }
+.tuner-tick-zero { background: linear-gradient(var(--success) 0 22px, transparent 22px); }
+.tuner-needle {
+  width: 3px; left: calc(50% - 1.5px); height: 118px; border-radius: 3px; background: var(--text);
+  transition: transform 120ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.tuner-gauge[data-state="in-tune"] .tuner-needle { background: var(--success); }
+.tuner-gauge[data-state="rest"] .tuner-needle { opacity: 0.35; }
+.tuner-pivot {
+  position: absolute; left: calc(50% - 8px); bottom: -8px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--text);
+}
+
+.tuner-readout { font: 15px/1.4 var(--font-mono); color: var(--text-soft); min-height: 1.4em; text-align: center; }
+.tuner-reference { display: flex; align-items: center; gap: 8px; color: var(--text-soft); font-size: 14px; }
+.tuner-a4 { width: 6em; }
+.tuner-privacy { margin: 0; font-size: 13px; color: var(--text-muted); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tuner-needle, .tuner-note { transition: none; }
+  .tuner-note[data-state="in-tune"] { transform: none; }
+}

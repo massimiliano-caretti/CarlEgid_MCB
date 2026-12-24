@@ -3499,6 +3499,7 @@ music:                                 # Music domain agent (engine/domains/arts
   process_timeout_s: 900               # time limit of one ffmpeg / Basic Pitch run
   stems_timeout_s: 3600                # time limit of one stems / karaoke separation (slow on a CPU)
   acoustid_lookup: true                # song identification may ask AcoustID online, always after your OK (consent)
+  live_tuner: false                    # opt-in: More > Media > Live tuner, a tuner on the microphone in the browser (note, cents, needle; nothing recorded or sent; the A4 above)
 
 fabrication:                           # Digital Fabrication agent (engine/domains/engineering/fabrication): 3D printing (FDM, resin) and CNC
   currency: EUR                        # currency of the cost results

@@ -96,6 +96,7 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                                "interface/js/components/hub_token_settings"),   # and its token (UNS-D1)
                  "appearance": ("interface/js/components/appearance_", "interface/js/components/settings_search",
                                 "engine/api/routes/system/appearance.py"),      # appearance and settings search (UNS-20)
+                 "live_tuner": ("interface/js/components/live_tuner", "interface/js/audio/pitch_yin"),   # I181
                  "cache_cleanup": ("interface/js/components/cache_cleanup_", "engine/maintenance/cache_cleanup/",
                                    "engine/api/routes/system/cache_cleanup.py"),   # the Cache cleanup (UNS-25)
                  "model_sources": ("interface/js/components/model_sources_", "engine/llm/loaders/",   # UNS-27

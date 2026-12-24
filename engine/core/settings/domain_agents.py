@@ -34,6 +34,7 @@ class MusicSettings:
     process_timeout_s: float = 900           # time limit of one ffmpeg / Basic Pitch run
     stems_timeout_s: float = 3600            # time limit of one stems / karaoke separation (slow on a CPU)
     acoustid_lookup: bool = True             # music_identify may ask AcoustID online (always with the user's OK first)
+    live_tuner: bool = False                 # More > Media > Live tuner: the microphone read in the browser, nothing sent
 
 
 @dataclass
