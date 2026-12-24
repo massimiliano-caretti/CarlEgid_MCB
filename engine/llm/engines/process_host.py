@@ -53,6 +53,16 @@ class ProcessHost:
         except ProcessLookupError:
             pass
 
+    def group_alive(self, pgid: int) -> bool:
+        """Some process of the group `pgid` is still there."""
+        try:
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:                            # a group of another user: not one CarlEgid started
+            return False
+        return True
+
     def program_found(self, program: str, cwd: str | None) -> bool:
         if os.sep in program:
             path = Path(cwd or ".") / program if not os.path.isabs(program) else Path(program)

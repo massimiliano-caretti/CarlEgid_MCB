@@ -19,8 +19,9 @@ a new process group, on the loopback address and the port of remote_models.<engi
 until engines.start_timeout_s: ready once it answers AND lists the model it was started for (another model listed:
 stopped, reported) AND readiness.py proves it (the weights it reports, tool calls, one real answer; else stopped,
 reported). A process that exits, or does not answer in time, is stopped and the reason returned: the caller
-falls back to Ollama (routing.py). A server that runs ANOTHER model and was not started by CarlEgid is left alone (the
-reason says so). A server CarlEgid started that is alive but no longer answers (for engines.stop_timeout_s) is stopped
+falls back to Ollama (routing.py). One exception: a vLLM that exits because its KV cache cannot hold one request of
+--max-model-len is started once more at the length its own output estimates (vllm_fit.py), after its processes left.
+A server that runs ANOTHER model and was not started by CarlEgid is left alone (the reason says so). A server CarlEgid started that is alive but no longer answers (for engines.stop_timeout_s) is stopped
 before a new start, never left running unrecorded beside it; one that will not stop blocks the start.
 
 Stop: SIGINT to the process group (the servers shut down cleanly on Ctrl+C), then SIGTERM after
@@ -55,16 +56,18 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from engine.core.atomic_write import atomic_write
-from engine.llm.engines import COLIBRI, LABELS, SERVERS, STRATA, UNLOADABLE
+from engine.llm.engines import COLIBRI, LABELS, SERVERS, STRATA, UNLOADABLE, VLLM
 from engine.llm.engines.http_probe import HttpProbe              # GET /health, /v1/models, Strata's /unload (re-exported)
 from engine.llm.engines.process_host import ProcessHost          # spawn, alive, signal (re-exported)
 from engine.llm.engines.start_command import command_line, log_tail   # start command, log's last line (re-exported)
+from engine.llm.engines.vllm_fit import refit                     # vLLM's KV cache too big: once more
 
 logger = logging.getLogger(__name__)
 
 
 FOLDER, STATE_FILE = "engines", "owned.json"
 POLL_S = 1.0
+GROUP_EXIT_S = 15.0                                   # a refused start: its processes leave (VRAM back) within it
 BUSY = "busy"                          # Strata's POST /unload while a request runs
 
 
@@ -377,7 +380,7 @@ class EngineLifecycle:
         return outcome
 
     async def _spawned(self, engine: str, argv: list[str], cwd: str | None, values: dict[str, Any], log: Path,
-                       offset: int, watch: Any) -> Outcome:
+                       offset: int, watch: Any, refitted: bool = False) -> Outcome:
         running = self.owned(engine)
         if running is not None:                        # never a second server beside an unrecorded first one
             return Outcome(False, engine, f"{LABELS[engine]} (pid {running.pid}) still runs: not started again")
@@ -402,6 +405,13 @@ class EngineLifecycle:
             watch.sample()
             if not self.host.alive(pid):
                 self._forget(engine)
+                again = None if refitted or engine != VLLM else refit(argv, log, offset)
+                if again is not None:                  # its KV cache did not fit: once more at the length that does
+                    logger.warning("vLLM's KV cache did not fit at the asked length: started again with "
+                                   "--max-model-len %s", again[1])
+                    await self._group_gone(pid)
+                    return await self._spawned(engine, again[0], cwd, values, log, self._log_size(log, offset), watch,
+                                               refitted=True)
                 return self._failed(engine, f"{LABELS[engine]} exited at start: {self._tail(log, offset)}")
             if await self.probe.healthy(owned.url):
                 watch.healthy()
@@ -449,6 +459,19 @@ class EngineLifecycle:
         self.coordinator.states.observe(owned.engine, "ready", "ready (readiness.py)", model=owned.model_id)
 
     _tail = staticmethod(log_tail)
+
+    @staticmethod
+    def _log_size(log: Path, fallback: int) -> int:
+        try:
+            return log.stat().st_size
+        except OSError:
+            return fallback
+
+    async def _group_gone(self, pgid: int, limit_s: float = GROUP_EXIT_S) -> None:
+        """Until no process of the group `pgid` is left (its VRAM given back), `limit_s` at most."""
+        end = self._clock() + limit_s
+        while self.host.group_alive(pgid) and self._clock() < end:
+            await self._sleep(POLL_S / 2)
 
     async def _ready(self, engine: str, url: str, model_id: str) -> Outcome:
         """A server that answers and serves the model: as it is, unless it is a Strata whose model is unloaded
