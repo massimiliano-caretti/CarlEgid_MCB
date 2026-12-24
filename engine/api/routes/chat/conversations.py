@@ -180,7 +180,7 @@ async def update_conversation(conversation_id: str, body: ConversationUpdate, ac
         start_background_build(fields["code_folder"])            # repository index built in the background
     if body.code_folder is not None and (fields["code_folder"] or "") != (conversation.get("code_folder") or ""):
         from engine.tools.code.background_commands import stop_for_chat
-        await stop_for_chat(services, conversation_id)          # run_shell's background commands ran in the old one
+        await stop_for_chat(getattr(services, "shells", None), conversation_id)          # run_shell's background commands ran in the old one
     if body.knowledge_collection and (services.knowledge is None
                                       or not services.knowledge.collection_for_user(body.knowledge_collection,
                                                                                     access.user_id)):

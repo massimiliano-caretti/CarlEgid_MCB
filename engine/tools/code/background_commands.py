@@ -11,7 +11,7 @@ the coding agent, with no new tool and no new argument.
   Launch.result(...)         the tool result of a command moved to the background: its name, PID, log and the
                              output so far, and how to read / stop it (shell_session logs / stop name=<name>, or
                              `tail -n 50 <log>`); shell_session is enabled for the next steps when the turn lacks it
-  stop_for_chat(services, cid)   stops the chat's background commands (its project closed or changed)
+  stop_for_chat(shells, cid)     stops the chat's background commands (its project closed or changed)
 
 The process keeps the sandbox it started in (the same plan, prefix, environment and resource limits as any run_shell
 call; a long-lived line gets the CPU window of shell_session start). Its output is copied into
@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from engine.core.service_views import PermissionsSandbox
 from engine.tools.code import server_launch
 
 logger = logging.getLogger(__name__)
@@ -89,7 +90,8 @@ def running_for_user(context: Any) -> int:
     if registry is not None:
         return sum(1 for task in registry.running()
                    if task.label.startswith(PREFIX) and task.user_id == getattr(context, "user_id", None))
-    processes = context.services.shells.background(context.conversation_id).values()
+    sandbox: PermissionsSandbox = context.services
+    processes = sandbox.shells.background(context.conversation_id).values()
     return sum(1 for p in processes if p.name.startswith(PREFIX) and p.process.returncode is None)
 
 
@@ -146,7 +148,8 @@ class Launch:
         except OSError as exc:
             logger.warning("Background command %s: log not opened, stopped as before: %s", self.name, exc)
             return False
-        manager = context.services.shells
+        sandbox: PermissionsSandbox = context.services
+        manager = sandbox.shells
         try:
             entry = manager.adopt_background(context.conversation_id, self.name, self.command, process, log_path,
                                              plan=self.plan)
@@ -236,9 +239,9 @@ async def _expire(manager: Any, conversation_id: str, entry: Any, minutes: float
     await manager.stop_background(conversation_id, entry.name)
 
 
-async def stop_for_chat(services: Any, conversation_id: str) -> int:
-    """Stops the chat's background commands (its project was closed or changed); how many were running."""
-    manager = getattr(services, "shells", None)
+async def stop_for_chat(manager: Any, conversation_id: str) -> int:
+    """Stops the chat's background commands (its project was closed or changed) through the chat terminals'
+    manager (ShellSessionManager; None = none); how many were running."""
     if manager is None:
         return 0
     names = [name for name, entry in manager.background(conversation_id).items()

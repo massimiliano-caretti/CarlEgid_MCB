@@ -107,7 +107,7 @@ def test_a_watcher_goes_to_the_background_after_its_first_look(services, tmp_pat
         started = asyncio.get_running_loop().time()
         result = await RunShellTool().run({"command": "tail -f app.log"}, context)
         took = asyncio.get_running_loop().time() - started
-        stopped = await bg.stop_for_chat(services, "c1")         # its project closed
+        stopped = await bg.stop_for_chat(services.shells, "c1")  # its project closed
         return result, took, stopped, dict(services.shells.background("c1"))
     result, took, stopped, left = asyncio.run(main())
     assert "a long-lived command, still running after 1 s" in result.output and "ready" in result.output
