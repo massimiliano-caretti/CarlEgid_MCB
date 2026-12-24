@@ -7,6 +7,22 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0798 - 2026-12-24
+- The steps of a coding answer read like a work log. Each step is one row with a coloured dot (amber and pulsing
+  while it runs, green when done, red when it failed or its tests failed) and a short phrase saying what it does
+  ("Run the tests in tests/unit/a", "Read main.py, lines 40-80", 'Search for "parse_date"'). On the right it shows
+  the lines of output and how long it took, which ticks while the step runs. Test runs get a badge ("28 tests passed",
+  "Tests failed"), and a failed step shows its error line without being opened.
+- A step's detail is built only when you open it, and older turns are drawn when they scroll into view: long coding
+  chats open faster and use up to half as many page elements. A small edit still opens by itself; a long command folds
+  after three lines with "Show all N lines".
+- Three or more reading steps in a row (reading files, searching, listing folders) fold into one row such as "Read 4
+  files · 2 searches"; its dot turns red if one of them failed.
+- Under an answer with two or more steps, a new button opens every step at once and closes them again.
+- The live activity line shows how many of the tokens written so far were thinking ("↓ 2.1k tokens · 1.4k
+  thinking"). While CarlEgid thinks it may show a playful word for the turn ("Pondering…", "Connecting the dots…");
+  the plain phase stays in its tooltip. Appearance > "Playful words while thinking" switches the words off.
+
 ## G:001.0797 - 2026-12-24
 - A setting in `config/settings.local.yaml` that the running version does not know (written for a newer version, or
   a typo) no longer stops CarlEgid at start-up: it is ignored, the log says so once, and Settings > Doctor lists it
