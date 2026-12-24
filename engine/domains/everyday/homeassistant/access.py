@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from engine.domains.framework.spec import OnlineService
-from engine.domains.everyday.homeassistant import config
+from engine.domains.everyday.homeassistant import config, last_read
 from engine.domains.everyday.homeassistant.client import HAClient, HAError
 from engine.domains.everyday.homeassistant.home import Home
 from engine.core.service_views import SettingsView
@@ -84,4 +84,7 @@ async def load_home(client: HAClient, access: Any = None) -> Home:
             registry = await ws.call("config/entity_registry/list")
     except HAError:
         pass                                   # older server or no WebSocket: entities without areas still work
-    return Home.build(states, areas, devices, registry).visible(access)
+    home = Home.build(states, areas, devices, registry)
+    if access is None:                         # the owner's read: kept in memory for the "here and now" note
+        last_read.remember(home)
+    return home.visible(access)

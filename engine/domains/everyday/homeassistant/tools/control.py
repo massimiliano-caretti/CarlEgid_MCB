@@ -8,7 +8,7 @@ import re
 import time
 from typing import Any
 
-from engine.domains.everyday.homeassistant import safety
+from engine.domains.everyday.homeassistant import last_read, safety
 from engine.domains.everyday.homeassistant.access import load_home
 from engine.domains.everyday.homeassistant.client import HAError
 from engine.domains.everyday.homeassistant.config import options
@@ -73,12 +73,14 @@ async def read_back(client: Any, home: Any, entity_ids: list[str], settle_s: flo
     before = {e: (home.entities[e].state, {k: home.entities[e].attributes[k] for k in TARGETS
                                            if k in home.entities[e].attributes}) for e in entity_ids}
     now: dict[str, tuple[str, dict]] = {}
+    read: dict[str, dict] = {}
     deadline = time.monotonic() + settle_s
     pending = list(entity_ids)
     while True:
         for entity_id in pending:
             try:
-                now[entity_id] = _shown(await client.state(entity_id))
+                read[entity_id] = await client.state(entity_id)
+                now[entity_id] = _shown(read[entity_id])
             except HAError:
                 now.pop(entity_id, None)
         pending = [e for e in entity_ids if e.split(".", 1)[0] in SLOW_DOMAINS and e in now
@@ -86,6 +88,7 @@ async def read_back(client: Any, home: Any, entity_ids: list[str], settle_s: flo
         if not pending or time.monotonic() + step_s > deadline:
             break
         await asyncio.sleep(step_s)
+    last_read.refresh(home, read)                  # the "here and now" note's memory of the home (owner's full read)
     lines = []
     for entity_id in entity_ids:
         if entity_id not in now:

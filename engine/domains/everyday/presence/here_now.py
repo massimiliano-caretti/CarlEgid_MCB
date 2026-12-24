@@ -10,8 +10,10 @@ turn (a provider error is logged and skipped):
   - the work running for the user (batch jobs);
   - today's talk from the diary (presence.diary): exchanges, people named, promises CarlEgid made;
   - the camera watches running (presence.camera_watch_note, off by default): cameras, end time, motion snapshots;
-  - extra providers registered by other features (register_provider: who is speaking, what the camera sees, the
-    home's state) when they hold a CACHED state; none is registered by default.
+  - the home as last read from Home Assistant (presence.home_state_note, off by default; home_state.py): only with a
+    model that runs here or on the home network, never a new read;
+  - extra providers registered by other features (register_provider: who is speaking, what the camera sees) when
+    they hold a CACHED state; none is registered by default.
 
 note(...) adds the understanding cues of the message (pragmatics.py, presence.understanding_cues), the reflection
 wording (reflection.py), the style cues (tone.py, presence.tone_from_text, opt-in) and, in voice turns, the rhythm of
@@ -171,8 +173,8 @@ BUILT_IN: tuple[tuple[str, Callable], ...] = (("calendar", _calendar), ("reminde
                                               ("camera_watch", _camera_watch))
 
 
-def situation(services: Presence, user_id: str | None, now: datetime | None = None) -> list[str]:
-    """The lines of the moment (each provider skipped on error)."""
+def situation(services: Presence, user_id: str | None, now: datetime | None = None, model: Any = None) -> list[str]:
+    """The lines of the moment (each provider skipped on error); `model`: the turn's model (its name or info)."""
     now = now or local_now()
     hours = float(getattr(settings_of(services), "lookahead_hours", 12) or 12)
     until = now + timedelta(hours=max(hours, 0.5))
@@ -182,6 +184,12 @@ def situation(services: Presence, user_id: str | None, now: datetime | None = No
             lines += provider(services, user_id, now, until)
         except Exception as exc:                       # a help: never a reason to fail the turn
             logger.info("Here-and-now provider %s skipped: %s", name, exc)
+    try:
+        from engine.domains.everyday.presence import home_state
+
+        lines += home_state.lines(services, settings_of(services), user_id, model)
+    except Exception as exc:
+        logger.info("Here-and-now provider home_state skipped: %s", exc)
     for name, provider in list(_providers.items()):
         try:
             lines += [line if line.startswith("- ") else f"- {line}" for line in provider(services, user_id, now)]
@@ -191,7 +199,8 @@ def situation(services: Presence, user_id: str | None, now: datetime | None = No
 
 
 def note(services: Presence, user_id: str | None, user_text: str = "", voice: bool = False,
-         now: datetime | None = None, self_active: bool = False, conversation: str | None = None) -> str:
+         now: datetime | None = None, self_active: bool = False, conversation: str | None = None,
+         model: Any = None) -> str:
     """
     The whole "here and now" section of a turn (see the module docstring). With `self_active` (the turn's self_note
     flag) the HONESTY line is left out. R29.1-R29.4
@@ -202,7 +211,7 @@ def note(services: Presence, user_id: str | None, user_text: str = "", voice: bo
 
     now = now or local_now()
     settings = settings_of(services)
-    lines = situation(services, user_id, now)
+    lines = situation(services, user_id, now, model)
     if getattr(settings, "understanding_cues", True) and user_text.strip():
         topics = diary_store(services).recent_topics(user_id, now.date()) if getattr(settings, "diary", False) else []
         analysis = irony_context.revised(services, pragmatics.analyse(user_text, topics), user_id, conversation,
@@ -221,14 +230,16 @@ def note(services: Presence, user_id: str | None, user_text: str = "", voice: bo
     return TITLE + "\n" + "\n".join(lines)
 
 
-def for_turn(services: Presence, request: Any, user_text: str, coding: bool, plan: bool, self_active: bool = False) -> str:
-    """The note of a turn, or "" (off, coding, planning, a network user, or "voice" mode in a typed turn)."""
+def for_turn(services: Presence, request: Any, user_text: str, coding: bool, plan: bool, self_active: bool = False,
+             model: Any = None) -> str:
+    """The note of a turn, or "" (off, coding, planning, a network user, or "voice" mode in a typed turn); `model`:
+    the turn's model info (the home's state is named only to a model that runs here)."""
     voice = bool(getattr(request, "voice_mode", False))
     if not applies(services, coding, voice, bool(getattr(request, "restricted", False)), plan):
         return ""
     try:
         return note(services, getattr(request, "user_id", None), user_text, voice, self_active=self_active,
-                    conversation=getattr(request, "conversation_id", None))
+                    conversation=getattr(request, "conversation_id", None), model=model)
     except Exception as exc:                           # the note is a help: never a reason to fail the turn
         logger.warning("Here-and-now note not built: %s", exc)
         return ""

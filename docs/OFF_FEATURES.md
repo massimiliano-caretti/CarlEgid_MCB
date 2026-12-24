@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**331 settings are off by default**: 8 measured, adopted, 44 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 10 off by the owner's decision, 126 opt-in by design, 30 waiting for its A/B, 83 waiting for its GPU run, 27 waiting for its live check.
+**332 settings are off by default**: 8 measured, adopted, 44 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 10 off by the owner's decision, 127 opt-in by design, 30 waiting for its A/B, 83 waiting for its GPU run, 27 waiting for its live check.
 
 ## server
 
@@ -448,6 +448,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `presence.diary` | `false` | diary of the day: what was said, promises, people named (data/presence/diary, owner only) | opt-in by design | keeps a diary of the day (privacy) |  |
 | `presence.proactive` | `false` | speak up by itself ("your meeting is in 10 minutes"): a notification, only in pauses | opt-in by design | speaks up by itself |  |
 | `presence.camera_watch_note` | `false` | opt-in: the "here and now" note also names the camera watches running (cameras, end time, motion snapshots; owner only, no camera contacted) | opt-in by design | I181 (presence layer 1): the camera watches running reach the here-and-now note; the owner chooses which providers feed the note |  |
+| `presence.home_state_note` | `false` | opt-in: the "here and now" note also says what the last Home Assistant read showed (lights on, open, unlocked, climate; owner only, a local model only, Home Assistant never contacted for it, older than 30 min = nothing) | opt-in by design | I181 (presence layer 1): the home as last read from Home Assistant reaches the here-and-now note (local model only); the owner chooses which providers feed the note |  |
 | `presence.tone_from_text` | `false` | opt-in: notice hurry / tiredness from the words and adapt the style (never a diagnosis) | opt-in by design | reads hurry / tiredness from the words |  |
 | `presence.tone_from_voice` | `false` | opt-in: also from the voice (presence_voice_tone; needs parselmouth) | opt-in by design | the tone also from the voice: needs parselmouth installed by the deployer (never by CarlEgid) and voice turns from the microphone |  |
 | `presence.irony_context` | `false` | opt-in (R29.4, until an A/B): the reading of your irony is one reading with a confidence per rule instead of a fixed phrase list; "are you being ironic?" only when the answer depends on it and the reading is unsure | waiting for its A/B | R29.4 (was personality.irony_context) | a judged A/B with the calibrated judge (L1) AND its behavioural bench show a gain whose interval excludes 0 |

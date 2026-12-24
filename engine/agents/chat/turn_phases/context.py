@@ -113,8 +113,8 @@ async def _presence_note(services: Presence, request, turn: TurnState) -> str:
 
     build = (_optional("here_now").for_turn, services, request, turn.user_text, turn.coding_task, turn.plan_turn)
     if irony_context.rules_of(services):          # R29.4 reads the chat and the cue lists: off the event loop
-        return await asyncio.to_thread(*build, self_active=bool(turn.self_note))
-    return build[0](*build[1:], self_active=bool(turn.self_note))
+        return await asyncio.to_thread(*build, self_active=bool(turn.self_note), model=turn.model)
+    return build[0](*build[1:], self_active=bool(turn.self_note), model=turn.model)
 
 
 def _net_blocked_note(request) -> str:

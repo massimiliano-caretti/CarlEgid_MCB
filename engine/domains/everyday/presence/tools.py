@@ -53,7 +53,7 @@ class PresenceHereNowTool(_PresenceTool):
 
         now = local_now()
         services: Presence = context.services
-        lines = here_now.situation(services, context.user_id, now)
+        lines = here_now.situation(services, context.user_id, now, getattr(context, "model_name", None))
         result = {"now": describe_datetime(now), "situation": [line[2:] for line in lines]}
         path = _path(arguments, context, "ics")
         if path is not None:

@@ -131,6 +131,7 @@ cameras.hls_transcode: {status: opt-in by design, item: "I142: only an H.265 cam
 presence.diary: {status: opt-in by design, item: keeps a diary of the day (privacy)}
 presence.proactive: {status: opt-in by design, item: speaks up by itself}
 presence.camera_watch_note: {status: opt-in by design, item: "I181 (presence layer 1): the camera watches running reach the here-and-now note; the owner chooses which providers feed the note"}
+presence.home_state_note: {status: opt-in by design, item: "I181 (presence layer 1): the home as last read from Home Assistant reaches the here-and-now note (local model only); the owner chooses which providers feed the note"}
 presence.tone_from_text: {status: opt-in by design, item: reads hurry / tiredness from the words}
 presence.tone_from_voice: {status: "opt-in by design", item: "the tone also from the voice: needs parselmouth installed by the deployer (never by CarlEgid) and voice turns from the microphone"}
 speech.record_speakers: {status: "opt-in by design", item: "speaker labels in record mode: needs sherpa-onnx or pyannote installed by the deployer (never by CarlEgid); the media screens probe it where the package exists"}
