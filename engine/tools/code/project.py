@@ -70,6 +70,9 @@ class OpenProjectTool(Tool):
         if refusal := self._own_folder_refusal(arguments, context):   # callers without the permission step too
             return ToolResult.failure(refusal)
         services: ConversationStorage = context.services
+        if context.project_root is not None and Path(context.project_root) != folder:
+            from engine.tools.code.background_commands import stop_for_chat
+            await stop_for_chat(context.services, context.conversation_id)     # they ran in the other project
         services.conversations.update_conversation(context.conversation_id, code_folder=str(folder))
         context.project_root = folder                         # already applies to the next steps of this turn
         guard = getattr(context.services, "guard", None)
@@ -94,6 +97,8 @@ class CloseProjectTool(Tool):
         services: ConversationStorage = context.services
         services.conversations.update_conversation(context.conversation_id, code_folder="")
         context.project_root = None
+        from engine.tools.code.background_commands import stop_for_chat
+        await stop_for_chat(context.services, context.conversation_id)     # run_shell's background commands end too
         return ToolResult("Project closed.")
 
 

@@ -18,6 +18,17 @@ class BackgroundWorkSettings:
     background_wake: bool = True
     background_wake_per_hour: int = 6          # turns a chat may be woken for in an hour (beyond: the next turn's note)
     background_wake_network_users: bool = False    # the chats of users connected from the network may be woken too
+    # background_commands: run_shell's long commands go on in the background instead of being refused or stopped
+    # (engine/tools/code/background_commands.py, like Claude Code's "run in background"): a long-lived command (a
+    # development server, a watcher, tail -f) after a first look at its output, any other one still running at its time
+    # limit. Each becomes a named background process of the chat terminal (shell_session logs / stop / watch reach it)
+    # and is stopped when the chat is deleted, its project closes or changes, the engine stops, or after its lifetime.
+    # False = as before (a foreground server is refused, a command at its time limit is stopped)
+    background_commands: bool = False
+    background_commands_max: int = 3               # running at once per user (beyond: refused / stopped as before)
+    background_commands_first_look_s: float = 10   # a long-lived command's output shown before it goes on alone
+    background_commands_max_minutes: float = 120   # each one is stopped after this long (0 = only with its chat)
+    background_commands_log_mb: int = 50           # its log stops growing past this size (the output is still read)
     # background_agents_max: delegate_task(background=true) runs working at once (engine/agents/delegation/background.py);
     # the others wait in a queue, and every run waits while a chat turn holds its model (one GPU)
     background_agents_max: int = 2

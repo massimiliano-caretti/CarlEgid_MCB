@@ -12,6 +12,8 @@
  *   failureLine(output)           the line that names the error (AssertionError: ..., error[E0308]: ..., FAILED ...)
  *   describeStep(name, args)      {template, params}: what the step does ("Run the tests in {target}"), or null
  *   formatStepDuration(ms)        "0.4 s", "12 s", "4 min 18 s"
+ *   backgroundRun(output)         {name, pid} of a run_shell command that went on in the background
+ *                                 (engine/tools/code/background_commands.py), else null
  *
  * Templates are English (marked with mark()); the caller translates them with t(). Parameters are never translated.
  */
@@ -248,4 +250,12 @@ export function formatStepDuration(ms) {
   const minutes = Math.floor(seconds / 60);
   return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`
     : `${minutes} min ${String(seconds % 60).padStart(2, "0")} s`;
+}
+
+const MOVED = /^Running in the background as (bg-[0-9a-f]+) \(PID (\d+)\)/;
+
+/** @param {unknown} output @returns {{name: string, pid: number} | null} */
+export function backgroundRun(output) {
+  const found = MOVED.exec(String(output ?? "").slice(0, 200));
+  return found ? { name: found[1], pid: Number(found[2]) } : null;
 }

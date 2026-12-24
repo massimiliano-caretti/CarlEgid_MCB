@@ -95,12 +95,15 @@ def record_run(workspace: Path | None, entry: dict[str, Any]) -> None:
 async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, timeout_s: float, *,
                         extra_env: dict[str, str] | None = None, workspace: Path | None = None,
                         dependency_root: Path | None = None, label: str = "",
-                        on_output: Callable[[bytes], None] | None = None, warm: bool = False) -> SandboxRun:
+                        on_output: Callable[[bytes], None] | None = None, warm: bool = False,
+                        adopt: Callable[[Any, Any], bool] | None = None) -> SandboxRun:
     """
     Runs a command (argv, or a bash line when `command` is a string) under the plan; classifies the exit,
     detects the dependency changes of `dependency_root` and logs the run. on_output sees the output as it comes.
     warm (agent.warm_test_runner): a `python -m pytest` run may be answered by the warm runner (warm_tests.py) under
     the same plan; whatever it cannot answer exactly as a cold run would runs cold.
+    adopt (run_process): may take the process over at the time limit, only on the plan's own prefix (never a container
+    or the session container); once it did (its `adopted` is true) the run's scope is left to it, not released here.
     """
     if plan.refusal:
         # The chosen container backend is not ready: nothing runs, the model gets what to tell the user
@@ -138,16 +141,17 @@ async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, 
             if answer is not None:
                 done, served_warm = (answer[0], answer[1], ""), True
         code, output, run_id = done or await _run_plain(plan, command, cwd, timeout_s, extra_env, on_output,
-                                                        workspace)
+                                                        workspace, adopt)
+    detached = bool(adopt is not None and getattr(adopt, "adopted", False))
     from engine.sandbox.core.run_cards import note_run
     note_run(plan)                                      # the tool card says which sandbox ran it
     seconds = time.monotonic() - started
     # a warm run's plan unit holds the warm server (or never ran anything): it is released when the server goes
-    unit = plan.unit if not served_warm else None
+    unit = plan.unit if not served_warm and not detached else None      # a detached process still runs in it
     unit_result = await asyncio.to_thread(_unit_result, unit) if unit and code not in (0, 1) else ""
     if unit:
         await asyncio.to_thread(release_unit, unit)                   # the plan may run another command after this one
-    reason = classify_exit(code, output, plan, unit_result)
+    reason = "" if detached else classify_exit(code, output, plan, unit_result)
     after = await asyncio.to_thread(dependency_snapshot, dependency_root) if dependency_root else {}
     changes = dependency_changes(before, after)
     if changes and warm:
@@ -161,7 +165,8 @@ async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, 
             run.tmp_note = await asyncio.to_thread(chat_tmp.prune, Path(plan.tmp_dir))
     record_run(workspace, {
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "label": label[:200], **plan.describe(), "exit_code": code,
-        "exit_reason": reason or "exit", "seconds": round(seconds, 2), "dependency_changes": changes,
+        "exit_reason": "background" if detached else reason or "exit", "seconds": round(seconds, 2),
+        "dependency_changes": changes,
         **({"container_run": run_id} if run_id else {}), **({"warm": True} if served_warm else {}),
     })
     return run
@@ -170,7 +175,8 @@ async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, 
 async def _run_plain(plan: SandboxPlan, command: list[str] | str, cwd: Path, timeout_s: float,
                      extra_env: dict[str, str] | None,
                      on_output: Callable[[bytes], None] | None,
-                     workspace: Path | None = None) -> tuple[int, str, str]:
+                     workspace: Path | None = None,
+                     adopt: Callable[[Any, Any], bool] | None = None) -> tuple[int, str, str]:
     """
     The command under the plan's own prefix (bubblewrap, a container of its own, limits): code, output, run id.
     A Flatpak or AppImage program runs the way bubblewrap allows (packaged.py: Flatpak's own sandbox with the plan's
@@ -201,6 +207,8 @@ async def _run_plain(plan: SandboxPlan, command: list[str] | str, cwd: Path, tim
         wrapped = with_run(wrapped, plan.container_engine, run_id, extra_env)
     try:
         live = {"on_output": on_output} if on_output is not None else {}
+        if adopt is not None and not plan.container_engine:     # a container's run is removed at its limit
+            live["adopt"] = adopt
         code, output = await run_process(wrapped, cwd, timeout_s, shell=shell, extra_env=extra_env,
                                          base_env=plan.environment(), **live)
     except BaseException:

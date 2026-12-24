@@ -6,6 +6,7 @@ it is opened (a small edit opens by itself); a running live step's duration tick
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -168,3 +169,65 @@ console.log(JSON.stringify({ alone, open, closed: opened(), title: button.title 
     assert out["alone"] is None
     assert out["open"] == {"all": [True, True], "title": "Collapse all"}
     assert out["closed"] == [False, False] and out["title"] == "Expand all"
+
+
+MOVED = ("Running in the background as bg-a1b2c3 (PID 4242): a long-lived command, still running after 10 s.\n"
+         "Log: /w/logs/bg-a1b2c3.log\nRead it: shell_session action=logs name=bg-a1b2c3\n--- output so far ---\n"
+         "  VITE ready\n  Local: http://localhost:5173/")
+
+
+@needs_node
+def test_a_command_in_the_background_ticks_blue_then_turns_green_or_red():
+    out = run_dom(ROW + r"""
+const realNow = Date.now; let now = Date.parse("2026-12-24T08:00:00Z"); Date.now = () => now;
+const timers = []; globalThis.setInterval = (fn) => { timers.push(fn); return timers.length; }; globalThis.clearInterval = () => { timers.length = 0; };
+for (const id of ["a", "b"]) view.addToolCall({ call_id: id, name: "run_shell", arguments: { command: "npm run dev" }, live: true });
+now += 10_000;
+for (const id of ["a", "b"]) view.setToolResult({ call_id: id, ok: true, output: __MOVED__ });
+now += 120_000; timers.forEach((fn) => fn());
+const moved = row("a");
+view.toolSteps.get("a").setBackgroundTask({ status: "exited", exit_code: 0, ended_at: "2026-12-24T08:02:30Z" });
+view.toolSteps.get("b").setBackgroundTask({ status: "failed", exit_code: 2, ended_at: "2026-12-24T08:01:00Z" });
+timers.forEach((fn) => fn());
+Date.now = realNow;
+console.log(JSON.stringify({ moved, exited: row("a"), failed: row("b"), left: timers.length }));
+""".replace("__MOVED__", json.dumps(MOVED)))
+    assert out["moved"]["cls"] == ["background"] and out["moved"]["meta"] == "6 lines · running in background · 2 min 10 s"
+    assert out["exited"]["cls"] == ["ok"] and out["exited"]["meta"] == "6 lines · ran in the background · 2 min 30 s"
+    assert out["failed"]["cls"] == ["failed"] and out["failed"]["badge"] == "Exit code 2"
+    assert out["failed"]["meta"] == "6 lines · ran in the background · 1 min 00 s" and out["left"] == 0
+
+
+@needs_node
+def test_a_redrawn_background_step_waits_for_its_task_and_a_lost_one_has_ended():
+    out = run_dom(ROW + r"""
+view.addToolCall({ call_id: "h", name: "run_shell", arguments: { command: "tail -f app.log" }, startedAt: "2026-12-24T08:00:00Z" });
+view.setToolResult({ call_id: "h", ok: true, output: __MOVED__, finishedAt: "2026-12-24T08:00:10Z" });
+const before = row("h");
+view.toolSteps.get("h").setBackgroundTask(null);
+console.log(JSON.stringify({ before, after: row("h") }));
+""".replace("__MOVED__", json.dumps(MOVED)))
+    assert out["before"]["cls"] == ["background"] and out["before"]["meta"] == "6 lines · in the background"
+    assert out["after"]["cls"] == ["ok"] and out["after"]["meta"] == "6 lines · ran in the background · 10 s"
+
+
+@needs_node
+def test_the_background_steps_of_a_chat_share_one_request_until_they_end():
+    out = run_dom(r"""
+const { watchBackgroundStep } = await import("__JS__/components/background_steps.js");
+const pending = []; globalThis.setTimeout = (fn) => { pending.push(fn); return pending.length; };
+const asked = []; let status = "running";
+const client = { request: async (path) => { asked.push(path); return { tasks: [{ label: "bg-1", status, exit_code: 0 }] }; } };
+const seen = [];
+const step = (name) => ({ details: { isConnected: true }, background: { name, status: "running" },
+  setBackgroundTask(task) { seen.push([name, task?.status ?? null]); this.background.status = task?.status || "gone"; } });
+watchBackgroundStep(step("bg-1"), client, "c9"); watchBackgroundStep(step("bg-2"), client, "c9");
+const run = async () => { const fn = pending.shift(); await fn(); };
+await run();
+const first = { asked: asked.length, timers: pending.length };
+status = "exited"; await run();
+console.log(JSON.stringify({ first, seen, asked, timers: pending.length }));
+""")
+    assert out["first"] == {"asked": 1, "timers": 1}
+    assert out["seen"] == [["bg-1", "running"], ["bg-2", None], ["bg-1", "exited"]]
+    assert out["asked"] == ["/api/chat/c9/background-tasks"] * 2 and out["timers"] == 0

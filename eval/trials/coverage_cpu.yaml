@@ -83,6 +83,7 @@ switches:
   sandbox.session_container: cpu-container-ab
   agent.verified_results_retry_exec: cpu-switch-checks
   agent.learn_from_user_edits: cpu-opt-in-checks
+  agent.background_commands: cpu-opt-in-checks
   sysadmin.technician: cpu-opt-in-checks
   games.godot_bridge: cpu-opt-in-checks          # the fixture game in a real Godot (skipped where Godot is missing)
   integrations.telegram.stream_drafts: cpu-opt-in-checks      # its fake Bot API tests; the phone check is the owner's

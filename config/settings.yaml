@@ -1295,6 +1295,15 @@ agent:
                                        # during a turn the step note above stays (false = as before)
   background_wake_per_hour: 6          # turns a chat may be woken for in an hour (beyond: the next turn's note)
   background_wake_network_users: false # the chats of users connected from the network may be woken too
+  background_commands: false           # run_shell's long commands go on in the background instead of being refused or
+                                       # stopped: a server / watcher (npm run dev, uvicorn, tail -f...) after a first look
+                                       # at its output, any other command still running at its time limit; read with
+                                       # shell_session logs, stopped with shell_session stop, with its chat, its project,
+                                       # the engine or its lifetime (false = as before). All its limits are the next four
+  background_commands_max: 3           # background commands running at once per user (beyond: refused / stopped as before)
+  background_commands_first_look_s: 10 # seconds of a server's / watcher's output shown before it goes on alone
+  background_commands_max_minutes: 120 # each background command is stopped after this many minutes (0 = only with its chat)
+  background_commands_log_mb: 50       # its log in the chat's logs/ stops growing past this many MB (output still drained)
   forge_bot: false                     # @carlegid on pull requests / issues of the watched repositories (no webhook, no bot
                                        # account: their comments are polled with gh / glab); the reply is a DRAFT in the
                                        # results inbox, posted on your click

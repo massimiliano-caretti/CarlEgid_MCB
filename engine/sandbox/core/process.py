@@ -85,6 +85,7 @@ async def run_process(
     stdout_file=None,
     base_env: dict[str, str] | None = None,
     on_output: Callable[[bytes], None] | None = None,
+    adopt: Callable[[object, CappedOutput], bool] | None = None,
 ) -> tuple[int, str]:
     """
     Runs a process and returns (exit code, combined output; at most the head and tail of a huge output).
@@ -92,6 +93,8 @@ async def run_process(
     (including the subprocesses started by scripts or shell pipelines).
     base_env: the environment to start from (default: the engine's; sandbox plans pass one without secrets).
     on_output: called with each chunk as it is read (synchronous, in the event loop; the capped output is unchanged).
+    adopt: called at the time limit with the process and its output so far; True = it took the process over (run in
+    the background, engine/tools/code/background_commands.py): nothing is killed and (-1, the output so far) returned.
     """
     env = process_env(base_env, extra_env)
     stdout = stdout_file if stdout_file is not None else asyncio.subprocess.PIPE
@@ -113,6 +116,8 @@ async def run_process(
     try:
         await asyncio.wait_for(finish(), timeout=timeout_s)
     except asyncio.TimeoutError:
+        if adopt is not None and adopt(process, captured):
+            return -1, captured.text()              # still running: its new owner reads the rest of its output
         await terminate_process_group(process)
         # what the process printed before the limit tells why it hung (the first line stays the timeout marker
         # that sandbox.exit_kind recognises)

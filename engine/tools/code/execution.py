@@ -361,7 +361,9 @@ class RunShellTool(Tool):
         except Exception:                                # a help: the dialog and the run decide as before
             cwd = None
         if server_launch.shell_server(command) or server_launch.shell_script_server(command, cwd):
-            return server_launch.refusal("this command", command)    # a foreground server: shell_session start
+            from engine.tools.code import background_commands      # agent.background_commands: run in the background
+            if not background_commands.room(context):
+                return server_launch.refusal("this command", command)    # a foreground server: shell_session start
         return await install_check.shell_preflight(command, context)
 
     def idempotency_arguments(self, arguments: dict, context: ToolContext) -> dict:
@@ -408,10 +410,13 @@ class RunShellTool(Tool):
         # Sandbox with exactly the approved impact (outside paths, network); approved git remotes, system packages and
         # process control run on the host with the resource limits only (they need credentials or host processes)
         opened = call_sandbox(context, self.name, arguments)
+        from engine.tools.code import background_commands
+        launch = background_commands.launch(context, command, cwd)     # None = off: refused / stopped as before
         plan = plan_for(context, purpose=PURPOSE_SHELL, writable=opened.writable, readable=opened.readable, cwd=cwd,
                         network=opened.network, network_reason=opened.network_reason,
                         gpu=gpu_wanted(settings, arguments.get("gpu")), isolate=opened.isolate,
-                        host_reasons=opened.host_reasons)
+                        host_reasons=opened.host_reasons,
+                        timeout_s=launch.plan_timeout_s() if launch else None)
         net, refusal = await open_net(self, arguments, context, plan)      # deletion snapshot of the user's trees
         if refusal:
             return refusal
@@ -420,10 +425,16 @@ class RunShellTool(Tool):
         from engine.tools.code.python_shims import shell_env
         shims = shell_env(context, plan) if getattr(settings, "one_python", True) else {}
         started = time.monotonic()                      # a service restarted by the line: after this (receipts)
+        asked = call_timeout(arguments, settings.command_timeout_s)
+        if launch:
+            launch.plan = plan
         async with net_guard(net):                      # settled also when the run fails or is stopped
-            run = await run_sandboxed(plan, line, cwd, call_timeout(arguments, settings.command_timeout_s),
+            run = await run_sandboxed(plan, line, cwd, launch.timeout_s(asked) if launch else asked,
                                       workspace=workspace, dependency_root=context.project_root, label=command,
-                                      extra_env={"CARLEGID_SCRATCH": str(scratch_dir(context)), **shims})
+                                      extra_env={"CARLEGID_SCRATCH": str(scratch_dir(context)), **shims}, adopt=launch)
+        if launch and launch.adopted:                   # still running, in the background now
+            moved = launch.result(run.output, settings.max_tool_output_chars, asked)
+            return await settle_into(net, moved)
         code = shell_outcome.settled(line, run.code)
         if code != run.code:
             run.code, run.exit_reason = code, ""        # SIGPIPE of a producer told to stop: not a kill
@@ -449,6 +460,8 @@ class RunShellTool(Tool):
             result.output += f"\n{reported}"
         if run.note():
             result.output += f"\n{run.note()}"
+        if launch and launch.refusal_note():            # the per-user cap: stopped at its limit as before
+            result.output += f"\n{launch.refusal_note()}"
         from engine.tools.code.server_launch import stopped_note
         if stopped := stopped_note(run.output):
             result.output += f"\n{stopped}"

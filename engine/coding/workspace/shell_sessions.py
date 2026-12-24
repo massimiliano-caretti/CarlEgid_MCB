@@ -300,6 +300,17 @@ class ShellSessionManager:
         self._forget_finished(conversation_id)
         return processes[name]
 
+    def adopt_background(self, conversation_id: str, name: str, command: str, process, log_path: Path,
+                         plan=None) -> BackgroundProcess:
+        """A process already running (a run_shell command moved to the background, engine/tools/code/
+        background_commands.py: its output is copied to log_path) becomes a background process of the chat."""
+        processes = self._background.setdefault(conversation_id, {})
+        if name in processes and processes[name].process.returncode is None:
+            raise ValueError(f"a process named '{name}' is already running")
+        processes[name] = BackgroundProcess(name, command, process, log_path, plan=plan)
+        self._forget_finished(conversation_id)
+        return processes[name]
+
     def _forget_finished(self, conversation_id: str, older_than_s: float | None = None) -> None:
         """Drops finished entries: those started before the age limit, then the oldest beyond the per-chat cap."""
         processes = self._background.get(conversation_id)

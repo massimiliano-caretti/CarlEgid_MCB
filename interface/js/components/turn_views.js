@@ -622,7 +622,7 @@ export class AssistantTurnView {
   }
 
   setToolResult({ call_id: callId, output, ok, attachments, finishedAt }) {
-    this.toolSteps.get(callId)?.setResult({ output, ok, finishedAt });
+    this.toolSteps.get(callId)?.setResult({ output, ok, finishedAt, client: this.context.client });   // client: a background step
     (attachments || []).forEach((file) => this.addAttachment(file));
   }
 

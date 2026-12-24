@@ -130,6 +130,8 @@ TESTS: dict[str, tuple[str, ...]] = {
     "agent.escalation_cloud": ("tests/unit/agents/strategy/test_cloud_step_parts.py",
                                "tests/unit/agents/strategy/test_cloud_step_turn.py"),
     "agent.learn_from_user_edits": ("tests/unit/coding/knowledge/test_user_edit_learning.py",),
+    "agent.background_commands": ("tests/unit/tools/code/test_background_commands.py",
+                                  "tests/interface/test_tool_step_interface.py"),
     "sysadmin.technician": tuple(f"tests/unit/domains/computing/sysadmin/test_technician_{part}.py"
                                  for part in ("webcam", "flow", "offline", "kit", "audio", "disk", "service",
                                               "radio", "cases_flow")),

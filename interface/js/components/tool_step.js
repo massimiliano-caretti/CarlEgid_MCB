@@ -5,7 +5,9 @@
  *   ● Run the tests in tests/unit/x.py   run_shell                 [Tests failed]   125 lines · 32 s ›
  *     AssertionError: values differ                                (the error line, failed steps only)
  *
- * The dot says the state (running: pulsing; done: green; failed or tests failed: red), the title what the step does
+ * The dot says the state (running: pulsing; done: green; failed or tests failed: red; a command that went on in the
+ * background: blue and pulsing while it runs, "running in background · 2 min 10 s", then green or red when it ends,
+ * components/background_steps.js), the title what the step does
  * (utils/tool_step_text.js describeStep: from the call, no model call; else the tool's readable label), the right side
  * the output's lines and the duration (live: ticking while it runs; history: from the stored times).
  *
@@ -22,13 +24,25 @@ import { actionButton } from "./message_buttons.js";
 import { ICONS } from "../utils/icons.js";
 import { mark, t } from "../i18n/index.js";
 import { CodeRender, OPEN_DIFF_ROWS, diffStatElement, fillToolOutput, renderCodeView, summaryDecoration } from "./code_view.js";
-import { countLines, describeStep, failureLine, formatStepDuration, outcomeBadge, resultBody } from "../utils/tool_step_text.js";
+import { backgroundRun, countLines, describeStep, failureLine, formatStepDuration, outcomeBadge, resultBody } from "../utils/tool_step_text.js";
 
 export const COMMAND_ROWS = 3;          // a command's lines shown before "Show all N lines"
 
 /** The steps still running and on screen: one shared clock updates their duration once a second. */
 const running = new Set();
 let clock = null;
+
+/** @param {ToolStep} step */
+function ticking(step) {
+  running.add(step);
+  clock ||= setInterval(tick, 1000);
+}
+
+/** What the meta says of a command in the background, by its task's status ("unknown": not asked yet). */
+const BACKGROUND_TEXTS = {
+  running: mark("running in background"), unknown: mark("in the background"), exited: mark("ran in the background"),
+  failed: mark("ran in the background"), stopped: mark("stopped in the background"), gone: mark("ran in the background"),
+};
 
 function tick() {
   for (const step of running) {
@@ -76,6 +90,8 @@ export class ToolStep {
     this.codeView = null;
     this.resultFiles = null;
     this.result = null;                                        // {output, ok} once known
+    /** @type {{name: string, status: string, ended: number | null} | null} a command that went on in the background */
+    this.background = null;
     this.started = timeOf(startedAt) ?? Date.now();
     this.finished = null;
     this.live = live;
@@ -107,10 +123,7 @@ export class ToolStep {
     this.details.addEventListener("toggle", () => { if (this.details.open) this.build(); });
     // A small edit is shown open, like an IDE shows it; a long one (or a whole file) stays folded
     if (this.view?.kind === "diff" && CodeRender.viewRows(this.view).length <= OPEN_DIFF_ROWS) this.open();
-    if (live) {
-      running.add(this);
-      clock ||= setInterval(tick, 1000);
-    }
+    if (live) ticking(this);
     this.drawMeta();
   }
 
@@ -161,14 +174,22 @@ export class ToolStep {
   }
 
   /**
-   * @param {{output?: unknown, ok?: boolean, finishedAt?: unknown}} result
+   * @param {{output?: unknown, ok?: boolean, finishedAt?: unknown, client?: any}} result
+   *   client: follows a command that went on in the background (components/background_steps.js)
    */
-  setResult({ output, ok = true, finishedAt }) {
+  setResult({ output, ok = true, finishedAt, client }) {
     const text = String(output ?? "");
     this.result = { output: text, ok };
     this.finished = timeOf(finishedAt) ?? Date.now();
     running.delete(this);
-    this.setState(!ok);
+    const moved = ok ? backgroundRun(text) : null;
+    if (moved) {
+      this.background = { name: moved.name, status: this.live ? "running" : "unknown", ended: null };
+      this.drawBackground();
+      if (client) import("./background_steps.js").then((m) => m.watchBackgroundStep(this, client)).catch(() => {});
+    } else {
+      this.setState(!ok);
+    }
     const files = CodeRender.resultDiff(this.name, text, ok);       // real diff of an edit (or a harness run: added)
     if (files) {
       this.resultFiles = files;
@@ -177,6 +198,35 @@ export class ToolStep {
     }
     if (this.built && this.output) fillToolOutput(this.output, text);
     this.defer(() => this.outcome());
+  }
+
+  /**
+   * The state of its background task (GET /api/chat/{id}/background-tasks), null when the engine no longer has it.
+   * @param {{status?: string, ended_at?: unknown, exit_code?: number | null} | null} task
+   */
+  setBackgroundTask(task) {
+    const background = this.background;
+    if (!background) return;
+    background.status = task?.status || "gone";
+    background.ended = background.status === "running" ? null : timeOf(task?.ended_at);
+    this.drawBackground();
+    if (background.status === "failed" && task?.exit_code) {
+      this.badge.hidden = false;
+      this.badge.className = "tool-badge tool-badge-danger";
+      this.badge.textContent = t("Exit code {code}", { code: task.exit_code });
+    }
+  }
+
+  /** The dot and the ticking of a command in the background. */
+  drawBackground() {
+    const { status } = /** @type {{status: string}} */ (this.background);
+    const on = status === "running" || status === "unknown";
+    this.details.classList.remove("running", "ok", "failed", "background");
+    this.details.classList.add(on ? "background" : status === "failed" ? "failed" : "ok");
+    this.state.textContent = on ? t(BACKGROUND_TEXTS.running) : status === "failed" ? t("error") : t("completed");
+    if (status === "running") ticking(this); else running.delete(this);
+    this.group?.refresh();
+    this.drawMeta();
   }
 
   /** @param {boolean} failed */
@@ -192,7 +242,7 @@ export class ToolStep {
     const { output: text, ok } = /** @type {{output: string, ok: boolean}} */ (this.result);
     const badge = outcomeBadge(this.name, text, ok);
     const failed = !ok || badge?.tone === "danger";
-    if (failed && ok) this.setState(true);                         // a command that ran but its tests failed
+    if (failed && ok && !this.background) this.setState(true);   // a command that ran but its tests failed
     if (badge) {
       this.badge.hidden = false;
       this.badge.className = `tool-badge tool-badge-${badge.tone}`;
@@ -210,6 +260,14 @@ export class ToolStep {
     if (this.result) {
       const lines = countLines(resultBody(this.result.output).body);
       parts.push(lines === 1 ? t("1 line") : lines ? t("{count} lines", { count: lines }) : t("No output"));
+    }
+    if (this.background) {
+      const { status, ended } = this.background;
+      const end = status === "running" ? Date.now() : status === "unknown" ? null : ended ?? this.finished;
+      const text = t(BACKGROUND_TEXTS[status] || BACKGROUND_TEXTS.gone);
+      parts.push(end !== null && end >= this.started ? `${text} · ${formatStepDuration(end - this.started)}` : text);
+      this.meta.textContent = parts.join(" · ");
+      return;
     }
     const end = this.finished ?? (this.live ? Date.now() : null);
     // stored times have whole seconds: a redrawn step under 1 s shows no duration rather than a wrong one

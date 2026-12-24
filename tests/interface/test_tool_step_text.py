@@ -104,3 +104,11 @@ def test_what_a_step_does():
 def test_durations():
     assert node("[T.formatStepDuration(420), T.formatStepDuration(12400), T.formatStepDuration(258000), T.formatStepDuration(3720000)]") \
         == ["0.4 s", "12 s", "4 min 18 s", "1 h 02 min"]
+
+
+@needs_node
+def test_a_command_moved_to_the_background_is_recognised():
+    out = node('[T.backgroundRun("Running in the background as bg-0f9e1a (PID 77): still running.\\nLog: x"),'
+               ' T.backgroundRun("Exit code: 0\\n--- output ---\\nRunning in the background as bg-1 (PID 2)"),'
+               ' T.backgroundRun(null)]')
+    assert out == [{"name": "bg-0f9e1a", "pid": 77}, None, None]
