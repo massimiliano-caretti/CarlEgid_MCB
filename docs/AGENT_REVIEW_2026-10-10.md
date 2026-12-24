@@ -422,9 +422,15 @@ PRESENCE
                                                  the Garmin live data); BUILT 9c7419305 the camera provider behind
                                                  presence.camera_watch_note (off by default: here_now._camera_watch names
                                                  the running watches, end time, motion snapshots, from memory, no camera
-                                                 contacted; test_here_now_camera_watch.py); LEFT needs owner: home-state
-                                                 (no cached state: the turn would contact Home Assistant) and speaker (no
-                                                 identity of a live voice turn without running a speaker model)
+                                                 contacted; test_here_now_camera_watch.py); BUILT 45bea6114 the
+                                                 home-state provider behind presence.home_state_note (off by default:
+                                                 the owner's last full Home Assistant read kept in memory,
+                                                 homeassistant/last_read.py, updated by ha_control's read-back; the note
+                                                 names lights on / open / unlocked / climate / alarm / playing and how
+                                                 long ago, never contacts Home Assistant, nothing after 30 min, only to a
+                                                 local model; presence/home_state.py, test_here_now_home_state.py); LEFT
+                                                 needs owner: speaker (no identity of a live voice turn without running a
+                                                 speaker model)
  Med routing broad .............................. ROUTING
  Med voice tool CalledProcessError / Timeout .... FIXED caf8ab3aa tone._wav_for clear errors
  Med temp WAV left .............................. DONE tools.py (scratch folder removed in finally)
