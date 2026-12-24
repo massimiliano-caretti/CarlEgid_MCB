@@ -7,6 +7,23 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0799 - 2026-12-24
+
+- New, off by default (`agent.background_commands` in Settings): the coding agent's long shell commands can keep
+  running in the background instead of being refused or stopped. A dev server or a watcher (`npm run dev`,
+  `uvicorn`, `vite`, `tail -f`...) starts with one call and the answer shows its first output, such as the local
+  address; a command still running at its time limit is moved to the background instead of being killed, in the same
+  sandbox and with the same limits.
+- Each background command has a name, a process number and a log in the chat's `logs/` folder; the agent reads or
+  stops it with the chat terminal tool, and the chat is told when it ends. They stop when the chat is deleted, its
+  project is closed or changed, CarlEgid stops, or after 120 minutes; at most 3 run per user. All limits are in
+  `config/settings.yaml`. No new tool and no new tool argument: the prompt does not grow.
+- In the chat, such a step shows a blue pulsing dot with "running in background · 2 min 10 s", then turns green or red
+  when the command ends.
+- A vLLM that CarlEgid starts no longer fails when the graphics card has a little less free memory than its context
+  length needs (for example because another program holds some of it): it starts once more with the context length
+  vLLM itself says fits, never below 2048 tokens. Any other start error is reported as before.
+
 ## G:001.0798 - 2026-12-24
 - The steps of a coding answer read like a work log. Each step is one row with a coloured dot (amber and pulsing
   while it runs, green when done, red when it failed or its tests failed) and a short phrase saying what it does
