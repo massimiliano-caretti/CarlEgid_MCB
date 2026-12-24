@@ -86,6 +86,7 @@ class ActivityTracker:
         self.measured_context: dict | None = None           # {used, window} the model counted at its last main call
         # Messages
         self._segment = _Segment()
+        self._thinking_chunks = 0                           # thinking fragments of the whole turn (live count)
         self._message_stats: dict[str, dict] = {}
         self._last_answer_id: str | None = None
         self.final: dict | None = None
@@ -144,6 +145,8 @@ class ActivityTracker:
             "tokens_per_s": round(self.tokens_per_s, 1) if self.tokens_per_s else None,
             "running_tools": len(self._running_tools), "heartbeat": heartbeat,
         }
+        if self._thinking_chunks:
+            data["thinking_tokens"] = self._thinking_chunks  # part of output_tokens: the line shows how much was thinking
         if self.phase.startswith(TOOL_PREFIX):
             data["tool"] = self.phase[len(TOOL_PREFIX):]
         if self.think is not None:
@@ -354,6 +357,7 @@ class ActivityTracker:
         self._count_chunk()
         if thinking:
             segment.thinking_chunks += 1
+            self._thinking_chunks += 1
             if segment.thinking_started is None:
                 segment.thinking_started = self._clock()
             if self.phase != THINKING:

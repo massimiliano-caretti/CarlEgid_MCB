@@ -97,6 +97,8 @@ def test_event_sequence_of_a_fake_turn():
     assert position == len(expected), phases
     # tokens: 15 streamed fragments while the step runs, corrected to eval_count at its end
     assert mid["output_tokens"] == 15 and mid["prompt_tokens"] == 9800 and mid["num_ctx"] == 16384
+    assert mid["thinking_tokens"] == 10                                 # the thinking part of them, live
+    assert "thinking_tokens" not in acts[0]                             # absent before any thinking
     final = acts[-1]
     assert final["phase"] == "done" and final["output_tokens"] == 30
     assert final["turn"]["output_tokens"] == 30 and final["turn"]["tokens_per_s"] == 15.0
@@ -447,8 +449,8 @@ def test_javascript_syntax(name):
 def test_javascript_formatting_helpers():
     module = (PROJECT_ROOT / "interface" / "js" / "components" / "activity_line.js").as_uri()
     script = f"""
-import {{ formatTokens, formatDuration, formatRate, formatContext, contextLevel, phaseText, thoughtSummary, turnFooter }}
-  from "{module}";
+import {{ formatTokens, formatDuration, formatRate, formatContext, contextLevel, phaseText, thoughtSummary, turnFooter,
+  shownPhase, PLAYFUL_WORDS }} from "{module}";
 console.log(JSON.stringify({{
   tokens: [0, 830, 1000, 1234, 9999, 16384, 2500000].map(formatTokens),
   durations: [7.4, 60, 125, 3720].map(formatDuration),
@@ -460,6 +462,8 @@ console.log(JSON.stringify({{
   thinking: phaseText({{ phase: "thinking" }}),
   thought: thoughtSummary({{ seconds: 12.2, tokens: 830 }}),
   footer: turnFooter({{ elapsed_s: 34, output_tokens: 2100, tokens_per_s: 12.3 }}),
+  shown: [shownPhase("Thinking…", PLAYFUL_WORDS[0], true), shownPhase("Thinking…", PLAYFUL_WORDS[0], false),
+    shownPhase("Writing…", PLAYFUL_WORDS[0], true), shownPhase("Working…", PLAYFUL_WORDS[1], true)],
 }}));
 """
     result = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, timeout=30)
@@ -475,6 +479,8 @@ console.log(JSON.stringify({{
     assert out["thinking"]["template"] == "Thinking…"
     assert out["thought"] == "Thought for 12 s · 830 tokens"
     assert out["footer"] == "34 s · 2.1k tokens · 12 t/s"
+    # the playful word replaces only the plain thinking / working text, and only when chosen
+    assert out["shown"] == ["Pondering…", "Thinking…", "Writing…", "Mulling it over…"]
 
 
 def test_heartbeats_never_pass_through_the_turn_journal():

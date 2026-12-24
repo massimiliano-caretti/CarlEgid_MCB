@@ -11,6 +11,8 @@
 
 import { el } from "../utils/dom.js";
 import { mark, t } from "../i18n/index.js";
+import { appState } from "../state/app_state.js";
+import { appearanceOf } from "../state/appearance.js";
 
 const CONTEXT_WARNING = 0.8;        // gauge amber above 80% of the context
 const CONTEXT_DANGER = 0.95;        // red above 95%
@@ -33,6 +35,19 @@ const PHASE_TEXTS = {
   verifying: mark("Verifying…"),
   reviewing: mark("Reviewing the result…"),
 };
+
+// While the model only thinks or works, the line may show one playful word per turn instead (Appearance > "Playful
+// words while thinking", on by default); the plain phase stays in its tooltip
+export const PLAYFUL_WORDS = [
+  mark("Pondering…"), mark("Mulling it over…"), mark("Connecting the dots…"), mark("Untangling…"),
+  mark("Weighing the options…"), mark("Puzzling it out…"), mark("Tinkering…"), mark("Brewing ideas…"),
+];
+const PLAYFUL_PHASES = new Set([PHASE_TEXTS.thinking, PHASE_TEXTS.working]);
+
+/** The template to show: the turn's playful word in place of the plain thinking / working text, when chosen. */
+export function shownPhase(template, word, playful) {
+  return playful && word && PLAYFUL_PHASES.has(template) ? word : template;
+}
 
 // ---------------------------------------------------------------------------
 // Formatting helpers (pure)
@@ -159,6 +174,7 @@ export class ActivityLine {
     this.receivedAt = 0;
     this.frame = null;
     this.timer = null;
+    this.word = PLAYFUL_WORDS[Math.floor(Math.random() * PLAYFUL_WORDS.length)];     // one per turn
     this.spinner = el("span.activity-spinner", { "aria-hidden": "true", text: "✻" });
     this.phase = el("span.activity-phase");
     this.meta = el("span.activity-meta");
@@ -196,12 +212,14 @@ export class ActivityLine {
     }
     if (!activity) return;
     const { template, params } = phaseText(activity);
-    this.phase.textContent = t(template, params);
-    this.phase.title = activity.label || activity.detail || "";
+    const shown = shownPhase(template, this.word, appearanceOf(appState.get("preferences")).statusWords === "playful");
+    this.phase.textContent = t(shown, params);
+    this.phase.title = activity.label || activity.detail || (shown === template ? "" : t(template));
     const { elapsed, stale, silence } = activityTiming(activity.elapsed_s, (performance.now() - this.receivedAt) / 1000);
     this.root.classList.toggle("stale", stale);
     const parts = [formatDuration(elapsed)];
     if (activity.output_tokens) parts.push(`↓ ${t("{count} tokens", { count: formatTokens(activity.output_tokens) })}`);
+    if (activity.thinking_tokens) parts.push(t("{count} thinking", { count: formatTokens(activity.thinking_tokens) }));
     if (stale) parts.push(t("no news from the engine for {duration}", { duration: formatDuration(silence) }));
     const label = activity.phase?.startsWith("tool:") && activity.label ? activity.label : "";
     this.meta.textContent = `(${parts.join(" · ")})${label ? ` ${label}` : ""}`;

@@ -232,7 +232,8 @@ TURN = """
 const { AssistantTurnView } = await import("__JS__/components/turn_views.js");
 const view = new AssistantTurnView({ client: {}, onOpenCanvas() {}, avatarUrl: "" });
 document.body.append(view.root);
-const step = (id) => view.toolSteps.get(id).details;
+// the detail of a step is built when it is opened (tool_step.js): build it to look inside, open or not
+const step = (id) => { const s = view.toolSteps.get(id); s.build(); return s.details; };
 """
 
 
@@ -314,7 +315,7 @@ view.addToolCall({ call_id: "py", name: "run_python", arguments: { code: "import
 view.addToolCall({ call_id: "sh", name: "run_shell", arguments: { command: "pytest -q" } });
 view.setToolResult({ call_id: "sh", ok: false, output: "\u001b[31mFAILED\u001b[0m test_x\n\u001b[32m1 passed\u001b[0m" });
 view.addToolCall({ call_id: "ws", name: "web_search", arguments: { query: "carlegid" } });
-const output = view.toolSteps.get("sh").output;
+const output = (step("sh"), view.toolSteps.get("sh").output);
 console.log(JSON.stringify({
   python: html(step("py")).includes("hljs-keyword"), pyNumbers: byClass(step("py"), "cv-num").length,
   rest: byClass(step("py"), "tool-arguments-rest")[0]?.textContent, shNumbers: byClass(step("sh"), "cv-num").length,

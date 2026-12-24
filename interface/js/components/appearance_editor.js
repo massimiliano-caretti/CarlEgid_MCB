@@ -104,6 +104,15 @@ function frameSwitch() {
   ]);
 }
 
+/** The live activity line: a playful word while CarlEgid thinks (the default), or the plain "Thinking…". */
+function statusWordsSwitch() {
+  const playful = (preferences) => appearanceOf(preferences).statusWords === "playful";
+  const box = /** @type {HTMLInputElement} */ (el("input", { type: "checkbox", checked: playful(appState.get("preferences")) }));
+  box.addEventListener("change", () => appState.setPreference("statusWords", box.checked ? "playful" : "plain"));
+  appState.on("preferences", (preferences) => { if (box.isConnected) box.checked = playful(preferences); });
+  return el("div.look-group.look-status-words", {}, [el("label.checkbox-row", {}, [box, t("Playful words while thinking")])]);
+}
+
 /** The wallpapers, their strength and the user's own picture. */
 function wallpaperPart(hasPicture) {
   const part = el("div.look-wallpaper");
@@ -133,7 +142,7 @@ export async function renderAppearanceEditor(container, { compact = false } = {}
   if (!compact) parts.push(choiceGroup("contrast").element);
   parts.push(choiceGroup("accent", { layout: "swatches" }).element);
   if (!compact) {
-    parts.push(choiceGroup("font", { layout: "list", note: fontNote }).element, choiceGroup("textSize").element, motionSwitch());
+    parts.push(choiceGroup("font", { layout: "list", note: fontNote }).element, choiceGroup("textSize").element, motionSwitch(), statusWordsSwitch());
   }
   parts.push(wallpaperPart(Boolean(view?.picture)), frameSwitch());
   if (!compact) {

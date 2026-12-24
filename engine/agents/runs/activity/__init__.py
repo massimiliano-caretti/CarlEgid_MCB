@@ -10,6 +10,7 @@ events of the turn as they are emitted and sends `activity` events to the listen
     progress         {"done": 3, "total": 7} when the phase reports one (e.g. tests run so far)
     elapsed_s        seconds since the start of the turn; phase_elapsed_s since the start of the phase
     output_tokens    tokens written so far (streamed fragments, corrected with eval_count at the end of a step)
+    thinking_tokens  thinking fragments of the turn so far (part of output_tokens; absent before any thinking)
     prompt_tokens    last known prompt size, context_used (prompt + current output) and num_ctx (context gauge)
     tokens_per_s     generation speed of the last model step
     think            think decision of the current step {"think": bool, "reason", "mode"} (adaptive thinking)

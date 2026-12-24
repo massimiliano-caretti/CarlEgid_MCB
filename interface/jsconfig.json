@@ -232,6 +232,8 @@
     "js/components/desktop_voice.js",
     "js/components/desktop_chip_mode.js",
     "js/components/desktop_overlay.js",
-    "js/components/desktop_ink.js"
+    "js/components/desktop_ink.js",
+    "js/utils/tool_step_text.js",
+    "js/components/tool_step.js"
   ]
 }

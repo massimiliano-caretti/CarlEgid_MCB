@@ -124,7 +124,7 @@ export class ChatEventMethods {
         break;
       }
       case "tool_call":
-        this.ensureLiveTurn().addToolCall(event);
+        this.ensureLiveTurn().addToolCall({ ...event, live: true });
         // CarlEgid's browser at work: the browser pane (UNS-26), loaded on the chat's first browser step
         if (event.name === "browser") import("./components/browser_pane.js").then((m) => m.onBrowserStep(this.client)).catch(() => {});
         // The live activity line already names the running tool: the status line would repeat it

@@ -293,7 +293,7 @@ export class ChatView {
         const segment = assistantTurn.startSegment(message.model);
         assistantTurn.setSegmentContent(segment, message.content, message.thinking);
         for (const call of message.tool_calls || []) {
-          assistantTurn.addToolCall({ call_id: call.id, name: call.name, arguments: call.arguments });
+          assistantTurn.addToolCall({ call_id: call.id, name: call.name, arguments: call.arguments, startedAt: message.created_at });
           toolCallOwners.set(call.id, assistantTurn);
         }
         (message.attachments || []).forEach((file) => {
@@ -308,6 +308,7 @@ export class ChatView {
           // Older messages have no tool_ok: a failure is recognised by its prefix ("ERROR", legacy "ERRORE")
           ok: message.tool_ok ?? !/^ERRORE?\b/.test(String(message.content || "")),
           attachments: message.attachments,
+          finishedAt: message.created_at,
         };
         owner.setToolResult(result);
         showArtifactCard(owner, result);                // artifact_publish: "Open the artifact"

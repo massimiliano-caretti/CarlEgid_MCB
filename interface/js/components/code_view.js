@@ -122,7 +122,8 @@ export function renderCodeView(view) {
     state.numbers = state.view.kind === "diff" ? Boolean(state.view.numbered) : !(state.view.kind === "command" && state.rows.length <= 1);
     body.replaceChildren();
     // A text only slightly over the limit is drawn whole (a "show all" for 3 lines is just noise)
-    draw(state.rows.length <= COLLAPSED_ROWS * 1.25 ? state.rows.length : COLLAPSED_ROWS);
+    const folded = state.view.collapsedRows || COLLAPSED_ROWS;      // a command folds sooner (tool_step.js)
+    draw(state.rows.length <= Math.max(folded * 1.25, folded + 1) ? state.rows.length : folded);
     drawHeader();
   };
 

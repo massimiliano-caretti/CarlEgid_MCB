@@ -38,7 +38,8 @@ import { renderDeliveryReport } from "./run_view.js";
 import { isMeshFileName, model3dPreview, routeNotice } from "./model3d_viewer.js";
 import { citationMap, linkCitations, markUnsupported, renderEvidenceCard } from "./evidence_card.js";
 import { ActivityLine, thoughtSummary, turnFooter } from "./activity_line.js";
-import { CodeRender, OPEN_DIFF_ROWS, diffStatElement, fillToolOutput, renderCodeView, summaryDecoration } from "./code_view.js";
+import { CodeRender } from "./code_view.js";
+import { GROUP_KINDS, GROUP_MIN, StepGroup, ToolStep, stepsToggleButton } from "./tool_step.js";
 import { originLabel, userMessageOrigin } from "./user_origin.js";
 import { actionButton, artifactOfferButton, deleteButton, replayButton } from "./message_buttons.js";
 
@@ -477,8 +478,8 @@ export class AssistantTurnView {
   // ------------------------------------------------------------ segments
   startSegment(model) {
     const segment = { text: "", thinking: "", model, renderTimer: null };
-    segment.thinkingHost = el("div");
-    segment.textHost = el("div");
+    segment.thinkingHost = el("div.segment-thinking");
+    segment.textHost = el("div.segment-text");
     segment.root = el("div.segment", {}, [segment.thinkingHost, segment.textHost]);
     if (!this.segments.length && model) this.body.prepend(el("div.assistant-model-label", { text: model }));
     this.body.insertBefore(segment.root, this.attachments);
@@ -605,52 +606,23 @@ export class AssistantTurnView {
   // (arenaBadge: "ARENA · 3 attempts" on the row of an arena run, so the long multi-attempt work is visible)
   // The code of write/edit/run tools is shown as highlighted code or a coloured diff (components/code_view.js),
   // with the file name and "+N −M" on the summary line; the other tools keep their arguments as text.
-  addToolCall({ call_id: callId, name, arguments: rawArgs, agent }) {
-    const args = CodeRender.normalizeArguments(rawArgs);
-    const state = el("span.tool-state", { text: t("running...") });
-    const output = el("pre", { text: "" });
-    const view = CodeRender.toolCodeView(name, args);
-    const codeView = view ? renderCodeView(view) : null;
-    const decoration = view ? summaryDecoration(view, codeView.stats) : null;
-    const rest = view && Object.keys(view.rest || {}).length ? el("pre.tool-arguments-rest", { text: formatArguments(view.rest) }) : null;
-    const details = el("details.tool-step.running", {}, [
-      el("summary", {}, [
-        icon(ICONS.tool),
-        el("span", { text: TOOL_LABELS[name] ? t(TOOL_LABELS[name]) : name }),
-        el("span.tool-name", { text: name }),
-        decoration,
-        agent ? el("span.tool-agent", { text: agent }) : null,
-        arenaBadge(name, args),
-        state,
-      ]),
-      el("div.tool-detail", {}, [
-        codeView ? null : el("div.tool-detail-label", { text: t("Arguments") }),
-        codeView ? codeView.root : el("pre", { text: formatArguments(rawArgs) }),
-        rest,
-        el("div.tool-detail-label", { text: t("Result") }),
-        output,
-      ]),
-    ]);
-    // A small edit is shown open, like an IDE shows it; a long one (or a whole file) stays folded
-    if (view?.kind === "diff" && codeView.rowCount <= OPEN_DIFF_ROWS) details.open = true;
-    this.currentSegment().root.append(details);
-    this.toolSteps.set(callId, { details, state, output, name, codeView, decoration });
+  addToolCall({ call_id: callId, name, arguments: rawArgs, agent, startedAt, live = false }) {
+    const step = new ToolStep({ callId, name, rawArgs, agent, live, startedAt, later: live ? null : this.later,
+      label: TOOL_LABELS[name] ? t(TOOL_LABELS[name]) : name, extra: arenaBadge(name, CodeRender.normalizeArguments(rawArgs)) });
+    this.root.classList.add("has-steps");                       // the steps' dots on one line (css/chat.css)
+    const segment = this.currentSegment();
+    segment.root.append(step.details);
+    this.toolSteps.set(callId, step);
+    // Three or more reading steps in a row fold into one row ("Read 4 files · 2 searches"); any other step ends the run
+    if (!GROUP_KINDS[name]) { segment.run = null; return; }
+    const run = segment.run || (segment.run = { steps: [], group: null });
+    if (run.group) { run.group.add(step); return; }
+    run.steps.push(step);
+    if (run.steps.length >= GROUP_MIN) run.group = new StepGroup(run.steps);
   }
 
-  setToolResult({ call_id: callId, output, ok, attachments }) {
-    const step = this.toolSteps.get(callId);
-    if (step) {
-      step.details.classList.remove("running");
-      step.details.classList.add(ok ? "ok" : "failed");
-      step.state.textContent = ok ? t("completed") : t("error");
-      fillToolOutput(step.output, output || "");
-      const files = CodeRender.resultDiff(step.name, output, ok);    // real diff of an edit (or a harness run: added)
-      if (files && !step.codeView) step.output.before((step.codeView = renderCodeView(CodeRender.resultDiffView(files))).root);
-      else if (files) {
-        step.codeView.setFiles(files);
-        step.decoration?.querySelector(".diff-stat")?.replaceWith(diffStatElement(step.codeView.stats));
-      }
-    }
+  setToolResult({ call_id: callId, output, ok, attachments, finishedAt }) {
+    this.toolSteps.get(callId)?.setResult({ output, ok, finishedAt });
     (attachments || []).forEach((file) => this.addAttachment(file));
   }
 
@@ -783,6 +755,7 @@ export class AssistantTurnView {
     // replaceChildren does not discard null values: the buttons that do not apply are filtered out
     this.actions.replaceChildren(...[
       actionButton("copy", t("Copy the answer"), () => copyToClipboard(text)),
+      stepsToggleButton(this.body),                              // "Expand all / Collapse all" over the steps
       actionButton("speaker", t("Read aloud (click again to stop)"), () => this.context.onSpeak(text)),
       this.lastMessageId ? feedbackButton("up", "thumbUp", t("Good answer")) : null,
       this.lastMessageId ? feedbackButton("down", "thumbDown", t("Answer to improve")) : null,
@@ -816,12 +789,4 @@ export class AssistantTurnView {
     );
     area.focus();
   }
-}
-
-function formatArguments(args) {
-  if (!args || typeof args !== "object") return String(args ?? "");
-  return Object.entries(args).map(([key, value]) => {
-    const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
-    return text.includes("\n") ? `${key}:\n${text}` : `${key}: ${text}`;
-  }).join("\n");
 }

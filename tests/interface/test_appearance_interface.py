@@ -187,7 +187,7 @@ console.log(JSON.stringify({ decisions, adopted, puts: puts.map((c) => c.body), 
                                 "anotherUser": "engine", "neverStamped": "engine"}
     assert out["adopted"] == {"theme": "dark", "accent": "rose", "calls": 1}           # adopted: nothing sent back
     assert len(out["puts"]) == 1 and out["puts"][0]["appearance"]["font"] == "legible"   # three changes, one save
-    assert out["puts"][0]["appearance"]["textSize"] == "large" and len(out["keys"]) == 10   # with the porthole frame
+    assert out["puts"][0]["appearance"]["textSize"] == "large" and len(out["keys"]) == 11   # with the porthole frame and the status words
 
 
 @needs_node

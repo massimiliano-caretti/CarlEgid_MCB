@@ -27,9 +27,10 @@ export const CHOICES = {
   wallpaperStrength: ["faint", "soft", "vivid"],
   earthTime: ["real", "day", "night"],          // the Earth wallpaper: the ISS now, or its next day / night stretch
   frame: ["none", "porthole"],                  // plain (the default, owner 2026-12-23), or the space station's window
+  statusWords: ["playful", "plain"],            // the live activity line: a playful word while thinking, or "Thinking…"
 };
 export const DEFAULTS = { theme: "system", contrast: "system", accent: "terracotta", font: "system", textSize: "normal",
-  motion: "system", wallpaper: "none", wallpaperStrength: "soft", earthTime: "real", frame: "none" };
+  motion: "system", wallpaper: "none", wallpaperStrength: "soft", earthTime: "real", frame: "none", statusWords: "playful" };
 export const APPEARANCE_KEYS = /** @type {(keyof typeof DEFAULTS)[]} */ (Object.keys(DEFAULTS));
 export const STYLE_ID = "appearance-style";
 const STYLE_HREF = "css/appearance.css";
