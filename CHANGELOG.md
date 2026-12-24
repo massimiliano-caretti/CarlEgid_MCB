@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0803 - 2026-12-24
+
+- The old rollback to earlier account profiles has been removed, about 1,200 lines less. CarlEgid runs as its single
+  assistant exactly as it already did by default; chats, memory and media stay where they are. A local settings file
+  that still sets `storage.legacy_persons` keeps loading; the setting no longer does anything.
+- The engine no longer reads its settings files a second time at start-up (about 30 ms less import time).
+- The AI mark of Blender files now follows the owner's switch: with `media.ai_mark` off, only the owner's own .blend
+  is saved without the mark; another user's is always marked. The default stays on.
+- A .blend left in a job folder by an earlier run is removed before a new one, so an old, possibly unmarked copy is
+  never delivered. The manual explains how to read the mark back in Blender.
+
 ## G:001.0802 - 2026-12-24
 
 - New, off by default: a live tuner for instruments and voice (setting `music.live_tuner`, then More > Media > Live
