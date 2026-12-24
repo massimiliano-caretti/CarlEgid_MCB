@@ -7,6 +7,21 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0801 - 2026-12-24
+
+- A study of why coding answers failed in the five development nights of 23-24 December (in
+  docs/research/2026-12-24-coding-failure-analysis.md): reading the prompt takes only about 7% of the time; most of
+  the time goes into writing, and the most common loss is one very long answer (for example a whole file) cut at the
+  output limit.
+- Three general fixes for that wasted writing, each off by default and each with its own trial plan, to be switched on
+  only if a measured run shows a gain:
+  - `agent.agentless_require_proof`: the safe coding mode applies a fix only when a test that failed before now passes;
+  - `agent.think_budget_carry`: when the thinking limit stops a step, its reasoning is carried to the next step
+    instead of being lost;
+  - `agent.cut_call_note`: when the model is cut off in the middle of a long file, it is told to write it in parts.
+- Background commands now take only the part of CarlEgid they use (the chat terminals), so a module no longer takes
+  the whole service container; nothing changes for you.
+
 ## G:001.0800 - 2026-12-24
 
 - The VS Code chat panel now shows coding answers as a work log, like the web chat: each tool step says what it does
