@@ -4,12 +4,14 @@ The "AI-generated" mark inside a .blend (TODO_LIST OBJ-2): set inside the Blende
   - the scene path cannot drop it: main.export marks before it saves, every save of a .blend in the Blender side and
     in create_3d_model's script is preceded by the mark, and a mark that cannot be set stops the save;
   - marking twice keeps one property and one text block;
-  - with the real Blender: a built .blend reopened shows the mark, and marking the reopened file again adds nothing.
+  - the owner's switch (media.ai_mark) leaves the mark out of his own .blend only;
+  - with the real Blender: a built .blend (a scene's, and a model's from its script) reopened shows the mark, and marking the reopened file again adds nothing.
 """
 
 from __future__ import annotations
 
 import ast
+import asyncio
 import json
 import shutil
 import subprocess
@@ -23,7 +25,6 @@ from engine.formats.scene3d.blender_side import ai_mark_blend, main as blender_m
 from engine.storage import ai_mark_3d
 
 SIDE = Path(blender_main.__file__).resolve().parent
-WRITERS = Path(__file__).resolve().parents[4] / "engine" / "formats" / "mesh3d" / "scene" / "writers.py"
 
 
 # --------------------------------------------------------------------------- #
@@ -69,9 +70,9 @@ def _fake_bpy(saved: list):
 
 def test_the_blend_fields_are_the_gltf_marks_for_every_route():
     for route in ai_mark_3d.ROUTES:
-        assert ai_mark_blend.fields(route) == ai_mark_3d.blend_fields(route)
+        asset = json.loads(ai_mark_3d.gltf(b'{"asset": {"version": "2.0"}}', route))["asset"]
+        assert ai_mark_blend.fields(route) == {"generator": asset["generator"], **asset["extras"]}
     assert ai_mark_blend.ROUTES == ai_mark_3d.ROUTES
-    assert (ai_mark_blend.PROPERTY, ai_mark_blend.TEXT_NAME) == (ai_mark_3d.BLEND_PROPERTY, ai_mark_3d.BLEND_TEXT)
     assert ai_mark_blend.fields("code", "5.3.1")["generator"] == "Blender 5.3.1 + CarlEgid (AI-generated)"
     with pytest.raises(ai_mark_blend.MarkError):
         ai_mark_blend.fields("invented")
@@ -101,34 +102,82 @@ def test_a_mark_that_cannot_be_set_stops_the_save(monkeypatch, tmp_path):
     assert saved == []
 
 
+def test_the_owners_switch_off_saves_the_scene_without_the_mark(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(SIDE.parent))
+    saved: list = []
+    bpy = _fake_bpy(saved)
+    monkeypatch.setitem(sys.modules, "bpy", bpy)
+    blender_main.export({"outputs": {"blend": True}, "ai_mark": False}, types.SimpleNamespace(job_dir=str(tmp_path)))
+    assert len(saved) == 1 and saved[0][1] is None and not bpy.data.texts and not bpy.data.scenes[0]
+
+
 def _calls(tree: ast.AST, name: str) -> list[ast.Call]:
-    return [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-            and n.func.attr == name]
+    return [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+            and (n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")) == name]
 
 
-def test_every_blend_saved_by_the_blender_side_is_marked_first():
+def _saves(tree: ast.AST) -> list[int]:
+    return [call.lineno for name in ("save_as_mainfile", "save_mainfile") for call in _calls(tree, name)]
+
+
+def _model_script(marked: bool = True) -> str:
+    """create_3d_model's script for a 10 mm cube."""
+    import numpy as np
+
+    from engine.formats.mesh3d.scene import blender_script, build_scene
+
+    scene = build_scene({"name": "cube", "parts": [{"name": "box", "shape": "box", "size": [10, 10, 10]}]})
+    return blender_script(scene, np.zeros(3), marked=marked)
+
+
+def test_every_blend_saved_by_carlegid_is_marked_first():
     for path in sorted(SIDE.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for function in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
-            saves = [c.lineno for c in _calls(function, "save_as_mainfile") + _calls(function, "save_mainfile")]
-            if not saves:
-                continue
-            marks = [c.lineno for c in _calls(function, "mark")]
-            assert marks and min(marks) < min(saves), f"{path.name}:{function.name} saves a .blend before marking it"
-    script = WRITERS.read_text(encoding="utf-8")
-    assert script.index("    mark_file()\n    bpy.ops.wm.save_as_mainfile") > 0      # create_3d_model's .blend
+            saves = _saves(function)
+            if saves:
+                marks = [c.lineno for c in _calls(function, "mark")]
+                assert marks and min(marks) < min(saves), f"{path.name}:{function.name} saves a .blend before marking it"
+    script = ast.parse(_model_script())                                        # create_3d_model's .blend
+    assert len(_saves(script)) == 1 and [c.lineno for c in _calls(script, "mark")][0] < _saves(script)[0]
 
 
-def test_create_3d_models_script_carries_the_fields():
-    from engine.formats.mesh3d.scene import build_scene, blender_script
-    import numpy as np
+def test_no_other_engine_file_saves_a_blend():
+    """A new place that saves a .blend must be marked too: add it here once it is."""
+    engine = SIDE.parents[2]
+    found = {path.relative_to(engine).as_posix() for path in engine.rglob("*.py")
+             if "save_as_mainfile" in (text := path.read_text(encoding="utf-8")) or "save_mainfile" in text}
+    assert found == {"formats/scene3d/blender_side/main.py", "formats/mesh3d/scene/writers.py"}
 
-    scene = build_scene({"name": "cube", "parts": [{"name": "box", "shape": "box", "size": [10, 10, 10]}]})
-    text = blender_script(scene, np.zeros(3))
-    marked = json.loads(text.split('MARK = json.loads(r"""', 1)[1].split('""")', 1)[0])
-    assert marked == {"property": ai_mark_3d.BLEND_PROPERTY, "text": ai_mark_3d.BLEND_TEXT,
-                      "fields": ai_mark_3d.blend_fields("library")}
+
+def test_create_3d_models_script_carries_the_one_writer():
+    text = _model_script()
     compile(text, "model_blender.py", "exec")
+    own = Path(ai_mark_blend.__file__).read_text(encoding="utf-8")
+    for name in ("def fields", "def mark", "def read"):
+        assert own[own.index(name):].split("\n\n\n")[0].strip() in text
+    assert "\nMARKED = True " in text and "\nMARKED = False " in _model_script(marked=False)
+
+
+@pytest.mark.parametrize("restricted, on, marked", [(False, True, True), (False, False, False), (True, False, True)])
+def test_create_3d_model_asks_for_the_mark_as_for_the_other_media(services, monkeypatch, restricted, on, marked):
+    """The owner's switch leaves out only his own .blend: a network user's is always marked."""
+    from engine.formats.mesh3d import programs
+    from engine.tools.framework.base import ToolContext
+    from engine.tools.media.model3d import Create3DModelTool
+
+    monkeypatch.setattr(programs, "find_blender", lambda configured="": None)
+    monkeypatch.setattr(services.settings.media, "ai_mark", on)
+
+    async def _silent(_event):
+        return None
+
+    context = ToolContext(conversation_id="blend-mark", model_name="m", services=services, emit=_silent)
+    context.restricted = restricted
+    result = asyncio.run(Create3DModelTool().run(
+        {"scene": {"name": "cube", "parts": [{"shape": "box", "size": [10, 10, 10]}]}, "formats": ["blender"]}, context))
+    script = next(path for path in result.files if path.name.endswith("_blender.py")).read_text(encoding="utf-8")
+    assert f"\nMARKED = {marked} " in script
 
 
 # --------------------------------------------------------------------------- #
@@ -168,3 +217,24 @@ def test_a_built_blend_reopened_in_blender_shows_the_mark_once(tmp_path):
     assert found["first"]["generator"].endswith("+ CarlEgid (AI-generated)")
     assert found["texts"] == [ai_mark_blend.TEXT_NAME]
     assert all(keys.count(ai_mark_blend.PROPERTY) == 1 for keys in found["properties"])
+
+
+@pytest.mark.skipif(shutil.which("blender") is None, reason="Blender is not installed")
+@pytest.mark.parametrize("marked", [True, False])
+def test_a_models_blend_reopened_in_blender_shows_the_mark(tmp_path, marked):
+    """create_3d_model's own script, run headless as the tool runs it."""
+    script, blend, reopen = tmp_path / "cube_blender.py", tmp_path / "cube.blend", tmp_path / "reopen.py"
+    script.write_text(_model_script(marked), encoding="utf-8")
+    start = ["blender", "--background", "--factory-startup", "--disable-autoexec"]
+    built = subprocess.run([*start, "--python-exit-code", "1", "--python", str(script), "--", str(blend)],
+                           capture_output=True, text=True, timeout=120)
+    assert built.returncode == 0 and blend.is_file(), built.stdout[-800:] + built.stderr[-800:]
+    reopen.write_text(REOPEN, encoding="utf-8")
+    opened = subprocess.run([*start, str(blend), "--python", str(reopen), "--", str(SIDE.parent)],
+                            capture_output=True, text=True, timeout=120)
+    found = json.loads(next(line for line in opened.stdout.splitlines() if line.startswith("MARK "))[5:])
+    if not marked:
+        assert found["first"] is None
+        return
+    assert {**found["first"], "generator": ""} == {**ai_mark_blend.fields("library"), "generator": ""}
+    assert found["first"]["generator"].startswith("Blender ") and found["texts"] == [ai_mark_blend.TEXT_NAME]

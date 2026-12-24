@@ -12,9 +12,8 @@ by a model, and the geometry keeps the same bytes.
                the file was indented, compact when it was compact, so the file's shape does not change around the
                mark.
 
-  blend_fields(route)   the same fields for a .blend, which only Blender can write: they are set inside the
-               Blender run before the file is saved (scene3d/blender_side/ai_mark_blend.py for the 3D scenes, the
-               create_3d_model script of mesh3d/scene/writers.py), as a scene property and a text datablock.
+A .blend, which only Blender can write, gets the same fields inside the Blender run that saves it, as a scene property
+and a text datablock: engine/formats/scene3d/blender_side/ai_mark_blend.py.
 
 Both are idempotent (a file already carrying the mark comes back unchanged) and both refuse, with NotSupported, a
 file that is not a glTF or whose `asset` is missing: a mark is never written by inventing the structure around it.
@@ -42,7 +41,6 @@ CREATOR_KEY, COMMENT_KEY, ROUTE_KEY = "xmp:CreatorTool", "carlegid:comment", "ca
 CREATOR = "CarlEgid"
 GENERATOR_MARK = "CarlEgid (AI-generated)"
 ROUTES = ("library", "code", "photo")            # procedural builder | code written by the model | from a photograph
-BLEND_PROPERTY, BLEND_TEXT = "carlegid_ai_mark", "CarlEgid AI mark"     # where a .blend carries the mark
 
 
 def _marked(asset: dict) -> bool:
@@ -52,18 +50,11 @@ def _marked(asset: dict) -> bool:
 
 
 def _fields(route: str = "") -> dict:
-    """The mark's own fields (the glTF extras; a .blend's property adds its "generator")."""
+    """The mark's own fields (the glTF extras)."""
     found = {SOURCE_KEY: DIGITAL_SOURCE_TYPE, CREATOR_KEY: CREATOR, COMMENT_KEY: TEXT}
     if route:
         found[ROUTE_KEY] = route
     return found
-
-
-def blend_fields(route: str) -> dict:
-    """The fields a .blend carries (module docstring); Blender appends its own version to "generator"."""
-    if route not in ROUTES:
-        raise ValueError(f"unknown 3D route {route!r}: use one of {ROUTES}")
-    return {"generator": GENERATOR_MARK, **_fields(route)}
 
 
 def _mark_asset(asset: dict, route: str = "") -> None:

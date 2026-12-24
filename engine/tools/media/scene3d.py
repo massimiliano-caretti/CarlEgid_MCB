@@ -398,14 +398,18 @@ class Create3DSceneTool(Tool):
         from engine.formats.scene3d import plan as plans
         from engine.formats.scene3d.render import tidy_frames
         from engine.formats.scene3d.runner import BlenderRun, run_blender
+        from engine.storage import ai_mark
         from engine.tools.media.generation import exclusive_gpu
 
         job_dir = context.workspace / "scene3d" / plan["hash"]
         job_dir.mkdir(parents=True, exist_ok=True)
         await asyncio.to_thread(tidy_frames, job_dir / "frames")          # a stopped job resumes from whole frames
         (job_dir / "control.json").unlink(missing_ok=True)                 # a plan of an earlier run never applies
+        (job_dir / "scene.blend").unlink(missing_ok=True)      # nor its copy: it may be from before the mark was on
         pacer = budget.pacer(job_dir, top or setup, setup, can_eevee)
-        plan = dict(plan, pace=pacer.plan_fields())                        # not in the hash: the frames are the same
+        # neither is in the hash: the frames are the same. ai_mark: whether Blender marks the .blend it saves
+        plan = dict(plan, pace=pacer.plan_fields(),
+                    ai_mark=ai_mark.wanted(app_settings(context), ai_mark.owner_of(context)))
         plan_path = job_dir / "plan.json"
         plan_path.write_text(plans.dumps(plan), encoding="utf-8")
         statuses: asyncio.Queue = asyncio.Queue()

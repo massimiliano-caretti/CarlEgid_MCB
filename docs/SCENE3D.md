@@ -646,6 +646,13 @@ Blender run that saves it: a scene custom property `carlegid_ai_mark` on every s
 `CarlEgid AI mark` (kept with a fake user) carry the same fields as the GLB mark (engine/storage/ai_mark_3d.py):
 `generator`, IPTC `DigitalSourceType` (trainedAlgorithmicMedia), `route` (library, code or photo), creator and
 comment. Building again reuses the text block (no duplicate). The save refuses to run when the mark cannot be set.
+The one writer is `blender_side/ai_mark_blend.py`: the scene's run imports it, create_3d_model's `_blender.py` script
+carries its code. As for the other media, only the owner can save his own .blend without the mark (`media.ai_mark`
+off).
+
+To read it back: in Blender, Properties > Scene > Custom Properties, or the Text Editor; from Python inside Blender,
+`json.loads(bpy.data.texts["CarlEgid AI mark"].as_string())`, or `ai_mark_blend.read(bpy.data)`, which answers None
+when the mark is missing or its two copies differ.
 
 ## The kits
 

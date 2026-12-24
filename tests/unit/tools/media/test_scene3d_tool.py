@@ -233,6 +233,22 @@ def test_a_good_call_delivers_the_video_with_its_structured_result(services, on)
 
 
 @needs_ffmpeg
+@pytest.mark.parametrize("restricted, switch, marked", [(False, True, True), (False, False, False), (True, False, True)])
+def test_the_plan_tells_blender_whether_to_mark_the_blend(services, on, restricted, switch, marked):
+    """media.ai_mark off leaves out only the owner's own .blend, and a copy of an earlier run is never delivered."""
+    services.settings.media.ai_mark = switch
+    context, _ = _context(services)
+    context.restricted = restricted
+    arguments = {"environment": {"kind": "beach"}, "seconds": 1, "quality": "preview"}
+    assert asyncio.run(Create3DSceneTool().run(arguments, context)).ok
+    plan_path = next((context.workspace / "scene3d").glob("*/plan.json"))
+    assert json.loads(plan_path.read_text(encoding="utf-8"))["ai_mark"] is marked
+    (plan_path.parent / "scene.blend").write_bytes(b"left by an earlier run")
+    again = asyncio.run(Create3DSceneTool().run(arguments, context))
+    assert again.ok and not [path for path in again.files if path.suffix == ".blend"]
+
+
+@needs_ffmpeg
 def test_the_owners_goldfish_scene_is_composed_and_said(services, on, monkeypatch):
     monkeypatch.setattr("engine.formats.scene3d.plan.available_kits",
                         lambda folder=None: set(KITS) | {"setting", "lighting", "objects", "shot"})

@@ -18,13 +18,13 @@ imports.
 | assistant | 0 | 332 | core 225, tools 43, agents 25, storage 25, memory 21, formats 17, llm 17, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
 | coding | 0 | 408 | core 202, agents 79, sandbox 42, tools 35, llm 30, domains 14, security 8, storage 8, integrations 6, memory 4, formats 3, assistant 1, maintenance 1 | 12 |
 | domains | 0 | 1233 | tools 697, core 457, formats 273, coding 46, storage 37, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
-| formats | 0 | 490 | core 31, domains 15, storage 10, knowledge 4, sandbox 4, security 4, assistant 2, integrations 1, llm 1, tools 1 | 10 |
+| formats | 0 | 490 | core 31, domains 15, storage 9, knowledge 4, sandbox 4, security 4, assistant 2, integrations 1, llm 1, tools 1 | 10 |
 | integrations | 0 | 225 | core 226, security 44, assistant 27, tools 27, coding 26, agents 25, storage 21, domains 10, sandbox 9, memory 8, formats 7, knowledge 3, llm 3, app 1 | 11 |
 | knowledge | 0 | 52 | core 35, formats 28, llm 11, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
 | maintenance | 0 | 55 | core 77, llm 20, storage 19, app 8, coding 6, domains 6, sandbox 6, tools 6, memory 4, security 4, api 3, formats 3, integrations 2, knowledge 2, agents 1, assistant 1 | 5 |
 | memory | 0 | 100 | core 89, llm 31, storage 16, agents 12, security 9, coding 8, assistant 5, tools 2, integrations 1 | 10 |
 | security | 0 | 87 | core 82, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, memory 2, assistant 1 | 13 |
-| tools | 0 | 362 | core 401, formats 276, coding 196, assistant 75, security 69, integrations 63, agents 57, sandbox 42, storage 39, domains 19, llm 17, memory 16, knowledge 13 | 12 |
+| tools | 0 | 362 | core 401, formats 276, coding 196, assistant 75, security 69, integrations 63, agents 57, sandbox 42, storage 40, domains 19, llm 17, memory 16, knowledge 13 | 12 |
 | llm | 1 | 225 | core 132 | 12 |
 | sandbox | 1 | 73 | core 29, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 52 | core 37 | 14 |
@@ -175,7 +175,7 @@ imports.
 | health | core 2, domains 1, security 1 |
 | legal_documents | storage 1 |
 | medical_imaging | core 3, storage 1 |
-| mesh3d | core 1, storage 1 |
+| mesh3d | core 1 |
 | midi | core 2 |
 | notation | core 2 |
 | pdf_ops | core 1 |
@@ -375,7 +375,7 @@ imports.
 | formats | formats 83, core 40, coding 11, security 8, storage 3 |
 | framework | core 9, storage 4, formats 3, security 3, coding 2, assistant 1, llm 1, sandbox 1 |
 | git | integrations 20, core 15, sandbox 4, coding 3, security 2 |
-| media | formats 154, core 92, assistant 21, storage 17, coding 14, integrations 10, llm 8, security 8, sandbox 7, agents 3, domains 2, knowledge 2 |
+| media | formats 154, core 92, assistant 21, storage 18, coding 14, integrations 10, llm 8, security 8, sandbox 7, agents 3, domains 2, knowledge 2 |
 | orchestration | agents 32, core 17, coding 5, domains 5, integrations 3, security 2, memory 1, sandbox 1, storage 1 |
 | personal | core 28, memory 14, agents 12, knowledge 7, assistant 6, security 3, coding 2 |
 | web | core 35, integrations 24, domains 7, security 7, llm 5, storage 4, sandbox 3, agents 2 |

@@ -11,7 +11,9 @@ mark carries (engine/storage/ai_mark_3d.py; a test keeps the two equal), in two 
 mark(bpy_data, route, blender="") -> fields      idempotent: the same property and the same one text block, rewritten
 read(bpy_data) -> fields | None                   what a reopened file carries ({} parts missing = None)
 
-No engine import (the Blender side never imports engine.*): the constants are repeated here on purpose.
+The one writer for every .blend: main.export imports it, and create_3d_model's script, a single file the person can
+run anywhere, carries this module's code (mesh3d/scene/writers.py takes what follows the __future__ line). So no
+engine import, and nothing here may need the rest of the package: the constants are repeated here on purpose.
 """
 
 from __future__ import annotations

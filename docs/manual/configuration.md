@@ -442,7 +442,7 @@ Where: every ComfyUI output (images, edits, upscales, videos, music) as it reach
 soundtracked or extended videos made from it, every voice (Piper, Kokoro, Qwen3-TTS, WhisperSpeech, Chatterbox) in
 the text_to_audio and speak_with_voice tools, the read-aloud answers, the voices of the AppliCE, and the `/v1` images,
 audio and videos answers (marked after their own encoding), and the meshes of `create_3d_model` and of a 3D scene
-(the GLB beside the MP4 and the poster). A mesh a 3D file of the user's own is only read or converted from is never
+(the GLB and the `.blend` beside the MP4 and the poster). A mesh a 3D file of the user's own is only read or converted from is never
 marked: only what CarlEgid generated is. Metadata already in a file is kept. Chatterbox's own
 watermark, inside its audio, is left as it is. A mark that cannot be written never stops the generation.
 
@@ -453,10 +453,12 @@ AI-generated. What a person on the network generates is always marked, whatever 
 A 3D mesh is marked whichever way it was built, and `asset.extras["carlegid:route"]` says which way when the
 caller gives it: `library` (a procedural builder), `code` (Blender code written by the model) or `photo` (rebuilt
 from a photograph). Only the last invents geometry the request never described — the sides the photograph does not
-show — and the user is told so where it is used. The `.blend` file is not marked yet: its format needs Blender
-itself to write into it.
+show — and the user is told so where it is used. A `.blend` file carries the same fields, written by Blender itself
+in the run that saves it, as a scene custom property and a text block
+([how to read them](../SCENE3D.md#the-ai-mark-inside-a-blend)).
 
-Code: `engine/storage/ai_mark.py`, `engine/storage/ai_mark_formats.py`, `engine/storage/ai_mark_3d.py`; the switch
+Code: `engine/storage/ai_mark.py`, `engine/storage/ai_mark_formats.py`, `engine/storage/ai_mark_3d.py`,
+`engine/formats/scene3d/blender_side/ai_mark_blend.py`; the switch
 `engine/api/routes/integrations/media_mark.py` and `interface/js/components/media_settings.js`.
 
 ## Updates

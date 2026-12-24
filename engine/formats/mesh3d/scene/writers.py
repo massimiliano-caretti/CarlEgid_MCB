@@ -222,8 +222,10 @@ def pack_glb_nodes(name: str, nodes, generator: str, extras: dict | None = None,
 BLENDER_PRIMITIVES = {"box", "cylinder", "cone", "sphere", "ellipsoid", "torus"}
 
 
-def blender_script(scene: Scene, offset: np.ndarray, segments: int = prim.DEFAULT_SEGMENTS) -> str:
-    """A Blender Python script that rebuilds the scene (metres, Z up, millimetres shown in the interface)."""
+def blender_script(scene: Scene, offset: np.ndarray, segments: int = prim.DEFAULT_SEGMENTS,
+                   marked: bool = True) -> str:
+    """A Blender Python script that rebuilds the scene (metres, Z up, millimetres shown in the interface). marked:
+    the .blend it saves headless carries the "AI-generated" mark (ai_mark.wanted: only the owner can turn it off)."""
     entries = []
     for part in scene.parts:
         # the object's location is where its local centre lands: position + offset (the rotation is around it)
@@ -241,12 +243,19 @@ def blender_script(scene: Scene, offset: np.ndarray, segments: int = prim.DEFAUL
             entry["faces"] = part.faces.tolist()
         entries.append(entry)
     parts_json = json.dumps(entries, indent=1)
-    from engine.storage.ai_mark_3d import BLEND_PROPERTY, BLEND_TEXT, blend_fields
+    return BLENDER_TEMPLATE.replace("@MARKER@", _marker_source()).replace("@MARKED@", str(bool(marked))) \
+        .replace("@NAME@", json.dumps(scene.name)).replace("@SEGMENTS@", str(int(segments))) \
+        .replace("@PARTS@", parts_json)
 
-    # the .blend saved headless (create_3d_model) carries the "AI-generated" mark, set before it is saved
-    mark = json.dumps({"property": BLEND_PROPERTY, "text": BLEND_TEXT, "fields": blend_fields("library")})
-    return BLENDER_TEMPLATE.replace("@NAME@", json.dumps(scene.name)).replace("@SEGMENTS@", str(int(segments))) \
-        .replace("@MARK@", mark).replace("@PARTS@", parts_json)
+
+def _marker_source() -> str:
+    """The code of blender_side/ai_mark_blend.py, the one writer of a .blend's mark, without its docstring: the script
+    is a single file the person can run anywhere, so it carries the code instead of importing it."""
+    import inspect
+
+    from engine.formats.scene3d.blender_side import ai_mark_blend
+
+    return inspect.getsource(ai_mark_blend).split("from __future__ import annotations\n", 1)[1].strip()
 
 
 BLENDER_TEMPLATE = '''"""
@@ -256,6 +265,8 @@ In Blender: Scripting tab > Open this file > Run Script (the parts go into a new
 Headless:   blender --background --factory-startup --python this_file.py -- output.blend
 Units: metres in the scene data (1 mm = 0.001), millimetres shown in the interface; Z up.
 """
+from __future__ import annotations
+
 import json
 import math
 import sys
@@ -264,8 +275,16 @@ import bpy
 
 NAME = @NAME@
 SEGMENTS = @SEGMENTS@
-MARK = json.loads(r"""@MARK@""")
+MARKED = @MARKED@                       # the .blend saved headless says it was generated with AI
 PARTS = json.loads(r"""@PARTS@""")
+
+
+# ----- the "AI-generated" mark -----
+
+@MARKER@
+
+
+# ----- the model -----
 
 
 def material(name, rgba):
@@ -343,19 +362,9 @@ def build():
     print("CarlEgid: built %d parts" % len(PARTS))
 
 
-def mark_file():
-    """The saved file says it was generated with AI (a scene property and a text block), never twice."""
-    fields = dict(MARK["fields"], generator="Blender %s + %s" % (bpy.app.version_string, MARK["fields"]["generator"]))
-    for scene in bpy.data.scenes:
-        scene[MARK["property"]] = fields
-    text = bpy.data.texts.get(MARK["text"]) or bpy.data.texts.new(MARK["text"])
-    text.clear()
-    text.write(json.dumps(fields, indent=1, sort_keys=True) + "\\n")
-    text.use_fake_user = True
-
-
 build()
 if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1:
-    mark_file()
+    if MARKED:
+        mark(bpy.data, "library", bpy.app.version_string)
     bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index("--") + 1])
 '''

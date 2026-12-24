@@ -206,6 +206,7 @@ class Create3DModelTool(Tool):
         outputs = context.workspace / "outputs"
         outputs.mkdir(parents=True, exist_ok=True)
         from engine.security.guards.user_files import free_stem
+        from engine.storage import ai_mark
         # Deletion guard: a new stem when any file of this call would replace one delivered earlier
         stem = free_stem(outputs, stem, [".stl", ".3mf", ".obj", ".mtl", ".glb", ".blend", "_blender.py", ".gcode",
                                          "_preview.png"])
@@ -228,7 +229,10 @@ class Create3DModelTool(Tool):
             files.append(await asyncio.to_thread(scene_module.write_glb, scene, outputs / f"{stem}.glb", ground))
         if "blender" in formats:
             script = outputs / f"{stem}_blender.py"
-            script.write_text(scene_module.blender_script(scene, ground, int(settings.segments)), encoding="utf-8")
+            # the .blend can only be marked while Blender saves it: decided here, as mark_for does for the other files
+            services: SettingsView = context.services
+            marked = ai_mark.wanted(services.settings, ai_mark.owner_of(context))
+            script.write_text(scene_module.blender_script(scene, ground, int(settings.segments), marked), encoding="utf-8")
             files.append(script)
             notes.append(await self._save_blend(script, outputs / f"{stem}.blend", files, context, settings))
         if "gcode" in formats:
@@ -246,7 +250,6 @@ class Create3DModelTool(Tool):
         lines.append("Note for the user: the model is built from simple primitives (boxes, spheres, cylinders...), "
                      "not sculpted; refine it in Blender if needed.")
         from engine.formats.mesh3d.route_notice import notice
-        from engine.storage import ai_mark
         lines.append(notice("library"))                  # OBJ-5: the route named, never a measurement
         # the preview PNG and the GLB carry the "AI-generated" mark; the mesh is built from primitives, not invented
         await ai_mark.mark_for(context, files, route="library")

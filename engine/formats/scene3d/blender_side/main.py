@@ -237,7 +237,8 @@ def export(plan: dict, ctx) -> None:
     """
     The optional GLB (animated, Y up) and .blend copies of the scene, into the job folder. The .blend is marked as
     AI-generated inside this run, right before it is saved (blender_side/ai_mark_blend.py: a .blend has no byte
-    writer afterwards); a mark that cannot be set raises, so an unmarked .blend is never written.
+    writer afterwards); a mark that cannot be set raises, so a .blend is never left unmarked by mistake. Only
+    plan["ai_mark"] false (the owner's own scene, his switch off: engine/storage/ai_mark.py) saves it without.
     """
     import bpy
 
@@ -245,10 +246,13 @@ def export(plan: dict, ctx) -> None:
     if outputs.get("blend"):
         began = time.perf_counter()
         path = os.path.join(ctx.job_dir, "scene.blend")
-        marked = _package("ai_mark_blend").mark(bpy.data, str(plan.get("route") or "library"), _blender_version())
+        route = str(plan.get("route") or "library")
+        marked = bool(plan.get("ai_mark", True))
+        if marked:
+            _package("ai_mark_blend").mark(bpy.data, route, _blender_version())
         bpy.ops.wm.save_as_mainfile(filepath=path, compress=True, relative_remap=True, copy=True)
         emit("export", format="blend", path=path, seconds=round(time.perf_counter() - began, 3),
-             route=marked["carlegid:route"])
+             route=route, ai_mark=marked)
     if outputs.get("glb"):
         began = time.perf_counter()
         path = os.path.join(ctx.job_dir, "scene.glb")
