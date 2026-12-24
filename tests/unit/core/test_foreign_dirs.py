@@ -284,8 +284,8 @@ def test_the_translation_catalogs_never_read_a_foreign_folder(tree):
 
 
 def test_pytest_never_collects_a_foreign_folder(tree):
-    sys.path.insert(0, str(ROOT / "tests")) if str(ROOT / "tests") not in sys.path else None
-    import conftest
+    from tests import conftest         # the module pytest loaded: a plain "conftest" would be a second copy, whose
+                                       # own session folder would replace the configuration of every later test
 
     config = SimpleNamespace(rootpath=tree)
     assert conftest.pytest_ignore_collect(tree / "nested_clone", config) is True
