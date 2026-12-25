@@ -22,12 +22,11 @@ from __future__ import annotations
 
 import re
 
+from engine.agents.intent.change_request import asked_change, waits_for_consent
+from engine.agents.intent.request_verbs import (ACT_OUTSIDE, ACTIONS, ANSWER, CREATE, EXPLAIN,  # noqa: F401 (public path)
+                                                IMPERATIVE_AT, MODIFY, PLAN, RESEARCH, VERBS)
 from engine.agents.modes.requirements import GENERIC, classify, prose_of, split_sentences
 from engine.llm.catalogue.model_router import FOLLOW_UP_PATTERN
-
-ANSWER, EXPLAIN, RESEARCH, PLAN, CREATE, MODIFY, ACT_OUTSIDE = (
-    "answer", "explain", "research", "plan", "create", "modify", "act_outside")
-ACTIONS = (ANSWER, EXPLAIN, RESEARCH, PLAN, CREATE, MODIFY, ACT_OUTSIDE)
 
 MAX_COMMANDS = 4
 MAX_EXAMPLES = 4
@@ -39,38 +38,9 @@ FOLLOW_UP_MAX_WORDS = 20
 # Action class
 # --------------------------------------------------------------------------- #
 
-# Where an imperative verb starts: beginning of the text / of a sentence or clause, after a conjunction or a polite form
-_IMPERATIVE_AT = (r"(?:^|[.!?;:\n]\s*|,\s*|\b(?:and|then|also|now|please|so|e|poi|anche|ora|adesso|quindi|infine|"
-                  r"per favore|puoi|potresti|can you|could you|would you|i want you to|i need you to|vorrei che|devi|"
-                  r"et|puis|y|luego|und|dann|e depois)\s+)(?:please\s+|per favore\s+|pls\s+)?")
-_VERBS = {
-    ACT_OUTSIDE: (r"send|e-?mail|post|publish|tweet|book|reserve|buy|purchase|pay|deploy|push|upload|"
-                  r"invia|inviare|manda|mandare|pubblica|prenota|compra|acquista|paga|"
-                  r"envoie|publie|réserve|achète|envía|publica|reserva|compra|schick\w*|sende|buche|kauf\w*|"
-                  r"envie|publique|reserve"),
-    MODIFY: (r"fix|change|modify|refactor|rename|update|edit|remove|delete|add|replace|optimi[sz]e|improve|speed up|"
-             r"rewrite|migrate|port|convert|clean up|correct|patch|bump|upgrade|"
-             r"correggi|sistema|modifica|cambia|aggiorna|rinomina|rimuovi|elimina|togli|aggiungi|sostituisci|ottimizza|"
-             r"migliora|velocizza|riscrivi|converti|ripara|rendi|"
-             r"corrige|modifie|change|ajoute|supprime|arregla|corrige|cambia|modifica|añade|elimina|"
-             r"behebe|ändere|füge|entferne|corrija|altere|mude|adicione|remova"),
-    CREATE: (r"create|write|build|make(?! sure| certain)|implement|generate|scaffold|draft|compose|set up|"
-             r"crea|creare|scrivi|scrivere|costruisci|implementa|genera|prepara|realizza|"
-             r"crée|écris|construis|génère|crea|escribe|construye|genera|implementa|"
-             r"erstelle|schreib\w*|baue|generiere|crie|escreva|construa|gere"),
-    PLAN: (r"plan|propose|suggest|design|outline|"
-           r"pianifica|proponi|proponimi|suggerisci|progetta|"
-           r"planifie|propose|propón|planea|plane|schlag\w* vor|proponha|planeje"),
-    RESEARCH: (r"research|search|look up|find out|investigate|compare|"
-               r"cerca(?! di)|ricerca|trova|informati|confronta|"
-               r"cherche|recherche|busca|investiga|compara|recherchiere|suche|pesquise|procure"),
-    EXPLAIN: (r"explain|describe|walk me through|tell me (?:what|how|why)|"
-              r"spiega|spiegami|descrivi|illustra|raccontami|"
-              r"explique|décris|explica|describe|erkläre|beschreibe|explique|descreva"),
-}
-_IMPERATIVE = {kind: re.compile(_IMPERATIVE_AT + r"(?:" + verbs + r")\b(?!-)", re.IGNORECASE | re.MULTILINE)
-               for kind, verbs in _VERBS.items()}
-_ANYWHERE = {kind: re.compile(r"\b(?:" + verbs + r")\b", re.IGNORECASE) for kind, verbs in _VERBS.items()}
+_IMPERATIVE = {kind: re.compile(IMPERATIVE_AT + r"(?:" + verbs + r")\b(?!-)", re.IGNORECASE | re.MULTILINE)
+               for kind, verbs in VERBS.items()}
+_ANYWHERE = {kind: re.compile(r"\b(?:" + verbs + r")\b", re.IGNORECASE) for kind, verbs in VERBS.items()}
 # "how to send an email", "come si fa a pubblicare": a question about the action, not the action
 _HOW_TO = re.compile(r"\b(how (?:do i|do you|to|can i|should i|would i)|come (?:si fa a|faccio a|posso|si può|fare a)|"
                      r"comment (?:faire|puis-je)|cómo (?:puedo|se)|wie kann ich|como (?:posso|faço))\b", re.IGNORECASE)
@@ -129,52 +99,74 @@ def action_of(text: str, read_only: bool | None = None) -> str:
 # and "don't change anything in utils.py" (protected file) are not
 _END = (r"(?=\s*(?:[.,;:!?)]|$|\b(?:yet|for now|please|until|before|just|only|and|but|ancora|per ora|per favore|"
         r"finché|prima|solo|e|ma|pour l'instant|todavía|por ahora|noch|ainda)\b))")
+# Nothing at all may change: no order in the same request opens it again
 READ_ONLY_EXPLICIT = re.compile(
     # English
-    r"\b(?:don'?t|do not|never)\s+(?:change|modify|edit|touch|write|alter)\s+(?:anything|any (?:code|files?)|the code|"
-    r"any of the (?:code|files))" + _END +
-    r"|\bwithout (?:changing|modifying|editing|touching) (?:anything|any (?:code|files?)|the code)" + _END +
-    r"|\b(?:don'?t|do not)\s+make (?:any )?(?:code )?changes" + _END +
-    r"|\b(?:just|only) (?:tell|explain|show|describe) me\b|\bjust explain\b|\bexplain only\b|\bonly explain\b"
-    r"|\b(?:propose|suggest) (?:it |them |a (?:fix|solution|plan|change) |the (?:fix|solution|plan|changes?) )?first\b"
-    r"|\bfirst (?:propose|suggest)\b"
+    r"\b(?:don'?t|do not|never)\s+(?:change|modify|edit|touch|write|alter)\s+(?:anything|any files?)" + _END +
+    r"|\bwithout (?:changing|modifying|editing|touching) (?:anything|any files?)" + _END +
+    r"|\b(?:don'?t|do not)\s+make (?:any )?changes" + _END +
     r"|\b(?:don'?t|do not) (?:implement|apply) (?:it|anything|them|the (?:fix|change)s?)?\s*(?:yet|for now)\b"
-    r"|\bbefore (?:changing|making (?:any )?changes|editing|touching) anything\b"
     # Italian
-    r"|\bnon (?:modificare|cambiare|toccare|scrivere|alterare) (?:niente|nulla|il codice|alcun file|nessun file|i file)"
-    + _END +
-    r"|\bsenza (?:modificare|cambiare|toccare) (?:niente|nulla|il codice|alcun file|i file)" + _END +
+    r"|\bnon (?:modificare|cambiare|toccare|scrivere|alterare) (?:niente|nulla|alcun file|nessun file|i file)" + _END +
+    r"|\bsenza (?:modificare|cambiare|toccare) (?:niente|nulla|alcun file|i file)" + _END +
     r"|\bnon fare (?:nessuna |alcuna )?modific\w+" + _END +
-    r"|\b(?:dimmi|spiegami|mostrami|descrivimi) solo\b|\bsolo (?:spiegazione|spiegarmi|spiegare)\b"
-    r"|\b(?:proponi|proponimi|suggerisci|suggeriscimi) (?:\w+ )?prima\b|\bprima (?:proponi|proponimi|suggerisci)\b"
     r"|\bnon (?:applicare|implementare) (?:ancora|niente|nulla|per ora)\b"
     # French, Spanish, German, Portuguese
-    r"|\bne (?:modifie|change|touche) rien" + _END + r"|\bexplique[- ]moi seulement\b"
-    r"|\bpropose d'abord\b|\bsans rien modifier\b"
-    r"|\bno (?:modifiques|cambies|toques) nada" + _END + r"|\bsolo expl[ií]ca(?:me)?\b"
-    r"|\bprop[oó]n(?:me)? primero\b|\bsin modificar nada\b"
-    r"|\bändere nichts" + _END + r"|\bnur erklären\b|\bschlag\w* zuerst vor\b|\bohne etwas zu ändern\b"
-    r"|\bnão (?:altere|mude|modifique|toque) (?:em )?nada" + _END + r"|\bapenas expli(?:que|ca)\b"
-    r"|\bproponha primeiro\b|\bsem (?:alterar|modificar) nada\b",
+    r"|\bne (?:modifie|change|touche) rien" + _END + r"|\bsans rien modifier\b"
+    r"|\bno (?:modifiques|cambies|toques) nada" + _END + r"|\bsin modificar nada\b"
+    r"|\bändere nichts" + _END + r"|\bohne etwas zu ändern\b"
+    r"|\bnão (?:altere|mude|modifique|toque) (?:em )?nada" + _END + r"|\bsem (?:alterar|modificar) nada\b",
+    re.IGNORECASE)
+# The code may not change: a document or a test asked by name still may ("Update the README without touching the code")
+READ_ONLY_CODE = re.compile(
+    r"\b(?:don'?t|do not|never)\s+(?:change|modify|edit|touch|write|alter)\s+(?:any code|the code|any of the (?:code|files))"
+    + _END + r"|\bwithout (?:changing|modifying|editing|touching) (?:any code|the code)" + _END +
+    r"|\b(?:don'?t|do not)\s+make (?:any )?code changes" + _END +
+    r"|\bnon (?:modificare|cambiare|toccare|scrivere|alterare) il codice" + _END +
+    r"|\bsenza (?:modificare|cambiare|toccare) il codice" + _END, re.IGNORECASE)
+_NOT_CODE = re.compile(r"\b(?:readme|changelog|docs?|documentation|docstrings?|comments?|tests?|documentazione|commenti|"
+                       r"[\w./-]+\.(?:md|rst|txt|ya?ml|toml|json|ini|cfg|csv))\b", re.IGNORECASE)
+# How to begin or how to answer: a change ordered next to it is still ordered ("Prima proponi, poi implementa la cache")
+READ_ONLY_FIRST = re.compile(
+    r"\b(?:just|only) (?:tell|explain|show|describe) me\b"
+    r"(?! (?:when|once|if) (?:(?:you|it|that|everything)(?:'re|'s| are| is) )?(?:done|finished|ready|complete))"
+    r"|\bjust explain\b|\bexplain only\b|\bonly explain\b"
+    r"|\b(?:propose|suggest) (?:it |them |a (?:fix|solution|plan|change) |the (?:fix|solution|plan|changes?) )?first\b"
+    r"|\bfirst (?:propose|suggest)\b"
+    r"|\bbefore (?:changing|making (?:any )?changes|editing|touching) anything\b"
+    r"|\b(?:dimmi|spiegami|mostrami|descrivimi) solo\b(?! (?:quando|se|appena) (?:hai (?:finito|fatto)|è (?:pronto|fatto|"
+    r"finito)|finisci))|\bsolo (?:spiegazione|spiegarmi|spiegare)\b"
+    r"|\b(?:proponi|proponimi|suggerisci|suggeriscimi) (?:\w+ )?prima\b|\bprima (?:proponi|proponimi|suggerisci)\b"
+    r"|\bexplique[- ]moi seulement\b|\bpropose d'abord\b"
+    r"|\bsolo expl[ií]ca(?:me)?\b|\bprop[oó]n(?:me)? primero\b"
+    r"|\bnur erklären\b|\bschlag\w* zuerst vor\b"
+    r"|\bapenas expli(?:que|ca)\b|\bproponha primeiro\b",
     re.IGNORECASE)
 # Explain-only openers ("spiegami cosa fa", "explain how X works"): read-only unless an action verb appears anywhere
 EXPLAIN_OPENER = re.compile(
     r"^\s*(?:(?:please|per favore|can you|could you|puoi|potresti)\s+)?"
     r"(?:explain|describe|walk me through|spiegami|spiega|descrivi|illustrami|explique|explica|erkläre|explique)\b"
     r"|" + _EXPLAIN_QUESTION.pattern, re.IGNORECASE)
-_ACTION_ANYWHERE = re.compile(r"\b(?:" + "|".join(_VERBS[kind] for kind in _DOING) + r"|do it|fallo|then do|e poi)\b",
+_ACTION_ANYWHERE = re.compile(r"\b(?:" + "|".join(VERBS[kind] for kind in _DOING) + r"|do it|fallo|then do|e poi)\b",
                               re.IGNORECASE)
 
 
 def read_only_of(text: str) -> bool:
-    """True only when the user clearly asked not to change anything (explicit) or only asked for an explanation."""
+    """
+    True only when the user clearly asked not to change anything (explicit) or only asked for an explanation. A change
+    ordered on its own in the same request wins over everything but "change nothing": "Spiegami perché il totale è 0 e
+    sistemalo", "Prima proponi, poi implementa la cache" (it says to implement: the proposal is the first part of the
+    work), unless it waits for the person ("poi implementa dopo la mia conferma").
+    """
     prose = prose_of(text)
     if READ_ONLY_EXPLICIT.search(prose):
         return True
-    if EXPLAIN_OPENER.match(prose):
-        rest = prose[EXPLAIN_OPENER.match(prose).end():]
-        return not _ACTION_ANYWHERE.search(rest)
-    return False
+    if READ_ONLY_CODE.search(prose):
+        return not (asked_change(text) and _NOT_CODE.search(prose))
+    if READ_ONLY_FIRST.search(prose):
+        return not asked_change(text, strict=True) or waits_for_consent(text)
+    opener = EXPLAIN_OPENER.match(prose)
+    return bool(opener) and not _ACTION_ANYWHERE.search(prose[opener.end():]) and not asked_change(text)
 
 
 # --------------------------------------------------------------------------- #

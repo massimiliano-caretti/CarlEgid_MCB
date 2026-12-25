@@ -136,6 +136,9 @@ def is_work_question(text: str) -> bool:
         return False
     if ACT.search(clean):
         return False
+    from engine.agents.intent.change_request import asked_change
+    if asked_change(text):                               # "Perché hai messo 0? Correggilo": a task
+        return False
     return bool(ABOUT_WORK.search(clean)) and ("?" in clean or bool(QUESTION_VERB.match(clean)))
 
 

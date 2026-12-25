@@ -7,8 +7,10 @@ import logging
 import re
 from dataclasses import dataclass
 
+from engine.agents.modes.debug_mode.feature_words import without_feature_words
 from engine.agents.modes.debug_mode.wrong_value import reports_wrong_value
 from engine.agents.modes.edits import FILE_CHANGING_TOOLS
+from engine.coding.turn.malfunction import reports_malfunction
 from engine.coding.turn.task_detection import TRACEBACK
 
 
@@ -86,10 +88,11 @@ def is_bug_task(text: str) -> bool:
         return False
     if TRACEBACK.search(text) and ("Traceback" in text or ERROR_NAME.search(text)):
         return True
-    cleaned = SPEC_ERRORS.sub(" ", FEATURE_PHRASES.sub("", text))
+    cleaned = SPEC_ERRORS.sub(" ", FEATURE_PHRASES.sub("", without_feature_words(text)))
     return bool(BUG_WORDS.search(cleaned) or FAILING_TEST.search(cleaned) or (ERROR_NAME.search(cleaned) and re.search(
         r"\b(fix|why|perch[eé]|correggi|sistema|debug)\b", cleaned, re.IGNORECASE))
-        or reports_wrong_value(cleaned))            # "returns 190, it should be 180" (wrong_value.py)
+        or reports_wrong_value(cleaned)             # "returns 190, it should be 180" (wrong_value.py)
+        or reports_malfunction(text))               # "Users see duplicated rows" (coding/turn/malfunction.py)
 
 
 # --------------------------------------------------------------------------- #

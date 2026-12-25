@@ -42,7 +42,7 @@ SOURCE_FILE = re.compile(r"\b[\w./-]+\.(py|js|mjs|ts|tsx|jsx|java|c|cpp|h|hpp|rs
                          re.IGNORECASE)
 # Inline code that looks like code: `module.func`, `func()`, `snake_case_name`, `obj->x`, `a::b`
 INLINE_CODE = re.compile(r"`[^`\n]*(?:\w\.\w|\w\(|\w_\w|->|::)[^`\n]*`")
-TRACEBACK = re.compile(r"Traceback \(most recent call last\)|^\s+File \".+\", line \d+|Error: |at .+:\d+:\d+", re.MULTILINE)
+TRACEBACK = re.compile(r"Traceback \(most recent call last\)|^[ \t]+File \".+\", line \d+|Error: |at .+:\d+:\d+", re.MULTILINE)
 # Requests that mention "code" but are not programming (tax code, discount code...): Italian and English forms
 FALSE_FRIENDS = re.compile(
     r"codice (fiscale|sconto|postale|promozional\w*|iban|cliente|segreto|di accesso|pin)|codice della strada|"
