@@ -29,6 +29,7 @@ from engine.core.i18n import msg
 from engine.core.platform.os_support import shell_argv
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.sandbox.core import PURPOSE_TESTS, plan_for, run_sandboxed, warm_tests
+from engine.tools.code import turn_deadline
 from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
@@ -92,15 +93,16 @@ class RunTestsTool(Tool):
             return ToolResult(rerun_cache.repeat_output(cached), ok=cached.ok)
         await context.status(msg("Running the tests ({framework})", framework=plan.framework))
         writable = [root] + ([context.project_root] if context.project_root else [])
+        allowed_s = turn_deadline.limit(context, TEST_TIMEOUT_S, turn_deadline.TESTS_SHARE)
         # Task sandbox: network off unless the project needs it (agent.sandbox_network_projects / project grant)
-        sandbox = plan_for(context, purpose=PURPOSE_TESTS, writable=writable, cwd=root, timeout_s=TEST_TIMEOUT_S)
+        sandbox = plan_for(context, purpose=PURPOSE_TESTS, writable=writable, cwd=root, timeout_s=allowed_s)
         from engine.security.guards.deletion_runtime import net_guard, open_net
         net, refusal = await open_net(self, arguments, context, sandbox)    # deletion snapshot of the user's trees
         if refusal:
             return refusal
         started = time.monotonic()
         async with net_guard(net):                      # settled also when the run fails or is stopped
-            run = await run_sandboxed(sandbox, plan.command, root, TEST_TIMEOUT_S,
+            run = await run_sandboxed(sandbox, plan.command, root, allowed_s,
                                       extra_env={"PYTHONPATH": str(root), **plan.env}, workspace=context.workspace,
                                       dependency_root=root, label=" ".join(plan.command)[:200],
                                       warm=warm_tests.enabled(settings))
@@ -127,6 +129,8 @@ class RunTestsTool(Tool):
             result = ToolResult(text, ok=summary.ok)
             result.test_record = record                     # read by the agent loop (verification evidence)
             result.test_root = root
+        if late := turn_deadline.stopped_note(context, code, allowed_s, TEST_TIMEOUT_S):
+            result.output += f"\n{late}"
         if cache_key is not None and code != -1:            # a run that timed out is never served again
             rerun_cache.store(context.conversation_id, cache_key, root, result.output, result.ok)
         return result
