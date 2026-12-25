@@ -29,6 +29,7 @@ from engine.core.platform.os_support import is_windows, protect_secret_file
 
 RECORD_SIZE = 4096
 JWT_LIFETIME_S = 12 * 3600
+TTL_S = 24 * 3600                  # how long the push service keeps a notice for a device that is offline (0 = drops it)
 
 
 def b64url(data: bytes) -> str:
@@ -114,7 +115,7 @@ def send(endpoint: str, p256dh: str, auth: str, payload: str, key: ec.EllipticCu
 
     body = encrypt(payload.encode("utf-8"), p256dh, auth)
     headers = {"Authorization": vapid_authorization(key, endpoint, subject), "Content-Encoding": "aes128gcm",
-               "Content-Type": "application/octet-stream", "TTL": "86400", "Urgency": "normal"}
+               "Content-Type": "application/octet-stream", "TTL": str(TTL_S), "Urgency": "normal"}
     target, headers, extensions = pin_target(endpoint, address, headers)
     if client is not None:
         return client.post(target, content=body, headers=headers, extensions=extensions).status_code

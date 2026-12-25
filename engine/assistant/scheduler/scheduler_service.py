@@ -39,7 +39,7 @@ from engine.core.ids import new_id
 from engine.llm.residency import quiet
 from engine.security.permissions.permission_manager import INSTALL_FIELD, MANDATE_FIELD
 from engine.assistant.scheduler.automations import deliver_run, task_run_prompt
-from engine.assistant.scheduler.event_triggers import detect_event
+from engine.assistant.scheduler.event_triggers import detect_event, for_a_person
 from engine.assistant.scheduler.inbox import COMPLETED, FAILED, InboxStore, record, task_source
 from engine.assistant.scheduler.task_store import TaskStore
 
@@ -266,6 +266,8 @@ class SchedulerService:
                 if not happened:
                     self.tasks.schedule_next_check(task)
                     return
+                if task["kind"] == "reminder":                 # a person reads it, no model does
+                    happened = for_a_person(happened)
                 task = {**task, "prompt": f"{task['prompt']}\n\n[Event detected]\n{happened}".strip()}
             if task["kind"] == "reminder":
                 self.tasks.notify(task["user_id"], msg("⏰ {title}", title=task["title"]), task["prompt"] or task["title"])

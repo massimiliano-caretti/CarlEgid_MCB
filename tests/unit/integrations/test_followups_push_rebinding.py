@@ -106,3 +106,13 @@ def test_owner_subscription_is_neither_checked_nor_pinned(services, tmp_path, mo
     service.subscribe(None, SUBSCRIPTION)
     assert asyncio.run(service.send(None, "t", "b")) == 1
     assert checked == [] and sent == [(SUBSCRIPTION["endpoint"], None)]
+
+
+def test_a_notice_waits_a_day_for_an_offline_phone_with_either_sender(services, tmp_path, monkeypatch):
+    pywebpush = pytest.importorskip("pywebpush")
+    service, _ = _service(services, tmp_path, monkeypatch, backend="pywebpush")
+    seen = {}
+    monkeypatch.setattr(pywebpush, "webpush", lambda **options: seen.update(options))
+    row = {"endpoint": SUBSCRIPTION["endpoint"], "p256dh": "k", "auth": "a"}
+    assert service._send_one(row, "{}") is None
+    assert seen["ttl"] == webpush_lite.TTL_S == 24 * 3600                       # pywebpush's own default (0) drops it

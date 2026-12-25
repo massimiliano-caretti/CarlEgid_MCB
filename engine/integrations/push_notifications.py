@@ -150,9 +150,12 @@ class PushService:
             return self._send_builtin(row, payload, address)
         from pywebpush import WebPushException, webpush
 
+        from engine.integrations.webpush_lite import TTL_S
+
         try:
             webpush(subscription_info={"endpoint": row["endpoint"], "keys": {"p256dh": row["p256dh"], "auth": row["auth"]}},
-                    data=payload, vapid_private_key=str(self._private_key_file), vapid_claims={"sub": VAPID_CONTACT}, timeout=15)
+                    data=payload, vapid_private_key=str(self._private_key_file), vapid_claims={"sub": VAPID_CONTACT},
+                    timeout=15, ttl=TTL_S)                # its default, 0, drops the notice for a phone that is offline
             return None
         except WebPushException as exc:
             return exc.response.status_code if exc.response is not None else 0
