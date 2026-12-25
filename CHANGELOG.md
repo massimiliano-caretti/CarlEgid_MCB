@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0806 - 2026-12-25
+
+- Coding, refused edits: when an edit leaves a bracket open, the message now names the line where that bracket opens, not
+  only the end of the file where the error shows up. It is said only when closing that bracket really makes the file
+  correct; in every other case the message is the one of before. What is accepted or refused does not change.
+- For developers: two tests that waited a fixed 50 and 80 ms now wait for the event itself, so they no longer fail on a
+  busy computer.
+
 ## G:001.0805 - 2026-12-25
 
 - Coding: when an attempt makes the code worse, CarlEgid goes back to the best state of the turn, now compared only under
