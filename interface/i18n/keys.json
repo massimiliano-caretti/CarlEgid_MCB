@@ -9632,7 +9632,6 @@
  "Verification: running the existing tests before the first change (baseline)",
  "Verification: running the full test suite",
  "Verification: running the project's tests",
- "Verification: running the tests of {name}",
  "Verification: running the tests related to the changes ({count} items)",
  "Verification: security checks of the changed files",
  "Verification: static checks of the changed files",
