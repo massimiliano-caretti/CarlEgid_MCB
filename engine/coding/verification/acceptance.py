@@ -161,6 +161,20 @@ def tests_location(root: Path | None) -> str:
     return "a tests/ folder at the project root (create it)"
 
 
+def drop_minimal_note(loop) -> None:
+    """The reproduction-test-first note orders the same one test (written, seen failing, kept): the minimal acceptance
+    note leaves the notes not yet sent, its examples stay. The full note asks for more (edge cases) and stays."""
+    start = ACCEPTANCE_NOTE_MINIMAL.partition("add ONE")[0]
+    kept = []
+    for note in getattr(loop, "_pending_notes", None) or []:
+        if note.startswith(start + "add ONE"):
+            note = note[note.index(EXAMPLES_TITLE):] if EXAMPLES_TITLE in note else ""
+        if note:
+            kept.append(note)
+    if hasattr(loop, "_pending_notes"):
+        loop._pending_notes = kept
+
+
 def acceptance_note(root: Path | None, minimal: bool = False) -> str:
     return (ACCEPTANCE_NOTE_MINIMAL if minimal else ACCEPTANCE_NOTE).format(where=tests_location(root))
 
@@ -307,4 +321,4 @@ def acceptance_first(loop, request_text: str) -> bool:
 
 __all__ = ["ACCEPTANCE_NOTE", "ACCEPTANCE_NOTE_MINIMAL", "BEHAVIOUR_KEPT", "BUG_REQUEST", "EXAMPLES_TITLE", "FEATURE_REQUEST", "REFACTOR_REQUEST",
            "TESTS_PASS_ON_CURRENT", "acceptance_first", "behaviour_kept", "minimal_wanted", "named_failing_tests", "tests_off_limits",
-           "acceptance_note", "example_lines", "negative_example_inputs", "tests_folder", "tests_location"]
+           "acceptance_note", "drop_minimal_note", "example_lines", "negative_example_inputs", "tests_folder", "tests_location"]

@@ -269,6 +269,12 @@ def wrong_red(text: str) -> str:
     return ""
 
 
+def raised_in_test(text: str) -> bool:
+    """The innermost frame of the failure is a test file: the test itself raised, not the code it calls."""
+    frame = _innermost_frame(text or "")
+    return bool(frame) and is_test_file(frame)
+
+
 def _innermost_frame(text: str) -> str:
     """Path of the frame that raised: the first of a JavaScript stack, the last of a Python traceback."""
     js = [m.group(3) or m.group(5) for m in FRAME_PATTERN.finditer(text) if m.group(3) or m.group(5)]

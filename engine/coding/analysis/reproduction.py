@@ -56,7 +56,13 @@ SETUP_FAILURE = re.compile(
     r"command not found|No such file or directory|cannot find package|undefined: \w+|cannot find symbol|"
     r"error\[E\d+\]|could not compile|file or directory not found", re.IGNORECASE)
 BEHAVIOUR_FAILURE = re.compile(r"AssertionError|\bassert\b|[Ee]xpected|toBe|toEqual|--- FAIL|assert_eq|panicked at|"
-                               r"\bnot equal\b|!=|==")
+                               r"\bnot equal\b|DID NOT RAISE|!=|==")
+# "===== FAILURES =====", "----- Captured": a runner's rules, not a comparison (they made any pytest failure "relate")
+RULE_LINE = re.compile(r"^[ \t]*(?:={3,}|-{3,}|_{3,}).*$", re.MULTILINE)
+# An assertion that failed, against one that is only quoted as the source line of another exception
+ASSERTION_FAILED = re.compile(r"AssertionError|^E\s+assert\b|DID NOT RAISE|--- FAIL|assert_eq|assertion .{0,80}failed|"
+                              r"^\s*[Ee]xpected\b", re.MULTILINE)
+ERROR_LINE = re.compile(r"^(?:E\s|\s*(?:[A-Z]\w*(?:Error|Exception)\b|[Ee]xpected\b|[Rr]eceived\b|panicked at))")
 # Multilingual user-input data: "no new test files" in the request (keep the languages when editing)
 NO_TEST_FILES = re.compile(
     r"\b(no|without|don'?t (add|create|write)|do not (add|create|write)|never (add|create))\b.{0,25}\b(new )?test(s| files?)\b|"
@@ -68,7 +74,7 @@ FIRST_NOTE = (
     "the code named in the report{where} and asserts the CORRECT behaviour the user expects. Run only that test on the "
     "current code: it must FAIL, and fail for the reported reason (the bug's error or wrong value, not an import or "
     "setup error). Do not edit the source before you have seen it fail. After the fix the same test must PASS; it "
-    "stays as a regression test.{scratch}"
+    "stays as a regression test (until your first source edit its failure is expected, not a regression).{scratch}"
 )
 # The scratch clause names no absolute path: the chat's scratch folder lives in CarlEgid's data folder, and a model
 # handed such a path may take CarlEgid's tree for the project (the Environment section names the working folder)
@@ -83,8 +89,9 @@ NAMED_TEST_NOTE = (
     "[Reproduction] The failing test the request names ({tests}) is the reproduction: do not write a new test for it. "
     "Run it once with run_tests, find the root cause, fix the code, then run it again: it must pass.")
 CONFIRMED_NOTE = (
-    "[Reproduction confirmed] {path} fails on the current code for the reported reason ({reason}):\n{failure}\n"
-    "Now fix the root cause; then run {path} again: it must pass.")
+    "[Reproduction confirmed] {path} fails on the current code ({reason}):\n{failure}\n"
+    "Compare the actual value or error above with the report: if they differ from it, the test's own expected value "
+    "is wrong, correct it. Else fix the root cause; then run {path} again: it must pass.")
 NOT_REPRODUCING_NOTE = (
     "[Reproduction test does not reproduce] {path} PASSED on the current code, so it does not capture the bug. "
     "Refine it once: assert the exact behaviour from the report (input, expected vs actual value or error), run it "
@@ -176,16 +183,32 @@ def failure_relates(output: str, symptom: str, names: list[str] | None = None) -
     if wrong_red(text) == "missing name":                # the test names what the code lacks (not the bug's error)
         return False, "setup error: the test uses a name the code does not have"
     unexpected = raised - {"AssertionError", "Exception", "Error"}
+    asserted = bool(ASSERTION_FAILED.search(text))
     if reported and unexpected:
         return False, f"raises {sorted(unexpected)[0]} while the report is about {sorted(reported)[0]}"
-    if BEHAVIOUR_FAILURE.search(text):
-        return True, "assertion on the reported behaviour fails"
+    if unexpected and not asserted:                       # no assertion failed: who raised?
+        from engine.coding.verification.redgreen import raised_in_test
+        if raised_in_test(text):
+            return False, f"the test itself raises {sorted(unexpected)[0]}"
+        return True, f"the code raises {sorted(unexpected)[0]}"
+    if asserted or BEHAVIOUR_FAILURE.search(RULE_LINE.sub("", text)):
+        return True, "an assertion on the behaviour fails"
     for name in names or []:
         if name and len(name) > 2 and name in text:
             return True, f"fails in {name}"
     if raised:
         return True, f"raises {sorted(raised)[0]}"
     return False, "no recognisable failure of the reported behaviour"
+
+
+def failure_excerpt(output: str, limit: int = FAILURE_CHARS) -> str:
+    """The lines that say what differed ("E  assert 4 == 3"), else the end of the output: a runner's last lines are
+    its summary, and the values the model must compare were cut off."""
+    text = (output or "").strip()
+    if len(text) <= limit:
+        return text
+    lines = [line for line in text.splitlines() if ERROR_LINE.match(line)]
+    return "\n".join(lines)[:limit].rstrip() or text[-limit:]
 
 
 def test_names(content: str) -> list[str]:
@@ -297,7 +320,7 @@ def request_first(loop, request_text: str, localization=None) -> ReproductionTes
             target = first.path
             where = f" ({first.symbol or first.path}, {first.where()})"
         elif localization is not None and getattr(localization, "files", None):
-            target = localization.files[0].path
+            target = next((f.path for f in localization.files if not PurePosixPath(f.path).stem.startswith("__")), "")
         scratch = wants_scratch(request_text)
         if scratch:
             from engine.coding.workspace.scratch import scratch_dir
@@ -305,7 +328,8 @@ def request_first(loop, request_text: str, localization=None) -> ReproductionTes
         test = ReproductionTest(symptom=(request_text or "")[:600], scratch=scratch,
                                 suggested=suggest_path(root, framework, target, scratch))
         session.protocol.repro = test
-        from engine.coding.verification.acceptance import tests_location
+        from engine.coding.verification.acceptance import drop_minimal_note, tests_location
+        drop_minimal_note(loop)                           # one order for the one test, not two
         location = "" if scratch else LOCATION_CLAUSE.format(where=tests_location(root))
         loop.add_note(FIRST_NOTE.format(
             framework=f" ({framework})" if framework else "", path=test.suggested, where=where,
@@ -433,7 +457,7 @@ def _observe_run(loop, session, test: ReproductionTest, call: dict, result) -> t
     failed = (not getattr(result, "ok", False)) or bool(RUN_FAILURE.search(output))
     label = f"{call.get('name')}: " + " ".join(str(v) for v in (call.get("arguments") or {}).values())[:200]
     test.command = test.command or label
-    excerpt = output.strip()[-FAILURE_CHARS:]
+    excerpt = failure_excerpt(output)
     if not session.protocol.fixed_files:                     # BEFORE the fix: must fail for the reported reason
         if test.status not in REFINABLE:
             return [], False
