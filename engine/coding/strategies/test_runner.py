@@ -26,10 +26,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from engine.coding.analysis.output_digest import smart_truncate
 from engine.core import foreign_dirs
 
 MAX_FAILURES_SHOWN = 8
 MAX_FAILURE_CHARS = 900
+MAX_PRINTED_CHARS = 1200
+MAX_CAPTURED_CHARS = 1800
+CAPTURED_LABEL = "Printed by this test:"
+TEST_HEADER = re.compile(r"^_{3,} (.+?) _{3,}$")
+CAPTURED_HEADER = re.compile(r"^-{3,} Captured (stdout|stderr) \w+ -{3,}$")
+RULE_LINE = re.compile(r"^={10,}|^-{10,} |^_{10,}$")
+PRINTED_HEADER = "Printed during the run:"
 LOCATION_LINE = re.compile(r"\.\w+:\d+")
 
 
@@ -57,6 +65,7 @@ class TestSummary:
     errors: int = 0
     skipped: int = 0
     failures: list[str] = field(default_factory=list)
+    printed: str = ""                # what the failing run printed, when the runner does not say which test did
 
     @property
     def ok(self) -> bool:
@@ -289,6 +298,38 @@ def summarize_junit(path: Path, cwd: Path = Path(".")) -> TestSummary | None:
     return summary
 
 
+def captured_output(output: str) -> dict[str, str]:
+    """pytest's "Captured stdout / stderr" of each failing test, by the name in its header ("TestCart.test_total")."""
+    found: dict[str, str] = {}
+    name, kind, text = "", "", []
+    for line in [*(output or "").splitlines(), "=" * 12]:
+        header, section = TEST_HEADER.match(line), CAPTURED_HEADER.match(line)
+        if header or section or RULE_LINE.match(line):
+            if name and kind and "\n".join(text).strip():
+                found[name] = "\n".join([*([found[name]] if name in found else []), *text]).strip("\n")
+            kind, text = (section.group(1) if section else ""), []
+            name = header.group(1) if header else name if section else ""
+        elif kind:
+            text.append(line)
+    return found
+
+
+def add_captured(summary: TestSummary, output: str) -> None:
+    """
+    What each failing test printed, under its failure (bounded). The model puts prints in the code to see its values:
+    in seven recorded runs run_tests dropped them, and v2/03 spent 110 s on scripts because "my DEBUG prints are not
+    appearing" (2026-12-24).
+    """
+    captured, left = captured_output(output), MAX_CAPTURED_CHARS
+    for index, failure in enumerate(summary.failures):
+        name = failure.split("\n", 1)[0].partition("::")[2].replace("::", ".")
+        text = captured.get(name, "")
+        if text and left > 0:
+            shown = smart_truncate(text, min(left, MAX_FAILURE_CHARS))
+            left -= len(shown)
+            summary.failures[index] = f"{failure}\n{CAPTURED_LABEL}\n{shown}"
+
+
 def _essential(details: str) -> str:
     """The useful lines of a failure: assertion, 'E' lines, location in the code."""
     lines = [line for line in details.splitlines() if line.strip()]
@@ -320,14 +361,33 @@ def summarize_output(framework: str, code: int, output: str) -> TestSummary:
     if code != 0 and summary.failed == 0:
         summary.errors = 1
     if code != 0:
-        failing = [line for line in output.splitlines() if re.search(r"(not ok|FAIL|✖|Error|assert)", line)]
-        summary.failures.append("\n".join(failing[:30])[:MAX_FAILURE_CHARS * 3] or output[-MAX_FAILURE_CHARS:])
+        summary.failures.append(_failure_text(output))
     return summary
+
+
+FAILURE_LINE = re.compile(r"not ok|FAIL|✖|●|✕|Error|assert")
+# What a jest, vitest or mocha failure says besides its title: the two values, the diff and the place
+VALUE_LINE = re.compile(r"^\s*(?:[-+] |at \S|❯ )|\b(?:expected|received|actual)\b", re.IGNORECASE)
+
+
+def _failure_text(output: str) -> str:
+    """The output from its first failure on when it is short, else its failure lines with their values."""
+    limit = MAX_FAILURE_CHARS * 3
+    lines = output.splitlines()
+    first = next((index for index, line in enumerate(lines) if FAILURE_LINE.search(line)), None)
+    if first is None:
+        return output[-MAX_FAILURE_CHARS:]
+    text = "\n".join(lines[first:])
+    if len(text) <= limit:
+        return text
+    kept = [line for line in lines[first:] if FAILURE_LINE.search(line)
+            or (VALUE_LINE.search(line) and "node_modules" not in line and "node:" not in line)]
+    return "\n".join(kept)[:limit]
 
 
 def _same_error_key(failure: str) -> tuple[str, ...]:
     """What makes two failures the same error: their message lines, without the name and the code locations."""
-    return tuple(line.strip() for line in failure.splitlines()[1:]
+    return tuple(line.strip() for line in failure.split(f"\n{CAPTURED_LABEL}\n", 1)[0].splitlines()[1:]
                  if line.strip() and not line.lstrip().startswith(">") and not LOCATION_LINE.search(line))
 
 
@@ -367,4 +427,7 @@ def format_summary(summary: TestSummary) -> str:
         body = "\n".join(group[0].splitlines()[1:])
         parts.append("\n".join([*names, *([body] if body else [])]))
     left = len(summary.failures) - sum(len(group) for group in shown)
-    return header + "\n\n" + "\n\n".join(parts) + (f"\n... and {left} more failures" if left else "")
+    text = header + "\n\n" + "\n\n".join(parts) + (f"\n... and {left} more failures" if left else "")
+    if summary.printed.strip():
+        text += f"\n\n{PRINTED_HEADER}\n{smart_truncate(summary.printed.strip(), MAX_PRINTED_CHARS)}"
+    return text

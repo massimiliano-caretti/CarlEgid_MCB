@@ -51,9 +51,9 @@ MISSING_MODEL = re.compile(
     r"FileNotFoundError:[^\n]*['\"]([^'\"\n]+\.(?:pt|pth|onnx|tflite|safetensors|weights|caffemodel|h5))['\"]", re.I)
 NO_RESULTS = re.compile(r"^\s*(no results|no matches|nothing found|0 matches)", re.IGNORECASE)
 # Failing test of engine/coding/test_runner.format_summary ("[1] module::test_name") or of raw pytest output
-NUMBERED_FAILURE = re.compile(r"^\[1\]\s*(\S+)", re.MULTILINE)
+NUMBERED_FAILURE = re.compile(r"^\[1\][ \t]*(\S.*)$", re.MULTILINE)
 PYTEST_FAILED = re.compile(r"^(?:FAILED|ERROR)\s+(\S+?)(?:\s+-\s|$)", re.MULTILINE)
-LOCATION = re.compile(r"([\w./\\-]+\.(?:py|js|ts|go|rs|rb|java|c|cpp|h)):(\d+)")
+LOCATION = re.compile(r"([\w./\\-]+\.(?:py|[cm]?[jt]sx?|go|rs|rb|java|c|cpp|h)):(\d+)")
 FRAME = re.compile(r'File "([^"]+)", line (\d+)')
 LIBRARY_PATH = re.compile(r"(site-packages|dist-packages|/lib/python3\.\d+/|<frozen |importlib)")
 EXCEPTION_LINE = re.compile(r"^(\w+(?:\.\w+)*(?:Error|Exception|Exit|Interrupt))\b", re.MULTILINE)
@@ -226,7 +226,7 @@ def first_failing_test(output: str) -> tuple[str, str, int | None]:
     name = ""
     match = NUMBERED_FAILURE.search(output) or PYTEST_FAILED.search(output)
     if match:
-        name = match.group(1).rstrip(":")
+        name = match.group(1).strip().rstrip(":")
     block = output[match.start():] if match else output
     location = _project_location(block)
     if location is None:

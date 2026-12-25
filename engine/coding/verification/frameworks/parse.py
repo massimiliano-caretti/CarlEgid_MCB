@@ -142,6 +142,12 @@ def parse_unittest(output: str) -> RunOutcome:
     return outcome
 
 
+# A TAP block names the values (expected, actual) last, after the timing and the stack: cut at MAX_FAILURE_CHARS it lost
+# them. The text shown to the model is the legible part of it (classification.failure_details)
+TAP_BLOCK_LINES = 80
+TAP_BLOCK_CHARS = 4000
+
+
 def parse_tap(output: str, cwd: Path) -> RunOutcome:
     """node --test TAP: nested subtests become 'suite > test'; a top level named after a test file gives the file."""
     outcome = RunOutcome()
@@ -176,11 +182,11 @@ def parse_tap(output: str, cwd: Path) -> RunOutcome:
         outcome.statuses[test_id] = status
         if status == FAILED:
             block = []
-            for line in lines[index + 1:index + 40]:
+            for line in lines[index + 1:index + TAP_BLOCK_LINES]:
                 if TAP_RESULT.match(line) or TAP_SUBTEST.match(line):
                     break
                 block.append(line)
-            outcome.failures[test_id] = "\n".join(block).strip()[:MAX_FAILURE_CHARS]
+            outcome.failures[test_id] = "\n".join(block).strip()[:TAP_BLOCK_CHARS]
     return outcome
 
 
@@ -321,7 +327,7 @@ def tool_outcome(framework: str, code: int, output: str, junit: Path | None, cwd
     """Per-test results of a run made by the run_tests tool (its own command, default reporters)."""
     if framework == "pytest" and junit is not None:
         return parse_junit(junit, cwd)
-    if framework == "node":
+    if framework in ("node", "npm"):                       # npm: per-test ids when its script runs node --test
         return parse_tap(output, cwd)
     if framework == "go":
         return parse_go_text(output)

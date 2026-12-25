@@ -16,13 +16,11 @@ three general causes, and this package answers each with deterministic work, no 
      (chai's assert.propertyVal on node:assert) and no import of a class it uses;
      -> kit.py: the runner, its assertions, the exact import line, batches of at most 8 tests run at once;
   3. run_tests hid node's expected / actual values (only "name: 'AssertionError'" reached the model on v2/14, v2/20);
-     -> failures.py: a node / npm TAP run goes through the per-test parser and keeps location, message, expected,
-        actual (as go and cargo already did).
-The table and the kit are one step note, added once before the first step; the failures change only run_tests'
-text for TAP output. Nothing blocks, no tool schema changes.
+     -> failures.py: a node / npm run goes through the per-test parser and keeps location, message, expected, actual
+        (as go and cargo already did). Every run since 2026-12-25, not only with the setting on.
+The table and the kit are one step note, added once before the first step. Nothing blocks, no tool schema changes.
 
     await prepare(loop, request_text)          # prompting._prepare_code_context, lazy import
-    legible_failures(settings, model_name)     # run_tests (engine/tools/code/tests.py)
 """
 
 from __future__ import annotations
@@ -31,11 +29,6 @@ import logging
 import re
 import shutil
 from pathlib import Path
-from types import SimpleNamespace
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -58,11 +51,6 @@ def mode_on(settings, model) -> bool:
         return False
 
 
-def legible_failures(services: "SettingsView", model_name: str = "") -> bool:
-    """run_tests: is the setting on for the turn's model (its name gives the size class)?"""
-    return mode_on(services.settings, SimpleNamespace(name=model_name or ""))
-
-
 def normalised(text: str) -> str:
     return " ".join(str(text or "").split())
 
@@ -71,6 +59,28 @@ def pins_current(text: str) -> bool:
     """The tests must pass on the current code (a test-writing request for existing behaviour)."""
     from engine.coding.verification.acceptance import TESTS_PASS_ON_CURRENT
     return bool(TESTS_PASS_ON_CURRENT.search(normalised(text)))
+
+
+def only_tests_asked(text: str) -> bool:
+    """
+    Tests for the code as it is: they must pass on it, and the request forbids changing a source file. Narrower than
+    pins_current, which also reads "add once(); the tests must pass with the existing API": read on every turn, so a
+    request that asks for new behaviour must never match.
+    """
+    from engine.coding.workspace.request_protections import TESTS, globs_from_request, is_test_path
+    return pins_current(text) and any(glob != TESTS and not is_test_path(glob.replace("*", "x"))
+                                      for glob in globs_from_request(text))
+
+
+def mark_pinned(loop, request_text: str) -> None:
+    """
+    The turn's verification knows that a failing new test is a wrong test (classification.py). Without it, v2/13 and
+    v2/14 read "no source file has changed yet: implement until they pass, do not weaken the tests" in 6 recorded runs,
+    the opposite of a request that says the code must not change.
+    """
+    session = getattr(loop, "verification", None)
+    if session is not None and only_tests_asked(request_text):
+        session.tests_pin_current = True
 
 
 def writes_tests(text: str) -> bool:
@@ -153,6 +163,7 @@ async def _observe(loop, root: Path, files: list[str]):
 async def prepare(loop, request_text: str) -> bool:
     """Adds the note before the first step; True when it did. Never raises."""
     try:
+        mark_pinned(loop, request_text)                       # whatever the setting: it only corrects an advice
         if not wanted(loop, request_text):
             return False
         from engine.core.i18n import msg
@@ -175,5 +186,6 @@ async def prepare(loop, request_text: str) -> bool:
         return False
 
 
-__all__ = ["SETTING", "WRITES_TESTS", "build_note", "legible_failures", "mode_on", "named_sources", "pins_current",
+__all__ = ["SETTING", "WRITES_TESTS", "build_note", "mark_pinned", "mode_on", "named_sources", "only_tests_asked",
+           "pins_current",
            "prepare", "wanted", "writes_tests"]

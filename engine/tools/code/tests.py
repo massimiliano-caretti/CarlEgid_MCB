@@ -21,9 +21,9 @@ from pathlib import Path
 
 from engine.coding.analysis.output_digest import smart_truncate, terminal_safe_text
 from engine.coding.workspace.paths import display_path
-from engine.coding.strategies.test_runner import (NoTests, TestPlan, TestSummary, format_summary, no_tests_advice,
-                                                   outside_python_target, plan_tests, summarize_junit, summarize_output,
-                                                   summary_from_outcome)
+from engine.coding.strategies.test_runner import (NoTests, TestPlan, TestSummary, add_captured, format_summary,
+                                                   no_tests_advice, outside_python_target, plan_tests, summarize_junit,
+                                                   summarize_output, summary_from_outcome)
 from engine.coding.workspace.scratch import SCRATCH_FOLDER
 from engine.core.i18n import msg
 from engine.core.platform.os_support import shell_argv
@@ -113,13 +113,15 @@ class RunTestsTool(Tool):
             result = self._adapter_result(plan, target, root, code, output, elapsed, context)
         else:
             summary = summarize_junit(junit_file, root) if plan.junit_file \
-                else _parsed_summary(plan.framework, code, output, root, _legible(services, context))
+                else _parsed_summary(plan.framework, code, output, root)
             if summary is None or (plan.junit_file and code not in (0, 1)
                                    and summary.passed + summary.failed + summary.errors == 0):
                 summary = summarize_output(plan.framework, code, output)
                 if code not in (0, 1) and plan.framework == "pytest":
                     # Collection error (import, syntax): the output itself is the diagnosis
                     summary.failures = [smart_truncate(output, 3000)]
+            if plan.framework == "pytest" and not summary.ok:
+                add_captured(summary, output)
             record = _evidence_record(plan, target, root, code, output, junit_file, summary, elapsed)
             text = format_summary(summary) + _target_line(target) + _baseline_note(context, root, record)
             result = ToolResult(text, ok=summary.ok)
@@ -179,22 +181,15 @@ def _outside_stamp(root: Path, target: str) -> int:
         return 0
 
 
-def _legible(services: SettingsView, context: ToolContext) -> bool:
-    """agent.test_evidence (off by default) for the turn's model: node's expected / actual values in the summary."""
-    from engine.coding.assist.test_evidence import legible_failures
-    return legible_failures(services, str(getattr(context, "model_name", "") or ""))
-
-
-def _parsed_summary(framework: str, code: int, output: str, root: Path, legible: bool = False) -> TestSummary | None:
+def _parsed_summary(framework: str, code: int, output: str, root: Path) -> TestSummary | None:
     """
     Go and cargo: the summary from the same per-test parser as the evidence record. The generic text one read "FAILED.
-    3 passed" as 3 failed and kept only lines with FAIL or Error, so `want` and left/right were lost. With legible
-    (agent.test_evidence) node / npm TAP output too, its expected / actual kept (test_evidence/failures.py). None: other
-    runners.
+    3 passed" as 3 failed and kept only lines with FAIL or Error, so `want` and left/right were lost. A node --test run
+    too, its message, expected and actual kept (test_evidence/failures.py). None: other runners.
     """
-    if legible and framework in ("node", "npm"):
-        from engine.coding.assist.test_evidence.failures import tap_summary
-        return tap_summary(framework, code, output, root)
+    if framework in ("node", "npm"):
+        from engine.coding.assist.test_evidence.failures import node_summary
+        return node_summary(framework, code, output, root)
     if framework not in ("go", "cargo"):
         return None
     from engine.coding.verification.frameworks import tool_outcome

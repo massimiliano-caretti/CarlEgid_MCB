@@ -47,8 +47,6 @@ def test_the_setting_is_off_by_default_and_auto_means_small_models():
     assert not T.mode_on(_settings("off"), SMALL)
     assert T.mode_on(_settings("auto"), SMALL) and not T.mode_on(_settings("auto"), BIG)
     assert T.mode_on(_settings("on"), BIG)
-    services = SimpleNamespace(settings=_settings("auto"))
-    assert T.legible_failures(services, "qwen3.5:9b") and not T.legible_failures(services, "")
 
 
 def test_requests_that_write_tests_and_pin_the_current_code():
@@ -179,11 +177,23 @@ def test_a_failing_new_test_on_pinned_code_is_a_wrong_test_not_pending_acceptanc
     assert F.not_yet_green(["t::a"]).details.startswith("Your new tests still fail")       # the default advice
 
 
-def test_run_tests_keeps_node_values_only_when_legible(tmp_path):
+def test_a_request_for_tests_only_marks_the_verification_with_the_setting_off():
+    """v2/13 and v2/14 read "implement until they pass, do not weaken the tests" on a code that must not change."""
+    only = "Write a pytest suite for wallet/ledger.py. The tests must\npass on the current code. Do not change wallet/ledger.py."
+    italian = "Scrivi una suite che ne fissi il\ncomportamento. I test devono passare con il codice attuale. Non modificare src/."
+    feature = "Add a once() method to src/emitter.js. The tests must pass with the existing API. Do not change the tests."
+    for text, pinned in ((only, True), (italian, True), (feature, False)):
+        loop = SimpleNamespace(verification=SimpleNamespace(tests_pin_current=False))
+        T.mark_pinned(loop, text)
+        assert loop.verification.tests_pin_current is pinned, text
+    T.mark_pinned(SimpleNamespace(verification=None), only)
+
+
+def test_run_tests_keeps_node_values_with_the_setting_off(tmp_path):
     (tmp_path / "test").mkdir()
     (tmp_path / "test" / "a.test.mjs").write_text("// test\n")
     output = TAP.format(root=tmp_path)
-    assert _parsed_summary("node", 1, output, tmp_path) is None             # off: the generic text summary as before
-    summary = _parsed_summary("node", 1, output, tmp_path, legible=True)
-    assert summary is not None and summary.failed == 1 and "a: 2" in " ".join(map(str, summary.failures))
-    assert _parsed_summary("pytest", 1, output, tmp_path, legible=True) is None
+    for framework in ("node", "npm"):
+        summary = _parsed_summary(framework, 1, output, tmp_path)
+        assert summary is not None and summary.failed == 1 and "a: 2" in " ".join(map(str, summary.failures))
+    assert _parsed_summary("pytest", 1, output, tmp_path) is None

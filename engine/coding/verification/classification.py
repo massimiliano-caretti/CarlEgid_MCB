@@ -13,6 +13,7 @@ What a failing test of the turn means (session.py _analyse), and the failure tex
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Callable
 
@@ -23,6 +24,7 @@ from engine.coding.verification.redgreen import target_matches
 
 PRE_EXISTING, NEW_TEST, REGRESSION, UNKNOWN = "pre_existing", "new_test", "regression", "unknown"
 DETAILS_LIMIT = 2200
+TAP_BLOCK = re.compile(r"^\s*(?:duration_ms|failureType):", re.MULTILINE)      # keys of a node --test failure
 
 
 def classify(test_id: str, baseline: dict[str, Any] | None, new_tests: set[str], framework: str,
@@ -41,7 +43,7 @@ def classify(test_id: str, baseline: dict[str, Any] | None, new_tests: set[str],
 def new_test_finding(test_ids: list[str], details: str, phase: str, sources_changed: bool,
                      pins_current: bool = False) -> F.Finding:
     """The finding for the turn's own tests that fail: acceptance pending before any source edit, else not yet green.
-    pins_current (agent.test_evidence, a request whose tests must pass on the current code): no source will change,
+    pins_current (test_evidence.mark_pinned: a request whose tests must pass on the current code): no source will change,
     so a failing new test is a wrong expectation - not yet green, with the advice to fix the test."""
     if pins_current:
         return F.not_yet_green(test_ids, details, final=phase == "final", advice=F.PINS_CURRENT_ADVICE)
@@ -50,11 +52,20 @@ def new_test_finding(test_ids: list[str], details: str, phase: str, sources_chan
     return F.not_yet_green(test_ids, details, final=phase == "final")
 
 
+def _legible(text: str) -> str:
+    """A node TAP block without its timing, type and internal stack; any other text as it is."""
+    if not TAP_BLOCK.search(text):
+        return text
+    from engine.coding.assist.test_evidence.failures import legible_block
+
+    return legible_block(text) or text
+
+
 def failure_details(failure_texts: dict[str, str], test_ids: list[str], limit: int = DETAILS_LIMIT) -> str:
     """The failure texts of the tests, one block each, cut at `limit` characters."""
     blocks, used = [], 0
     for test_id in test_ids:
-        text = (failure_texts.get(test_id) or "").strip()
+        text = _legible(failure_texts.get(test_id) or "").strip()
         block = f"{test_id}:\n{text}" if text else test_id
         if used + len(block) > limit:
             blocks.append(f"... and {len(test_ids) - len(blocks)} more")
