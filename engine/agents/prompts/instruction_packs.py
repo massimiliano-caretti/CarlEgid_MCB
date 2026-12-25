@@ -75,8 +75,7 @@ class InstructionPack:
         if self.coding or self.source == "user":
             return self.matches(text)
         starts, spans = _file_references(text)
-        return sum(1 for match in self.triggers.finditer(text)
-                   if _in_a_reference(match, starts, spans) and not _inside_file_reference(match, starts, spans)) \
+        return sum(1 for match in self.triggers.finditer(text) if _names_file_type(match, starts, spans)) \
             if self.triggers and spans else 0
 
 
@@ -127,10 +126,13 @@ def _file_references(text: str) -> tuple[tuple[int, ...], tuple[tuple[int, int, 
     return tuple(span[0] for span in spans), tuple(spans)
 
 
-def _in_a_reference(match: re.Match, starts: tuple[int, ...], spans: tuple) -> bool:
-    """The match lies wholly in a path, a file name or a URL."""
+def _names_file_type(match: re.Match, starts: tuple[int, ...], spans: tuple) -> bool:
+    """The match reaches into the extension of a file name ("report.docx"); "report" in report.rs names source code."""
     index = bisect_right(starts, match.start()) - 1
-    return match.start() < match.end() and index >= 0 and match.end() <= spans[index][1]
+    if match.start() == match.end() or index < 0 or match.end() > spans[index][3]:
+        return False
+    dot = match.string.rfind(".", spans[index][2], spans[index][3])
+    return dot >= 0 and match.end() > dot + 1
 
 
 def _inside_file_reference(match: re.Match, starts: tuple[int, ...], spans: tuple) -> bool:

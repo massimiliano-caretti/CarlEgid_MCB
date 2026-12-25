@@ -161,8 +161,9 @@ def test_chat_turns_get_one_note_and_keep_the_prefix(services, tmp_path):
         assert len(calls) >= 8
         notes = set(notes_in(calls))                                  # one note, kept in every later request
         assert len(notes) == 1 and notes.pop().startswith("[Turn budget] 3 steps left of 10. Wrap up now:")
-        first_with_note = next(i for i, messages in enumerate(calls) if notes_in([messages]))
-        assert first_with_note == 7                                   # before the 8th model call: 3 steps left
+        earlier = len(notes_in(calls[:1]))                            # the past turn's, still in the cached prefix
+        noted = [len(notes_in([messages])) - earlier for messages in calls]
+        assert noted == [0] * 7 + [1] * (len(calls) - 7)              # this turn's: before the 8th call, 3 steps left
         assert str(calls[7][-1].get("content")).startswith("[Turn budget]")   # appended after the last message
         for before, after in zip(calls, calls[1:]):                   # each request extends the previous one
             assert after[:len(before)] == before

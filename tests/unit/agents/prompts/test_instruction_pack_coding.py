@@ -39,6 +39,7 @@ def test_a_named_file_type_still_brings_its_pack(library):
     assert _names(library, "write the results to report.docx", coding=True) == ["documents"]
     assert _names(library, "crea budget.xlsx con i totali", coding=True) == ["spreadsheets"]
     assert _names(library, "export_report.py prints nothing", coding=True) == []
+    assert _names(library, "the code is in src/text.rs and src/report.rs", coding=True) == []
 
 
 @pytest.mark.parametrize("text, name", [
