@@ -8,7 +8,9 @@ When the model wants to finish, after the test verification (which already block
 baseline and now fails), it blocks on:
 
   command       the last project command after the last edit (run_python, run_shell, shell_session, python_session)
-                failed with an error (bench 2026-12-12, task 10: a script failing with exit 1 was ignored)
+                failed (failed_command.py: an error in the output, or the exit code of a known build / test / lint
+                runner; bench 2026-12-12, task 10: a script failing with exit 1 was ignored). One that already
+                failed before the turn's edits blocks in the first round only, then it is stated
   request       the request's deterministic checks (request_checks.py, G2.2): a rename ("rename X to Y", "rinomina X
                 in Y", "X diventa Y") left the old name in the project (history, vendored and protected files
                 excluded); a move left the old path or did not create the new one; a file to delete is still there;
@@ -38,15 +40,11 @@ import re
 from pathlib import Path
 from typing import Any
 
-from engine.coding.verification import request_checks
+from engine.coding.verification import failed_command, request_checks
 from engine.coding.verification.request_checks import is_path as _is_path, rename_pairs  # noqa: F401 (public path)
 
 logger = logging.getLogger(__name__)
 
-COMMAND_TOOLS = frozenset({"run_python", "run_shell", "shell_session", "python_session"})
-EXIT_CODE = re.compile(r"^Exit code: (-?\d+)", re.M)
-ERROR_SIGN = re.compile(r"Traceback \(most recent call last\)|^\s*(?:[\w.]*(?:Error|Exception)\b|FAILED\b|npm ERR!|"
-                        r"error(?:\[E\d+\])?:|error TS\d+)", re.M)
 DEFAULT_ROUNDS = 2
 WORD = re.compile(r"[A-Za-z_][\w-]{2,}")
 
@@ -140,8 +138,11 @@ def review(loop: Any) -> tuple[list[str], list[str]]:
     root = Path(loop._ctx.project_root)
     request = request_checks.request_of(loop)
     changes = turn_changes(loop)
-    lines = command_failure(loop) + request_checks.finding_lines(request_checks.for_loop(loop, changes))
-    return lines, out_of_scope(loop, root, changes, request, rename_pairs(request))
+    failure = failed_command.last_failure(loop)
+    found = [failure.line] if failure else []
+    told = failure is not None and failure.before and getattr(loop, "_final_gate_rounds", 0)
+    lines = ([] if told else found) + request_checks.finding_lines(request_checks.for_loop(loop, changes))
+    return lines, (found if told else []) + out_of_scope(loop, root, changes, request, rename_pairs(request))
 
 
 # --------------------------------------------------------------------------- #
@@ -149,22 +150,9 @@ def review(loop: Any) -> tuple[list[str], list[str]]:
 # --------------------------------------------------------------------------- #
 
 def command_failure(loop: Any) -> list[str]:
-    """The last project command after the last edit, when it failed with an error ([] otherwise)."""
-    log = list(getattr(loop, "tool_log", None) or [])
-    outputs = list(getattr(loop, "tool_outputs", None) or [])
-    edits = [i for i in getattr(loop, "edit_log_indexes", None) or () if i < len(log)]
-    start = max(edits) + 1 if edits else 0
-    runs = [i for i in range(start, len(log)) if log[i][0] in COMMAND_TOOLS]
-    if not runs:
-        return []
-    index = runs[-1]
-    output = str(outputs[index]) if index < len(outputs) else ""
-    code = EXIT_CODE.search(output)
-    if code is None or int(code.group(1)) == 0 or not ERROR_SIGN.search(output):
-        return []
-    error = next((line.strip() for line in reversed(output.splitlines()) if ERROR_SIGN.search(line)), "")
-    return [f"the last command after your last edit ({log[index][0]}) failed with exit code {code.group(1)}"
-            + (f": {error[:160]}" if error else "")]
+    """The last project command after the last edit, when it failed ([] otherwise; failed_command.py)."""
+    failure = failed_command.last_failure(loop)
+    return [failure.line] if failure else []
 
 
 def leftover_names(root: Path, renames: list[tuple[str, str]], protected: tuple = ()) -> list[str]:

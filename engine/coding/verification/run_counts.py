@@ -33,14 +33,14 @@ SUMMARY_LINE = re.compile(r"^(?:=+ .*\d+ (?:passed|failed|errors?|skipped)\b.*|.
                           r"\s*Tests:\s+.*\d+ total.*|test result: .*\d+ passed.*)$", re.MULTILINE | re.IGNORECASE)
 UNITTEST_RAN = re.compile(r"^Ran (\d+) tests? in [\d.]+s\s*\n+\s*(OK|FAILED)(?: \(([^)]*)\))?", re.MULTILINE)
 RUN_TESTS_SUMMARY = re.compile(r"\b(\d+) passed, (\d+) failed, (\d+) errors\b")      # CarlEgid's run_tests tool
-MOCHA_LINE = re.compile(r"^\s*(\d+) (passing|failing|pending)\b", re.MULTILINE)
-GO_RESULT = re.compile(r"^\s*--- (PASS|FAIL|SKIP):", re.MULTILINE)
+MOCHA_LINE = re.compile(r"^[ \t]*(\d+) (passing|failing|pending)\b", re.MULTILINE)
+GO_RESULT = re.compile(r"^[ \t]*--- (PASS|FAIL|SKIP):", re.MULTILINE)
 GO_PACKAGE_OK = re.compile(r"^ok\s+\S+", re.MULTILINE)
 # Runs that say they executed no test: pytest, unittest, jest / vitest, go, cargo, mocha (one line is enough)
 NO_TESTS_DECLARED = re.compile(
     r"\b(?:0|no) tests? (?:collected|ran|run|found|executed|to run)\b|\bcollected 0 items\b|\bran 0 tests\b|"
     r"\brunning 0 tests\b|\bno test files\b|\bno test suites? found\b|\bno tests were found\b|"
-    r"^\s*Tests:\s+0 total|^\s*0 passing\b", re.IGNORECASE | re.MULTILINE)
+    r"^[ \t]*Tests:\s+0 total|^[ \t]*0 passing\b", re.IGNORECASE | re.MULTILINE)
 
 
 def run_counts(output: str) -> dict[str, int]:
