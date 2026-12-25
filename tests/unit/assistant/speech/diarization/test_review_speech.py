@@ -145,7 +145,9 @@ def test_an_abandoned_sentence_stops_the_voice_worker(tmp_path):
 
     async def go():
         task = asyncio.ensure_future(synthesizer.synthesize("hello", tmp_path / "ref.wav"))
-        await asyncio.sleep(0.05)                     # waiting for the worker's answer
+        async with asyncio.timeout(15):               # the sentence sent: it waits for the worker's answer
+            while not process.stdin.written:
+                await asyncio.sleep(0.01)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task

@@ -496,7 +496,7 @@ async () => {
   window.addEventListener("carlegid:artifact-viewer", (event) => { if (event.detail?.onBridge) live = event.detail; });
   const { openArtifactViewer } = await import("/js/components/artifact_viewer.js");
   window.viewer = await openArtifactViewer(client, "a1");
-  await new Promise((resolve) => setTimeout(resolve, 80));
+  for (let waited = 0; !live && waited < 15000; waited += 20) await new Promise((resolve) => setTimeout(resolve, 20));
   live.onBridge((event, data) => {                          // the page's side of the live bridge
     window.commands.push([event, data.version, Boolean(data.force)]);
     if (event === "morph") setTimeout(() => live.onLiveNotice("morphed", { version: data.version,
