@@ -33,7 +33,8 @@ _CHANGING = VERBS[MODIFY] + "|" + CODE_VERBS + r"|do it|fix"
 # "correggilo", "sistemali", "rimuovile", "rendilo più veloce": the imperative with its object
 _ENCLITIC = (r"(?:correggi|sistema|modifica|cambia|aggiorna|rinomina|rimuovi|elimina|togli|aggiungi|sostituisci|ottimizza|"
              r"migliora|riscrivi|converti|ripara|rendi|risolvi|implementa|sposta|estrai|semplifica|aggiusta|cancella|"
-             r"rifattorizza|abilita|disabilita|fa|rifa|crea|genera)l?(?:mel|cel|l|n)[oaie]|fallo|falla|falli|falle")
+             r"rifattorizza|abilita|disabilita|fa|rifa|crea|genera)l?(?:mel|cel|l|n)[oaie]|fallo|falla|falli|falle|"
+             r"mettil[oaie] a posto")
 _POLITE_ENCLITIC = (r"(?:corregger|sistemar|modificar|cambiar|aggiornar|rinominar|rimuover|eliminar|toglier|aggiunger|"
                     r"sostituir|ottimizzar|migliorar|riscriver|convertir|riparar|render|risolver|implementar|spostar|"
                     r"estrarr|semplificar|aggiustar|cancellar|rifattorizzar|crear|generar|far|metter)"

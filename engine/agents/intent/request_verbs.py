@@ -42,7 +42,8 @@ VERBS = {
 CODE_VERBS = (r"resolve|solve|debug|move|extract|split|simplify|handle|support|inline|merge|drop|revert|undo|rework|"
               r"swap|wrap|disable|enable|allow|"
               r"risolvi|sposta|estrai|dividi|semplifica|gestisci|supporta|aggiusta|cancella|rifattorizza|unisci|"
-              r"disabilita|abilita|disattiva|attiva|ripristina|annulla|rifai|metti a posto|"
+              r"disabilita|abilita|disattiva|attiva|ripristina|annulla|rifai|metti a posto|fai (?:passare|funzionare|partire)|"
+              r"(?:make|get) (?:the |all |all the |these |those |my |our )?(?:tests?|suite|build)(?: suite)? (?:to )?(?:pass|green|work)|"
               r"reorgani[sz]e|complete|clean|tidy(?: up)?|document|riorganizza|completa|pulisci|documenta|commenta")
 
 __all__ = ["ACTIONS", "ACT_OUTSIDE", "ANSWER", "CODE_VERBS", "CREATE", "EXPLAIN", "IMPERATIVE_AT", "MODIFY", "PLAN",
