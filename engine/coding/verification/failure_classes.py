@@ -14,7 +14,12 @@ new test before the code when the assertion lives there, and so on.
   api          a call does not match a signature (wrong arguments, missing attribute)
   timeout      the test timed out
   assertion    the behaviour differs from what the test expects
-  bad_test     the failing assertion is inside a test the agent wrote or changed this turn
+  own_test     an assertion of a test the agent wrote or changed this turn does not hold: the value it expects says
+               whether the test or the code is wrong, so the hint sends to the request (until 2026-12-25 it was
+               bad_test, "check the test before the code", beside a finding saying "keep implementing": 21 times in
+               the recorded trials)
+  bad_test     another error raised by the lines of such a test: a call that does not match, a missing name or file
+  exception    the code raised an exception nothing above explains
   unknown      none of the above
 
 A missing file (FileNotFoundError, ENOENT) inside an assertion (the failure is an assertion, or the file error was
@@ -29,7 +34,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SYNTAX, IMPORT, DEPENDENCY, ENVIRONMENT, API = "syntax", "import", "dependency", "environment", "api"
-TIMEOUT, ASSERTION, BAD_TEST, UNKNOWN = "timeout", "assertion", "bad_test", "unknown"
+TIMEOUT, ASSERTION, OWN_TEST, BAD_TEST = "timeout", "assertion", "own_test", "bad_test"
+EXCEPTION, UNKNOWN = "exception", "unknown"
 
 HINTS = {
     SYNTAX: "a syntax error in the code: fix the file at the line shown, nothing else",
@@ -42,7 +48,12 @@ HINTS = {
          "library's API, before anything else",
     TIMEOUT: "the test timed out: look for a blocking call or an endless loop in the changed code",
     ASSERTION: "the behaviour differs from what the test expects: fix the code (or the test only if the test is wrong)",
-    BAD_TEST: "the failing assertion is in a test you wrote or changed this turn: check the test itself before the code",
+    OWN_TEST: "an assertion of a test you wrote or changed this turn does not hold: compare the value it expects with "
+              "the request; if the request asks for that value the code is wrong, otherwise the test is",
+    BAD_TEST: "the error is raised by a line of a test you wrote or changed this turn: check that call against the code "
+              "(a name the request asks for and that does not exist yet is code to write)",
+    EXCEPTION: "the code raised an exception before the check: fix what raises it, at the last project line of the "
+               "traceback",
 }
 
 SYNTAX_PATTERN = re.compile(r"SyntaxError|IndentationError|TabError|Unexpected token|unterminated string|error TS1\d{3}|"
@@ -65,6 +76,9 @@ FILE_MISSING_PATTERN = re.compile(r"FileNotFoundError|ENOENT|No such file or dir
 TIMEOUT_PATTERN = re.compile(r"TimeoutError|timed out|Timeout of \d+|exceeded timeout", re.IGNORECASE)
 ASSERTION_PATTERN = re.compile(r"AssertionError|\bassert\b|Expected .* Received|expect\(|AssertionFailed|"
                                r"assertion failed|FAIL:|toEqual|toBe\(", re.IGNORECASE)
+# The line that names what was raised: pytest's "E   TypeError: ...", a traceback's last line, node's "name: 'TypeError'"
+RAISED_PATTERN = re.compile(r"^(?:E\s+)?((?:\w+\.)*[A-Z]\w*(?:Error|Exception|Failed))(?::|\s*$)"
+                            r"|^\s*name: '(\w+)'", re.MULTILINE)
 # Python tracebacks, JS stacks, and pytest's own "path.py:N: Error" / "path.py:N: in test" lines (review 2026-10-29)
 FRAME_PATTERN = re.compile(r'File "([^"]+)", line (\d+)|\(([^()]+\.(?:js|ts|jsx|tsx|mjs)):(\d+):\d+\)|^\s+at .*\(([^()]+):\d+:\d+\)'
                            r'|^([^\s:"()]+\.py):(\d+): ', re.MULTILINE)
@@ -118,6 +132,14 @@ def _assertion_failure(text: str) -> bool:
     return bool(ASSERTION_PATTERN.search(text)) or "DID NOT RAISE" in text
 
 
+def _raised(text: str) -> str:
+    """The exception that ended the test when it is not an assertion ("TypeError"), "" otherwise."""
+    names = [(match.group(1) or match.group(2)).rsplit(".", 1)[-1] for match in RAISED_PATTERN.finditer(text)]
+    if not names or any(name.startswith("Assertion") or name == "Failed" for name in names):
+        return ""
+    return names[-1]
+
+
 def classify_failure(text: str, *, modules: set[str] | None = None, changed_tests: set[str] | None = None) -> FailureClass:
     """The class of one failure from its text (traceback, assertion message, runner output)."""
     text = text or ""
@@ -141,8 +163,11 @@ def classify_failure(text: str, *, modules: set[str] | None = None, changed_test
     frame = _last_frame(text)
     if API_PATTERN.search(text):
         return FailureClass(BAD_TEST if _in_changed_tests(frame, changed_tests or set()) else API, frame)
-    if _assertion_failure(text):
-        return FailureClass(BAD_TEST if _in_changed_tests(frame, changed_tests or set()) else ASSERTION, frame)
+    raised = "" if environment else _raised(text)        # `assert f(x) == 1` is quoted when f itself raises, too
+    if raised and not _in_changed_tests(frame, changed_tests or set()):
+        return FailureClass(EXCEPTION, raised)
+    if _assertion_failure(text) and not raised:
+        return FailureClass(OWN_TEST if _in_changed_tests(frame, changed_tests or set()) else ASSERTION, frame)
     if _in_changed_tests(frame, changed_tests or set()):
         return FailureClass(BAD_TEST, frame)
     return FailureClass(UNKNOWN)
@@ -162,7 +187,7 @@ def classification_note(classes: dict[str, FailureClass]) -> str:
         if cls.kind == UNKNOWN:
             continue
         by_kind.setdefault(cls.kind, []).append(test_id)
-        if cls.detail and cls.kind in (DEPENDENCY, IMPORT, ENVIRONMENT):
+        if cls.detail and cls.kind in (DEPENDENCY, IMPORT, ENVIRONMENT, EXCEPTION):
             details.setdefault(cls.kind, set()).add(cls.detail)
     if not by_kind:
         return ""

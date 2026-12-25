@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from engine.coding.verification.failure_classes import ASSERTION, BAD_TEST, ENVIRONMENT, classify_failure
+from engine.coding.verification.failure_classes import ASSERTION, ENVIRONMENT, OWN_TEST, classify_failure
 from engine.coding.verification.mutation import KILLED, SURVIVED, TIMEOUT, Mutant, MutationReport
 
 ASSERT_MESSAGE = """tests/test_io.py:12: in test_report
@@ -33,10 +33,10 @@ def test_missing_file_inside_an_assertion_is_an_assertion():
     assert classify_failure(DID_NOT_RAISE).kind == ASSERTION
 
 
-def test_missing_file_in_a_test_written_this_turn_is_a_bad_test():
+def test_missing_file_in_a_test_written_this_turn_is_an_assertion_of_that_test():
     text = ('Traceback (most recent call last):\n  File "tests/test_io.py", line 12, in test_report\n'
             '    assert "FileNotFoundError" not in output\nAssertionError\n')
-    assert classify_failure(text, changed_tests={"tests/test_io.py"}).kind == BAD_TEST
+    assert classify_failure(text, changed_tests={"tests/test_io.py"}).kind == OWN_TEST
 
 
 def test_missing_file_outside_an_assertion_stays_environment():

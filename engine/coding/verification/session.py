@@ -118,7 +118,7 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         self.parallel_final = True
         self._early_baseline: asyncio.Task | None = None        # early_baseline.py: the baseline started at step 1
         self.negative_examples: list[str] = []                # inputs of the Intent Contract's negative examples
-        self.tests_pin_current = False      # agent.test_evidence: the new tests must pass on the current code (no edit)
+        self.tests_pin_current = False      # the new tests must pass on the current code (test_evidence.mark_pinned)
         self.mutation_report = None                           # MutationReport of the last final verification
         self._mutation_generation = -1
         self._mutation_note_sent = False

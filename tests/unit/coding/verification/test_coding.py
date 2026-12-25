@@ -114,15 +114,26 @@ def test_failure_classes_from_the_text_alone(text, kind, detail):
     assert (cls.hint == "") == (kind == fc.UNKNOWN)
 
 
-def test_an_assertion_inside_a_test_changed_this_turn_is_a_bad_test():
+def test_an_assertion_inside_a_test_changed_this_turn_sends_to_the_request():
     text = ('Traceback (most recent call last):\n  File "/w/app/core.py", line 10, in f\n'
             '  File "/w/tests/test_new.py", line 12, in test_x\n    assert f() == 2\nAssertionError: assert 1 == 2')
-    assert fc.classify_failure(text, changed_tests={"tests/test_new.py"}).kind == fc.BAD_TEST
+    own = fc.classify_failure(text, changed_tests={"tests/test_new.py"})
+    assert own.kind == fc.OWN_TEST and "the request" in own.hint and "before the code" not in own.hint
     assert fc.classify_failure(text, changed_tests={"tests/test_old.py"}).kind == fc.ASSERTION
     assert fc.classify_failure(text).kind == fc.ASSERTION
     api_text = '  File "tests/test_new.py", line 4, in test_y\nTypeError: g() takes 1 positional argument but 2 were given'
     assert fc.classify_failure(api_text, changed_tests={"tests/test_new.py"}).kind == fc.BAD_TEST
     assert fc.classify_failure(api_text).kind == fc.API
+
+
+def test_an_exception_in_the_code_is_not_a_failed_expectation():
+    """v2/23: `assert f(x) == 1` is quoted by a TypeError raised inside f, and was read as "the behaviour differs"."""
+    text = ("tests/test_new.py:4: in test_y\n    assert total([1, None]) == 1\napp/core.py:3: in total\n    return sum(x)\n"
+            "E   TypeError: unsupported operand type(s) for +: 'int' and 'NoneType'")
+    cls = fc.classify_failure(text, changed_tests={"tests/test_new.py"})
+    assert (cls.kind, cls.detail) == (fc.EXCEPTION, "TypeError")
+    assert fc.classify_failure("name: 'AssertionError'\n  expected: 1").kind == fc.ASSERTION
+    assert fc.classify_failure("E   app.errors.LimitError: too much").kind == fc.EXCEPTION
 
 
 def test_classification_note_names_the_kinds_with_their_hints():
