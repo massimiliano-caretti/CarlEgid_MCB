@@ -14,6 +14,7 @@ Progress: one line per event on stdout, `SCENE3D {json}` (engine/formats/scene3d
     {"event": "built", "seconds": 2.3, "engine": "BLENDER_EEVEE", "device": "GPU"}
     {"event": "frame", "frame": 12, "done": 12, "of": 192, "seconds": 0.62}
     {"event": "export", "format": "glb", "path": "...", "seconds": 1.2}
+    {"event": "dropped", "format": "blend", "reason": "..."}   the .blend not saved: its AI mark could not be set
     {"event": "done", "seconds": 121.4, "rendered": 180, "skipped": 12}
     {"event": "error", "message": "..."}                     then exit code 2
 
@@ -233,12 +234,22 @@ def render_frames(plan: dict, ctx, look=None, pacing=None) -> dict:
     return {"rendered": state["rendered"], "skipped": len(present)}
 
 
+def _mark_refused(bpy_data, route: str) -> str:
+    """Sets the AI mark; "" when it holds, else why it does not (any failure: an unmarked .blend is never saved)."""
+    try:
+        _package("ai_mark_blend").mark(bpy_data, route, _blender_version())
+    except Exception as exc:
+        return " ".join(str(exc).split())[:200] or type(exc).__name__
+    return ""
+
+
 def export(plan: dict, ctx) -> None:
     """
     The optional GLB (animated, Y up) and .blend copies of the scene, into the job folder. The .blend is marked as
     AI-generated inside this run, right before it is saved (blender_side/ai_mark_blend.py: a .blend has no byte
-    writer afterwards); a mark that cannot be set raises, so a .blend is never left unmarked by mistake. Only
-    plan["ai_mark"] false (the owner's own scene, his switch off: engine/storage/ai_mark.py) saves it without.
+    writer afterwards). A mark that cannot be set drops the .blend alone ("dropped", which the tool reports): never an
+    unmarked file, and the video and the GLB are still made. Only plan["ai_mark"] false (the owner's own scene, his
+    switch off: engine/storage/ai_mark.py) saves it without.
     """
     import bpy
 
@@ -248,11 +259,13 @@ def export(plan: dict, ctx) -> None:
         path = os.path.join(ctx.job_dir, "scene.blend")
         route = str(plan.get("route") or "library")
         marked = bool(plan.get("ai_mark", True))
-        if marked:
-            _package("ai_mark_blend").mark(bpy.data, route, _blender_version())
-        bpy.ops.wm.save_as_mainfile(filepath=path, compress=True, relative_remap=True, copy=True)
-        emit("export", format="blend", path=path, seconds=round(time.perf_counter() - began, 3),
-             route=route, ai_mark=marked)
+        refused = _mark_refused(bpy.data, route) if marked else ""
+        if refused:
+            emit("dropped", format="blend", reason=refused)
+        else:
+            bpy.ops.wm.save_as_mainfile(filepath=path, compress=True, relative_remap=True, copy=True)
+            emit("export", format="blend", path=path, seconds=round(time.perf_counter() - began, 3),
+                 route=route, ai_mark=marked)
     if outputs.get("glb"):
         began = time.perf_counter()
         path = os.path.join(ctx.job_dir, "scene.glb")

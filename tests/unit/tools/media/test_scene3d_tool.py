@@ -249,6 +249,20 @@ def test_the_plan_tells_blender_whether_to_mark_the_blend(services, on, restrict
 
 
 @needs_ffmpeg
+def test_a_blend_that_cannot_be_marked_is_left_out_with_a_note_and_the_video_is_delivered(services, on, monkeypatch):
+    async def render(*args, **kwargs):
+        run = await on(*args, **kwargs)
+        run.events.append({"event": "dropped", "format": "blend", "reason": "no scene to mark"})
+        return run
+
+    monkeypatch.setattr(runner, "run_blender", render)
+    result, _ = _run(services, {"seconds": 1, "quality": "preview", "outputs": {"blend": True}})
+    assert result.ok and Path(result.structured["video"]).is_file()
+    assert not [path for path in result.files if path.suffix == ".blend"]
+    assert ".blend copy was NOT delivered" in result.output and "no scene to mark" in result.output
+
+
+@needs_ffmpeg
 def test_the_owners_goldfish_scene_is_composed_and_said(services, on, monkeypatch):
     monkeypatch.setattr("engine.formats.scene3d.plan.available_kits",
                         lambda folder=None: set(KITS) | {"setting", "lighting", "objects", "shot"})

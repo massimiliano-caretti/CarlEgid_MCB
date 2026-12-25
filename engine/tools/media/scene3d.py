@@ -480,6 +480,10 @@ class Create3DSceneTool(Tool):
                              card_seconds=card_s)
         if done.error or done.video is None:
             return ToolResult.failure(f"3D video NOT made: {done.error}. The frames are in {job_dir / 'frames'}.")
+        dropped = run.first("dropped")
+        if dropped:                                          # blender_side/main.export: never an unmarked .blend
+            notes = notes + [f"the .{dropped.get('format') or 'blend'} copy was NOT delivered: its \"AI-generated\" "
+                             f"mark could not be set ({dropped.get('reason') or 'unknown reason'})"]
         frames = run.frame_seconds()
         built = run.first("built")
         width, height = plan["resolution"]

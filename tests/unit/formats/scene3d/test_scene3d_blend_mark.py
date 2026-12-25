@@ -2,7 +2,7 @@
 The "AI-generated" mark inside a .blend (TODO_LIST OBJ-2): set inside the Blender run, before the file is saved.
   - the fields are the glTF mark's (engine/storage/ai_mark_3d.py), for every route;
   - the scene path cannot drop it: main.export marks before it saves, every save of a .blend in the Blender side and
-    in create_3d_model's script is preceded by the mark, and a mark that cannot be set stops the save;
+    in create_3d_model's script is preceded by the mark, and a mark that cannot be set drops the .blend alone;
   - marking twice keeps one property and one text block;
   - the owner's switch (media.ai_mark) leaves the mark out of his own .blend only;
   - with the real Blender: a built .blend (a scene's, and a model's from its script) reopened shows the mark, and marking the reopened file again adds nothing.
@@ -93,13 +93,18 @@ def test_export_marks_before_it_saves_and_twice_keeps_one_text(monkeypatch, tmp_
     assert saved[-1][1]["carlegid:route"] == "library"
 
 
-def test_a_mark_that_cannot_be_set_stops_the_save(monkeypatch, tmp_path):
+def test_a_mark_that_cannot_be_set_drops_the_blend_alone(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(SIDE.parent))
-    saved: list = []
-    monkeypatch.setitem(sys.modules, "bpy", _fake_bpy(saved))
-    with pytest.raises(RuntimeError, match="unknown 3D route"):      # (MarkError, as main.py imports it)
-        blender_main.export({"outputs": {"blend": True}, "route": "unknown"}, types.SimpleNamespace(job_dir=str(tmp_path)))
-    assert saved == []
+    saved, glbs, events = [], [], []
+    bpy = _fake_bpy(saved)
+    bpy.ops.export_scene = types.SimpleNamespace(gltf=lambda filepath, **_: glbs.append(filepath))
+    monkeypatch.setitem(sys.modules, "bpy", bpy)
+    monkeypatch.setattr(blender_main, "emit", lambda event, **fields: events.append({"event": event, **fields}))
+    blender_main.export({"outputs": {"blend": True, "glb": True}, "route": "unknown"},
+                        types.SimpleNamespace(job_dir=str(tmp_path)))
+    assert saved == [] and len(glbs) == 1                            # no unmarked .blend; the rest is still made
+    assert [e["event"] for e in events] == ["dropped", "export"]
+    assert events[0]["format"] == "blend" and "unknown 3D route" in events[0]["reason"]
 
 
 def test_the_owners_switch_off_saves_the_scene_without_the_mark(monkeypatch, tmp_path):
@@ -136,7 +141,7 @@ def test_every_blend_saved_by_carlegid_is_marked_first():
         for function in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
             saves = _saves(function)
             if saves:
-                marks = [c.lineno for c in _calls(function, "mark")]
+                marks = [c.lineno for name in ("mark", "_mark_refused") for c in _calls(function, name)]
                 assert marks and min(marks) < min(saves), f"{path.name}:{function.name} saves a .blend before marking it"
     script = ast.parse(_model_script())                                        # create_3d_model's .blend
     assert len(_saves(script)) == 1 and [c.lineno for c in _calls(script, "mark")][0] < _saves(script)[0]
