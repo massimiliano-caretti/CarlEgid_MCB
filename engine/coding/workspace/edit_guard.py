@@ -370,13 +370,45 @@ def _signature(text: str, issue: SyntaxIssue) -> tuple[str, str]:
 JS_MODULE = re.compile(r"^\s*(?:import\b(?!\s*\()|export\b)", re.MULTILINE)
 
 
+def _brackets(text: str, suffix: str) -> list[tuple[str, int, int]]:
+    """(bracket, line, column) of the file's code: the parser's tokens, so not those in strings and comments."""
+    language = TREE_SITTER_LANGUAGES.get(suffix)
+    parser = _parser(language) if language and language in available_grammars() else None
+    if parser is None:
+        return []
+    source = text.encode("utf-8")
+    tree = parser.parse(source)
+    found, stack = [], [tree.root_node]
+    while stack:
+        node = stack.pop()
+        if node.type in _BRACKETS:
+            if not node.is_missing:                            # a bracket the parser made up is not in the text
+                found.append((_BRACKETS[node.type], *_line_column(source, node.start_byte)))
+            continue
+        stack.extend(reversed(node.children))
+    return found
+
+
+_BRACKETS = {**{bracket: bracket for bracket in "{}()[]"}, "${": "{", "#{": "{", "#[": "["}
+
+
 def _located(path: Path, text: str, issue: SyntaxIssue) -> SyntaxIssue:
     """
-    The issue at the place where the JavaScript engine stops, when node says one. One wrong bracket often makes the
-    whole file an ERROR node of tree-sitter, which starts at line 1: v2/14 read "line 1, column 1: syntax error near
-    'import ...'" for a `};` at line 398. Only the place and the message change, never the verdict.
+    The issue where it can be corrected. One wrong bracket often makes the whole file an ERROR node of tree-sitter,
+    which starts at line 1 (v2/14 read "line 1, column 1: syntax error near 'import ...'" for a `};` at line 398), or is
+    only noticed at the end of the file: the bracket never closed is named (bracket_place.py), else the line where the
+    JavaScript engine stops. Only the place and the message change, never the verdict.
     """
+    from engine.coding.workspace.bracket_place import unclosed
+
     suffix = path.suffix.lower()
+    try:
+        found = unclosed(text, _brackets(text, suffix))
+    except Exception as exc:                                   # a help for the message: the parser's place stays
+        logger.debug("Bracket place not found: %s", exc)
+        found = None
+    if found is not None:
+        return SyntaxIssue(*found)
     if suffix not in (".js", ".mjs", ".cjs"):
         return issue
     checked = _command_check(".mjs" if JS_MODULE.search(text) else suffix, text)      # .mjs: read as an ES module
