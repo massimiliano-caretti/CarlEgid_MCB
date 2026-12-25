@@ -85,6 +85,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.debug_stuck_handoff", "elsewhere", "the stuck decision of a debugging investigation handed to the "
                 "probe counter (study 2026-12-22 item 7, witness v2/03) is judged by a paired coding run against the "
                 "rematch's CarlEgid arm (eval/plans/ca0-rematch.yaml), not by the screens"),
+    NotTrialled("agent.probe_cap_new_target", "elsewhere", "a debug script past the cap that checks a project name no "
+                "script used yet (review of the tool layer 2026-12-25, witness v2/03) is judged by a paired coding run "
+                "against the rematch's CarlEgid arm (eval/plans/ca0-rematch.yaml), not by the screens"),
     NotTrialled("agent.test_evidence", "elsewhere", "evidence-first test writing (the named code's observed results, "
                 "the runner kit, legible node failures) is judged by eval/plans/ca0-testwrite.yaml against the rematch's "
                 "CarlEgid arm, not by the screens"),

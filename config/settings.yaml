@@ -882,6 +882,7 @@ agent:
                                        # files are scratch for the debugging stages; the code shown counts as read
   step_note_expiry: true               # coding: at each compaction only the latest step note of a kind stays
   probe_cap_strict: true               # coding: only a file change reopens scripts; python -c counts; the cap is a note first
+  probe_cap_new_target: false          # coding: past the cap a script runs if it checks a project name no script used yet
   one_python: true                     # coding: run_python, run_tests, install_package and shell python/pip: one interpreter
   install_timeout_s: 1800              # install_package: pip's time limit (large wheels such as CUDA torch)
   untested_edits_limit: 12             # coding: edits of a project with tests before the next is refused until run_tests (0 off)

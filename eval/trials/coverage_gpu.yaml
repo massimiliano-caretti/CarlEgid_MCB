@@ -27,6 +27,7 @@ agent.debug_experiment_gate: screens-code
 agent.debug_stuck_handoff: screens-code
 agent.decode_diet: screens-code
 agent.localized_code: screens-code
+agent.probe_cap_new_target: screens-code
 agent.stable_prefix: screens-code
 agent.test_evidence: screens-code
 agent.think_budget_carry: screens-code

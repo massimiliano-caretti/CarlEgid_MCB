@@ -414,6 +414,9 @@ class CodingReviewSettings:
     # `python -c` / `node -e` commands count, and the cap's refusal arrives as a note before the next generation.
     # False = a test run reopens them and the refusal comes after the script was written, as before
     probe_cap_strict: bool = True
+    # probe_cap_new_target: past the cap a script still runs when it uses a project name no script of the turn used yet,
+    # up to twice the cap (same module; recorded dev runs: 2 of 6 refusals, both failed runs of v2/03). Off until measured
+    probe_cap_new_target: bool = False
     # Procedure guards of a coding turn (live 2026-11-06: 75 steps, 0 of 29 tests passing, "complete"):
     # one_python: run_python, run_tests, install_package and python / pip of run_shell use one interpreter (the
     # project's venv, else python_executable: engine/tools/code/python_shims.py); install_package skips what is already

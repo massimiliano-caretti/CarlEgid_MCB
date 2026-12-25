@@ -26,11 +26,18 @@ They print little, so the print rule above never saw them: on v2/16 qwen3.5:9b w
 (6,274 tokens, ~180 s of generation and ~110 s of their runs) and never edited sensors/stats.py. With the setting on a
 draft counts as a probe of the same run (nudge, closing note, cap). A script that only calls the project's function (a
 benchmark, a check) is not a draft.
+
+New target (agent.probe_cap_new_target, off): the cap is there against exploring the same code again and again, but on
+v2/03 it also refused, in 2 of the 4 runs where it acted, the first script on the function that held the cause. With the
+setting on, a script past the cap still runs when it uses a project name (imported from the project) that no script of
+the turn used before, up to twice the cap.
 """
 
 from __future__ import annotations
 
+import ast
 import re
+import sys
 
 PRINT_RE = re.compile(r"^\s*print\s*\(", re.MULTILINE)
 DEBUG_PRINT_SHARE = 0.25          # share of the non-blank, non-comment lines that are print() calls
@@ -55,6 +62,9 @@ STRICT_REFUSAL_NOTE = ("NOT RUN: {count} debugging scripts already ran with no e
                        "Read the functions involved with read_file, then edit the code. Scripts run again after an edit.")
 CLOSED_NOTE = ("[{count} debugging scripts with no edit: scripts are closed until you change a file. Do not write another "
                "one: read the code involved with read_file, then edit it.]")
+NEW_TARGET_NOTE = ("[{count} debugging scripts with no edit: until you change a file, a script runs only if it checks a "
+                   "function of the project that no script has checked yet. Read the code involved with read_file, then "
+                   "edit it.]")
 SHELL_TOOLS = frozenset({"run_shell", "shell_session"})
 DEFINED_NAME = re.compile(r"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+([A-Za-z_]\w*)", re.MULTILINE)
 CODE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -82,6 +92,31 @@ def is_draft(code: str, targets: frozenset[str] | set[str]) -> bool:
         if any(name == target or name.startswith(target + "_") for target in targets):
             return True
     return False
+
+
+def project_names(code: str) -> frozenset[str]:
+    """The names a script takes from modules outside the standard library: `from shop.models import Item` -> Item, and
+    `import shop.models as m; m.make()` -> make. Empty for code that does not parse."""
+    try:
+        tree = ast.parse(code or "")
+    except (SyntaxError, ValueError, RecursionError):
+        return frozenset()
+    names: set[str] = set()
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and not _standard(node.module or ""):
+            names.update(alias.name for alias in node.names if alias.name != "*")
+            modules.update(alias.asname or alias.name for alias in node.names)      # `from shop import models`
+        elif isinstance(node, ast.Import):
+            modules.update(alias.asname or alias.name for alias in node.names if not _standard(alias.name))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and ast.unparse(node.value) in modules:
+            names.add(node.attr)
+    return frozenset(names)
+
+
+def _standard(module: str) -> bool:
+    return module.split(".")[0] in sys.stdlib_module_names
 
 
 def is_debug_script(code: str) -> bool:
@@ -118,7 +153,8 @@ def counter_for(settings, lean: bool = False) -> "ProbeCounter | None":
     strict = bool(getattr(agent_of(settings), "probe_cap_strict", False))
     if not (nudge or cap):
         return None
-    counter = ProbeCounter(limit=PROBE_LIMIT if nudge else 0, cap=cap, strict=strict)
+    counter = ProbeCounter(limit=PROBE_LIMIT if nudge else 0, cap=cap, strict=strict,
+                           new_target=bool(getattr(agent_of(settings), "probe_cap_new_target", False)))
     counter.drafts_setting = agent_of(settings)
     return counter
 
@@ -126,10 +162,12 @@ def counter_for(settings, lean: bool = False) -> "ProbeCounter | None":
 class ProbeCounter:
     """Probes since the last edit or test run; tells when the nudge is due (once per run) and when a probe is refused."""
 
-    def __init__(self, limit: int = PROBE_LIMIT, cap: int = 0, strict: bool = False):
+    def __init__(self, limit: int = PROBE_LIMIT, cap: int = 0, strict: bool = False, new_target: bool = False):
         self.limit = limit                # probes of a run before the nudge (0 = no nudge)
         self.cap = cap                    # probes of a run before the next one is refused (0 = no cap)
         self.strict = strict              # agent.probe_cap_strict
+        self.new_target = new_target      # agent.probe_cap_new_target
+        self.examined: set[str] = set()   # the project names the turn's scripts used (new_target only)
         self.run = 0
         self.nudged = False
         self.closed = False               # the note of a reached cap was given in this run
@@ -160,11 +198,21 @@ class ProbeCounter:
         """Before a call runs: the refusal of a probe beyond the cap ("" = the call may run)."""
         if not self.cap or self.run < self.cap or not self.is_probe(name, arguments):
             return ""
+        if self._examines_new(arguments):
+            return ""
         self.refusals += 1
         return (STRICT_REFUSAL_NOTE if self.strict else REFUSAL_NOTE).format(count=self.run)
 
+    def _examines_new(self, arguments: dict) -> bool:
+        """agent.probe_cap_new_target: a script on a project name no script used yet, up to twice the cap."""
+        if not self.new_target or self.run >= 2 * self.cap:
+            return False
+        return bool(project_names(str((arguments or {}).get("code") or "")) - self.examined)
+
     def observe(self, name: str, arguments: dict, changed: bool) -> str:
         """Records one finished tool call (changed: it changed a file); returns the note to add ("" = none)."""
+        if self.new_target and name in SCRIPT_TOOLS:
+            self.examined |= project_names(str((arguments or {}).get("code") or ""))
         if changed or (name in RESET_TOOLS and not self.strict):
             self.run, self.nudged, self.closed = 0, False, False
             return ""
@@ -173,7 +221,7 @@ class ProbeCounter:
         self.run += 1
         if self.strict and self.cap and self.run >= self.cap and not self.closed:
             self.closed = True
-            return CLOSED_NOTE.format(count=self.run)
+            return (NEW_TARGET_NOTE if self.new_target else CLOSED_NOTE).format(count=self.run)
         if not self.limit or self.run < self.limit or self.nudged or self.closed:
             return ""
         self.nudged = True
