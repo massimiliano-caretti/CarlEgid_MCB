@@ -165,9 +165,20 @@ def test_on_stops_at_the_ceiling_and_without_time(tmp_path):
     outcome, _ = run_review(tmp_path, loop, [9, 8, 7, 6, 5, 4, 3, 2], adaptive=True, ceiling=3)
     assert outcome.rounds == 3 and "ceiling" in loop.task_recorder.decisions[-1][1]
 
-    loop = budgeted_loop(budget_s=1e-6)                   # the turn's budget is spent
+    loop = budgeted_loop(budget_s=100.0)
+    one_round = loop.run
+
+    async def a_round_that_spends_the_budget(*args, **kwargs):
+        loop.strategy_budget.started -= 100.0
+        return await one_round(*args, **kwargs)
+
+    loop.run = a_round_that_spends_the_budget
     outcome, _ = run_review(tmp_path, loop, [9, 8, 7], adaptive=True)
     assert outcome.rounds == 1 and "time budget" in loop.task_recorder.decisions[-1][1]
+
+    loop = budgeted_loop(budget_s=1e-6)                   # the caller's deadline is over: not even the level's round
+    outcome, _ = run_review(tmp_path, loop, [9, 8, 7], adaptive=True)
+    assert outcome.rounds == 0 and loop.runs == 0 and any("time limit of the turn" in str(line) for line in outcome.skipped)
 
     loop = FakeLoop()                                     # no time budget known: today's rounds
     outcome, _ = run_review(tmp_path, loop, [9, 8, 7], adaptive=True)
