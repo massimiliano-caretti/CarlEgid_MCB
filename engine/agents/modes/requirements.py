@@ -35,6 +35,9 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
+from engine.agents.modes.prohibitions import (  # noqa: F401  (re-exported: the checks, the protections, the plans)
+    FILE_MENTION, _after_prohibition, allows_only, files_in, folders_in, forbidden_folders, prohibited_part,
+    protected_files)
 from engine.agents.prompts.prompt_overrides import prompt_text
 from engine.core.i18n import localization_fields, msg
 
@@ -97,15 +100,6 @@ CONTRACT_KEYS = {"goal": "goal", "unknown": "unknowns", "unknowns": "unknowns", 
                  "success": "success_criteria", "reading": "reading"}
 EMPTY_VALUE = re.compile(r"^(none|n/?a|nothing|nessun[oa]?|-+|\.+)\.?$", re.IGNORECASE)
 NUMBERED_LINE = re.compile(r"^\s*(?:\d+\s*[.):-]|[-*•])\s*(.+?)\s*$")
-FILE_MENTION = re.compile(
-    r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+\.(?:py|pyi|js|jsx|ts|tsx|mjs|cjs|json|ya?ml|toml|ini|cfg|md|rst|txt|html|css|scss|"
-    r"go|rs|java|kt|c|h|cc|cpp|hpp|cs|rb|php|sh|sql|vue|svelte|swift|m|r|lua|dart|scala|ex|exs|erl))\b")
-FOLDER_MENTION = re.compile(r"(?<![\w/.:-])((?:[\w.-]+/)+)(?![\w/-]|\.\w)")
-# After these words a prohibition names what it ALLOWS ("nothing outside src/", "no file except a.py")
-EXCEPTION = re.compile(r"\b(outside|except|excluding|other than|besides|apart from|beyond|fuori|al di fuori|tranne|"
-                       r"eccetto|salvo|oltre|esclus\w+|en dehors|hors|sauf|excepto|fuera|außerhalb|außer)\b", re.IGNORECASE)
-# "any other file in tests/": the folder holds something the request does allow
-OTHERS = re.compile(r"\b(others?|else|altr[oaie]|autres?|otr[oa]s?|ander\w+)\b", re.IGNORECASE)
 # Sentences that carry no requirement (greetings, thanks)
 FILLER = re.compile(r"^(hi|hello|hey|thanks?( you)?|thank you|please|ciao|grazie( mille)?|salve|buongiorno|ok(ay)?|"
                     r"merci|gracias|danke)[\s!.,]*$", re.IGNORECASE)
@@ -120,12 +114,6 @@ SCOPE_PATTERN = re.compile(
     r"|\b(modifica|tocca|cambia) solo\b|\bsolo (il file|questo file|quel file)\b|\blascia (stare )?(il resto|tutto il resto)\b"
     r"|\bne (touche|modifie) (rien d'autre|pas le reste)\b|\bno (toques|modifiques|cambies) nada m[aá]s\b"
     r"|\bnichts anderes (ändern|anfassen)\b",
-    re.IGNORECASE)
-PROTECTED_VERB = re.compile(
-    r"\b(don'?t|do not|never|without)\s+(touch|touching|change|changing|modify|modifying|edit|editing)\b"
-    r"|\b(leave|keep)\b[^.]{0,40}\b(untouched|unchanged|as it is|as is)\b"
-    r"|\bnon (toccare|modificare|cambiare)\b|\bsenza (toccare|modificare|cambiare)\b|\blascia\b[^.]{0,40}\b(com'?è|invariat\w)"
-    r"|\bne (touche|modifie) pas\b|\bno (toques|modifiques)\b|\bnicht (ändern|anfassen)\b",
     re.IGNORECASE)
 KEEP_API_PATTERN = re.compile(
     r"\bkeep\b[^.]{0,30}\b(api|interface|signatures?)\b"
@@ -273,53 +261,9 @@ class RequirementSet:
 # Extraction
 # --------------------------------------------------------------------------- #
 
-def files_in(text: str) -> list[str]:
-    return list(dict.fromkeys(match.group(1) for match in FILE_MENTION.finditer(text or "")))
-
-
 def _names(files: list[str], limit: int = 4) -> str:
     shown = ", ".join(files[:limit])
     return shown + (f" (+{len(files) - limit})" if len(files) > limit else "")
-
-
-def folders_in(text: str) -> list[str]:
-    """Folders named with their closing slash ("under tests/", "in src/api/")."""
-    return list(dict.fromkeys(match.group(1) for match in FOLDER_MENTION.finditer(text or "")))
-
-
-def prohibited_part(clause: str) -> str:
-    """The clause up to its exception: "no file in src/ except a.py" says nothing against a.py."""
-    found = EXCEPTION.search(clause or "")
-    return clause[:found.start()] if found else clause or ""
-
-
-def forbidden_folders(clause: str) -> list[str]:
-    """
-    Folders nothing may change in: "anything under tests/", not "any other file in tests/", "outside src/" nor
-    "src/ except src/a.py" (something in the folder is allowed).
-    """
-    part = prohibited_part(clause)
-    allowed = files_in(clause[len(part):]) + folders_in(clause[len(part):])
-    return [] if OTHERS.search(part) else [folder for folder in folders_in(part)
-                                           if not any(path.startswith(folder) for path in allowed)]
-
-
-def _after_prohibition(text: str) -> str:
-    match = PROTECTED_VERB.search(text or "")
-    return text[match.start():] if match else ""
-
-
-def protected_files(text: str) -> list[str]:
-    """Files and folders named AFTER the negative verb ("fix a.py without changing b.py" protects b.py only)."""
-    rest = _after_prohibition(text)
-    return files_in(prohibited_part(rest)) + forbidden_folders(rest)
-
-
-def allows_only(text: str) -> bool:
-    """A prohibition with an exception that names files or folders: only those may change."""
-    rest = _after_prohibition(text)
-    allowed = rest[len(prohibited_part(rest)):]
-    return bool(files_in(allowed) or folders_in(allowed)) and not protected_files(text)
 
 
 def classify(text: str) -> str:

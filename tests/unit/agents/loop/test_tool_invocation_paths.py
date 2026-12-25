@@ -32,7 +32,7 @@ DIRECT_CALLS = {
     "engine/tools/code/candidates.py::RunTestsTool": NESTED,
     # edit_file on a new file the syntax guard refused: its text is kept only after a write_file of that same path passed
     # the loop's checks, and both tools have the same path scope and confirmation rule
-    "engine/tools/files/edit.py::WriteFileTool": NESTED,
+    "engine/tools/files/edit_recovery.py::WriteFileTool": NESTED,
     "engine/domains/computing/julia/tools/search.py::tools.get('web_search')": NESTED,
     "engine/domains/engineering/electronics/tools/bench.py::tools.get('web_search')": NESTED,
     "engine/tools/code/python_dev/solutions.py::tools.get('web_search')": NESTED,

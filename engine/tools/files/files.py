@@ -20,7 +20,9 @@ from engine.tools.framework.base import (PATH_SCOPE_READ, Tool, ToolContext, Too
                                          resolve_target)
 from engine.tools.framework.path_repair import missing_path_hint, repair_read_path
 from engine.tools.files import document_read, visual_read
-from engine.core.service_views import ModelAccess, PermissionsSandbox, SettingsView
+from engine.tools.files.read_limits import (MIN_READ_BYTES, default_read_lines, line_range, planned_context_tokens,
+                                            read_byte_cap)
+from engine.core.service_views import PermissionsSandbox, SettingsView
 from engine.core.platform import spawn
 from engine.core.background_tasks import background
 
@@ -31,10 +33,6 @@ SENSITIVE_NAME_PATTERN = re.compile(
     re.IGNORECASE,
 )
 BINARY_SNIFF_BYTES = 2048
-# read_file: default lines and byte cap follow the model context (ds4 agent_read_default_lines)
-READ_LINES_SMALL, READ_LINES_MEDIUM, READ_LINES_LARGE = 120, 240, 500
-SMALL_CONTEXT_MAX, MEDIUM_CONTEXT_MAX = 8192, 16384
-MIN_READ_BYTES = 4096
 MAX_READ_LINES = 2000
 MAX_MULTI_READ = 8                       # files of one read_file(paths=[...]) call
 MULTI_PATH_PARAMETER = {"type": "array", "items": {"type": "string"},
@@ -181,31 +179,6 @@ class ListDirectoryTool(Tool):
         return ToolResult(f"{corrected}{directory}\n" + "\n".join(lines) + more)
 
 
-def planned_context_tokens(context: ToolContext) -> int:
-    """Context window planned for the chat's model (memory planner decision), else the configured num_ctx."""
-    services: ModelAccess = context.services
-    planner = getattr(services, "memory_planner", None)
-    decided = (getattr(planner, "_decisions", None) or {}).get(context.model_name) or {}
-    try:
-        return int(decided.get("num_ctx") or services.settings.ollama.num_ctx)
-    except (AttributeError, TypeError, ValueError):
-        return 0
-
-
-def default_read_lines(context_tokens: int) -> int:
-    if 0 < context_tokens <= SMALL_CONTEXT_MAX:
-        return READ_LINES_SMALL
-    if 0 < context_tokens <= MEDIUM_CONTEXT_MAX:
-        return READ_LINES_MEDIUM
-    return READ_LINES_LARGE
-
-
-def read_byte_cap(setting: int, context_tokens: int) -> int:
-    """Byte cap of one read: the setting, lowered to about a quarter of the window (~4 bytes per token) when small."""
-    cap = max(int(setting or 65536), MIN_READ_BYTES)
-    return min(cap, max(context_tokens, MIN_READ_BYTES)) if context_tokens > 0 else cap
-
-
 def _utf8_cut(data: bytes, limit: int) -> int:
     """Largest cut <= limit (>= 1 when possible) that does not split a UTF-8 character."""
     cut = min(limit, len(data))
@@ -316,9 +289,6 @@ def read_max_bytes(context: ToolContext) -> int:
     return getattr(services.settings.agent, "read_max_bytes", 65536)
 
 
-LINE_SPAN = re.compile(r"\[?\s*(\d+)\s*(?:,|-|–|:|\.\.)\s*(\d+)\s*\]?")
-
-
 class ReadFileTool(Tool):
     name = "read_file"
     read_only = True
@@ -357,17 +327,8 @@ class ReadFileTool(Tool):
         self.input_schema = {**type(self).input_schema, "properties": properties}
 
     def choice_words(self, arguments: dict) -> dict:
-        """
-        A range in start_line ("115,200", "115-200") is the first line and the count it means: refused as "not an
-        integer" it was sent again the same way (v2/13, 2026-12-24: three times in a row).
-        """
-        span = LINE_SPAN.fullmatch(str(arguments.get("start_line") or "").strip())
-        if span is None:
-            return arguments
-        first, last = int(span.group(1)), int(span.group(2))
-        if not 1 <= first <= last:
-            return arguments
-        return {**arguments, "start_line": first, "max_lines": arguments.get("max_lines") or last - first + 1}
+        """A range in start_line ("115,200") is the first line and the count it means (read_limits.py)."""
+        return line_range(arguments)
 
     def requires_confirmation(self, arguments: dict, context: ToolContext) -> bool:
         if sensitive_target(self, arguments, context):
