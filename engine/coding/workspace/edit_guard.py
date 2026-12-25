@@ -252,6 +252,9 @@ def _tree_sitter_issues(text: str, language: str) -> list[SyntaxIssue] | None:
 _LINE_COLUMN = re.compile(r":(\d+):(?:(\d+):)?|\bline (\d+)")
 
 
+_FILE_LINE = re.compile(r"<file>:(\d+)\b")
+
+
 _C_LOCALE = {**os.environ, "LC_ALL": "C", "LANG": "C"}        # English messages, parseable positions
 
 
@@ -285,9 +288,12 @@ def _subprocess_issues(command: list[str], text: str, suffix: str, use_file: boo
     if path:
         output = output.replace(path, "<file>")
     lines = [line for line in output.splitlines() if line.strip()]
+    named = _FILE_LINE.search(output) if path else None      # node: "<file>:398", then the line and "SyntaxError: ..."
+    if named:
+        lines = [line for line in lines if not line.lstrip().startswith("at ")]
     position = next((_LINE_COLUMN.search(line) for line in lines if _LINE_COLUMN.search(line)), None)
-    line_number = int(position.group(1) or position.group(3)) if position else 0
-    column = int(position.group(2)) if position and position.group(2) else 0
+    line_number = int(named.group(1)) if named else int(position.group(1) or position.group(3)) if position else 0
+    column = int(position.group(2)) if position and position.group(2) and not named else 0
     message = next((line for line in lines if "rror" in line), lines[0] if lines else "syntax error")
     return [SyntaxIssue(line_number, column, message.strip()[:300])]
 
@@ -361,6 +367,22 @@ def _signature(text: str, issue: SyntaxIssue) -> tuple[str, str]:
     return re.sub(r"line \d+", "", issue.message), content
 
 
+JS_MODULE = re.compile(r"^\s*(?:import\b(?!\s*\()|export\b)", re.MULTILINE)
+
+
+def _located(path: Path, text: str, issue: SyntaxIssue) -> SyntaxIssue:
+    """
+    The issue at the place where the JavaScript engine stops, when node says one. One wrong bracket often makes the
+    whole file an ERROR node of tree-sitter, which starts at line 1: v2/14 read "line 1, column 1: syntax error near
+    'import ...'" for a `};` at line 398. Only the place and the message change, never the verdict.
+    """
+    suffix = path.suffix.lower()
+    if suffix not in (".js", ".mjs", ".cjs"):
+        return issue
+    checked = _command_check(".mjs" if JS_MODULE.search(text) else suffix, text)      # .mjs: read as an ES module
+    return checked.issues[0] if checked is not None and checked.issues and checked.issues[0].line else issue
+
+
 def check_edit(path: Path | str, before: str | None, after: str,
                python_version: tuple[int, ...] | None = None) -> str | None:
     """
@@ -384,9 +406,10 @@ def check_edit(path: Path | str, before: str | None, after: str,
         return None                                        # already broken before, and not worse
     known = {_signature(before, issue) for issue in original.issues} if original is not None and before else set()
     new = [issue for issue in result.issues if _signature(after, issue) not in known] or result.issues
-    first = new[0]
+    first = _located(path, after, new[0])
     where = f"line {first.line}" + (f", column {first.column}" if first.column else "") if first.line else "unknown line"
-    others = "".join(f"\n  also line {issue.line}: {issue.message}" for issue in new[1:MAX_REPORTED])
+    others = "".join(f"\n  also line {issue.line}: {issue.message}" for issue in new[1:MAX_REPORTED]
+                     if issue.line != first.line)
     snippet = numbered_snippet(after, first.line) if first.line else ""
     name = path.name
     before_count = len(original.issues) if original is not None else 0

@@ -12,7 +12,8 @@ agent.edit_matching chooses how an old_text is placed:
             (it shows the current text). One tolerance: the same block with every line shifted by the same
             indentation is applied, new_text shifted alike (shifted_replacement).
             A block with only a few lines off in their leading whitespace (the others exact) is applied too,
-            those lines of new_text taking the file's indentation (reindented_replacement).
+            those lines of new_text taking the file's indentation (reindented_replacement); so is one exact at first
+            and then off by the same number of spaces to its end (mapped_replacement).
             A block that differs only in its count of blank lines and in trailing spaces is applied when it is
             UNIQUE, and the result says a tolerance was used (blank_drift_replacement, BLANK_DRIFT_NOTE).
   tolerant  the behaviour before exact matching, byte for byte: line-edge whitespace tolerated on a unique block,
@@ -173,10 +174,13 @@ def shifted_replacement(content: str, old_text: str, new_text: str) -> str | Non
     if len(found) != 1:
         return None
     start, (how, prefix) = found[0]
+    unit = indent_unit(lines)
     shifted = []
     for line in new_text.split("\n"):
         if not line.strip():
             shifted.append(line)
+        elif how == "drop" and _own_frame(_indent(line), len(prefix), unit):
+            shifted.append(line)                          # this line already has the file's indentation
         elif how == "add":
             shifted.append(prefix + line)
         elif line.startswith(prefix):
@@ -189,6 +193,100 @@ def shifted_replacement(content: str, old_text: str, new_text: str) -> str | Non
 
 def _indent(line: str) -> str:
     return line[:len(line) - len(line.lstrip(" \t"))]
+
+
+def indent_unit(lines: list[str]) -> int:
+    """The indentation step of the file: 4 or 2 when nearly every space-indented line is a multiple of it, else 0."""
+    widths = [len(_indent(line)) for line in lines if line.strip() and line[0] == " " and "\t" not in _indent(line)]
+    for unit in (4, 2):
+        if widths and sum(1 for width in widths if width % unit == 0) >= 0.9 * len(widths):
+            return unit
+    return 0
+
+
+def _own_frame(indent: str, shift: int, unit: int) -> bool:
+    """
+    A new_text line that is NOT shifted by `shift` spaces, when the file's step tells: 4 or 8 spaces in a file of
+    4-space steps are the file's own, 6 and 10 are the line-number padding copied with them (v2/06, 2026-12-25: a
+    new_text half in each frame came out broken and was refused as a syntax error).
+    """
+    return bool(unit and indent) and shift % unit != 0 and "\t" not in indent and len(indent) % unit == 0
+
+
+def mapped_replacement(content: str, old_text: str, new_text: str) -> str | None:
+    """content with old_text -> new_text when old_text is ONE block of whole lines of the file that differs only in
+    leading whitespace, in one drift (_drifted), however many lines are off (reindented_replacement wants most exact).
+
+    Rematch traces 2026-12-23..25: read_file prints two spaces after the line number and the model copies them from
+    the second line on ("export class Emitter {" exact, then 20 lines two spaces too deep): six of the nine misses
+    whose only difference was whitespace, 14 to 90 s each to send the block again. A line of new_text takes the
+    indentation its own stands for; one old_text does not have is placed by the file's step, else by the block's own
+    indentations, else by the shift. None when it cannot be told, or the block is not unique.
+    """
+    wanted = old_text.split("\n")
+    if wanted and wanted[-1] == "":
+        wanted = wanted[:-1]
+    if sum(1 for line in wanted if line.strip()) < 2:
+        return None
+    lines = content.split("\n")
+    found: list[tuple[int, dict[str, str]]] = []
+    for start in range(len(lines) - len(wanted) + 1):
+        mapping: dict[str, str] = {}
+        for offset, line in enumerate(wanted):
+            have = lines[start + offset]
+            if have.lstrip(" \t") != line.lstrip(" \t") and (have.strip() or line.strip()):
+                break
+            if line.strip() and mapping.setdefault(_indent(line), _indent(have)) != _indent(have):
+                break
+        else:
+            found.append((start, mapping))
+            if len(found) > 1:
+                return None
+    if len(found) != 1:
+        return None
+    start, mapping = found[0]
+    if not _drifted(wanted, lines[start:start + len(wanted)]):
+        return None
+    unit = indent_unit(lines)
+    fixed = []
+    for line in new_text.split("\n"):
+        indent = _placed(_indent(line), mapping, unit) if line.strip() else ""
+        if indent is None:
+            return None
+        fixed.append(indent + line.lstrip(" \t") if line.strip() else line)
+    new_lines = fixed[:-1] if old_text.endswith("\n") and fixed and fixed[-1] == "" else fixed
+    return "\n".join(lines[:start] + new_lines + lines[start + len(wanted):])
+
+
+def _drifted(wanted: list[str], have: list[str]) -> bool:
+    """
+    One drift: the first line as in the file, and from a line on every one off by the same number of spaces; lines at
+    the margin in both ("}") may stay there. Any other mix of shifts is refused, as before.
+    """
+    pairs = [(_indent(line), _indent(real)) for line, real in zip(wanted, have) if line.strip()]
+    if any("\t" in indent for pair in pairs for indent in pair):
+        return False
+    shifts = [len(given) - len(real) for given, real in pairs]
+    first = next((index for index, shift in enumerate(shifts) if shift), 0)
+    return first > 0 and len({shift for shift, pair in zip(shifts[first:], pairs[first:]) if any(pair)}) == 1
+
+
+def _placed(indent: str, mapping: dict[str, str], unit: int) -> str | None:
+    """The file's indentation of a new_text line with `indent`, from the block's mapping (None: it cannot be told)."""
+    if indent in mapping:
+        return mapping[indent]
+    if "\t" in indent or any("\t" in text for pair in mapping.items() for text in pair):
+        return None
+    shifts = {len(given) - len(real) for given, real in mapping.items() if given != real}
+    if len(shifts) != 1:
+        return None
+    shift = shifts.pop()
+    if shift > 0 and (_own_frame(indent, shift, unit) or indent in mapping.values()):
+        return indent
+    if shift < 0 and indent in mapping.values():
+        return None                                       # the file's own indentation, or a shifted one: ambiguous
+    deepest = max(len(given) for given, real in mapping.items() if given != real)
+    return " " * (len(indent) - shift) if len(indent) > deepest else None
 
 
 def reindented_replacement(content: str, old_text: str, new_text: str) -> str | None:

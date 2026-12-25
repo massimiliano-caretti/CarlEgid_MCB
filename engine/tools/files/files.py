@@ -516,14 +516,17 @@ class WriteFileTool(Tool):
             if merged is None:
                 return ToolResult.failure(lazy_refusal(markers, self.name))
             content, fast_model = merged
-        problem = encoding_problem(content, fmt, path)
+        from engine.tools.files import masked_text
+        problem = encoding_problem(content, fmt, path) or masked_text.problem(content, original)
         if problem:
             return ToolResult.failure(lazy_refusal(markers, self.name) if fast_model else problem)
         from engine.coding.workspace.edit_guard import guard_async
         refusal = await guard_async(path, original, content, context)   # edit-time syntax guard
         if refusal:
-            return ToolResult.failure(lazy_refusal(markers, self.name) if fast_model else
-                                      refusal.replace("The edit was not applied", "The file was not written"))
+            if fast_model:
+                return ToolResult.failure(lazy_refusal(markers, self.name))
+            hint = rejected_edit.keep(context, path, original, content)      # a small edit_file corrects it
+            return ToolResult.failure(refusal.replace("The edit was not applied", "The file was not written") + hint)
         data = encode_text(content, fmt)
         record_before_change(context, path, original_bytes)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -536,6 +539,7 @@ class WriteFileTool(Tool):
         content = checks.after
         verb = "File overwritten" if original is not None else "File created"
         from engine.coding.repo_index import after_write    # repository index update + "search before writing" note
+        from engine.tools.files import rejected_edit
         index_note = await after_write(context, path, original, content)
         from engine.coding.workspace.scratch import run_hint
         result = ToolResult((merged_note(fast_model, "sketch") if fast_model else "")
@@ -548,6 +552,7 @@ class WriteFileTool(Tool):
         result.edit_texts = (path, original, content)    # read by the model-gap assists (engine/coding/assist)
         return result
 
+        rejected_edit.forget(context, path)
 
 class OpenPathTool(Tool):
     name = "open_path"

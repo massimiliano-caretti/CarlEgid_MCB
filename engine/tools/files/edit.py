@@ -45,7 +45,7 @@ from engine.coding.workspace.paths import display_path, is_freely_writable, reso
 from engine.core.i18n import msg
 from engine.tools.framework.base import PROJECT_EDITS, Tool, ToolContext, ToolResult, compact_results
 from engine.tools.framework.receipts import edit_landed
-from engine.tools.files import edit_match, near_match, rejected_edit
+from engine.tools.files import edit_match, masked_text, near_match, rejected_edit
 from engine.tools.files.edit_match import (  # noqa: F401  (re-exported: near_match, patch, tests)
     _find_tolerant, _reindent, best_match_block, closest_lines)
 from engine.tools.files.edit_schemas import (
@@ -66,6 +66,11 @@ MAX_SUMMARY_EDITS = 6                                   # multi_edit permission 
 WINDOW_MARGIN = 4
 MAX_WINDOW_LINES = 60
 MAX_OFFERED_WINDOWS = 256
+
+
+# "no change" alone was answered with the same edit again: five times in a row in v2/23 (2026-12-24, 95 s)
+IDENTICAL = ("old_text and new_text are identical: no change. If the file already has what you want, go on to the next "
+             "step; otherwise send the few lines that change, with the change written in new_text.")
 
 
 class EditError(ValueError):
@@ -191,7 +196,10 @@ def apply_replacement(content: str, replacement: Replacement, tolerant: bool = F
     if not old:
         raise EditError("old_text is empty: to create a new file use write_file")
     if old == new:
-        raise EditError("old_text and new_text are identical: no change")
+        raise EditError(IDENTICAL)
+    old, new = masked_text.unmask(content, old, new)      # a secret shown masked: the file's own value
+    if (problem := masked_text.problem(new, content)):
+        raise EditError(problem)
     count = content.count(old)
     if UPTO_MARKER in old and count != 1:
         # Anchored edit (a file that literally contains the whole old_text is edited as usual)
@@ -210,6 +218,8 @@ def apply_replacement(content: str, replacement: Replacement, tolerant: bool = F
         shifted = edit_match.shifted_replacement(content, old, new)       # the same block, uniformly re-indented
         if shifted is None:
             shifted = edit_match.reindented_replacement(content, old, new)  # a few lines off in their indentation
+        if shifted is None:
+            shifted = edit_match.mapped_replacement(content, old, new)      # most lines off, all in the same way
         if shifted is not None:
             return shifted
         drifted = edit_match.blank_drift_replacement(content, old, new)  # blank-line count / trailing spaces only
@@ -360,6 +370,52 @@ async def fast_apply_fallback(path: Path, before: str, request, context: ToolCon
     return result
 
 
+async def correct_refused(path: Path, edits: list[Replacement], tolerant: bool, context: ToolContext) -> ToolResult | None:
+    """
+    The edits applied to the text the syntax guard refused for this file (rejected_edit.py), when the file itself does
+    not have what they replace (or was never written). None: nothing kept, or the file has it, so they are edited as
+    always. The result goes through the same guards as any write, and stays kept while it is still broken.
+    """
+    try:
+        before = read_text_file(path)[0] if path.is_file() else None
+    except OSError:
+        return None
+    refused = rejected_edit.kept(context, path, before)
+    if refused is None or (before is None and path.exists()):
+        return None
+    if not context.computer_access and not is_freely_writable(path, context):
+        return None                                        # _load refuses it with its reason
+    if before is not None and _applied(before, edits, tolerant) is not None:
+        return None
+    after = _applied(refused, edits, tolerant)
+    if after is None:
+        if before is not None:
+            return None                                    # not there either: the file's own error says more
+        try:
+            apply_replacement(refused, edits[0], tolerant)
+        except EditError as exc:
+            return ToolResult.failure(f"{exc}\n({path.name} is not written yet: this is its refused text, still kept.)")
+        return ToolResult.failure("one of the edits does not match the refused text: send them one at a time")
+    if before is None:                                     # as a write_file of the corrected text: same checks
+        from engine.tools.files.files import WriteFileTool
+        result = await WriteFileTool().run({"path": str(path), "content": after}, context)
+    else:
+        result = await write_and_report(path, before, after, context, "File edited (refused edit corrected)")
+    if result.ok:
+        result.output = f"(your edit was applied to the refused text of {path.name}, now without syntax errors)\n{result.output}"
+    return result
+
+
+def _applied(content: str, edits: list[Replacement], tolerant: bool) -> str | None:
+    """content after the edits, None when one of them does not apply."""
+    try:
+        for edit in edits:
+            content = apply_replacement(content, edit, tolerant)
+    except EditError:
+        return None
+    return content
+
+
 class _EditToolBase(Tool):
     group = "files"
     path_scope, project_writes = "file_write", PROJECT_EDITS     # in-place editors (engine/agents/delegation/writers.py)
@@ -448,6 +504,9 @@ class EditFileTool(_EditToolBase):
             return await self._edit_lines(path, lines, new_text, context)
         wanted = Replacement(old_text, new_text, bool(arguments.get("replace_all")))
         tolerant = edit_match.tolerant(context)          # agent.edit_matching (edit_match.py)
+        corrected = await correct_refused(path, [wanted], tolerant, context)
+        if corrected is not None:
+            return corrected
         try:
             before = self._load(path, context, "" if wanted.replace_all else
                                 old_text if tolerant or edit_match.proves_current_text(old_text) else "")
@@ -548,6 +607,11 @@ class MultiEditTool(_EditToolBase):
         rescue = near_match.Rescue(context)              # edits applied to the block they almost matched
         action = f"File edited ({len(edits)} edits)"
         tolerant = edit_match.tolerant(context)          # agent.edit_matching (edit_match.py)
+        asked = [Replacement(str(e.get("old_text", "")), str(e.get("new_text", "")), bool(e.get("replace_all")))
+                 for e in edits if isinstance(e, dict)]
+        corrected = await correct_refused(path, asked, tolerant, context) if asked else None
+        if corrected is not None:
+            return corrected
         notes: list[str] = []
         try:
             after = before = self._load(path, context)
