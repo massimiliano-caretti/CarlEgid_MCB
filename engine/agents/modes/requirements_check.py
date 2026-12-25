@@ -30,7 +30,7 @@ from typing import Any
 
 from engine.agents.modes.requirements import (
     ADD_TESTS, KEEP_API, KEEP_TYPE, MET, ONLY_WHEN, PENDING, PROTECTED, SCOPE, TESTS_PASS, UNCHECKED, UNMET, Ask,
-    Requirement, RequirementSet, _names, files_in, FILE_MENTION,
+    Requirement, RequirementSet, _names, files_in, folders_in, FILE_MENTION,
 )
 from engine.core.i18n import msg
 
@@ -50,6 +50,8 @@ TEST_FILE = re.compile(r"(^|/)(tests?|spec|__tests__)/|(^|/)test_[^/]+$|_test\.\
 REMOVED_SIGNATURE = re.compile(
     r"^-(?!--)\s*((?:export\s+)?(?:async\s+)?(?:def|function|func|fn|pub fn)\s+([A-Za-z_]\w*)\s*\(.*)$|"
     r"^-(?!--)\s*(class\s+([A-Za-z_]\w*)\b.*)$", re.MULTILINE)
+TRIPLE_QUOTE = re.compile(r'"""|\'\'\'')
+CLASS_LINE = re.compile(r"^class\s+([A-Za-z_]\w*)(.*)$")
 JUDGEMENT_LINE = re.compile(r"^\s*\**\s*(\d+)\s*\**\s*[:.)-]\s*\**\s*(MET|NOT MET|UNMET|UNSURE)\b\**\s*[-:–—]?\s*(.*)$",
                             re.IGNORECASE | re.MULTILINE)
 # A conditional requirement ("only when ...") is met only when BOTH sides of the condition behave as asked
@@ -76,16 +78,42 @@ class TurnFacts:
 
 def _matches(changed: str, mentioned: str) -> bool:
     changed, mentioned = changed.replace("\\", "/").removeprefix("./"), mentioned.replace("\\", "/").removeprefix("./")
+    if mentioned.endswith("/"):                               # a folder: anything in it
+        return changed.startswith(mentioned) or f"/{mentioned}" in changed
     return changed == mentioned or changed.endswith("/" + mentioned) or mentioned.endswith("/" + changed)
 
 
+def _signature_key(line: str) -> str:
+    """A definition line without what its callers never see: spacing, return annotation, the end of the line."""
+    return re.sub(r"\s+", "", re.sub(r"\)\s*->[^:]*:", "):", line.strip()))
+
+
+def _bases(text: str | None) -> set[str]:
+    """The base classes of `class X(A, B):` or `class X extends A {` ("object" says nothing)."""
+    words = re.sub(r"\b(?:extends|implements)\b", ",", re.split(r"[:{]", text or "", maxsplit=1)[0])
+    return {name for name in re.split(r"[\s(),]+", words) if name and name != "object"}
+
+
 def removed_signatures(diff: str) -> list[str]:
-    """Public def/function/class lines removed by the diff and not added back unchanged."""
-    added = {line[1:].strip() for line in (diff or "").splitlines() if line.startswith("+") and not line.startswith("+++")}
+    """
+    Public def / function / class lines the diff removes and does not add back in a form its callers accept: the same
+    signature with another spacing or return annotation, the same class with more bases (`class Circle:` that became
+    `class Circle(Shape):` was reported as a changed signature in 7 recorded turns, 14 false requirements).
+    """
+    lines = [line[1:].strip() for line in (diff or "").splitlines() if line.startswith("+") and not line.startswith("+++")]
+    added = {_signature_key(line) for line in lines}
+    classes: dict[str, list[set[str]]] = {}
+    for line in lines:
+        found = CLASS_LINE.match(line)
+        if found:
+            classes.setdefault(found.group(1), []).append(_bases(found.group(2)))
     names = []
     for match in REMOVED_SIGNATURE.finditer(diff or ""):
         line, name = (match.group(1), match.group(2)) if match.group(1) else (match.group(3), match.group(4))
-        if name.startswith("_") or line.strip() in added:
+        if name.startswith("_") or _signature_key(line) in added:
+            continue
+        old = CLASS_LINE.match(line.strip())
+        if old and any(_bases(old.group(2)) <= bases for bases in classes.get(name, [])):
             continue
         if name not in names:
             names.append(name)
@@ -199,7 +227,7 @@ def check_deterministic(item: Requirement, facts: TurnFacts, requirements: Requi
         return True
     changed = facts.changed_files
     if item.kind == SCOPE:
-        allowed = list(dict.fromkeys(requirements.request_files + facts.plan_files))
+        allowed = list(dict.fromkeys(requirements.request_files + facts.plan_files + folders_in(item.text)))
         if not allowed:
             return False                                       # nothing named: only the model can tell the scope
         extra = [path for path in changed if not any(_matches(path, name) for name in allowed)]
@@ -245,18 +273,61 @@ def check_deterministic(item: Requirement, facts: TurnFacts, requirements: Requi
 
 
 def type_uses(diff: str, type_name: str) -> tuple[int, int, bool]:
-    """(uses of the type in removed lines, in added lines, a lossy conversion added) for a type the diff must keep."""
+    """
+    (uses of the type in removed lines, in added lines, a lossy conversion added) for a type the diff must keep. Only
+    the code of the sources can convert a value: a test, a comment or a docstring that explains the old
+    round(2.255, 2) was reported as a conversion added (3 recorded turns).
+    """
     word = re.compile(rf"\b{re.escape(type_name)}\b")
     removed = added = 0
-    lossy = False
     exact = type_name.lower() in ("decimal", "fraction", "bigdecimal", "biginteger", "bigint")
     for line in (diff or "").splitlines():
         if line.startswith("+") and not line.startswith("+++"):
             added += len(word.findall(line))
-            lossy = lossy or (exact and bool(LOSSY_CONVERSION.search(line)))
         elif line.startswith("-") and not line.startswith("---"):
             removed += len(word.findall(line))
-    return removed, added, lossy
+    return removed, added, exact and any(LOSSY_CONVERSION.search(line) for line in added_code(diff))
+
+
+def added_code(diff: str) -> list[str]:
+    """The added lines of the source files, without comments and triple-quoted text (tests left out)."""
+    kept: list[str] = []
+    test_file = False
+    for block in re.split(r"^(?=\+\+\+ |@@)", diff or "", flags=re.MULTILINE):
+        head, _, body = block.partition("\n")
+        if head.startswith("+++"):
+            test_file = bool(TEST_FILE.search(head[3:].strip().removeprefix("b/")))
+        elif head.startswith("@@") and not test_file:
+            kept += _added_code_of_hunk([line for line in body.splitlines() if line.startswith(("+", " "))])
+    return kept
+
+
+def _added_code_of_hunk(lines: list[str]) -> list[str]:
+    if sum(len(TRIPLE_QUOTE.findall(line)) for line in lines) % 2:   # it starts or ends inside a docstring: which one
+        return [line[1:] for line in lines if line.startswith("+")]   # is unknown, so every line counts as code
+    kept, quote = [], ""
+    for line in lines:
+        code, quote = _code_part(line[1:], quote)
+        if line.startswith("+") and code.strip():
+            kept.append(code)
+    return kept
+
+
+def _code_part(line: str, quote: str) -> tuple[str, str]:
+    """(the code of a line, the triple quote left open): text inside triple quotes and # or // comments removed."""
+    code = ""
+    while line:
+        if quote:
+            _, closed, line = line.partition(quote)
+            quote = "" if closed else quote
+            continue
+        found = TRIPLE_QUOTE.search(line)
+        if not found:
+            code += line
+            break
+        code += line[:found.start()] + '""'
+        quote, line = found.group(0), line[found.end():]
+    return re.sub(r"(?:^|\s)(?:#|//).*$", "", code), quote
 
 
 def _check_type_kept(item: Requirement, diff: str) -> bool:

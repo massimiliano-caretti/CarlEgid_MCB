@@ -86,3 +86,18 @@ def test_write_file_tool_refuses_a_test_the_request_protects(services, tmp_path)
     assert not (tmp_path / "tests" / "test_repro.py").exists()
     written = asyncio.run(WriteFileTool().run({"path": "planner/fix.py", "content": "x = 1\n"}, context))
     assert written.ok and (tmp_path / "planner" / "fix.py").is_file()
+
+
+def test_a_folder_at_the_end_of_a_sentence_is_protected():
+    """v2/14: "Non modificare src/." protected nothing, the full stop hid the folder."""
+    assert globs_from_request("I test devono passare con il codice attuale. Non modificare src/.") == ("src/*",)
+    assert match("src/validate.js", globs_from_request("Do not touch src/.")) == "src/*"
+
+
+def test_what_the_request_allows_is_never_refused():
+    """A prohibition names what it allows after its exception word: the write tools refused exactly those files."""
+    for text in ("Do not change anything outside src/api/ please", "Do not edit any file except src/a.py.",
+                 "Non modificare nulla fuori da src/", "Do not touch files other than src/a.py",
+                 "Do not change any other file in src/", "Do not touch src/ except src/a.py"):
+        assert globs_from_request(text) == (), text
+    assert globs_from_request("Do not touch lib/ except src/a.py") == ("lib/*",)

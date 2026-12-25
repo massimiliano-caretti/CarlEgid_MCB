@@ -63,7 +63,6 @@ PROHIBITION = re.compile(
     r"|\bsin\s+(?:tocar|modificar)\b|\bnicht\s+(?:ändern|anfassen)\b|\bohne\s+\w+\s+zu\s+ändern\b",
     re.IGNORECASE)
 CLAUSE_END = re.compile(r"[.;:!?](?:\s|$)|\n\s*\n|,\s+(?!(?:[\w-]+/)*[\w.-]+\.\w{1,5}\b|[\w.-]+/)")
-FOLDER_MENTION = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+)(?![\w.-])")
 
 
 def forbids_test_edits(text: str) -> bool:
@@ -86,13 +85,12 @@ def _clauses_after_prohibitions(text: str) -> list[str]:
 
 def globs_from_request(text: str) -> tuple[str, ...]:
     """The globs the request protects (project-relative, "/" separators); () when it protects nothing."""
-    from engine.agents.modes.requirements import files_in
+    from engine.agents.modes.requirements import files_in, forbidden_folders, prohibited_part
 
     globs: list[str] = [TESTS] if forbids_test_edits(text) else []
     for clause in _clauses_after_prohibitions(text):
-        globs += files_in(clause)
-        globs += [folder.rstrip("/") + "/*" for folder in FOLDER_MENTION.findall(clause)
-                  if not any(folder.rstrip("/").endswith(name) for name in ("http:", "https:"))]
+        globs += files_in(prohibited_part(clause))               # never what follows "except" / "outside"
+        globs += [folder.rstrip("/") + "/*" for folder in forbidden_folders(clause)]
     return tuple(dict.fromkeys(glob.removeprefix("./") for glob in globs if glob))
 
 

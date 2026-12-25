@@ -100,6 +100,12 @@ NUMBERED_LINE = re.compile(r"^\s*(?:\d+\s*[.):-]|[-*•])\s*(.+?)\s*$")
 FILE_MENTION = re.compile(
     r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+\.(?:py|pyi|js|jsx|ts|tsx|mjs|cjs|json|ya?ml|toml|ini|cfg|md|rst|txt|html|css|scss|"
     r"go|rs|java|kt|c|h|cc|cpp|hpp|cs|rb|php|sh|sql|vue|svelte|swift|m|r|lua|dart|scala|ex|exs|erl))\b")
+FOLDER_MENTION = re.compile(r"(?<![\w/.:-])((?:[\w.-]+/)+)(?![\w/-]|\.\w)")
+# After these words a prohibition names what it ALLOWS ("nothing outside src/", "no file except a.py")
+EXCEPTION = re.compile(r"\b(outside|except|excluding|other than|besides|apart from|beyond|fuori|al di fuori|tranne|"
+                       r"eccetto|salvo|oltre|esclus\w+|en dehors|hors|sauf|excepto|fuera|außerhalb|außer)\b", re.IGNORECASE)
+# "any other file in tests/": the folder holds something the request does allow
+OTHERS = re.compile(r"\b(others?|else|altr[oaie]|autres?|otr[oa]s?|ander\w+)\b", re.IGNORECASE)
 # Sentences that carry no requirement (greetings, thanks)
 FILLER = re.compile(r"^(hi|hello|hey|thanks?( you)?|thank you|please|ciao|grazie( mille)?|salve|buongiorno|ok(ay)?|"
                     r"merci|gracias|danke)[\s!.,]*$", re.IGNORECASE)
@@ -276,15 +282,51 @@ def _names(files: list[str], limit: int = 4) -> str:
     return shown + (f" (+{len(files) - limit})" if len(files) > limit else "")
 
 
-def protected_files(text: str) -> list[str]:
-    """Files named AFTER the negative verb ("fix a.py without changing b.py" protects b.py only)."""
+def folders_in(text: str) -> list[str]:
+    """Folders named with their closing slash ("under tests/", "in src/api/")."""
+    return list(dict.fromkeys(match.group(1) for match in FOLDER_MENTION.finditer(text or "")))
+
+
+def prohibited_part(clause: str) -> str:
+    """The clause up to its exception: "no file in src/ except a.py" says nothing against a.py."""
+    found = EXCEPTION.search(clause or "")
+    return clause[:found.start()] if found else clause or ""
+
+
+def forbidden_folders(clause: str) -> list[str]:
+    """
+    Folders nothing may change in: "anything under tests/", not "any other file in tests/", "outside src/" nor
+    "src/ except src/a.py" (something in the folder is allowed).
+    """
+    part = prohibited_part(clause)
+    allowed = files_in(clause[len(part):]) + folders_in(clause[len(part):])
+    return [] if OTHERS.search(part) else [folder for folder in folders_in(part)
+                                           if not any(path.startswith(folder) for path in allowed)]
+
+
+def _after_prohibition(text: str) -> str:
     match = PROTECTED_VERB.search(text or "")
-    return files_in(text[match.start():]) if match else []
+    return text[match.start():] if match else ""
+
+
+def protected_files(text: str) -> list[str]:
+    """Files and folders named AFTER the negative verb ("fix a.py without changing b.py" protects b.py only)."""
+    rest = _after_prohibition(text)
+    return files_in(prohibited_part(rest)) + forbidden_folders(rest)
+
+
+def allows_only(text: str) -> bool:
+    """A prohibition with an exception that names files or folders: only those may change."""
+    rest = _after_prohibition(text)
+    allowed = rest[len(prohibited_part(rest)):]
+    return bool(files_in(allowed) or folders_in(allowed)) and not protected_files(text)
 
 
 def classify(text: str) -> str:
     lowered = text.lower()
-    if SCOPE_PATTERN.search(lowered):
+    if forbidden_folders(_after_prohibition(text)):  # "anything under tests/" limits that folder, not the whole change
+        return PROTECTED
+    if SCOPE_PATTERN.search(lowered) or allows_only(text):
         return SCOPE
     if KEEP_API_PATTERN.search(lowered):
         return KEEP_API
