@@ -48,7 +48,7 @@ def change_requested(loop: Any) -> bool:
             return getattr(intent, "action", "") in (MODIFY, CREATE) and not getattr(intent, "read_only", False)
         from engine.coding.verification.request_checks import request_of
         text = request_of(loop)
-        return bool(text) and action_of(text) in (MODIFY, CREATE)
+        return bool(text) and action_of(text, coding=True) in (MODIFY, CREATE)
     except Exception as exc:                      # a help: never a reason to stop the turn
         logger.debug("Change request not read: %s", exc)
         return False

@@ -106,7 +106,7 @@ def _orders_in(sentence: str, number: int) -> list[Order]:
         if enclitic and _ANSWER_STYLE.match(after):
             continue
         if not enclitic and (_NOUN.match(after) and not polite
-                             or _HEADING.match(after) and verb.lower() in ("update", "edit", "change", "patch", "aggiorna")
+                             or _HEADING.match(after) and verb.lower() in ("update", "edit", "change", "patch", "document", "aggiorna")
                              or _READER_VERBS.match(verb) and _FOR_READER.match(after)):
             continue
         lead = match.group("lead").strip().lower()

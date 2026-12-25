@@ -66,7 +66,7 @@ def build_contract(request: str, *, requirements: Any = None, model_fields: dict
     read_only = D.read_only_of(text)
     commands, expected = D.commands_of(text)
     contract = IntentContract(
-        goal=goal_of(text), action=D.action_of(text, read_only), constraints=D.constraints_of(text),
+        goal=goal_of(text), action=D.action_of(text, read_only, coding), constraints=D.constraints_of(text),
         commands=commands, expected_outputs=expected, examples=D.examples_of(text),
         answer_format=D.answer_format_of(text), answer_language=D.answer_language_of(text),
         vague_terms=D.vague_terms_of(text) if coding else [], read_only=read_only, autonomous=autonomous,

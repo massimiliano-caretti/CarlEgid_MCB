@@ -57,8 +57,9 @@ _QUESTION_OPENER = re.compile(
 _DOING = (ACT_OUTSIDE, MODIFY, CREATE)
 
 
-def action_of(text: str, read_only: bool | None = None) -> str:
-    """Action class of the request (deterministic; the first imperative verb decides, act_outside first)."""
+def action_of(text: str, read_only: bool | None = None, coding: bool = False) -> str:
+    """Action class of the request (deterministic; the first imperative verb decides, act_outside first). coding: a turn
+    of the coding agent, where a need, a rule or a malfunction stated about the code asks for a change (code_action.py)."""
     prose = prose_of(text).strip()
     if not prose:
         return ANSWER
@@ -66,6 +67,11 @@ def action_of(text: str, read_only: bool | None = None) -> str:
         read_only = read_only_of(text)
     if read_only:
         return PLAN if _IMPERATIVE[PLAN].search(prose) and not _IMPERATIVE[EXPLAIN].search(prose) else EXPLAIN
+    if coding:
+        from engine.agents.intent.code_action import code_action
+        change = code_action(text)
+        if change:
+            return change
     how_to = bool(_HOW_TO.search(prose))
     if not how_to and _IMPERATIVE[ACT_OUTSIDE].search(prose):
         return ACT_OUTSIDE

@@ -98,6 +98,10 @@ def test_a_reported_malfunction_is_a_bug_task(text):
     "Il gioco finisce quando il giocatore perde",
     "Cosa fa la funzione total?",
     "Add dark mode",
+    "Dimmi perché il totale è sbagliato",
+    "Explain why the total is wrong",
+    "Check if users see duplicated rows",
+    'Aggiungi "Il totale è sbagliato" ai messaggi',
 ])
 def test_a_feature_a_name_or_a_condition_is_not(text):
     assert is_bug_task(text) is False

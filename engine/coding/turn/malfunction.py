@@ -56,6 +56,7 @@ STATES = re.compile(
     rf"\b{_DATA}\s[^.,;:\n]{{0,25}}?\b(?:sono|è|vengono|viene|escono|esce|risultano?)\s+{_HOW_IT}(?:doppi[eao]?|duplicat[oaie]|"
     r"troncat[oaie]|pers[oaie]|tagliat[oaie]|ripetut[oaie])\b|"
     r"\bnon tornan?o?\b(?!\s+(?:un|una|il|la|i|gli|le|lo|nulla|niente|none|null|vero|falso|true|false|\d)\b)|"
+    r"^\W*non tornan?o? (?:il |la |le |i |gli |l')|"
     r"\b(?:non (?:quadra|quadrano|risponde|rispondono|funzionano|vanno)|non si (?:aggiorna|salva|apre|chiude|"
     r"carica|avvia|aggiornano|salvano|aprono|chiudono|caricano|avviano)|non (?:salva|aggiorna|carica|parte|partono))\b|"
     r"\b(?:si (?:bloccano|piantano|congelano?|inchiodano?)|(?:resta|rimane|restano|rimangono) bloccat[oaie]|va in (?:loop|"
@@ -76,6 +77,8 @@ _NOT_A_REPORT = re.compile(
     r"pu[òo]|possono|potrebbe|mai)\b[^,;:]*$|\b(?:that|which|what|who|whose|where|che|cui|cosa|dove|quali?)\s+(?:\w+\s+)?$|"
     r"\b(?:readme|docs?|documentation|changelog|comments?|docstrings?|labels?|titles?|wording|naming|typo|indentation|"
     r"documentazione|comment[oi]|etichett[ae]|titol[oi]|indentazione)\b[^,;:]*$", re.I)
+_INDIRECT = re.compile(r"\b(?:tell|explain|show|dimmi|spiega\w*)\b"
+                       r"[^,;:]{0,40}\b(?:why|how|perch[eé]|come)\b", re.I)
 _RELATIVE = re.compile(r"^(?:is|are|was|were|è|sono|era|erano)\b", re.I)
 _ADDS = re.compile(r"^\W*(?:(?:please|also|then|now|and|per favore|anche|poi|ora|e|can you|could you|puoi|potresti)[ ,]+){0,3}"
                    r"(?:add|create|implement|write|build|introduce|support|highlight|mark|show|list|"
@@ -93,6 +96,8 @@ def reports_malfunction(text: str) -> bool:
 
 
 def _states(sentence: str) -> bool:
+    if _INDIRECT.search(sentence) and not sentence.rstrip(" )\"'").endswith("?"):
+        return False                                     # "Dimmi perché il totale è sbagliato": asked, not reported
     if _TIME_FIRST.match(sentence):                      # "Quando salvo il file l'app si blocca": no comma, said last
         return any(len(sentence[match.end():].split()) <= 2 and not _RELATIVE.match(match.group(0))
                    and not _NOT_A_REPORT.search(sentence[max(0, match.start() - 80):match.start()])
