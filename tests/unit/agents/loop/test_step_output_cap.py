@@ -56,8 +56,19 @@ def test_a_smaller_limit_already_set_stays_and_the_floor_holds():
     loop, _ = loop_with(Budget(265.5))
     small = {"num_predict": 600}
     assert step_output_cap.apply(loop, small) is small
-    late, _ = loop_with(Budget(5.0))
+    late, _ = loop_with(Budget(45.0))                                               # 60% would be 833 tokens
     assert step_output_cap.apply(late, {})["num_predict"] == step_output_cap.FLOOR_TOKENS
+
+
+def test_the_floor_never_outlasts_the_time_left_and_a_call_that_fits_is_not_cut():
+    rate = 743 / 24.06
+    for left in (0.0, 2.0, 5.0, 10.0, 20.0, 34.0, 60.0, 300.0):
+        cap = step_output_cap.apply(loop_with(Budget(left))[0], {})["num_predict"]
+        assert cap <= max(step_output_cap.LEAST_TOKENS, left * rate)
+        fits = min(step_output_cap.FLOOR_TOKENS, int((left - 3) * rate))            # what the turn can still use
+        assert cap >= fits
+    last, events = loop_with(Budget(10.0))
+    assert step_output_cap.apply(last, {})["num_predict"] == int(7.0 * rate) and events      # was 1,024: 33 s of writing
 
 
 def test_on_covers_a_large_model_too():

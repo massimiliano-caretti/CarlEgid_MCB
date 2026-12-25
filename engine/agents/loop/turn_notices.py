@@ -45,7 +45,6 @@ logger = logging.getLogger(__name__)
 WRAP_UP_STEPS = 3                 # steps left (this one included) when the note is added
 MIN_STEP_LIMIT = 10               # shorter step limits: no step-based note (it would come in the middle of the work)
 WRAP_UP_TIME_SHARE = 0.2          # share of the caller's time budget left when the note is added
-BUDGET_SOURCE_REQUEST = "request"  # strategy_budget.TurnBudget.budget_source of a real deadline (not the soft default)
 SEARCHES_BEFORE_NOTE = 4           # web searches of a chat turn before the model is told to stop and use what it has
 SEARCH_NOTE = ("[Turn budget] {count} web searches in this turn and the results repeat. Stop searching: open the most "
                "relevant page once with fetch_webpage, or answer now with what you have and say what is missing.")
@@ -110,11 +109,9 @@ class TurnNoticesMixin:
 
     def _request_budget(self):
         """The caller's real time budget of the turn (TurnBudget with budget_source "request"); None = no deadline."""
-        budget = getattr(self, "strategy_budget", None)
-        if budget is not None and getattr(budget, "budget_source", "") == BUDGET_SOURCE_REQUEST \
-                and float(getattr(budget, "budget_s", 0) or 0) > 0:
-            return budget
-        return None
+        from engine.agents.strategy import turn_deadline
+        budget = turn_deadline.budget_of(self)
+        return budget if budget is getattr(self, "strategy_budget", None) else None      # its own, not a parent's
 
     def _delegated_wrap_up(self) -> bool:
         """agent.delegation_wrap_up_note: a run delegated from a chat turn is told its steps and the turn's time (live
@@ -171,6 +168,12 @@ class TurnNoticesMixin:
         from engine.agents.loop.closing_promise import as_question   # 25 November: "correggo l'import e ricorro",
         return as_question(text, getattr(getattr(self, "_ctx", None), "language", "") or "") if text else text   # ended
 
+    async def _close_at_limit(self) -> str:
+        """The run left its step loop (steps, chat time, the caller's deadline): the closing text, saved and shown."""
+        self.stop_reason = "step_limit"
+        self._trace.event("step_limit", chat_budget.stop_text(self))  # the trace is written: steps, or the turn's time
+        return await self._finish_with(await self._step_limit_text())   # notice, answer or report
+
     async def _step_limit_text(self) -> str:
         """
         The closing text at the step limit: a chat turn's own answer, else the notice in the person's language; the
@@ -179,6 +182,9 @@ class TurnNoticesMixin:
         """
         from engine.agents.loop.common import STEP_LIMIT_NOTICE
         from engine.core.i18n import localized, msg
+        if getattr(self, "_closed_by_deadline", False) is True:    # the caller's time budget: the state of the work
+            from engine.agents.loop.deadline_close import closing_text
+            return await closing_text(self)
         from engine.agents.loop.visual_claims import cleaned
         closing = cleaned(self, await self._closing_answer())      # what no look saw: not told (visual_claims.py)
         language = getattr(self._ctx, "language", "") or ""        # closed by its time: plain words, never "8 steps"

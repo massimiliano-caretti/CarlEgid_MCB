@@ -38,10 +38,16 @@ async def default_executor(command: list[str], cwd: Path, timeout_s: float, env:
 
 
 class Budget:
-    """Time budget of the turn: the baseline and the intermediate runs cannot eat the time of the final check."""
+    """
+    Time budget of the turn: the baseline and the intermediate runs cannot eat the time of the final check. With a time
+    budget from the turn's caller (follow_turn; engine/agents/strategy/turn_deadline.py) no phase gets more than what is
+    left of the turn but its closing step; `clamped` says the last allowance was the turn's, not the phase's own.
+    """
 
     def __init__(self, total_s: float):
         self.total = max(0.0, float(total_s))
+        self.turn: Any = None                        # the caller's deadline (a TurnBudget); None = none
+        self.clamped = False
         self.spent: dict[str, float] = {"baseline": 0.0, "impact": 0.0, "final": 0.0}
 
     @property
@@ -54,7 +60,23 @@ class Budget:
 
     def allowance(self, phase: str) -> float:
         caps = {"baseline": BASELINE_SHARE * self.total, "impact": IMPACT_SHARE * self.total, "final": self.total}
-        return max(0.0, min(self.remaining, caps.get(phase, self.total) - (self.spent.get(phase, 0.0) if phase != "final" else 0.0)))
+        own = max(0.0, min(self.remaining, caps.get(phase, self.total) - (self.spent.get(phase, 0.0) if phase != "final" else 0.0)))
+        if self.turn is None:
+            return own
+        from engine.agents.strategy import turn_deadline
+        limit = turn_deadline.of_budget(self.turn, own, final=phase == "final")
+        self.clamped = limit.clamped
+        return limit.seconds
+
+    def follow_turn(self, turn: Any) -> None:
+        self.turn = turn
+
+    def cut_note(self, timeout_s: float) -> str:
+        """Why a run that did not finish was stopped."""
+        if self.clamped:
+            from engine.agents.strategy.turn_deadline import NOT_FINISHED
+            return f"{NOT_FINISHED}, stopped after {timeout_s:.0f} s"
+        return f"timed out after {timeout_s:.0f} s"
 
     def charge(self, phase: str, seconds: float) -> None:
         self.spent[phase] = self.spent.get(phase, 0.0) + max(0.0, seconds)

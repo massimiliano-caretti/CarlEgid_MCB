@@ -64,6 +64,7 @@ class RunsMixin:
         timeout = self.budget.allowance(phase)
         if timeout < MIN_RUN_S:
             return None
+        by_turn, cut_note = self.budget.clamped, self.budget.cut_note(timeout)     # the caller's time budget decided
         environment = dict(planned.env)
         if cwd != self.root and framework.name == "cargo":
             environment["CARGO_TARGET_DIR"] = str(self.root / "target")       # reuse the built dependencies
@@ -87,7 +88,7 @@ class RunsMixin:
             timed_out=timed_out, changed_files=list(self.changed), edit_generation=self.generation,
             in_copy=cwd != self.root)
         if timed_out:
-            record.note = f"timed out after {timeout:.0f} s"
+            record.note = cut_note
         self.evidence.record(record)
         if self.command_watch.table is not None:
             await asyncio.to_thread(self.command_watch.absorb)       # what the tests write is not an edit
@@ -96,8 +97,9 @@ class RunsMixin:
             self._failing_lines.update(outcome.failing_lines)
             self._track_failures(record)
             items = selection if not test_ids else []
-            self.history.record_run(framework.name, items, outcome.durations, elapsed, record.full_suite and not test_ids,
-                                    timed_out, some_tests=bool(test_ids))
+            if not (timed_out and by_turn):          # a run the turn's end stopped says nothing about its duration
+                self.history.record_run(framework.name, items, outcome.durations, elapsed,
+                                        record.full_suite and not test_ids, timed_out, some_tests=bool(test_ids))
             await self.history.save_async()
         return record, outcome, planned.coverage_file
 

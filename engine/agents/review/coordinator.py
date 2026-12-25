@@ -43,7 +43,7 @@ from typing import Any, Awaitable, Callable
 from engine.agents.review import levels
 from engine.agents.review.card import build_card, card_worth_showing
 from engine.agents.review.claims import HONEST_REPORT_RULE, ClaimReport, check_claims, claims_state
-from engine.agents.strategy.fix_round_budget import fix_round_late
+from engine.agents.strategy.fix_round_budget import fix_round_late, out_of_time
 from engine.agents.review.evidence_port import TurnEvidence, collect_evidence, record_check_crash
 from engine.agents.review.findings import MAINTAINABILITY, Finding, attach_snippets
 from engine.agents.review.reviewer import (IndependentReviewer, ReviewInputs, SessionFactory, brief_context,
@@ -90,7 +90,7 @@ class TurnReview:
 
 async def remind_unfinished_todos(loop, conversation_id: str, emit=None) -> str | None:
     """Unfinished todo items at the end of the turn: ONE reminder to the model. Returns the new final text or None."""
-    note = TODO_STORE.take_reminder(conversation_id, worked=bool(getattr(loop, "modified_files", None)))
+    note = "" if out_of_time(loop) else TODO_STORE.take_reminder(conversation_id, worked=bool(getattr(loop, "modified_files", None)))
     if not note:
         return None
     if emit is not None:

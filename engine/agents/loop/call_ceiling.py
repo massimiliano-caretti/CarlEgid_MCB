@@ -10,6 +10,8 @@ Never cut (they bound themselves or are long by nature): LONG_BY_NATURE (code an
 sub-agents, generators, training, builds, benches, installs, downloads, watchers) (a tool that should join it: add its name there).
 A call that asks for a longer time itself (timeout / timeout_s / max_seconds / seconds) gets that plus a margin.
 What the trace of 2026-11-11/12 measured (79 chats, 817 calls): outside that list no call took over 121 s.
+A turn with a time budget from its caller (engine/agents/strategy/turn_deadline.py): no call, the long ones included,
+goes past the turn's last moment; the ones with a limit of their own stop before it (turn_deadline.limit).
 agent.tool_call_ceiling_s (default 600; 0 = off). A tool running in a thread cannot be interrupted: its processes are
 killed by the ProcessScope around the call, its thread is left to end by itself.
 """
@@ -66,6 +68,10 @@ def ceiling_for(tool: Any, arguments: Any, agent: Any) -> float | None:
 async def bounded(loop: Any, tool: Any, call: dict) -> ToolResult:
     settings = getattr(getattr(loop, "_services", None), "settings", None)
     seconds = ceiling_for(tool, call.get("arguments"), getattr(settings, "agent", None))
+    from engine.agents.strategy import turn_deadline
+    turn_time = turn_deadline.tool_seconds(loop)         # None: no time budget from the caller
+    by_turn = turn_time is not None and (seconds is None or turn_time < seconds)
+    seconds = turn_time if by_turn else seconds
     # a temporary chat: its refused writes fail the tool; `runs`: the sandboxes of its commands (the tool card's,
     # while sandbox.session_container is on)
     with running_tool(tool.name) as notes, collecting(cards_on(settings)) as runs:
@@ -75,6 +81,10 @@ async def bounded(loop: Any, tool: Any, call: dict) -> ToolResult:
     try:
         return attach_card(with_notes(await asyncio.wait_for(run, timeout=seconds), notes), runs)
     except asyncio.TimeoutError:
+        if by_turn:
+            logger.warning("Tool %s stopped at the time limit of the turn (%.0f s)", tool.name, seconds)
+            return ToolResult.failure(f"{tool.name} {turn_deadline.NOT_FINISHED} (stopped after {seconds:.0f} s).",
+                                      ERROR_EXECUTION)
         logger.warning("Tool %s stopped at its %.0f s ceiling (agent.tool_call_ceiling_s)", tool.name, seconds)
         return ToolResult.failure(
             f"timed out: {tool.name} was still running after {seconds:.0f} s and was stopped (the ceiling of one "

@@ -252,6 +252,9 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
         except asyncio.CancelledError:
             file_answer.on_stop(self)                        # files made, no answer yet: a short one (agent.files_answer)
             raise
+        except chat_budget.DeadlineCut:                      # the caller's time budget ended inside a model step
+            from engine.agents.loop.deadline_close import after_cut
+            return await after_cut(self)
         except Exception as exc:
             self._trace.event("error", f"{type(exc).__name__}: {exc}")
             raise
@@ -491,14 +494,12 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
                     self.stop_reason = "strategy_stop"
                     return await self._finish_with(impasse_stop)
 
-        self.stop_reason = "step_limit"
-        self._trace.event("step_limit", chat_budget.stop_text(self))  # the trace is written: steps, or the turn's time
-        return await self._finish_with(await self._step_limit_text())   # turn_notices.py: notice, answer or report
+        return await self._close_at_limit()                  # turn_notices.py: steps or time over, the closing text
 
     def _step_numbers(self):
         """The step indexes of a run: the configured steps, plus the ones given back while it runs (refund_step)."""
         step = 0
-        while step < self._config.max_steps + self.refunded_steps and not (step and chat_budget.must_close(self)):
+        while step < self._config.max_steps + self.refunded_steps and not chat_budget.must_close(self, step):
             yield step
             step += 1
 

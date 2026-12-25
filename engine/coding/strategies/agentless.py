@@ -27,7 +27,8 @@ a fixed pipeline with many cheap samples and execution-based selection is more r
 Setting agent.agentless_mode: auto (bug-fix requests of a model measured weak at tool calls or edits, or of the
 smallest size class when nothing is measured: model_card.loop_fit) | on (every bug-fix request) | off. Budget:
 agent.agentless_max_s for the whole pipeline; the adaptive strategy budget (engine/agents/strategy/strategy_budget/)
-skips it when its cost, estimated from the speed measured for the model, does not fit the time left in the turn.
+skips it when its cost, estimated from the speed measured for the model, does not fit the time left in the turn; a
+caller's time budget bounds it whatever is measured (agentless_time.py).
 
 The model calls are short standalone prompts (no tools, no system prompt) made before the first step of the turn;
 the turn's own requests stay prefix extensions of each other (the notes are appended).
@@ -52,6 +53,7 @@ from typing import Any
 from engine.coding.strategies.agentless_checks import (  # noqa: F401 (select, summed: also imported from here)
     NO_PROOF, assertion_line, introduced_note, must_pass, named_tests, no_patch_note, not_passing, proof_wanted, provable,
     proven, select, static_problems, summed)
+from engine.coding.strategies import agentless_time as turn_time
 from engine.coding.strategies.agentless_notes import NO_PATCH_NOTE, applied_note
 from engine.coding.strategies.agentless_patches import (apply_blocks, code_context, current_text, first_code_block,
                                                        normalize_diff, parse_blocks, unified_diff)
@@ -243,6 +245,12 @@ async def _ask_in_chat_prefix(loop, prompt: str, temperature: float, seed: int, 
 
 
 async def _ask(loop, prompt: str, temperature: float, seed: int, tokens: int) -> str:
+    """One answer of the model, within the caller's time budget of the turn (none = no limit, as before)."""
+    async with turn_time.answer_time(loop):
+        return await _answer(loop, prompt, temperature, seed, tokens)
+
+
+async def _answer(loop, prompt: str, temperature: float, seed: int, tokens: int) -> str:
     from engine.llm.context.context_builder import estimate_text_tokens
     continued = await _ask_in_chat_prefix(loop, prompt, temperature, seed, tokens)
     if continued is not None:
@@ -287,7 +295,9 @@ class _Copies:
                 target.write_text(text, encoding="utf-8")
                 lint[path] = len(await diagnose_file(target))
             context = _work_context(self.loop._ctx, self.isolated, worktree.path)
+            context.strategy_budget = getattr(self.loop, "strategy_budget", None)      # the runs stop with the turn
             results = {target: await run_worktree_tests(context, worktree.path, "", target) for target in targets}
+            turn_time.check(results)
             return results, lint
         finally:
             await self.manager.remove(worktree)
@@ -333,7 +343,7 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
 
     started = time.monotonic()
     settings = loop._services.settings.agent
-    deadline = started + float(getattr(settings, "agentless_max_s", DEFAULT_MAX_S) or DEFAULT_MAX_S)
+    deadline = started + turn_time.allowance(loop, float(getattr(settings, "agentless_max_s", DEFAULT_MAX_S) or DEFAULT_MAX_S))
     samples = max(1, min(int(getattr(settings, "agentless_samples", DEFAULT_SAMPLES) or DEFAULT_SAMPLES), MAX_SAMPLES))
     context = loop._ctx
     root = Path(context.project_root)
@@ -362,7 +372,11 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
         related = [t for t in getattr(localization, "tests", []) or [] if (root / t).is_file()][:2]
         # Failing-test request: the tests the user named are the acceptance criterion (they must fail now)
         named = named_tests(localization, request_text, root)
-        before = (await copies.run({}, related + named))[0] if related or named else {}
+        try:
+            before = (await copies.run({}, related + named))[0] if related or named else {}
+        except turn_time.OutOfTime as exc:                          # no comparison possible: no patch could be called better
+            result.reason, result.elapsed_s = str(exc), time.monotonic() - started
+            return result
         baseline = summed(before, related) if related else None
         named_before = summed(before, named) if named else None
         named_failing = (named_before or {}).get("failing_names") or []
@@ -439,6 +453,9 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
                 runs, _ = await copies.run(files, related + named + ([repro_path] if repro_path else []))
             except asyncio.CancelledError:
                 raise
+            except turn_time.OutOfTime:
+                candidate.problem = "not validated (time budget)"
+                break
             except Exception as exc:                      # one copy that cannot be made or run: the others still count
                 logger.warning("Safe mode: patch %d not validated: %s", number, exc)
                 candidate.problem = f"not validated ({type(exc).__name__})"
@@ -529,6 +546,9 @@ async def run_safe_mode(loop, request_text: str) -> SafeModeResult | None:
         if estimator is not None and not estimator.agentless(
                 max(1, min(int(getattr(settings, "agentless_samples", DEFAULT_SAMPLES) or DEFAULT_SAMPLES), MAX_SAMPLES)),
                 float(getattr(settings, "agentless_max_s", DEFAULT_MAX_S) or DEFAULT_MAX_S)):
+            return None
+        if not turn_time.allowance(loop, float(getattr(settings, "agentless_max_s", DEFAULT_MAX_S) or DEFAULT_MAX_S)):
+            loop._trace.event("safe_mode", "not started: too little is left of the turn's time", problem=False)
             return None
         from engine.core.i18n import msg
         await loop._ctx.status(msg("Safe mode: fixed pipeline for a small model (localize, sample, validate)"))

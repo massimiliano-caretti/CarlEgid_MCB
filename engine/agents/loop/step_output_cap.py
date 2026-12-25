@@ -10,7 +10,9 @@ When the turn has the caller's real time budget (TurnBudget with budget_source "
 a delegated run with a deadline), one step may write at most `agent.step_output_time_share` of the time left, at the
 turn's measured writing speed:
 
-    num_predict <= max(FLOOR_TOKENS, seconds left x share x tokens per second)
+    num_predict <= max(FLOOR_TOKENS, seconds left x share x tokens per second), and never more than the seconds left
+                   (but the turn's last moment, turn_deadline.last_s) allow at that speed: with 10 s left the floor
+                   of 1,024 tokens was a step of 34 s. A call that fits the time left is never cut by the floor.
 
 A step cut there ends with done_reason "length": its tool calls are not run and the model is told to repeat them smaller
 (robustness._reject_truncated_calls); the boost of that path is bounded by the same cap. No deadline, no measured speed,
@@ -30,7 +32,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_SHARE = 0.6               # agent.step_output_time_share: the most of the time left one step may write
 FLOOR_TOKENS = 1024               # never below: a short edit or a final answer still fits
 MIN_MEASURED_TOKENS = 200         # the turn's own speed counts from this many written tokens
-SOURCE_REQUEST = "request"
+LEAST_TOKENS = 64                 # a limit always lets the model write something
 
 
 def _agent(loop: Any) -> Any:
@@ -48,13 +50,9 @@ def enabled(loop: Any) -> bool:
 
 def deadline_left(loop: Any) -> float | None:
     """Seconds left of the caller's real time budget (None = no deadline)."""
-    budget = getattr(loop, "strategy_budget", None)
-    if budget is None or getattr(budget, "budget_source", "") != SOURCE_REQUEST:
-        return None
-    try:
-        return float(budget.remaining()) if float(getattr(budget, "budget_s", 0) or 0) > 0 else None
-    except Exception:
-        return None
+    from engine.agents.strategy import turn_deadline
+
+    return turn_deadline.left(loop)
 
 
 def writing_speed(loop: Any) -> float | None:
@@ -71,18 +69,28 @@ def writing_speed(loop: Any) -> float | None:
     return rate if rate > 0 else None
 
 
-def limit(left_s: float, tokens_per_s: float, share: float = DEFAULT_SHARE) -> int:
-    """The most tokens one step may write with left_s seconds left at tokens_per_s."""
-    return max(FLOOR_TOKENS, int(max(0.0, left_s) * max(0.0, share) * tokens_per_s))
+def limit(left_s: float, tokens_per_s: float, share: float = DEFAULT_SHARE, last_s: float = 0.0) -> int:
+    """The most tokens one step may write with left_s seconds left (last_s of them kept) at tokens_per_s."""
+    wanted = max(FLOOR_TOKENS, int(max(0.0, left_s) * max(0.0, share) * tokens_per_s))
+    return max(LEAST_TOKENS, min(wanted, int(max(0.0, left_s - last_s) * tokens_per_s)))
+
+
+def current_limit(loop: Any, share: float) -> tuple[int, float, float] | None:
+    """(the next step's limit, seconds left, tokens per second); None without a deadline or a measured speed."""
+    from engine.agents.strategy import turn_deadline
+
+    left = deadline_left(loop)
+    rate = writing_speed(loop) if left is not None else None
+    if left is None or rate is None:
+        return None
+    return limit(left, rate, share, turn_deadline.last_s(turn_deadline.budget_of(loop))), left, rate
 
 
 def apply(loop: Any, options: dict) -> dict:
     """The options of the next step with the cap (a copy), or the same options when it does not apply."""
     if not enabled(loop):
         return options
-    left = deadline_left(loop)
-    rate = writing_speed(loop) if left is not None else None
-    if left is None or rate is None:
+    if deadline_left(loop) is None:
         return options
     try:
         share = float(getattr(_agent(loop), "step_output_time_share", DEFAULT_SHARE))
@@ -90,7 +98,10 @@ def apply(loop: Any, options: dict) -> dict:
         share = DEFAULT_SHARE
     if share <= 0:
         return options
-    cap = limit(left, rate, share)
+    found = current_limit(loop, share)
+    if found is None:
+        return options
+    cap, left, rate = found
     current = options.get("num_predict")
     if isinstance(current, int) and 0 < current <= cap:
         return options
@@ -104,4 +115,4 @@ def apply(loop: Any, options: dict) -> dict:
     return {**options, "num_predict": cap}
 
 
-__all__ = ["DEFAULT_SHARE", "FLOOR_TOKENS", "apply", "deadline_left", "enabled", "limit", "writing_speed"]
+__all__ = ["DEFAULT_SHARE", "FLOOR_TOKENS", "apply", "current_limit", "deadline_left", "enabled", "limit", "writing_speed"]

@@ -38,7 +38,8 @@ def tests_ran(services: SettingsView, result: ToolResult, denied: bool) -> bool:
     agent = getattr(getattr(services, "settings", None), "agent", None)
     if not getattr(agent, "test_state_executed_runs_only", True):
         return True
-    return not denied and result.error_kind not in (ERROR_PROTOCOL, ERROR_INVALID_INPUT)
+    return not denied and result.error_kind not in (ERROR_PROTOCOL, ERROR_INVALID_INPUT) and not getattr(
+        result, "proves_nothing", False)                 # stopped by the turn's time budget (tools/code/tests.py)
 
 
 # Bookkeeping: m03 made 6 update_todos and editor_context calls in 8 steps and never reached the stuck stop (G39)

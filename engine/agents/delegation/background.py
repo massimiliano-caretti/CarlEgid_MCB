@@ -154,7 +154,7 @@ def detached(context: Any, run_id: str, refused: list[str]) -> Any:
     if turn is not None:
         state = copy.copy(turn)                  # same request, brief and run-id counter
         state.started, state.must_answer, state.chat_turn, state.recorder = time.monotonic(), False, False, None
-        state.model_waits = None
+        state.model_waits, state.outlives_turn = None, True
         state.outcomes, state._runs, state._waiting = [], OrderedDict(), {}
         own.delegation = state
     own.step_gate = lambda model_name: wait_for_model(context.services, model_name)

@@ -42,6 +42,8 @@ async def start_turn(services: ModelAccess, loop, *, model_name: str, user_text:
         session = getattr(loop, "verification", None)
         if session is not None and hasattr(session, "heavy_gate"):
             session.heavy_gate = budget_obj.heavy_gate
+            if source == "request" and hasattr(getattr(session, "budget", None), "follow_turn"):
+                session.budget.follow_turn(budget_obj)      # the caller's deadline also ends the test runs
         if mode == MODE_AUTO and not budget_obj.measured:
             logger.debug("Adaptive strategies inactive: no measurement of %s on this machine yet", model_name)
         return budget_obj

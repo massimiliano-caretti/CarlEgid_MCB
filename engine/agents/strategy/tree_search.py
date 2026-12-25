@@ -353,9 +353,12 @@ async def maybe_tree_search(services: ChatWorkspace, loop, context: "ToolContext
         step_s = turn_seconds / turn_steps if turn_seconds else 0.0
         nodes = adaptive_nodes(effort, await gpu_available(services), step_s, steps, budget,
                                int(getattr(settings, "tree_search_max_nodes", 0) or 0))
-        if nodes < 1:
-            logger.info("Tree search skipped: no expansion fits %.0f s", budget)
+        from engine.agents.strategy import turn_deadline
+        room = turn_deadline.limit(loop, budget, least=MIN_EXPANSION_S)      # the caller's time budget of the turn
+        if nodes < 1 or room.too_short:
+            logger.info("Tree search skipped: no expansion fits %.0f s", room.seconds)
             return None
+        budget = room.seconds
         from engine.agents.strategy.strategy_budget import gate
         estimator = gate(loop)                  # measured speed vs time left (inert without measurements)
         if estimator is not None:

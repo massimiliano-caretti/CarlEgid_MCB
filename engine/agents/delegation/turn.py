@@ -82,6 +82,7 @@ class DelegationTurn:
     _ids: Any = field(default_factory=lambda: itertools.count(1))
     known_ids: set = field(default_factory=set)                 # ids of the chat's earlier runs (run_records.py)
     main_loop: Any = None                                       # the turn's main AgentLoop (a fork copies its request)
+    outlives_turn: bool = False                                 # a background run: the turn's time budget is not its own
 
     # ------------------------------------------------------------------ inputs
     def contract(self) -> Any:

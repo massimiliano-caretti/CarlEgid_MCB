@@ -240,7 +240,12 @@ class ShellSessionTool(Tool):
             return ToolResult(f"Started in the background: '{name}' (PID {process.process.pid}). Output in {process.log_path}: "
                               "read it with action='logs'.",
                               receipts=[process_running(process.process.pid, log=process.log_path)])
-        timeout = min(max(int(arguments.get("timeout") or DEFAULT_TIMEOUT_S), 5), MAX_TIMEOUT_S)
+        from engine.tools.code.execution import cut_note, not_started, turn_limit
+        turn_time = turn_limit(context, min(max(int(arguments.get("timeout") or DEFAULT_TIMEOUT_S), 5), MAX_TIMEOUT_S),
+                               asked=bool(arguments.get("timeout")))
+        if turn_time.too_short:                          # the caller's time budget of the turn (turn_deadline.py)
+            return not_started("The command was", context)
+        timeout = int(turn_time.seconds) if turn_time.clamped else turn_time.seconds
         limit = services.settings.agent.max_tool_output_chars
         log_path = context.workspace / "logs" / f"{datetime.now():%Y%m%d_%H%M%S_%f}_session.log"
         base = session_plan(context, None, MAX_TIMEOUT_S)
@@ -262,7 +267,9 @@ class ShellSessionTool(Tool):
             completed = complete_home_deletes(opened, run.output, needed)  # approved deletes of HOME entries
             note += f"\n{completed}" if completed else ""
             if run.code == -1 and run.output.startswith("Timed out"):
-                return await settle_into(net, ToolResult.failure(f"timed out after {timeout} s.{note}"))
+                note += cut_note(turn_time, context, run.code, run.output)
+                return await settle_into(net, ToolResult.failure(f"timed out after {timeout} s.{note}"
+                                                                   + ("\nExit code: -1" if turn_time.clamped else "")))
             return await settle_into(net, ToolResult(f"Exit code: {run.code}   (folder: {cwd})\n"
                                                      f"{command_observation(run.output or '(no output)', limit, log_path)}"
                                                      f"{note}", ok=run.code == 0))
@@ -275,6 +282,10 @@ class ShellSessionTool(Tool):
             code, output, cwd = await session.run(command, timeout, by_user=context.typed_by_user)
         if code is None:
             await manager.reset(conversation)
+            if turn_time.clamped:                        # "Exit code: -1": a test command here is not run, not failed
+                return await settle_into(net, ToolResult(
+                    f"Exit code: -1   (folder: {cwd})\nTerminal closed.{cut_note(turn_time, context, -1, 'Timed out')}\n"
+                    f"{command_observation(output, limit // 2, log_path)}", ok=False))
             return await settle_into(net, ToolResult.failure(
                 f"timed out after {timeout} s: terminal closed. For long commands use "
                 f"action='start'.\n{command_observation(output, limit // 2, log_path)}"))

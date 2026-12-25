@@ -21,6 +21,11 @@ partly in RAM closed the turn after 5 of 15 steps, before its tool call): the tu
   cap      agent.chat_turn_max_seconds (default 1200, 0 = none, never below the budget): the turn's wall-clock time
            from its start, model waits and slow-model time included, closes it the same way; the permission dialogs
            still move its start (paused), so the user's time is never on this clock either
+
+Another clock, for every turn, coding too: the caller's own time budget (request.time_budget_s: the benchmark, an
+automation; strategy/turn_deadline.py). When only the closing step fits in what is left, the loop stops at the step
+boundary, or in the middle of a model step at the very last moment (DeadlineCut), and says the honest state of the work
+(deadline_close.py).
 """
 
 from __future__ import annotations
@@ -32,6 +37,10 @@ from typing import Any
 from engine.core.i18n import mark
 
 LONG_EFFORTS = ("deep", "heavy")
+
+
+class DeadlineCut(Exception):
+    """A model step reached the end of the caller's time budget: the run closes now (AgentLoop.run)."""
 
 
 def _delegation(loop: Any) -> Any:
@@ -140,8 +149,24 @@ def paused(loop: Any, seconds: float) -> None:
         loop.attempt_deadline = deadline + float(seconds)
 
 
-def must_close(loop: Any) -> bool:
-    """The run stops here and closes without tools (asked at the step boundaries)."""
+def deadline_over(loop: Any) -> bool:
+    """Only the closing step fits in the caller's time budget (False without one): marked and traced."""
+    from engine.agents.strategy import turn_deadline
+
+    if not turn_deadline.over(loop):
+        return False
+    loop._trace.event("turn_deadline", f"{turn_deadline.left(loop):.0f} s left of the turn: closing", problem=False)
+    loop._closed_by_deadline = loop._closed_by_time = True
+    return True
+
+
+def must_close(loop: Any, step: int = 1) -> bool:
+    """The run stops here and closes without tools (asked at the step boundaries; before the first step only the
+    caller's deadline counts)."""
+    if deadline_over(loop):
+        return True
+    if not step:
+        return False
     deadline = getattr(loop, "attempt_deadline", None)       # best_of_n_budget split: attempt 1's time share
     if isinstance(deadline, float) and time.monotonic() - model_waited(_delegation(loop)) >= deadline:
         loop._trace.event("attempt_time_over", "time share of the turn's best-of-N attempt over", problem=False)
@@ -166,6 +191,8 @@ def stop_text(loop: Any) -> str:
     """The trace line of a run that left its step loop: its step limit, or the turn's time (live 2026-11-17: "stopped at
     the limit of 15 steps" for a chat turn closed by its 300 s after ONE step)."""
     steps = getattr(getattr(loop, "_config", None), "max_steps", 0)
+    if getattr(loop, "_closed_by_deadline", False) is True:
+        return f"stopped by the caller's time budget of the turn after {getattr(loop, 'steps', 0)} of {steps} steps"
     if getattr(loop, "_closed_by_attempt_time", False) is True:
         return f"stopped by the time share of its best-of-N attempt after {getattr(loop, 'steps', 0)} of {steps} steps"
     if getattr(loop, "_closed_by_time", False) is True:
@@ -269,5 +296,5 @@ def step_options(loop, options: dict) -> dict:
     return step_output_cap.apply(loop, options)
 
 
-__all__ = ["chat_run", "closing_notice", "incomplete", "model_waited", "must_close", "paused", "ready_part",
+__all__ = ["DeadlineCut", "chat_run", "closing_notice", "deadline_over", "incomplete", "model_waited", "must_close", "paused", "ready_part",
            "retry_steps", "slow_model", "step_options", "stop_text", "time_left", "turn_of"]

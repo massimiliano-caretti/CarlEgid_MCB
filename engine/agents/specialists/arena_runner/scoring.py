@@ -108,6 +108,9 @@ async def run_worktree_tests(context: ToolContext, root: Path, test_command: str
     if "no tests recognized" in result.output:
         return None
     passed, failed, errors = parse_test_counts(result.output)
+    if getattr(result, "proves_nothing", False):         # stopped by the turn's time budget: neither passed nor failed
+        return {"passed": 0, "failed": 0, "errors": 0, "output": result.output[-3000:], "failing_names": [],
+                "command": "", "timed_out": True, "proves_nothing": True}
     errors += int(not (passed or failed or errors) and not result.ok)    # nothing counted and a failure: one error
     record = getattr(result, "test_record", None)          # the evidence log's record: its command and timeout
     from engine.coding.verification.same_test import outcomes

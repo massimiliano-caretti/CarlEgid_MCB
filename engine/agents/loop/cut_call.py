@@ -71,11 +71,9 @@ def _next_cap(loop: Any) -> int | None:
         from engine.agents.loop import step_output_cap as cap
         if not cap.enabled(loop):
             return None
-        left, rate = cap.deadline_left(loop), cap.writing_speed(loop)
-        if left is None or rate is None:
-            return None
         agent = getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
-        return cap.limit(left, rate, float(getattr(agent, "step_output_time_share", cap.DEFAULT_SHARE)))
+        found = cap.current_limit(loop, float(getattr(agent, "step_output_time_share", cap.DEFAULT_SHARE)))
+        return found[0] if found is not None else None
     except Exception:
         return None
 

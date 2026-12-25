@@ -35,6 +35,7 @@ from engine.coding.verification.properties.results import FAILED, NOT_RUN, PASSE
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_S = 30.0
+MIN_PROBE_S = 4.0                       # the least a probe is given under the caller's time budget of the turn
 KILL_MARGIN_S = 10.0                    # the runner's own time-out: the probe's budget plus this
 SEED = 20261218
 MAX_EXAMPLES = 40
@@ -140,6 +141,11 @@ async def _checks(loop, context, root: Path, texts, max_s: float, status, runner
     if runner is None:
         from engine.coding.verification.intent_checks import sandbox_runner
         runner = sandbox_runner(context)
+    from engine.agents.strategy import turn_deadline
+    limit = turn_deadline.limit(loop, max_s + KILL_MARGIN_S, final=True)       # the caller's time budget of the turn
+    if limit.too_short or limit.seconds <= MIN_PROBE_S:
+        return [_not_run(row, None if row.reason else results.not_checked_reason("turn_time")) for row in planned]
+    max_s = min(max_s, max(MIN_PROBE_S, limit.seconds - KILL_MARGIN_S))
     work = scratch_dir(context) / "property_checks" / f"run-{int(time.time() * 1000)}"
     checks = await execute(planned, root=root, work=work, python=python, runner=runner, max_s=max_s)
     _record(session, checks)

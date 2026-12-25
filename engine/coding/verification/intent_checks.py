@@ -277,10 +277,14 @@ async def _run_one(command: str, expected: str, context, root: Path, runner: Run
     reason = screen_command(command, context, root)
     if reason:
         return _not_run(command, expected, reason)
+    from engine.agents.strategy import turn_deadline
+    limit = turn_deadline.limit(context, CHECK_TIMEOUT_S, final=True)      # the caller's time budget of the turn
     started = time.monotonic()
     short = _short(command, 120)
+    if limit.too_short:
+        return _not_run(command, expected, msg("Command `{command}` not run: no time left in this turn", command=short))
     try:
-        code, output, exit_reason = await runner(command, root, CHECK_TIMEOUT_S)
+        code, output, exit_reason = await runner(command, root, limit.seconds)
     except asyncio.CancelledError:
         raise
     except SandboxUnavailable:
@@ -295,7 +299,7 @@ async def _run_one(command: str, expected: str, context, root: Path, runner: Run
     if exit_reason == "timeout" or (code == -1 and str(output or "").startswith("Timed out")):
         check.status, check.blocking, check.timed_out = NOT_RUN, False, True
         check.reason = msg("Command `{command}` did not finish within {seconds} s", command=short,
-                           seconds=int(CHECK_TIMEOUT_S))
+                           seconds=int(limit.seconds))
     elif code != 0:
         check.status, check.blocking = FAILED, True
         check.reason = msg("Command `{command}` failed with exit code {code}", command=short, code=code)

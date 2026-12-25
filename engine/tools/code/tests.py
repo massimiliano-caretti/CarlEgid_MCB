@@ -10,6 +10,10 @@ failures that were already failing before the changes are marked as such in the 
 agent.test_rerun_cache: the same command and target again, with no file of the project changed since the last run,
 is answered from the last result with one line saying so (test_rerun_cache.py), without running the tests; no new
 evidence record (the previous run already is the one after the last edit).
+
+A turn with a time budget from its caller (engine/agents/strategy/turn_deadline.py): the run may take half of
+what is left, never the closing step's time. A run stopped there is "Tests not finished", neither
+passed nor failed: no failing test is named, its record counts as not run, nothing is cached.
 """
 
 from __future__ import annotations
@@ -29,7 +33,6 @@ from engine.core.i18n import msg
 from engine.core.platform.os_support import shell_argv
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.sandbox.core import PURPOSE_TESTS, plan_for, run_sandboxed, warm_tests
-from engine.tools.code import turn_deadline
 from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
@@ -91,18 +94,21 @@ class RunTestsTool(Tool):
         cached = rerun_cache.lookup(context.conversation_id, cache_key, root) if cache_key is not None else None
         if cached is not None:                               # nothing changed since the last run: the same result
             return ToolResult(rerun_cache.repeat_output(cached), ok=cached.ok)
+        from engine.agents.strategy import turn_deadline
+        limit = turn_deadline.limit(context, TEST_TIMEOUT_S, share=turn_deadline.TESTS_SHARE)
+        if limit.too_short:
+            return _proves_nothing(turn_deadline.not_started("Tests", context))
         await context.status(msg("Running the tests ({framework})", framework=plan.framework))
         writable = [root] + ([context.project_root] if context.project_root else [])
-        allowed_s = turn_deadline.limit(context, TEST_TIMEOUT_S, turn_deadline.TESTS_SHARE)
         # Task sandbox: network off unless the project needs it (agent.sandbox_network_projects / project grant)
-        sandbox = plan_for(context, purpose=PURPOSE_TESTS, writable=writable, cwd=root, timeout_s=allowed_s)
+        sandbox = plan_for(context, purpose=PURPOSE_TESTS, writable=writable, cwd=root, timeout_s=limit.seconds)
         from engine.security.guards.deletion_runtime import net_guard, open_net
         net, refusal = await open_net(self, arguments, context, sandbox)    # deletion snapshot of the user's trees
         if refusal:
             return refusal
         started = time.monotonic()
         async with net_guard(net):                      # settled also when the run fails or is stopped
-            run = await run_sandboxed(sandbox, plan.command, root, allowed_s,
+            run = await run_sandboxed(sandbox, plan.command, root, limit.seconds,
                                       extra_env={"PYTHONPATH": str(root), **plan.env}, workspace=context.workspace,
                                       dependency_root=root, label=" ".join(plan.command)[:200],
                                       warm=warm_tests.enabled(settings))
@@ -111,6 +117,8 @@ class RunTestsTool(Tool):
         code, output = run.code, run.output + (f"\n{run.note()}" if run.note() else "")
         elapsed = time.monotonic() - started
         output = terminal_safe_text(output)                 # colours/cursor escapes are noise for the model
+        if limit.cut(code, run.output):
+            return _cut_run(plan, target, root, output, elapsed, turn_deadline.stopped_text(limit, context, "Tests"))
         if plan.adapter is not None:
             result = self._adapter_result(plan, target, root, code, output, elapsed, context)
         else:
@@ -129,8 +137,6 @@ class RunTestsTool(Tool):
             result = ToolResult(text, ok=summary.ok)
             result.test_record = record                     # read by the agent loop (verification evidence)
             result.test_root = root
-        if late := turn_deadline.stopped_note(context, code, allowed_s, TEST_TIMEOUT_S):
-            result.output += f"\n{late}"
         if cache_key is not None and code != -1:            # a run that timed out is never served again
             rerun_cache.store(context.conversation_id, cache_key, root, result.output, result.ok)
         return result
@@ -150,6 +156,28 @@ class RunTestsTool(Tool):
         result.test_record = record
         result.test_root = root
         return result
+
+
+def _proves_nothing(text: str) -> ToolResult:
+    """No verdict on the code: the loop's test state and the lessons leave it out (progress.tests_ran)."""
+    result = ToolResult(text, ok=False)
+    result.proves_nothing = True
+    return result
+
+
+def _cut_run(plan: TestPlan, target: str, root: Path, output: str, elapsed: float, stopped: str) -> ToolResult:
+    """A run stopped by the time limit of the turn: no pass, no failure, no test named as failing."""
+    from engine.agents.strategy.turn_deadline import NOT_FINISHED
+    from engine.coding.verification.evidence import RunRecord
+
+    printed = output.partition("--- output before the timeout ---")[2].strip()
+    result = _proves_nothing(f"{stopped}{_target_line(target)}"
+                             + (f"\nLast output before it was stopped:\n{smart_truncate(printed, 1500)}" if printed else ""))
+    result.test_record = RunRecord(kind="test", source="run_tests", command=" ".join(plan.command), exit_code=-1,
+                                   framework=plan.framework, selection=[target] if target else [], full_suite=not target,
+                                   duration_s=round(elapsed, 3), timed_out=True, note=NOT_FINISHED)
+    result.test_root = root
+    return result
 
 
 def _configured_plan(root: Path, settings) -> TestPlan | None:

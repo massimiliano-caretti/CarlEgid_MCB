@@ -121,16 +121,20 @@ class PromptMixin:
         reuses its prompt cache instead of evaluating a different prompt (and losing the cached conversation).
         Nothing is saved in the chat. Returns the text of the answer ("" if the model does not answer in text).
         """
+        from engine.agents.strategy import turn_deadline
+        closing = getattr(self, "_closing_report", False) is True       # the closing report itself (deadline_close.py)
+        if (fit := turn_deadline.question(self, max_answer_tokens, closing)) is None:
+            return ""                                    # the caller's time budget: no time for another question
         model = self._config.model
         parts = await self._prompt_parts()
         turn_note = self._turn_note_for(parts)
         options, messages = await self._step_messages(parts, turn_note,
                                                       extra_tokens=estimate_text_tokens(request) + max_answer_tokens)
         messages.append({"role": "user", "content": request})
-        think = self._turn_think()
-        options = {**options, "num_predict": max_answer_tokens * (3 if think else 1)}
+        think = self._turn_think() and not closing
+        options = {**options, "num_predict": fit.tokens * (3 if think else 1)}
         tools = self._tool_schemas() if with_tools else None
-        reply = await self._services.ollama.chat(model.name, messages, tools=tools, think=think, options=options)
+        reply = await fit.wait(self._services.ollama.chat(model.name, messages, tools=tools, think=think, options=options))
         return reply.get("content") or ""
 
     async def answer_context(self, extra_tokens: int = 0) -> tuple[dict, list[dict], list[dict] | None, bool | None]:

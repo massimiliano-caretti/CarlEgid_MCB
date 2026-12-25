@@ -231,6 +231,10 @@ class PythonSessionTool(Tool):
             return refusal
         services: PermissionsSandbox = context.services
         settings = services.settings.agent
+        from engine.tools.code.execution import cut_note, not_started, turn_limit
+        limit = turn_limit(context, settings.command_timeout_s)
+        if limit.too_short:                              # the caller's time budget of the turn (turn_deadline.py)
+            return not_started("The code was", context)
         await context.status(msg("Running in the Python session"))
         # Sandbox like run_python: network only when the project allows it or the user approved it for this code
         opened = call_sandbox(context, self.name, arguments)
@@ -246,7 +250,7 @@ class PythonSessionTool(Tool):
             return refusal
         async with net_guard(net):                      # settled also when the run fails or is stopped
             reply = await services.kernels.execute(
-                context.conversation_id, code, settings.python_executable, context.workspace, settings.command_timeout_s,
+                context.conversation_id, code, settings.python_executable, context.workspace, limit.seconds,
                 settings.sandbox, plan=plan, cwd=folder,
             )
         parts = [f"[{reply['notice']}]"] if reply.get("notice") else []
@@ -255,7 +259,7 @@ class PythonSessionTool(Tool):
         if reply.get("result") is not None:
             parts.append(f"--- value ---\n{reply['result']}")
         if reply.get("error"):
-            parts.append(f"--- error ---\n{reply['error'].strip()}")
+            parts.append(f"--- error ---\n{reply['error'].strip()}{cut_note(limit, context, -1, reply['error'])}")
         figures = [Path(p) for p in reply.get("figures") or []]
         if figures:
             parts.append("--- charts ---\n" + "\n".join(str(p) for p in figures))

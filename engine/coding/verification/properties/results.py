@@ -49,6 +49,7 @@ def not_checked_reason(code: str, function: str = "", error: str = "", seconds: 
                           error=_short(error, 120)),
         "no_sandbox": msg("Not checked: no sandbox isolation on this computer"),
         "timeout": msg("Not checked: the check did not finish within {seconds} s", seconds=seconds),
+        "turn_time": msg("Not checked: no time left in this turn"),
         "budget": msg("Not checked: the check did not finish within {seconds} s", seconds=seconds),
     }
     return texts.get(code) or msg("Not checked: the check could not run ({error})", error=_short(error or code, 160))

@@ -28,7 +28,7 @@ from engine.storage.output_names import free_file
 from engine.core.platform.processes import terminate_process_group  # noqa: F401  (re-exported: the old import path)
 from engine.security.guards.deletion_runtime import net_guard, open_net, settle_into
 from engine.security.guards.destructive_guard import guard_tool_call
-from engine.tools.code import shell_outcome, shell_receipts, turn_deadline
+from engine.tools.code import shell_outcome, shell_receipts
 from engine.tools.framework.path_repair import repair_chat_ids_in_text
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.framework.base import ERROR_EXECUTION, PROJECT_FILES, Tool, ToolContext, ToolResult, changed_files, snapshot_files, space_path_hint
@@ -217,6 +217,9 @@ class RunPythonTool(Tool):
 
         services: SettingsView = context.services
         settings = services.settings.agent
+        limit = turn_limit(context, settings.command_timeout_s)
+        if limit.too_short:
+            return not_started("The script was", context)
         await context.status(msg("Running {name}", name=script.name))
         before = snapshot_files(workspace)
         # Sandbox (tools/sandbox.py): writes only in the working folder, the scratch folder and the open project,
@@ -232,11 +235,10 @@ class RunPythonTool(Tool):
         if refusal:
             return refusal
         from engine.tools.code.python_shims import interpreter   # the project's venv, as run_tests (one Python)
-        allowed_s = turn_deadline.limit(context, settings.command_timeout_s)     # a share of a turn with a deadline
         async with net_guard(net):                      # settled also when the run fails or is stopped
             run = await run_sandboxed(plan, [interpreter(context) or str(settings.python_executable), str(script)],
                                       context.code_root,
-                                      allowed_s, workspace=workspace,
+                                      limit.seconds, workspace=workspace,
                                       dependency_root=context.project_root,
                                       extra_env={"PYTHONPATH": _python_path(context.code_root, arguments),
                                                  "CARLEGID_SCRATCH": str(scratch_dir(context))},
@@ -248,11 +250,10 @@ class RunPythonTool(Tool):
         compact = run.code == 0 and getattr(settings, "coding_compact_results", False)   # the path matters on a failure
         saved = "" if compact else f"Script saved in: scripts/{script.name}\n"
         result.output = f"{saved}{result.output}" + (f"\n{run.note()}" if run.note() else "")
+        result.output += cut_note(limit, context, run.code, run.output)
         from engine.tools.code.server_launch import stopped_note
         if stopped := stopped_note(run.output):          # a server stopped at the time limit: not running
             result.output += f"\n{stopped}"
-        if late := turn_deadline.stopped_note(context, run.code, allowed_s, settings.command_timeout_s):
-            result.output += f"\n{late}"
         if repaired:
             result.output = f"{repaired}\n{result.output}"
         completed = complete_home_deletes(opened, run.output, plan)        # approved deletes of HOME entries
@@ -309,6 +310,25 @@ def _space_folders(context: ToolContext) -> list[Path | None]:
 
 
 MIN_CALL_TIMEOUT_S, MAX_CALL_TIMEOUT_S = 5.0, 3600.0
+
+
+def turn_limit(context: ToolContext, seconds: float, asked: bool = False):
+    """The call's time under the caller's time budget of the turn (turn_deadline.Limit; the same seconds without one):
+    a share of the time left, or all of it but the closing step when the call asked for its own time."""
+    from engine.agents.strategy import turn_deadline
+    return turn_deadline.limit(context, seconds, share=1.0 if asked else turn_deadline.SCRIPT_SHARE)
+
+
+def not_started(what: str, context: ToolContext) -> ToolResult:
+    """Too little of the turn is left for this run ("Exit code: -1": a test command counts as not run, not as failed)."""
+    from engine.agents.strategy import turn_deadline
+    return ToolResult.failure(f"{turn_deadline.not_started(what, context)}\nExit code: -1")
+
+
+def cut_note(limit, context: ToolContext, code: int | None, output: str) -> str:
+    """The lines of a run the turn's time stopped ("" for any other end)."""
+    from engine.agents.strategy import turn_deadline
+    return f"\n{turn_deadline.stopped_text(limit, context)}" if limit.cut(code, output) else ""
 
 
 def call_timeout(arguments: dict, default: float) -> float:
@@ -408,6 +428,9 @@ class RunShellTool(Tool):
             return refusal
         services: SettingsView = context.services
         settings = services.settings.agent
+        limit = turn_limit(context, call_timeout(arguments, settings.command_timeout_s), bool(arguments.get("timeout_s")))
+        if limit.too_short:
+            return not_started("The command was", context)
         await context.status(f"$ {command[:120]}")
         before = snapshot_files(workspace)
         # Sandbox with exactly the approved impact (outside paths, network); approved git remotes, system packages and
@@ -428,8 +451,7 @@ class RunShellTool(Tool):
         from engine.tools.code.python_shims import shell_env
         shims = shell_env(context, plan) if getattr(settings, "one_python", True) else {}
         started = time.monotonic()                      # a service restarted by the line: after this (receipts)
-        allowed_s = turn_deadline.limit(context, settings.command_timeout_s)     # a share of a turn with a deadline
-        asked = call_timeout(arguments, allowed_s)
+        asked = limit.seconds
         if launch:
             launch.plan = plan
         async with net_guard(net):                      # settled also when the run fails or is stopped
@@ -464,9 +486,7 @@ class RunShellTool(Tool):
             result.output += f"\n{reported}"
         if run.note():
             result.output += f"\n{run.note()}"
-        if asked == allowed_s and (late := turn_deadline.stopped_note(context, run.code, asked,
-                                                                      settings.command_timeout_s)):
-            result.output += f"\n{late}"
+        result.output += cut_note(limit, context, run.code, run.output)
         if launch and launch.refusal_note():            # the per-user cap: stopped at its limit as before
             result.output += f"\n{launch.refusal_note()}"
         from engine.tools.code.server_launch import stopped_note
@@ -534,14 +554,17 @@ class InstallPackageTool(Tool):
         wanted = [p for p in packages if install_check.name_of(p) not in present]
         if present and not wanted:
             return ToolResult(install_check.already_text(python, present))
+        limit = turn_limit(context, max(float(settings.command_timeout_s),
+                                        float(getattr(settings, "install_timeout_s", 0) or 0)), asked=True)
+        if limit.too_short:
+            return not_started("The installation was", context)
         await context.status(msg("Installing: {packages}", packages=", ".join(wanted)))
         # The agent's environment lives outside every sandbox profile: the install runs on the host (it was approved),
         # with the resource limits and the run log of the sandbox
         plan = plan_for(context, purpose=PURPOSE_INSTALL, network=True, isolate=False, network_reason="package install")
         pip = [python, "-m", "pip"] if python else [str(settings.pip_executable)]
-        timeout_s = max(float(settings.command_timeout_s), float(getattr(settings, "install_timeout_s", 0) or 0))
         run = await run_sandboxed(plan, [*pip, "install", "--disable-pip-version-check", *wanted],
-                                  context.workspace, timeout_s, workspace=context.workspace,
+                                  context.workspace, limit.seconds, workspace=context.workspace,
                                   label="pip install " + " ".join(wanted))
         tail = "\n".join(run.output.strip().splitlines()[-15:])
         note = f"\n{run.note()}" if run.note() else ""
@@ -549,5 +572,5 @@ class InstallPackageTool(Tool):
         if present:
             text = install_check.already_text(python, present) + "\n" + text
         if python:
-            text += "\n" + install_check.after_text(run.code, run.output, python, wanted, timeout_s)
+            text += "\n" + install_check.after_text(run.code, run.output, python, wanted, limit.seconds)
         return ToolResult(text.rstrip(), ok=(run.code == 0))

@@ -297,11 +297,12 @@ class ModelCallMixin:
         mask = TextCallMask() if self._config.stream_to_user and (tools or text_tools or self._tools) else None
         draft = artifact_draft.relay_for(self)             # an artifact being written: its live preview
         desk = _desk_plan(self)                            # a ```desk block: each step runs as it is written
+        from engine.agents.strategy.turn_deadline import step_seconds     # None: no time budget from the caller
         try:
             # aclosing: even if the turn is interrupted the stream closes and frees the GPU right away
             stream = self._services.ollama.chat_stream(model.name, messages, tools=tools, think=think, options=options)
             try:
-                async with aclosing(stream), asyncio.timeout(None) as guard.scope:
+                async with aclosing(stream), asyncio.timeout(step_seconds(self)) as guard.scope:
                     async for chunk in stream:
                         if first_token_s is None:
                             first_token_s = time.monotonic() - started

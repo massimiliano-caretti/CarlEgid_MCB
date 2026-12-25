@@ -612,7 +612,7 @@ agent:
                                        # false = the size class alone, as before
   agentless_fix_only: true             # never on a write-tests or refactoring request that asks for no fix
   agentless_samples: 4                 # patches sampled by the safe mode
-  agentless_max_s: 600                 # time budget of the safe mode
+  agentless_max_s: 600                 # time budget of the safe mode (less when the turn itself has a deadline)
   agentless_extend_chat: off           # auto = with one Ollama slot the safe-mode requests continue the prompt the
                                        # previous turn of the chat left in the cache (full-attention models), so the
                                        # first step does not re-read the chat; they then also see that chat | off
@@ -816,7 +816,8 @@ agent:
                                        # half of it (dev runs: 14 cuts, 1,204 s). off until a GPU trial | auto (small
                                        # models) | on
   step_output_cap: auto                # with a real deadline (bench, automation) one step writes at most
-  step_output_time_share: 0.6          # this share of the time left at the measured speed (num_predict): a tool call's
+  step_output_time_share: 0.6          # this share of the time left at the measured speed (num_predict), never more than
+                                       # fits before the turn's closing step: a tool call's
                                        # body is not streamed (night trial v2/18: one 7,833-token step, 260 s). off | auto
                                        # (small models) | on
   acceptance_minimal: "off"            # coding: the acceptance-tests-first note asks for ONE short test of the main

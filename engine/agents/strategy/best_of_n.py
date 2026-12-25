@@ -64,6 +64,7 @@ logger = logging.getLogger(__name__)
 MODE_AUTO, MODE_ON, MODE_OFF = "auto", "on", "off"
 BUDGET_FULL, BUDGET_SPLIT = "full", "split"
 DEFAULT_MAX_S = 1800.0
+MIN_EXTRA_S = 60.0                     # under a caller's time budget: less than this is not one attempt and its scoring
 MIN_ATTEMPT_S = 30.0                   # an attempt never costs less than this in the time estimate
 TURN_HINT = "the turn's own changes"
 
@@ -422,8 +423,10 @@ async def _run_full(services: SettingsView, settings, loop, context: "ToolContex
     timeout = float(getattr(settings, "arena_attempt_timeout_s", 0) or 900)
     count = adaptive_attempts(effort, difficulty_score, False, await gpu_available(services),
                               min(turn_seconds, timeout) if turn_seconds else timeout, budget)
-    if count < 2:
-        logger.info("Best-of-N skipped: no extra attempt fits %.0f s", budget)
+    from engine.agents.strategy import turn_deadline
+    room = turn_deadline.limit(loop, budget, least=MIN_EXTRA_S)              # the caller's time budget of the turn
+    if count < 2 or room.too_short:
+        logger.info("Best-of-N skipped: no extra attempt fits %.0f s", room.seconds)
         return None
     from engine.agents.strategy.strategy_budget import gate
     estimator = gate(loop)                  # measured speed vs time left (inert without measurements)
@@ -433,7 +436,8 @@ async def _run_full(services: SettingsView, settings, loop, context: "ToolContex
         if count < 2:
             return None
     loop._trace.event("best_of_n", f"{count} attempts ({why})", problem=False)
-    return await run_best_of_n(context, task, count, base, turn_report=final_text, turn_seconds=turn_seconds)
+    each = {"timeout_s": min(timeout, room.seconds / (count - 1))} if room.clamped else {}
+    return await run_best_of_n(context, task, count, base, turn_report=final_text, turn_seconds=turn_seconds, **each)
 
 
 async def _conclude(services: ChatWorkspace, loop, context: "ToolContext", record: ArenaRecord, model_name: str, emit,

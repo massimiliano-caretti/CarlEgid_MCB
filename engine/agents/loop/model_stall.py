@@ -82,7 +82,12 @@ class StallGuard:
         self.scope.reschedule(asyncio.get_running_loop().time())
 
     def converted(self, exc: Exception) -> Exception:
-        return self.stalled if self.stalled is not None and isinstance(exc, TimeoutError) else exc
+        if not isinstance(exc, TimeoutError):
+            return exc
+        if self.stalled is None and getattr(self.scope, "expired", bool)():    # the scope's own time: the turn's end
+            from engine.agents.loop.chat_budget import DeadlineCut
+            return DeadlineCut("model step stopped at the time limit of the turn")
+        return self.stalled if self.stalled is not None else exc
 
 
 def failure_kind(exc: BaseException) -> str:
