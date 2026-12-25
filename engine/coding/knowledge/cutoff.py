@@ -267,9 +267,15 @@ def symbol_known(root: Path, relative: str, package: str, symbol: str) -> bool:
     return False
 
 
+# A test file calls its own runner, and the next run of the test checks the call by itself: "pytest.raises is not used
+# anywhere else in the project" sent the model to look up the API of pytest (7 recorded runs)
+TEST_RUNNERS = frozenset({"pytest", "jest", "@jest/globals", "vitest", "mocha", "chai"})
+
+
 def cutoff_note(root: Path, relative: str, added: str, full_text: str, removed: str = "",
                 cutoffs: dict[str, str] | None = None, model_name: str = "", seen: set[str] | None = None) -> str:
     """The "check the API first" note for the external calls an edit adds ("" when nothing to say)."""
+    from engine.coding.workspace.request_protections import is_test_path
     calls = external_calls(root, relative, added, full_text, removed)
     if not calls:
         return ""
@@ -277,8 +283,9 @@ def cutoff_note(root: Path, relative: str, added: str, full_text: str, removed: 
     cutoff = model_cutoff(cutoffs, model_name)
     language = "js" if Path(relative).suffix.lower() in JS_SUFFIXES else "python"
     lines = []
+    test_file = is_test_path(relative)
     for package, symbols in sorted(calls.items()):
-        if package in seen:
+        if package in seen or (test_file and package in TEST_RUNNERS):
             continue
         seen.add(package)
         info = installed_package(root, package, language)

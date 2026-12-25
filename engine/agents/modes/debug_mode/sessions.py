@@ -15,6 +15,7 @@ from engine.agents.modes.debug_mode.detection import (
     TEST_FILE, TODO_PREFIX, edit_added_lines, is_bug_task, logger, unified_diff,
 )
 from engine.agents.modes.debug_mode.protocol import DebugProtocol, PROTOCOL_NOTE
+from engine.agents.modes.debug_mode.same_behaviour import edit_observes_only
 
 
 # --------------------------------------------------------------------------- #
@@ -188,7 +189,8 @@ def observe(loop, call: dict, result) -> None:
                 created = str(result.output or "").startswith("File created")
                 probe = is_probe_file(loop, path, created, bool(TEST_FILE.search(str(path))))
                 notes += protocol.observe_edit(_display(loop, path), edit_added_lines(name, arguments, result),
-                                               scratch=probe or _is_scratch(session, path))
+                                               scratch=probe or _is_scratch(session, path),
+                                               observes=edit_observes_only(name, arguments, result))
         if reproducing and protocol.stage != REPRODUCE:
             # the run the protocol asked for showed the failure: progress, though the call "failed" (night trial
             # 2026-12-20, v2/03: the red reproduction counted towards the stuck limit and brought the step-back note

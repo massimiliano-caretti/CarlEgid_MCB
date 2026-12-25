@@ -190,8 +190,9 @@ class DebugProtocol:
             self.instrumented = True
             self._go(INSTRUMENT)
 
-    def observe_edit(self, path: str, lines: list[str], scratch: bool) -> list[str]:
-        """An edit of the turn: instrumentation (DEBUG lines, probes in the scratch area) or the fix."""
+    def observe_edit(self, path: str, lines: list[str], scratch: bool, observes: bool = False) -> list[str]:
+        """An edit of the turn: instrumentation (DEBUG lines, probes in the scratch area) or the fix. observes: the edit
+        changes nothing the code computes (same_behaviour.py), so it is no fix and undoes no verification."""
         if not self.active:
             return []
         if scratch:                                      # probe scripts in the chat's working folder
@@ -202,8 +203,8 @@ class DebugProtocol:
         if debug:
             self.instrumentation.setdefault(path, set()).update(debug)
             self.instrumented = True
-        if lines and len(debug) == len(lines):           # only instrumentation: stage 3
-            if self.stage in (HYPOTHESIZE, INSTRUMENT):
+        if observes or (lines and len(debug) == len(lines)):         # only instrumentation: stage 3
+            if debug and self.stage in (HYPOTHESIZE, INSTRUMENT):
                 self._go(INSTRUMENT)
             return []
         if (self.stage == CLEANUP and not lines) or TEST_FILE.search(path):   # removal / failing test; a CLEANUP
