@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
 from engine.agents.modes.edits import FILE_CHANGING_TOOLS
-from engine.agents.modes.requirements import CONTINUATION
+from engine.agents.modes.requirements import unwrapped
 from engine.core.i18n import mark
 from engine.agents.prompts.prompts import PromptParts
 from engine.llm.context.context_builder import full_reply_reserve
@@ -76,7 +76,7 @@ def analysis_worthwhile(request_text: str, min_words: int) -> bool:
     """
     if min_words <= 0:
         return True
-    text = CONTINUATION.sub(" ", (request_text or "").strip())
+    text = "\n".join(unwrapped((request_text or "").strip()))
     multi_line = len([line for line in text.splitlines() if line.strip()]) > 1
     return multi_line or "```" in text or len(text.split()) >= min_words
 

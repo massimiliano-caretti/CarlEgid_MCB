@@ -46,7 +46,7 @@ SCOPE, PROTECTED, KEEP_API, TESTS_PASS, ADD_TESTS, GENERIC = (
 KEEP_TYPE, ONLY_WHEN = "keep_type", "only_when"
 
 MAX_REQUIREMENTS = 12
-MAX_TEXT_CHARS = 220
+MAX_TEXT_CHARS = 400
 # Single-line requests up to this many words (without code blocks) are split deterministically, longer ones by the
 # model; with agent.requirements_model_extraction a multi-line or bulleted request goes to the model whatever its length
 SHORT_REQUEST_WORDS = 60
@@ -77,10 +77,15 @@ EXTRACTION_REQUEST_CONTRACT = (
 )
 CODE_FENCE = re.compile(r"```.*?(```|\Z)", re.DOTALL)
 LIST_MARKER = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
-SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])\s+(?=\S)|\n+")
-# A wrapped line: no sentence end before the newline, the next line starts in lower case -> the same sentence
-# (otherwise "deve dare" and "iva 2,26 €" become two fragments)
-CONTINUATION = re.compile(r"(?<=[^\s.!?;:])[ \t]*\n[ \t]*(?=[a-zà-öø-ÿ])")
+# Not after a lone "." ("cmake -S . -B build") nor after an abbreviation ("e.g. "line 2: ..."")
+SENTENCE_SPLIT = re.compile(r"(?<=\S[.!?;])(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bes\.)(?<!\bvs\.)\s+(?=\S)|\n+", re.IGNORECASE)
+# One unit for the split: code, a quotation, a parenthesis ("The cat. the CAT", `a; b`, ("km" or "m"; else an error))
+UNIT = re.compile(r"`[^`]{1,300}`|\"[^\"]{1,300}\"|“[^”]{1,300}”|«[^»]{1,300}»|\((?:[^()]|\([^()]*\)){1,400}\)")
+# A wrapped line is the same sentence as the next one (see _wrapped): split there, "exports dates as" and "DD/MM/YYYY"
+# became two fragments and the second, one word, was dropped: the fact that decides the task (bench 2026-12-25)
+LINE_END = re.compile(r"(?:[.!?;:]|[.!?]['\"”»)\]*_`]+)$")
+ABBREVIATION_END = re.compile(r"\b(?:e\.g|i\.e|es|vs)\.$", re.IGNORECASE)
+WRAP_COLUMNS = 60                    # a line this long, with no sentence end, was wrapped by an editor or a mail
 # "do X, and don't touch anything else": the constraint becomes a requirement of its own
 CLAUSE_SPLIT = re.compile(r",?\s+(?:and|but|e|ma|et|mais|y|pero|und|aber)\s+(?=(?:don'?t|do not|never|keep|leave|without|"
                           r"non|senza|lascia|mantieni|ne|no|nicht)\b)", re.IGNORECASE)
@@ -324,14 +329,56 @@ def prose_of(request: str) -> str:
     return CODE_FENCE.sub(" ", request or "")
 
 
+def _wrapped(line: str, following: str) -> bool:
+    """
+    `following` goes on with the sentence of `line`: it starts in lower case, or `line` stops where no sentence can (a
+    comma, an open parenthesis) or is as long as a wrapped line. Two short lines, the second with a capital or a digit
+    first, are two requests, as typed. A blank line, a list item and a heading always start something new.
+    """
+    line, following = line.rstrip(), following.strip()
+    if not line.strip() or not following or LIST_MARKER.match(following) or following.startswith("#"):
+        return False
+    if line.lstrip().startswith("#"):
+        return False
+    if line.count("(") > line.count(")") or ABBREVIATION_END.search(line):
+        return True
+    if LINE_END.search(line):
+        return False
+    return following[0].islower() or line.endswith(",") or len(line) >= WRAP_COLUMNS
+
+
+def unwrapped(text: str) -> list[str]:
+    """The lines of the text, every wrapped line joined to the one it goes on from."""
+    lines: list[str] = []
+    last = ""                                             # the last physical line: its length tells a wrapped one
+    for line in text.splitlines():
+        if lines and _wrapped(last, line):
+            lines[-1] = f"{lines[-1].rstrip()} {line.strip()}"
+        else:
+            lines.append(line)
+        last = line
+    return lines
+
+
+def _sentences(text: str) -> list[str]:
+    """The sentences of a block of prose; a unit (UNIT) is never cut."""
+    units = [match.span() for match in UNIT.finditer(text)]
+    pieces, start = [], 0
+    for match in SENTENCE_SPLIT.finditer(text):
+        if not any(first < match.start() < end for first, end in units):
+            pieces.append(text[start:match.start()])
+            start = match.end()
+    return [*pieces, text[start:]]
+
+
 def blocks_of(request: str) -> list[tuple[str, bool]]:
     """
-    The prose of the request as (text, is_list_item) blocks: wrapped lines joined (CONTINUATION), every list item its
+    The prose of the request as (text, is_list_item) blocks: wrapped lines joined (unwrapped), every list item its
     own block, the lines between items gathered into one prose block.
     """
     blocks: list[tuple[str, bool]] = []
     prose: list[str] = []
-    for line in CONTINUATION.sub(" ", prose_of(request)).splitlines():
+    for line in unwrapped(prose_of(request)):
         if LIST_MARKER.match(line):
             if prose:
                 blocks.append(("\n".join(prose), False))
@@ -357,7 +404,7 @@ def split_sentences(request: str) -> list[str]:
     result: list[str] = []
     pieces: list[str] = []
     for text, item in blocks_of(request):
-        pieces += [text] if item else [clause for sentence in SENTENCE_SPLIT.split(text)
+        pieces += [text] if item else [clause for sentence in _sentences(text)
                                        for clause in CLAUSE_SPLIT.split(sentence)]
     for piece in pieces:
         text = _clean(piece)

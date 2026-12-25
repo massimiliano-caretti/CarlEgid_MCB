@@ -483,3 +483,13 @@ def test_short_requests_with_something_to_act_on_get_a_contract():
     assert worth_checking("parse('1h30m') = 5400, fix it")
     assert worth_checking("spiegami cosa fa, non modificare nulla")
     assert not worth_checking("ciao, come stai?")
+
+
+def test_a_package_named_in_a_command_is_found(tmp_path):
+    from engine.agents.intent.resolve import _ProjectNames
+    (tmp_path / "src" / "ledger_report").mkdir(parents=True)
+    (tmp_path / "src" / "ledger_report" / "parsing.py").write_text("x = 1\n")
+    names = _ProjectNames(tmp_path)
+    assert names.find_module("ledger_report") == "src/ledger_report/"
+    assert names.find_module("ledger_report.parsing") == names.find_module("parsing") == "src/ledger_report/parsing.py"
+    assert names.find_module("ledger") is None

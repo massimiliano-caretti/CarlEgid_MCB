@@ -182,6 +182,20 @@ class _ProjectNames:
             logger.debug("Symbol lookup failed: %s", exc)
         return None
 
+    def find_module(self, name: str) -> str | None:
+        """The package folder or the module file called `name` ("ledger_report", "pkg.parsing"): the shortest path."""
+        parts = tuple(name.split("."))
+        found = set()
+        for path in self.files():
+            pure = PurePosixPath(path)
+            folders = pure.parent.parts
+            for end in range(len(parts), len(folders) + 1):
+                if folders[end - len(parts):end] == parts:
+                    found.add("/".join(folders[:end]) + "/")
+            if (*folders, pure.stem)[-len(parts):] == parts:
+                found.add(path)
+        return min(found, key=lambda path: (path.count("/"), len(path), path)) if found else None
+
     def close_symbol(self, name: str) -> tuple[str, str, int] | None:
         """(name, path, line) of the indexed name closest to name (difflib), None below CLOSE_CUTOFF."""
         if self.index is None:
@@ -279,6 +293,11 @@ def check_names(request: str, project_root: Path | str | None, index: Any = None
         if where is not None:
             result.anchors += 1
             result.refs.append(f"`{mention.name}` = {where[0]}:{where[1]}" if where[1] else f"`{mention.name}` = {where[0]}")
+            continue
+        module = project.find_module(mention.name)      # `python -m ledger_report`: a package, not a symbol
+        if module is not None:
+            result.anchors += 1
+            result.refs.append(f"`{mention.name}` = {module}")
             continue
         close = project.close_symbol(mention.name)
         if close:

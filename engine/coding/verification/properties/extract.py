@@ -51,7 +51,8 @@ def has_cue(text: str) -> bool:
 
 
 def sentences(text: str) -> list[str]:
-    parts = [part.strip(" \t-*•>#") for part in cues.SENTENCE_SPLIT.split(text or "")]
+    from engine.agents.modes.requirements import unwrapped       # a wrapped line is not the end of a sentence
+    parts = [part.strip(" \t-*•>#") for part in cues.SENTENCE_SPLIT.split("\n".join(unwrapped(text or "")))]
     return [part[:MAX_SENTENCE_CHARS] for part in parts if part and len(part) >= 6]
 
 
