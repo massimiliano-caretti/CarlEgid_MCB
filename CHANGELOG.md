@@ -7,6 +7,40 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0804 - 2026-12-25
+
+- 3D scenes: if the "AI-generated" mark could not be written into a .blend, the whole scene used to fail. Now only that
+  .blend is left out, with a note, and you still get the video. A .blend without the mark is never delivered.
+- Notifications on a phone that is offline are no longer lost: they now wait up to a day, whichever sender is installed.
+- "When a new email arrives" and "when a feed has something new": with more than 15 new items at one check the others
+  were skipped without a word. They now follow at the next checks, and the text says how many are waiting.
+- Security: the sender and subject of a new email now reach the model marked as outside content, not as instructions,
+  as feeds already did. A plain reminder shows you the text without those marks.
+- Coding, safe mode for small models: a sampled fix is applied only when a test that failed before passes on it, and
+  only such a fix is called "validated" (`agent.agentless_require_proof` is now on; before, an unproven change could be
+  written in the project and presented as checked). Small projects are shown whole, so a right fix is no longer refused
+  because its file had not been shown.
+- Coding: a request written on several short lines is read as whole sentences; values and formats at the start of a new
+  line are no longer lost from the list of requirements.
+- Coding: a bug is said to be reproduced only when the code under test is what fails, not the test itself; folders and
+  modules that exist are no longer reported as "not found in the project"; the same order is not repeated in two notes.
+- Coding: words like "report" or "summary" in a request about code no longer bring the procedure for writing a document.
+- New, off: `agent.localized_code` ("auto") shows the code of the most likely places of a bug at once, without a model
+  call.
+- Coding, tests: when a JavaScript test fails, the model now sees the expected and the actual value and the line, and
+  what a failing Python test printed. Before, 34 of 41 failing JavaScript runs in our trials showed no value at all.
+- Coding, edits: a new file with one wrong bracket is no longer thrown away: the text is kept and a small correction
+  writes it, never while it is still broken. Edits whose indentation is off by the same amount are applied. An edit
+  that touches a line with a hidden password no longer fails, and never writes the hiding text over the password.
+- Coding, advice: a failing test after an edit is no longer called "a failing tool"; a test the model wrote is no longer
+  always blamed before the code; "Requirement not met" is no longer said of changes that respect the request; a debug
+  print is no longer announced as the fix.
+- Coding: "do not modify anything under src/" now protects the whole folder, and files named after "except" or "outside"
+  stay editable.
+- Tasks with a time budget (API, delegated work): one endless script can no longer take the whole time.
+- New, off: `agent.probe_cap_new_target` lets a debugging script past the limit run when it checks a function no script
+  has checked yet.
+
 ## G:001.0803 - 2026-12-24
 
 - The old rollback to earlier account profiles has been removed, about 1,200 lines less. CarlEgid runs as its single
