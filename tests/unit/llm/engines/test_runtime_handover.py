@@ -294,7 +294,7 @@ def test_11_a_server_failing_before_serving_gives_the_turn_back(tmp_path, previo
     first, second = asyncio.run(scenario())
     assert first.name == TARGETS[previous] and second.name == TARGETS[previous]
     assert w.coordinator.states.state(failing) == rs.FAILED
-    assert any(f"back to" in text and "served it last" in text for text in texts(w))
+    assert any("back to" in text and "served it last" in text for text in texts(w))
 
 
 @pytest.mark.parametrize("failing", SERVERS)

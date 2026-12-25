@@ -30,7 +30,7 @@ import sys
 try:                                   # run as a script: the helpers folder is on sys.path
     from voice_clone import cap_gpu_memory, failure, free_gpu_cache, out_of_memory, prepare_gpu_budget, split_text
 except ImportError:                    # imported by the engine's tests
-    from engine.sandbox.helpers.voice_clone import (cap_gpu_memory, failure, free_gpu_cache, out_of_memory,
+    from engine.sandbox.helpers.voice_clone import (cap_gpu_memory, failure, free_gpu_cache, out_of_memory,   # noqa: F401 - out_of_memory: for the tests
                                                     prepare_gpu_budget, split_text)
 
 RESULT_PREFIX = "@@RESULT "

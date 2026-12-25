@@ -7,7 +7,7 @@ dark seal sloping to the glass. Writes interface/assets/porthole/top.png, left.p
 size (sharp on dense screens); the sizes below are the CSS ones and must match css/shell.css (--porthole-*).
     python scripts/dev/render_porthole.py
 """
-import math, json, sys
+import math, json
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -62,7 +62,6 @@ def grain(t, s):
 def shade(t, s):
     """t: distance from the outer edge (css px), s: length along the frame (css px) -> RGB 0..255"""
     col, _ = base(t)
-    h = height(t)
     # normal from the height profile (finite difference along t), light from the outer side, above
     dt = 0.05
     dh = (height(t + dt) - height(t - dt)) / (2 * dt)

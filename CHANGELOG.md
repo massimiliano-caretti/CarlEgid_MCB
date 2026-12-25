@@ -7,6 +7,29 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0805 - 2026-12-25
+
+- Coding: when an attempt makes the code worse, CarlEgid goes back to the best state of the turn, now compared only under
+  the same tests. New tests and working code are no longer thrown away by mistake.
+- Coding, projects with several languages: every changed file is checked by the tests of its own language; the green tests
+  of one language no longer cover a change in another.
+- Coding: files changed or deleted by a command (a script, `sed`, a generator) now count as edits. They are verified, and
+  a test removed or weakened that way is noticed.
+- Coding, failing tests: a test that fails only when run with the others is no longer excused as "flaky", and a new error
+  is no longer hidden behind one that was already there.
+- Coding: repeating "done" while a test is still red no longer ends the work: one more round asks for the fix or the reason.
+- Coding: tests you asked for are no longer called "outside the request", and are not taken out again.
+- Coding, reading your request: "Remove app.py's global state" is no longer read as "delete app.py"; "Why is the total 0?
+  Fix it" may change the code; "we need pagination" and "mean() should ignore None" are requests, not questions.
+- Coding, small models: a failed build, test or lint command (go, tsc, gcc, jest, eslint, make and others) after the last
+  edit now stops the "done". Only the outcome of the last such command is looked at.
+- Coding with a time limit (API, automations, delegated work): tests, commands and extra attempts stop in time, and the
+  answer says what was changed, what is verified and what is not. Without a time limit nothing changes.
+- Coding, edits: an edit whose only fault is the spaces at the start or end of the lines is applied when it can be only one
+  place of the file, and the result says so. With two possible places it is refused, as before.
+- For developers: a trial plan that compares a faster engine mode and a larger model for coding
+  (`eval/plans/ca0-mtp35b.yaml`). It starts only by hand and changes no setting.
+
 ## G:001.0804 - 2026-12-25
 
 - 3D scenes: if the "AI-generated" mark could not be written into a .blend, the whole scene used to fail. Now only that
