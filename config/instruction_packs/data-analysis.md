@@ -1,6 +1,7 @@
 ---
 name: data-analysis
 description: Analysis of datasets (csv, Excel, scientific data) with statistics and charts
+coding: true
 triggers: dataset|analizza i dati|analisi dei dati|\.csv|statistic|correlazion|regression|grafic|plot|istogramma|dataframe|pandas|analy[sz]e (the|this|these|my) data|data analysis|correlation|\bcharts?\b|\bgraphs?\b|histogram
 ---
 Procedure to analyse data:

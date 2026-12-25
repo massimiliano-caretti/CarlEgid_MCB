@@ -21,6 +21,11 @@ request: it counts only when it names the file's type or the file itself (see _n
 An optional `requires: <section>.<key>` ties a pack to a feature setting (e.g. `python.pack`): while that setting is
 off the pack is neither listed, matched nor loadable, so the prompts are exactly those of a CarlEgid without it.
 
+An optional `coding: true` marks a pack that helps to write code. On a coding turn a built-in pack without it is added
+only when the request names its file type ("report.docx"): in a request about code, "report", "summary" or "find out"
+name functions and behaviour, not a document to write (bench 2026-12-25: the Word procedure on a parsing bug). The
+user's own packs always count.
+
 The packs do NOT take up context until they are needed:
   - the prompt contains only the list (name + description, one line each)
   - if the request matches the "triggers" of a pack, the pack is added
@@ -54,6 +59,7 @@ class InstructionPack:
     triggers: re.Pattern | None = None
     source: str = "built-in"           # "built-in" (shipped with CarlEgid) or "user"
     requires: str = ""                 # "<section>.<key>": the feature setting the pack belongs to ("" = always)
+    coding: bool = False               # helps to write code: matched by its words on a coding turn too
 
     def matches(self, text: str) -> int:
         """Number of matches of the triggers in the text (0 = not relevant), those inside a file reference that do
@@ -63,6 +69,15 @@ class InstructionPack:
             return 0
         starts, spans = _file_references(text)
         return sum(1 for match in found if not _inside_file_reference(match, starts, spans)) if spans else len(found)
+
+    def matches_coding(self, text: str) -> int:
+        """matches() on a coding turn: a built-in pack that is not for code counts only the file types it names."""
+        if self.coding or self.source == "user":
+            return self.matches(text)
+        starts, spans = _file_references(text)
+        return sum(1 for match in self.triggers.finditer(text)
+                   if _in_a_reference(match, starts, spans) and not _inside_file_reference(match, starts, spans)) \
+            if self.triggers and spans else 0
 
 
 # The tokens of a text (a path ends at a space, a quote, a bracket, a comma...) and the ones that may be files
@@ -110,6 +125,12 @@ def _file_references(text: str) -> tuple[tuple[int, ...], tuple[tuple[int, int, 
             if name is not None:
                 spans.append((token.start(), token.end(), token.start() + name[0], token.start() + name[1], name[2]))
     return tuple(span[0] for span in spans), tuple(spans)
+
+
+def _in_a_reference(match: re.Match, starts: tuple[int, ...], spans: tuple) -> bool:
+    """The match lies wholly in a path, a file name or a URL."""
+    index = bisect_right(starts, match.start()) - 1
+    return match.start() < match.end() and index >= 0 and match.end() <= spans[index][1]
 
 
 def _inside_file_reference(match: re.Match, starts: tuple[int, ...], spans: tuple) -> bool:
@@ -161,7 +182,7 @@ def parse_pack(path: Path, source: str) -> InstructionPack | None:
         name = str(meta.get("name") or path.stem).strip()
         triggers = re.compile(str(meta["triggers"]), re.IGNORECASE) if meta.get("triggers") else None
         return InstructionPack(name, str(meta.get("description", "")).strip(), match.group(2).strip()[:MAX_PACK_CHARS], triggers, source,
-                               str(meta.get("requires") or "").strip())
+                               str(meta.get("requires") or "").strip(), meta.get("coding") is True)
     except Exception as exc:                 # one bad pack never breaks the turns: it is skipped
         logger.warning("Invalid instruction pack (%s): %s", path.name, exc)
         return None
@@ -206,9 +227,9 @@ class InstructionPackLibrary:
     def get(self, name: str) -> InstructionPack | None:
         return self._visible().get((name or "").strip())
 
-    def match(self, request_text: str, limit: int = 1) -> list[InstructionPack]:
-        """Packs relevant to the request (by number of matches of the triggers)."""
-        scored = [(pack.matches(request_text), pack) for pack in self._visible().values()]
+    def match(self, request_text: str, limit: int = 1, coding: bool = False) -> list[InstructionPack]:
+        """Packs relevant to the request (by number of matches of the triggers); `coding`: see matches_coding."""
+        scored = [(pack.matches_coding(request_text) if coding else pack.matches(request_text), pack) for pack in self._visible().values()]
         return [pack for score, pack in sorted(scored, key=lambda item: -item[0]) if score > 0][:limit]
 
     def index_text(self) -> str:

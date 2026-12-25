@@ -1,6 +1,7 @@
 ---
 name: git-pr-flow
 description: Issue -> branch -> commits -> pull request -> CI -> review, on GitHub or GitLab
+coding: true
 triggers: \bissues? ?#?\d+|(^|\s)#\d+\b|(github|gitlab) issues?|pull request|\bprs?\b|merge request|\bmrs?\b|\bthe ci\b|\bci (is|run|job|jobs|checks?|fail\w*|pipeline)\b|github actions|gitlab ci|review comments?|apri (una |la )?(pr|mr)
 ---
 Procedure for "fix issue #N and open a PR" (each step is also a tool on its own; do only the steps asked for):

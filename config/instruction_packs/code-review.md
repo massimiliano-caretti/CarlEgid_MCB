@@ -1,6 +1,7 @@
 ---
 name: code-review
 description: Critical review of code (bugs, security, maintainability)
+coding: true
 triggers: revision|review|controlla (il|questo|il mio) codice|code review|refactor|migliora (il|questo) codice|trova (i )?bug|check (the|this|my) code|improve (the|this|my) code|find (the )?bugs?
 ---
 Procedure for a code review:

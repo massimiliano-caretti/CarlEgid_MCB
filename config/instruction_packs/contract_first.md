@@ -1,6 +1,7 @@
 ---
 name: contract_first
 description: Contract first for non-trivial functions (inputs, outputs, invariants, edge cases), then code and tests
+coding: true
 triggers: edge cases?|corner cases?|casi limite|caso limite|cas limites?|grenzfäll|randfäll|casos? (límite|extremos?|limite)|граничн\w* случа|边界(情况|条件)|エッジケース|境界(値|条件)|robust|robust[oae]|robuste?|робаст|健壮|堅牢|design by contract|contract[- ]first|contratto della funzione|precondition|precondizion|postcondition|invariant|invariante|validate (the )?input|valida(re)? (l'|gli |i )?input|handle (all|every|invalid)|gestisci (tutti|ogni)|unit tests? for|bulletproof
 ---
 Procedure for a non-trivial function (write it in this order):

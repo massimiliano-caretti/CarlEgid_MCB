@@ -1,6 +1,7 @@
 ---
 name: algorithms
 description: Choosing data structures and complexity; checking an optimized version against a naive oracle
+coding: true
 triggers: algorithm|algoritm|алгоритм|算法|アルゴリズム|complexit|complessit|komplexität|complejidad|complexidade|сложност|复杂度|計算量|\bbig[- ]?o\b|\bo\(n|too slow|faster|optimi[sz]e|time limit|troppo lent|più veloce|ottimizz|trop lent|plus rapide|zu langsam|schneller|demasiado lent|más rápido|muito lent|mais rápido|медленн|быстрее|太慢|更快|遅すぎ|高速化|shortest path|percorso minimo|dijkstra|\bbfs\b|\bdfs\b|dynamic programming|programmazione dinamica|memoi[sz]|knapsack|top[- ]?k\b|sliding window|binary search|ricerca binaria
 ---
 Procedure for algorithmic code:

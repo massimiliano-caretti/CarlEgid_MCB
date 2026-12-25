@@ -2,6 +2,7 @@
 name: python
 description: Python environments, tests, types, profiling, packaging
 requires: python.pack
+coding: true
 triggers: \bpytest\b|\bvenv\b|virtualenv|\bpoetry\b|\buv (sync|add|lock|run|venv|pip)\b|pipenv|\bpdm\b|\bconda\b|pyproject|requirements\.txt|jupyter|\.ipynb|\bmypy\b|pyright|type hints?|pip install|setup\.py|\bwheel\b|\bpypi\b|asyncio|pydantic|hypothesis|pacchetto python|python package|ambiente virtuale|virtual environment|learn python|impara(re)? python
 ---
 Procedure for Python work:
