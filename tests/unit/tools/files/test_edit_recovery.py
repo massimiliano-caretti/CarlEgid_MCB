@@ -126,6 +126,17 @@ def test_the_mask_of_a_secret_stands_for_the_value_of_the_file():
         replaced(content + content, f'password: "{mask}" }};', "x")             # two places: not guessed
 
 
+def test_a_mask_at_the_end_of_old_text_stands_for_the_whole_value():
+    mask = "[secret masked: ******** [13 chars]]"
+    content = "A=1\nPASSWORD=hunter2hunter\nB=2\n"
+    assert replaced(content, f"PASSWORD={mask}", "PASSWORD=") == "A=1\nPASSWORD=\nB=2\n"      # not "PASSWORD=unter2hunter"
+    longer = content.replace("hunter2hunter", "hunter2hunterX")                          # the file changed since
+    key = "[secret masked: -----BEGIN PRIVATE KEY----- ********]"                        # no length: never guessed
+    for text, old in ((longer, f"PASSWORD={mask}"), (content, f"PASSWORD={key}")):
+        with pytest.raises(EditError):
+            replaced(text, old, "PASSWORD=")
+
+
 def test_a_mask_is_never_written_by_write_file(services, tmp_path):
     context = make_context(services, tmp_path)
     result = run(WriteFileTool().run({"path": "a.txt", "content": "key=[secret masked: ******** [13 chars]]"}, context))
