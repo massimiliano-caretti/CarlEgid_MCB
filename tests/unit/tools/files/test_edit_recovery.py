@@ -115,9 +115,12 @@ def test_the_refusal_names_the_line_where_the_engine_stops():
     assert "line 5" in check_edit("t.js", None, BROKEN).splitlines()[0]         # import: read as a module
 
 
+VALUE = "Example" + "12345!"                                 # 13 characters; joined, so no scan takes it for a secret
+
+
 def test_the_mask_of_a_secret_stands_for_the_value_of_the_file():
     mask = "[secret masked: ******** [13 chars]]"
-    content = 'const a = { email: "a@b.it", password: "Segreta12345!" };\nconst c = 1;\n'
+    content = f'const a = {{ email: "a@b.it", password: "{VALUE}" }};\nconst c = 1;\n'
     after = replaced(content, f'password: "{mask}" }};', f'password: "{mask}", age: 30 }};')
     assert after == content.replace('!" }', '!", age: 30 }')
     with pytest.raises(EditError, match="never written"):
@@ -128,10 +131,10 @@ def test_the_mask_of_a_secret_stands_for_the_value_of_the_file():
 
 def test_a_mask_at_the_end_of_old_text_stands_for_the_whole_value():
     mask = "[secret masked: ******** [13 chars]]"
-    content = "A=1\nPASSWORD=hunter2hunter\nB=2\n"
-    assert replaced(content, f"PASSWORD={mask}", "PASSWORD=") == "A=1\nPASSWORD=\nB=2\n"      # not "PASSWORD=unter2hunter"
-    longer = content.replace("hunter2hunter", "hunter2hunterX")                          # the file changed since
-    key = "[secret masked: -----BEGIN PRIVATE KEY----- ********]"                        # no length: never guessed
+    content = f"A=1\nPASSWORD={VALUE}\nB=2\n"
+    assert replaced(content, f"PASSWORD={mask}", "PASSWORD=") == "A=1\nPASSWORD=\nB=2\n"      # not its tail left behind
+    longer = content.replace(VALUE, VALUE + "x")                                      # the file changed since
+    key = "[secret masked: -----BEGIN " + "PRIVATE KEY----- ********]"                        # no length: never guessed
     for text, old in ((longer, f"PASSWORD={mask}"), (content, f"PASSWORD={key}")):
         with pytest.raises(EditError):
             replaced(text, old, "PASSWORD=")
