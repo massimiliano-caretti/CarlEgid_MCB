@@ -24,6 +24,7 @@ from engine.coding.verification.frameworks.common import (
     TAP_SUBTEST,
     UNITTEST_LINE,
 )
+from engine.coding.verification.opaque_failures import failing_lines
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -64,12 +65,14 @@ def parse_outcome(framework: Framework, code: int, output: str, report: Path | N
         outcome.statuses[label] = PASSED if code == 0 else FAILED
         if code != 0:
             outcome.failures[label] = output[-MAX_FAILURE_CHARS:]
+            outcome.failing_lines[label] = failing_lines(output, code)
     elif (code != 0 and not (name == "pytest" and code == 5)
           and not outcome.ids(FAILED) and not outcome.ids(ERROR)):
         # the run broke before reporting (collection/compile error, crash, timeout)
         label = f"[run]::{name}"
         outcome.statuses[label] = ERROR
         outcome.failures[label] = output[-MAX_FAILURE_CHARS * 2:]
+        outcome.failing_lines[label] = failing_lines(output, code)
     return outcome
 
 

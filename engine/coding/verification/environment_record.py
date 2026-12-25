@@ -52,7 +52,7 @@ GIT_TIMEOUT_S = 15.0
 PROBE_TIMEOUT_S = 15.0
 WORK_PLACEHOLDER = "{work}"
 # Runs whose command CarlEgid itself chose and ran without a dialog: the only ones a re-run repeats
-RERUNNABLE_SOURCES = ("impact", "final", "full", "flaky_rerun", "run_tests")
+RERUNNABLE_SOURCES = ("impact", "final", "full", "flaky_rerun", "group_rerun", "run_tests")
 LOCK_FILES = ("uv.lock", "poetry.lock", "Pipfile.lock", "pdm.lock", "requirements.txt", "requirements-dev.txt",
               "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "deno.lock", "Cargo.lock",
               "go.sum", "Gemfile.lock", "composer.lock", "pubspec.lock", "mix.lock", "packages.lock.json")

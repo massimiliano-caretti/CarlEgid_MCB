@@ -151,7 +151,7 @@ class FinalMixin:
     def _fresh_record(self, items: list[str], full: bool) -> RunRecord | None:
         """A test run made after the last edit that covers the items (or the whole suite)."""
         for record in reversed(self.evidence.fresh_runs()):
-            if record.timed_out or record.source in ("flaky_rerun", "redgreen", "original_check"):
+            if record.timed_out or record.source in ("flaky_rerun", "group_rerun", "redgreen", "original_check"):
                 continue
             if record.full_suite:
                 return record

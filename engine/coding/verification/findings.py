@@ -196,7 +196,7 @@ def test_weakened(problems: list[tuple[str, str]], details: str, blocking: bool,
 
 def flaky(test_ids: list[str]) -> Finding:
     return Finding(FLAKY, msg("{count} test(s) failed once and passed when re-run (flaky)", count=len(test_ids)),
-                   list(test_ids), [], "Failed in the run, passed when re-run alone: not caused by the changes.")
+                   list(test_ids), [], "Failed in the run, passed when re-run alone and with the same tests: not caused by the changes.")
 
 
 def uncovered_lines(lines: dict[str, list[int]]) -> Finding:

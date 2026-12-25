@@ -34,7 +34,8 @@ TIMED_OUT_REASON = mark("Not verified: the test run after the last change did no
 @dataclass
 class RunRecord:
     kind: str                                   # test | build | lint
-    source: str                                 # baseline | impact | final | full | redgreen | flaky_rerun | run_tests | shell
+    source: str                                 # baseline | impact | final | full | redgreen | flaky_rerun (alone) |
+                                                # group_rerun (the same run again) | run_tests | shell
     command: str
     framework: str = ""
     selection: list[str] = field(default_factory=list)       # test files / ids / packages ([] with full_suite = everything)
@@ -160,9 +161,12 @@ class EvidenceLog:
                    for r in self.runs("lint") if r.source == "edit")
 
     def latest_status(self) -> dict[str, str]:
-        """Latest known outcome of every test id in the real project after the last edit."""
+        """Latest known outcome of every test id in the real project after the last edit. A test re-run alone says
+        nothing about the suite: its pass never replaces the failure among the others (session_runs._flaky)."""
         status: dict[str, str] = {}
         for record in self.fresh_runs():
+            if record.source == "flaky_rerun":
+                continue
             for name, ids in ((PASSED, record.passed), (FAILED, record.failed), (ERROR, record.errored),
                               (SKIPPED, record.skipped)):
                 for test_id in ids:

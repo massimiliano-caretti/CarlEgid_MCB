@@ -61,6 +61,15 @@ def _legible(text: str) -> str:
     return legible_block(text) or text
 
 
+def together_note(test_ids: list[str]) -> str:
+    """The line for tests that pass alone and fail with the others ("" for none)."""
+    if not test_ids:
+        return ""
+    return (f"{', '.join(test_ids[:4])}: passes when run alone and fails again with the other tests. State shared "
+            "between tests is the usual cause (a mutable default argument, a module or class variable, a cache, a file "
+            "left behind).\n")
+
+
 def failure_details(failure_texts: dict[str, str], test_ids: list[str], limit: int = DETAILS_LIMIT) -> str:
     """The failure texts of the tests, one block each, cut at `limit` characters."""
     blocks, used = [], 0
@@ -91,4 +100,4 @@ def classified_details(root: Path, changed: list[str], failure_texts: dict[str, 
 
 
 __all__ = ["PRE_EXISTING", "NEW_TEST", "REGRESSION", "UNKNOWN", "classify", "new_test_finding", "failure_details",
-           "classified_details"]
+           "classified_details", "together_note"]

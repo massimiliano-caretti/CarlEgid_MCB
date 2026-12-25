@@ -19,6 +19,7 @@ from engine.coding.verification.evidence import ERROR, FAILED, PASSED, RunRecord
 from engine.coding.verification.frameworks import RunOutcome, parse_outcome, plan_run
 from engine.coding.verification.build_adapters import filter_slow_tests
 from engine.coding.verification.history import content_hash
+from engine.coding.verification.opaque_failures import new_lines
 from engine.coding.verification.impact import Selection, count_test_files, select_tests
 from engine.coding.verification.redgreen import TurnChanges, changed_test_targets
 from engine.core.i18n import msg
@@ -92,6 +93,7 @@ class RunsMixin:
             await asyncio.to_thread(self.command_watch.absorb)       # what the tests write is not an edit
         if not record.in_copy:
             self._failure_texts.update(outcome.failures)
+            self._failing_lines.update(outcome.failing_lines)
             self._track_failures(record)
             items = selection if not test_ids else []
             self.history.record_run(framework.name, items, outcome.durations, elapsed, record.full_suite and not test_ids,
@@ -162,7 +164,7 @@ class RunsMixin:
             self._skip(report, f"baseline incomplete: the tests did not finish in {self.budget.allowance('baseline') + record.duration_s:.0f} s")
             return self._finish(report, started)
         entry = self.history.store_baseline(digest, framework.name, outcome.statuses, selection.items(),
-                                            selection.full, outcome.failures)
+                                            selection.full, outcome.failures, outcome.failing_lines)
         await self.history.save_async()
         self._adopt_baseline(entry)
         return self._finish(report, started)
@@ -185,7 +187,13 @@ class RunsMixin:
         return test_id.split("::", 1)[0]
 
     def _classify(self, test_id: str, new_tests: set[str]) -> str:
-        return C.classify(test_id, self.baseline, new_tests, self._framework.name if self._framework else "", self._item_of)
+        verdict = C.classify(test_id, self.baseline, new_tests, self._framework.name if self._framework else "", self._item_of)
+        return C.UNKNOWN if verdict == C.PRE_EXISTING and self._new_failing_lines(test_id) else verdict
+
+    def _new_failing_lines(self, test_id: str) -> list[str]:
+        """What a run without test names reports now and did not in the baseline: it failed before too, but not so."""
+        before = ((self.baseline or {}).get("failing_lines") or {}).get(test_id)
+        return new_lines(before, self._failing_lines.get(test_id))
 
     def _new_test_ids(self, changes: TurnChanges | None = None) -> set[str]:
         framework = self._framework
@@ -289,11 +297,18 @@ class RunsMixin:
         changes = self.turn_changes()
         classes = {i: self._classify(i, self._new_test_ids(changes)) for i in failing}
         pending = not changes.sources                   # no source edit yet: the turn's own tests fail as expected
+        changed = {i: lines for i in failing if (lines := self._new_failing_lines(i))}
+        for test_id in failing:                         # the evidence must not call a new failure "already failing"
+            if test_id in changed:
+                self.evidence.baseline_failures.discard(test_id)
+            elif test_id in self._failing_lines and classes[test_id] == C.PRE_EXISTING:
+                self.evidence.baseline_failures.add(test_id)
         candidates = [i for i in failing if classes[i] != C.PRE_EXISTING and not (pending and classes[i] == C.NEW_TEST)]
         flaky: list[str] = []
+        together: list[str] = []                        # pass alone, fail with the others
         framework = self._framework
         if self.level in (STANDARD, THOROUGH) and framework and framework.selectable:
-            rerunnable = [i for i in candidates if not i.startswith(("[", "?"))
+            rerunnable = [i for i in candidates if i not in changed and not i.startswith(("[", "?"))
                           and not (getattr(self, "skip_deterministic_reruns", True)
                                    and deterministic_failure(self._failure_texts.get(i, "")))][:MAX_FLAKY_RERUNS]
             if rerunnable:
@@ -307,7 +322,9 @@ class RunsMixin:
                 report.records.append(rerun)
                 if rerun.passed and not rerun.failing():
                     flaky.append(test_id)
-        unknown = [i for i in candidates if classes[i] == C.UNKNOWN and i not in flaky]
+            if flaky:
+                flaky, together = await self._flaky(flaky, record, report, phase)
+        unknown = [i for i in candidates if classes[i] == C.UNKNOWN and i not in flaky and i not in changed]
         if unknown and allow_copy and copy_provider is not None:
             resolved = await self._check_in_original(unknown, phase, report, copy_provider)
             for test_id, verdict in resolved.items():
@@ -318,17 +335,44 @@ class RunsMixin:
         pre = [i for i in failing if classes[i] == C.PRE_EXISTING]
         if regressions:
             details = self._classified_details(regressions)
-            if not confirmed:
+            details = C.together_note([i for i in together if i in regressions]) + details
+            if changed:
+                shown = "\n".join(line for lines in changed.values() for line in lines[:12])
+                details = ("This command was failing before the changes too, but these lines are new: check that the "
+                           f"changes did not cause them.\n{shown}\n" + details)
+            elif not confirmed:
                 details = ("Some of these tests were not covered by the baseline: they may have been failing before "
                            "the changes too.\n" + details)
             report.findings.append(F.regression(regressions, details, confirmed=confirmed))
         if own_tests:                                   # the tests written in this turn (classification.py)
-            report.findings.append(C.new_test_finding(own_tests, self._classified_details(own_tests), phase,
+            details = C.together_note([i for i in together if i in own_tests]) + self._classified_details(own_tests)
+            report.findings.append(C.new_test_finding(own_tests, details, phase,
                                                       bool(changes.sources), getattr(self, "tests_pin_current", False)))
         if pre:
             report.findings.append(F.pre_existing(pre))
         if flaky:
             report.findings.append(F.flaky(flaky))
+
+    async def _flaky(self, alone: list[str], record: RunRecord, report: VerificationReport,
+                     phase: str) -> tuple[list[str], list[str]]:
+        """
+        (flaky tests, tests that fail with the others) among the failing ones that pass when run alone. Passing alone
+        does not make a test flaky: state leaked by the change (a mutable default argument, a cache) breaks a test only
+        after another one. So the same run is repeated once, and only a test that now passes there too is flaky; when it
+        cannot be repeated a test is flaky only without a passing baseline to contradict it.
+        """
+        framework = self._framework
+        named = any("::" in item for item in record.selection)
+        packages = [i for i in record.selection if framework.name in ("go", "cargo") or i in framework.packages]
+        files = [i for i in record.selection if i not in packages]
+        ran = await self._run(phase, "group_rerun", full=record.full_suite, test_ids=record.selection if named else None,
+                              files=None if named else files, packages=None if named else packages)
+        if ran is None or ran[0].timed_out:
+            passed_before = {i for i in alone if self._classify(i, set()) == C.REGRESSION}
+            return [i for i in alone if i not in passed_before], [i for i in alone if i in passed_before]
+        report.records.append(ran[0])
+        passing = set(ran[0].passed)
+        return [i for i in alone if i in passing], [i for i in alone if i not in passing]
 
     def _classified_details(self, test_ids: list[str]) -> str:
         return C.classified_details(self.root, self.changed, self._failure_texts, test_ids)

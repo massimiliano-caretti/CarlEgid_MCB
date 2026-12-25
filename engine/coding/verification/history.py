@@ -212,11 +212,14 @@ class ProjectHistory:
         return entry if entry and entry.get("framework") == framework else None
 
     def store_baseline(self, digest: str, framework: str, statuses: dict[str, str], items: list[str], full: bool,
-                       failures: dict[str, str] | None = None) -> dict[str, Any]:
-        """Adds a baseline run to the entry of this content (selections of the same content accumulate)."""
+                       failures: dict[str, str] | None = None,
+                       failing_lines: dict[str, list[str] | None] | None = None) -> dict[str, Any]:
+        """Adds a baseline run to the entry of this content (selections of the same content accumulate).
+        failing_lines: what a run without test names reported (opaque_failures.py)."""
+        lines = {label: found for label, found in (failing_lines or {}).items() if found is not None}
         if not digest:
             return {"framework": framework, "statuses": dict(statuses), "items": sorted(items), "full": full,
-                    "failures": {}}                        # content not hashed: nothing to key the cache with
+                    "failures": {}, "failing_lines": lines}        # content not hashed: nothing to key the cache with
         baselines = self.data["baselines"]
         entry = baselines.get(digest) if (baselines.get(digest) or {}).get("framework") == framework else None
         if entry is None:
@@ -225,6 +228,7 @@ class ProjectHistory:
         entry["items"] = sorted(set(entry["items"]) | set(items))
         entry["full"] = entry["full"] or full
         entry["failures"].update({k: v[:600] for k, v in (failures or {}).items()})
+        entry.setdefault("failing_lines", {}).update(lines)
         baselines.pop(digest, None)
         baselines[digest] = entry                          # most recent last
         for old in list(baselines)[:-MAX_BASELINES]:

@@ -59,6 +59,7 @@ class RunOutcome:
     failures: dict[str, str] = field(default_factory=dict)          # test id -> essential failure text
     durations: dict[str, float] = field(default_factory=dict)       # test file / package -> seconds
     counts: dict[str, int] = field(default_factory=dict)
+    failing_lines: dict[str, list[str] | None] = field(default_factory=dict)   # runs without test names (opaque_failures.py)
 
     def ids(self, status: str) -> list[str]:
         return [test_id for test_id, value in self.statuses.items() if value == status]

@@ -84,6 +84,7 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         self._framework_checked = False
         self._no_framework = "no test framework recognised in the project"     # with the missing tools, when known
         self._failure_texts: dict[str, str] = {}
+        self._failing_lines: dict[str, list[str] | None] = {}     # of the runs without test names (opaque_failures.py)
         self._turn_failures: set[str] = set()         # failing in a run of this turn and not seen passing since
         self._run_counter = 0
         self.reports: list[VerificationReport] = []
@@ -294,7 +295,8 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         if record.source == "baseline" or record.in_copy or record.timed_out:
             return
         self._turn_failures.update(i for i in record.failing() if i not in self.evidence.baseline_failures)
-        self._turn_failures.difference_update(record.passed)
+        if record.source != "flaky_rerun":                    # passing alone is not passing with the others
+            self._turn_failures.difference_update(record.passed)
 
     @property
     def impact_due(self) -> bool:
