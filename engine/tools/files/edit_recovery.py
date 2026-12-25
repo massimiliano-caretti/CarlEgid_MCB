@@ -60,14 +60,14 @@ async def correct_refused(path: Path, edits: list[Replacement], tolerant: bool, 
         return None
     if not context.computer_access and not is_freely_writable(path, context):
         return None                                        # _load refuses it with its reason
-    if before is not None and _applied(before, edits, tolerant) is not None:
+    if before is not None and _applied(before, edits, tolerant, path.name) is not None:
         return None
-    after = _applied(refused, edits, tolerant)
+    after = _applied(refused, edits, tolerant, path.name)
     if after is None:
         if before is not None:
             return None                                    # not there either: the file's own error says more
         try:
-            apply_replacement(refused, edits[0], tolerant)
+            apply_replacement(refused, edits[0], tolerant, name=path.name)
         except EditError as exc:
             return ToolResult.failure(f"{exc}\n({path.name} is not written yet: this is its refused text, still kept.)")
         return ToolResult.failure("one of the edits does not match the refused text: send them one at a time")
@@ -81,13 +81,13 @@ async def correct_refused(path: Path, edits: list[Replacement], tolerant: bool, 
     return result
 
 
-def _applied(content: str, edits: list[Replacement], tolerant: bool) -> str | None:
+def _applied(content: str, edits: list[Replacement], tolerant: bool, name: str) -> str | None:
     """content after the edits, None when one of them does not apply."""
     from engine.tools.files.edit import EditError, apply_replacement
 
     try:
         for edit in edits:
-            content = apply_replacement(content, edit, tolerant)
+            content = apply_replacement(content, edit, tolerant, name=name)
     except EditError:
         return None
     return content

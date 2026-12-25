@@ -45,7 +45,7 @@ from engine.coding.workspace.paths import display_path, is_freely_writable, reso
 from engine.core.i18n import msg
 from engine.tools.framework.base import PROJECT_EDITS, Tool, ToolContext, ToolResult, compact_results
 from engine.tools.framework.receipts import edit_landed
-from engine.tools.files import edit_match, masked_text, near_match, rejected_edit
+from engine.tools.files import edit_indent, edit_match, masked_text, near_match, rejected_edit
 from engine.tools.files.edit_match import (  # noqa: F401  (re-exported: near_match, patch, tests)
     _find_tolerant, _reindent, best_match_block, closest_lines)
 from engine.tools.files.edit_recovery import correct_refused, fast_apply_fallback
@@ -188,9 +188,10 @@ def find_upto_span(content: str, old_text: str) -> tuple[int, int]:
 
 
 def apply_replacement(content: str, replacement: Replacement, tolerant: bool = False,
-                      notes: list[str] | None = None) -> str:
+                      notes: list[str] | None = None, name: str = "") -> str:
     """content with the replacement applied; exact match unless `tolerant` (agent.edit_matching, edit_match.py).
-    A placement by a tolerance the model should know about (blank lines / trailing spaces) adds a line to `notes`."""
+    A placement by a tolerance the model should know about (blank lines / trailing spaces, indentation) adds a line to
+    `notes`. name: the file's, its language says what its indentation means (edit_indent.py)."""
     old, new = replacement.old_text, replacement.new_text
     if "\r\n" not in content:                           # files are edited with "\n" endings (CRLF restored on write)
         old, new = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
@@ -228,6 +229,11 @@ def apply_replacement(content: str, replacement: Replacement, tolerant: bool = F
             if notes is not None:
                 notes.append(edit_match.BLANK_DRIFT_NOTE.format(first=drifted[1], last=drifted[2]))
             return drifted[0]
+        adapted = edit_indent.replacement(content, old, new, name)       # another indentation step, the same nesting
+        if adapted is not None:
+            if notes is not None:
+                notes.append(adapted[1])
+            return adapted[0]
         raise NotFoundError(edit_match.not_found(content, old, UPTO_MARKER))
     span = _find_tolerant(content, old)
     if span:
@@ -446,7 +452,7 @@ class EditFileTool(_EditToolBase):
             before = self._load(path, context, "" if wanted.replace_all else
                                 old_text if tolerant or edit_match.proves_current_text(old_text) else "")
             notes: list[str] = []
-            after = apply_replacement(before, wanted, tolerant, notes)
+            after = apply_replacement(before, wanted, tolerant, notes, path.name)
         except NotFoundError as exc:
             from engine.coding.strategies.fast_apply import edit_request
             error = str(exc)
@@ -559,7 +565,7 @@ class MultiEditTool(_EditToolBase):
                     continue
                 try:
                     count = len(notes)
-                    after = apply_replacement(after, wanted, tolerant, notes)
+                    after = apply_replacement(after, wanted, tolerant, notes, path.name)
                     notes[count:] = [f"edit {number}: {note}" for note in notes[count:]]
                 except EditError as exc:
                     not_found = tolerant and isinstance(exc, NotFoundError)

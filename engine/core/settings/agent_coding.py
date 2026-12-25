@@ -77,7 +77,8 @@ class CodingReviewSettings:
     # How edit_file / multi_edit / apply_patch place their text (engine/tools/files/edit_match.py): exact = only an
     # exact, unique match (or replace_all; a patch's @@ line breaks a tie) is applied, a miss is an error showing the
     # occurrences or the closest region to copy, a file not read in the chat cannot be edited, a "... existing code
-    # ..." sketch (write_file, replace_symbol) is refused; tolerant = as before: line-edge whitespace tolerated, fuzz
+    # ..." sketch (write_file, replace_symbol) is refused; only leading / trailing spaces wrong = applied to the one
+    # block it can be, re-indented and said (engine/tools/files/edit_indent.py); tolerant = as before: line-edge whitespace tolerated, fuzz
     # and near-match apply (edit_near_match), the apply model on a miss or a sketch, an exact unique old_text accepted
     # without a read
     edit_matching: str = "exact"

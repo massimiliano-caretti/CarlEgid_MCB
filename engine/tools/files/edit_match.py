@@ -15,7 +15,9 @@ agent.edit_matching chooses how an old_text is placed:
             those lines of new_text taking the file's indentation (reindented_replacement); so is one exact at first
             and then off by the same number of spaces to its end (mapped_replacement).
             A block that differs only in its count of blank lines and in trailing spaces is applied when it is
-            UNIQUE, and the result says a tolerance was used (blank_drift_replacement, BLANK_DRIFT_NOTE).
+            UNIQUE, and the result says a tolerance was used (blank_drift_replacement, BLANK_DRIFT_NOTE). So is a
+            unique block quoted with another indentation step (4 spaces for 2, spaces for tabs) in a language whose
+            indentation carries no meaning, or shifted as a whole with other trailing spaces (edit_indent.py).
   tolerant  the behaviour before exact matching, byte for byte: line-edge whitespace tolerated on a unique block,
             near-match apply (near_match.py, agent.edit_near_match), the local apply model on a miss (fast_apply.py)
             and an exact, unique old_text accepted without a read.

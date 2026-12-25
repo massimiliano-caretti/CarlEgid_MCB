@@ -990,7 +990,9 @@ agent:
                                        # EXACTLY and once (or replace_all; a patch's @@ line breaks a tie); a miss is an
                                        # error with the occurrences' lines or the closest region to copy, an unread file
                                        # cannot be edited, a "... existing code ..." sketch (write_file, replace_symbol)
-                                       # is refused. tolerant = as before: line-edge spaces and patch fuzz tolerated,
+                                       # is refused. Only leading / trailing spaces wrong: applied to the one
+                                       # block it can be, new_text indented the same way, and said (edit_indent.py).
+                                       # tolerant = as before: line-edge spaces and patch fuzz tolerated,
                                        # edit_near_match and the apply model place a miss or a sketch, an exact unique
                                        # old_text needs no prior read
   text_edit_blocks: auto               # edits written as text blocks (```edit path,                                        # become edit_file / multi_edit calls (same permissions and guards): off | auto (size

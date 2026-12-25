@@ -1,8 +1,9 @@
 """
 Placing and applying hunks. agent.edit_matching exact (the default, engine/tools/files/edit_match.py): a hunk goes only
 where its context and removed lines occur exactly and once; the @@ line number only breaks a tie between several exact
-occurrences (the nearest one, never two at the same distance); a miss names the closest region of the file. tolerant:
-as before, exact then whitespace-tolerant, fuzz and near matches (the package docstring).
+occurrences (the nearest one, never two at the same distance); a hunk whose indentation alone is off, in one regular way,
+is placed on the one block it can be (edit_indent.py); a miss names the closest region of the file. tolerant: as
+before, exact then whitespace-tolerant, fuzz and near matches (the package docstring).
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 import difflib
 from dataclasses import dataclass
 
-from engine.tools.files import edit_match
+from engine.tools.files import edit_indent, edit_match
 from engine.tools.files.edit import closest_lines
 
 from engine.tools.files.patch.parsing import PatchError
@@ -159,10 +160,11 @@ def locate(content: list[str], hunk: Hunk, taken: list[tuple[int, int]], cursor:
     return None
 
 
-def locate_exact(content: list[str], hunk: Hunk, taken: list[tuple[int, int]], where: str) -> Placement:
+def locate_exact(content: list[str], hunk: Hunk, taken: list[tuple[int, int]], where: str,
+                 name: str = "") -> Placement:
     """
     The one exact placement of the hunk (exact mode): its lines once in the file, or several times with the @@ line
-    nearer to one of them. Raises PatchError with the occurrences or the closest region (edit_match.not_found).
+    nearer to one of them; else the one block it differs from by its indentation alone. Raises PatchError with the occurrences or the closest region (edit_match.not_found).
     """
     found = _positions(content, hunk.old_lines, _equal_exact, taken)
     hint = max(0, hunk.old_start - 1) if hunk.old_start else None
@@ -172,6 +174,10 @@ def locate_exact(content: list[str], hunk: Hunk, taken: list[tuple[int, int]], w
             found = [min(found, key=lambda start: abs(start - hint))]
     if len(found) == 1:
         return Placement(found[0], hunk.lines)
+    if not found and (adapted := edit_indent.hunk(content, hunk.lines, name)) is not None:
+        start, lines, how = adapted                        # only its indentation is off, in one regular way
+        if _free(start, len(hunk.old_lines), taken):
+            return Placement(start, lines, how)
     if found:
         lines = ", ".join(str(start + 1) for start in found[:edit_match.MAX_OCCURRENCES])
         stated = (f"the header's line {hunk.old_start} is as near to two of them" if hint is not None
@@ -257,7 +263,7 @@ def apply_hunks(content: str, hunks: list[Hunk], name: str = "the file",
             placement = Placement(at, hunk.lines)
         else:
             placement = (locate(lines, hunk, taken, cursor) if tolerant
-                         else locate_exact(lines, hunk, taken, f"hunk {number} of {len(hunks)} for {name}"))
+                         else locate_exact(lines, hunk, taken, f"hunk {number} of {len(hunks)} for {name}", name))
             if placement is None:                            # tolerant only: locate_exact raises its own error
                 hint = f" (searched the whole file; the header said line {hunk.old_start})" if hunk.old_start else ""
                 nearest = closest_lines(content, "\n".join(old))

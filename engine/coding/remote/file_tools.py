@@ -208,6 +208,7 @@ async def _edit(workspace: RemoteWorkspace, arguments: dict, edits: list[dict], 
         return ToolResult.failure(problem)
     original, fmt = decode_text(before)
     content = original
+    notes: list[str] = []
     try:
         if arguments.get("start_line") and arguments.get("end_line") and len(edits) == 1:
             start, end = int(arguments["start_line"]), int(arguments["end_line"])
@@ -219,7 +220,8 @@ async def _edit(workspace: RemoteWorkspace, arguments: dict, edits: list[dict], 
                 try:
                     content = apply_replacement(content, Replacement(str(item.get("old_text") or ""),
                                                                      str(item.get("new_text") or ""),
-                                                                     bool(item.get("replace_all"))))
+                                                                     bool(item.get("replace_all"))),
+                                                notes=notes, name=PurePosixPath(path).name)
                 except EditError as exc:
                     prefix = f"edit {index} of {len(edits)}: " if len(edits) > 1 else ""
                     return ToolResult.failure(f"{prefix}{exc}. Nothing was changed.")
@@ -230,7 +232,7 @@ async def _edit(workspace: RemoteWorkspace, arguments: dict, edits: list[dict], 
         return ToolResult.failure(refusal)
     await _store(workspace, path, before, encode_text(content, fmt), context)
     excerpt = edit_excerpt(original, content, PurePosixPath(path).name)
-    return ToolResult(f"Edited on {workspace.address.target}: {path}\n{excerpt}")
+    return ToolResult(f"Edited on {workspace.address.target}: {path}\n{excerpt}" + "".join(f"\n{note}" for note in notes))
 
 
 HANDLERS: dict[str, Any] = {"read_file": read_file, "list_directory": list_directory, "find_files": find_files,
