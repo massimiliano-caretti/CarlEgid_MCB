@@ -223,6 +223,36 @@ Every comparison's staging copy also sets `ollama.keep_alive: 10m` since 2026-12
 the embedding model was unloaded during each 5-minute task and the next one lost 10-20 s before its first step (real use
 has 30m). It is part of a CarlEgid arm's identity, so an arm recorded with 2m is never reused.
 
+### Replaying recorded steps
+
+Sixteen whole tasks cannot show an effect of a few seconds per task. `scripts/bench/coding_step_replay.py` measures a
+setting on the recorded steps where it acts instead (`eval/plans/ca0-step-replay.yaml`, at most 144 minutes of GPU).
+
+- **The steps** come from the turn traces of the dev nights, read only. A request is rebuilt from the trace and used only
+  when its recorded hash proves it. A held-out run is refused. The plan keeps the digest of the chosen steps, and a run
+  whose choice differs does not start.
+- **The two arms.** Off is the recorded request. On is the same request with the texts the engine itself would add
+  (`decode_diet`, `think_carry`: imported, never copied). Several draws per arm, in balanced order.
+- **No tool call is run.** An edit is applied to a copy of the file in memory, rebuilt from the task's repository and the
+  turn's recorded writes. An edit that does not apply also costs the tokens of writing it again.
+- **The analysis.** Steps of one task are not independent, so each task gives one number and the exact sign-flip interval
+  is taken over the tasks. `--power` simulates on the recorded steps what the plan can find. A task without both arms is
+  not measured, never zero.
+- **The verdict**: proved, harm, not shown or not measured, by thresholds fixed in the plan. "Proved" is about the step:
+  it does not say that a task is solved more often.
+- **A setting with too few steps is not run**, and the plan says so (`replay.not_run`).
+
+`--dry-run` prints the usable steps, the choice and the time, and starts nothing. A stopped run goes on with `--resume`.
+The time limit is hard: a call still open at the end is closed and its step is not measured. Waiting for the owner's
+chats uses no GPU and is not counted.
+
+After the replay, `scripts/bench/coding_step_safety.py --from-run RUN` writes `eval/plans/ca0-step-safety.yaml`: the
+settings that proved themselves on together, against all four off, on six whole tasks (90 minutes at the very most).
+Commit it before its run. It can show gross harm only, never a win.
+
+`scripts/bench/coding_step_losses.py FOLDER...` reads the same traces and asks no model: the seconds lost in calls cut at
+the output limit, and what stopping silent calls earlier would have saved and broken.
+
 ## 7. The release gate
 
 `scripts/release/release_gate.sh <label> [baseline] [min-pass-rate]` runs the whole suite three times (variance), compares
