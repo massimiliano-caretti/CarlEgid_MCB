@@ -223,6 +223,10 @@ class ProgressMixin:
         if forget is not None:
             forget(conversation_id)                      # the restored files must be read again before editing
         self.tests_after_last_edit = False
+        verification = getattr(self, "verification", None)
+        if verification is not None:
+            for path, _ in plan:                         # the test results so far belong to the discarded files
+                verification.note_edit(path)
         root = self._ctx.project_root
         names = []
         for path, _ in plan:

@@ -355,8 +355,30 @@ class ObservedState:
     label: str = ""                     # what the note shows (the command)
     files: dict[str, bytes | None] | None = field(default=None, repr=False)   # absolute path -> bytes (None = absent)
 
-    def rank(self) -> tuple:
-        return (self.failures, -(self.passed or 0), -self.order)
+    @property
+    def measured(self) -> bool:
+        """The run gave a result: test counts, or a command that passed (a failure without counts may be a timeout)."""
+        return self.passed is not None or self.failures == 0
+
+    def test_files(self) -> dict[str, bytes | None]:
+        """The turn's own test files at that moment: two states are compared only when these are the same."""
+        from engine.coding.verification.impact import is_test_file
+        return {key: data for key, data in (self.files or {}).items() if is_test_file(Path(key).name)}
+
+    def same_measure(self, other: "ObservedState") -> bool:
+        return (self.files is not None and other.files is not None and self.test_files() == other.test_files()
+                and (self.passed is None) == (other.passed is None))
+
+    def beats(self, other: "ObservedState") -> bool:
+        """
+        Strictly better under the same tests: more tests pass and no fewer were run. The bare number of failures says
+        nothing: a broken import is ONE error with no test run, a new test still red is one failure more.
+        """
+        if not self.same_measure(other):
+            return False
+        if self.passed is None or other.passed is None:
+            return self.failures < other.failures
+        return self.passed > other.passed and self.passed + self.failures >= other.passed + other.failures
 
 
 def snapshot_paths(paths, max_bytes: int = MAX_STATE_BYTES) -> dict[str, bytes | None] | None:
@@ -392,7 +414,8 @@ class BestStateTracker:
                               snapshot_paths(paths, self._max_bytes))
         self._latest[key] = state
         best = self._best.get(key)
-        if state.files is not None and (best is None or state.rank() <= best.rank()):
+        # the latest wins ties and starts a new measure when the tests changed; a run without a result measures nothing
+        if state.files is not None and (best is None or (state.measured and not best.beats(state))):
             self._best[key] = state
         return state
 
@@ -403,11 +426,9 @@ class BestStateTracker:
         return self._latest.get(key)
 
     def candidate(self, key: str) -> ObservedState | None:
-        """The best state when it is strictly better than the latest measurement of the same command."""
+        """The best state when it is strictly better than the latest measurement of the same command (beats)."""
         best, latest = self._best.get(key), self._latest.get(key)
-        if best is None or latest is None or best is latest or best.files is None:
-            return None
-        if (best.failures, -(best.passed or 0)) >= (latest.failures, -(latest.passed or 0)):
+        if best is None or latest is None or best is latest or not best.beats(latest):
             return None
         return best
 
