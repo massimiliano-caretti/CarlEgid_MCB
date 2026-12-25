@@ -9,11 +9,12 @@ decided by reading the project and the record of the turn is decided that way, n
   move         "move crm/customer.py to crm/client.py": the old path is gone, the new one is there, and the old module
                path is no longer imported
   move_symbol  "move parse_date to utils/dates.py": the new file defines the name
-  delete       "delete utils.py", "rimuovi old.py": the path is gone
+  delete       "delete utils.py", "rimuovi old.py": the path is gone (request_reading.py: what the words ask for)
   untouched    "do not change config.py", "non toccare i test": no file under those paths changed in the turn, neither
                by a write tool (the restore points) nor by a command (the turn's command snapshot)
-  named_test   "tests/test_slug.py::test_accented_titles fails": that test passed in a run made after the last edit
-               (the verification's evidence); not run since the last edit = not checked, and the gate asks to run it
+  named_test   "tests/test_slug.py::test_accented_titles fails", "test_slug.py is red": that test, or the tests of that
+               file, passed in a run made after the last edit (the verification's evidence, the model's own shell runs
+               included); not run since the last edit = not checked, and the gate asks to run it
 
 What only running the code can show ("every returned date is UTC") has no check here: the property checks run it
 (engine/coding/verification/properties/, LAB-3) and of_turn() adds their results, then the tests and the model judge. A result is ok True / False only from something read or run now (its evidence says what was
@@ -32,6 +33,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from engine.coding.verification.request_reading import (  # noqa: F401  (is_path: imported from here too)
+    deleted_paths, is_path, is_test_file, named_tests, rename_pairs)
 from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
@@ -56,26 +59,6 @@ VENDORED_DIRS = frozenset({"vendor", "vendored", "_vendor", "third_party", "thir
 HISTORY_NAME = re.compile(r"^(?:changelog|changes|history|news|release[-_ ]?notes|releases)(?:\.\w+)?$", re.I)
 HISTORY_DIRS = ("migrations/", "alembic/versions/", "changelog.d/", "changes/", "history/")
 
-# Rename requests, English and Italian: the old and the new name (identifiers or project paths)
-_FILLER = (r"(?:(?:the|a|an|la|il|lo|le|gli|i|class|classe|function|funzione|method|metodo|module|modulo|file|"
-           r"variable|variabile|field|campo|folder|cartella|directory|package|pacchetto|attribute|attributo|type|"
-           r"tipo|name|nome)\s+|l')")
-_NAME = r"`?([A-Za-z_][\w./-]*\w)`?"
-RENAME_PATTERN = re.compile(rf"\b(?:rename|renaming|rinomina(?:re)?|move|moving|sposta(?:re)?)\s+{_FILLER}{{0,3}}"
-                            rf"{_NAME}\s+(?:to|into|as|in|a|->|→)\s+{_FILLER}{{0,3}}{_NAME}", re.I)
-BECOMES = re.compile(rf"{_NAME}\s+(?:diventa|becomes|->|→)\s+{_NAME}")
-DELETE_PATTERN = re.compile(
-    r"\b(?:delete|deleting|remove|removing|drop|elimina(?:re)?|cancella(?:re)?|rimuovi|rimuovere|supprime[rz]?|"
-    r"borra(?:r)?|lösche?n?)\s+(?:(?:the|old|il|lo|la|vecchio|file|module|modulo|fichier|archivo|datei)\s+){0,3}"
-    r"`?((?:[\w.-]+/)*[\w-]+\.\w{1,5})`?(?![\w/])", re.I)
-NEGATED_BEFORE = re.compile(r"\b(?:not|never|don'?t|without|non|mai|senza|ne|pas|nicht|ohne|no)\s+(?:\w+\s+){0,2}$",
-                            re.I)
-# A request saying a test fails (the named test must pass at the end)
-FAILING_WORDS = re.compile(r"\b(?:fail\w*|broken|red|errors?|fallisc\w*|fallit\w*|non passa|rott[oa]|rosso|"
-                           r"échoue\w*|falla\w*|schlägt\b[^.]{0,20}\bfehl)\b", re.I)
-TEST_ID = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w.-]+\.(?:py|js|ts|mjs|cjs|jsx|tsx)::[\w.\[\]-]+(?:::[\w.\[\]-]+)*)")
-TEST_NAME = re.compile(r"(?<![\w/.:-])(test_\w+)\b")
-STOP_WORDS = frozenset({"the", "this", "that", "it", "on", "and", "file", "files", "code", "questo", "quello"})
 DEFINITION = (r"^\s*(?:export\s+(?:default\s+)?)?(?:(?:async\s+)?def|class|function|func|fn|pub\s+fn|struct|"
               r"interface|type|(?:const|let|var))\s+{name}\b|^{name}\s*(?::[^=\n]*)?=")
 
@@ -108,46 +91,6 @@ class CheckResult:
 # --------------------------------------------------------------------------- #
 # From the request
 # --------------------------------------------------------------------------- #
-
-def _name_like(name: str) -> bool:
-    return len(name) >= 3 and name.lower() not in STOP_WORDS and \
-        (any(c.isupper() for c in name) or any(c in name for c in "_./"))
-
-
-def is_path(name: str) -> bool:
-    return "/" in name or bool(re.search(r"\.\w{1,5}$", name))
-
-
-def rename_pairs(text: str) -> list[tuple[str, str]]:
-    """(old, new) of the renames and moves the request asks for: identifiers or paths, never plain words."""
-    pairs = []
-    for pattern in (RENAME_PATTERN, BECOMES):
-        for match in pattern.finditer(text or ""):
-            old, new = match.group(1).rstrip("./"), match.group(2).rstrip("./")
-            if old != new and _name_like(old) and _name_like(new):
-                pairs.append((old, new))
-    return list(dict.fromkeys(pairs))
-
-
-def deleted_paths(text: str) -> list[str]:
-    """The project files the request asks to delete ("delete utils.py"; "do not delete x.py" is not one)."""
-    found = []
-    for match in DELETE_PATTERN.finditer(text or ""):
-        if NEGATED_BEFORE.search(text[max(0, match.start() - 40):match.start()]):
-            continue
-        found.append(match.group(1).removeprefix("./"))
-    return list(dict.fromkeys(found))
-
-
-def named_tests(text: str) -> list[str]:
-    """The tests a request names as failing ("tests/test_x.py::test_y fails", "il test test_y fallisce")."""
-    if not text or not FAILING_WORDS.search(text):
-        return []
-    ids = [match.group(1).removeprefix("./") for match in TEST_ID.finditer(text)]
-    covered = {test.rsplit("::", 1)[-1] for test in ids}
-    names = [name for name in TEST_NAME.findall(TEST_ID.sub(" ", text)) if name not in covered]
-    return list(dict.fromkeys(ids + names))
-
 
 def checks_of_pairs(pairs: list[tuple[str, str]]) -> list[RequestCheck]:
     """The checks of (old, new) pairs: a path to a path is a move, a name to a code file a symbol move, a name to a
@@ -309,8 +252,12 @@ def _untouched(check: RequestCheck, changed: list[str] | None, complete: bool = 
 
 
 def _same_test(test_id: str, named: str) -> bool:
+    """The outcome under `test_id` (a test, or a whole file / suite of a shell run: test_runs.py) covers `named`."""
     test_id, named = test_id.replace("\\", "/").removeprefix("./"), named.replace("\\", "/").removeprefix("./")
     bare = test_id.split("[", 1)[0]
+    if is_test_file(named):
+        file = bare.split("::", 1)[0]
+        return file == named or file.endswith("/" + named) or named.endswith("/" + file)
     if "::" in named:
         return bare == named or bare.endswith("/" + named) or named.endswith("/" + bare)
     return bare.rsplit("::", 1)[-1] == named
@@ -319,12 +266,13 @@ def _same_test(test_id: str, named: str) -> bool:
 def _named_test(check: RequestCheck, status: dict[str, str] | None) -> CheckResult:
     if status is None:
         return CheckResult(check, None, "no test evidence of the turn")
+    from engine.coding.verification.shell_test_runs import covered_by_pass
     outcomes = {test_id: state for test_id, state in status.items() if _same_test(test_id, check.subject)}
     failing = [test_id for test_id, state in outcomes.items() if state in ("failed", "error")]
     if failing:
         return CheckResult(check, False, f"{failing[0]} fails in the last run after the last edit",
                            f"the request names the failing test {check.subject}: it still fails after your last edit")
-    if any(state == "passed" for state in outcomes.values()):
+    if any(state == "passed" for state in outcomes.values()) or covered_by_pass(status, check.subject):
         return CheckResult(check, True, f"{check.subject} passed in a run after the last edit")
     return CheckResult(check, None, f"{check.subject} has not run since the last edit",
                        f"the request names the failing test {check.subject}: it has not run since your last edit "
@@ -392,7 +340,9 @@ def test_status(loop: Any, root: Path) -> dict[str, str] | None:
     try:
         if Path(session.root).resolve() != Path(root).resolve():
             return None
-        return dict(evidence.latest_status())
+        from engine.coding.verification.shell_test_runs import shell_status
+        runs = evidence.fresh_runs() if hasattr(evidence, "fresh_runs") else []
+        return shell_status(runs) | dict(evidence.latest_status())      # per-test outcomes win over a whole run's
     except Exception as exc:
         logger.debug("Test status not read: %s", exc)
         return None
