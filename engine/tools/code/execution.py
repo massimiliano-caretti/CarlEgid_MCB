@@ -205,6 +205,10 @@ class RunPythonTool(Tool):
         lines = escaped_lines(code)
         if lines is not None:
             code = lines                                          # never "True" printed as a note
+        if not arguments.get("_run_path"):                        # script_repair.PATH_KEY: a file runs as it is
+            from engine.tools.code import missing_imports
+            code, imported = missing_imports.add(code)            # before the guard: it reads what will run
+            repaired = "\n".join(note for note in (repaired, imported) if note)
         # `arguments` stay the ones the permission step saw: its deferral, approval and grants are keyed by them (review
         # 2026-10-29: rewritten ones missed the key, the dialog was skipped and the approved access dropped)
         refusal = await guard_tool_call(self, arguments, context, code=code)     # destructive actions: explicit confirmation
