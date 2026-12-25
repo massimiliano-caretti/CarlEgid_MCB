@@ -48,7 +48,7 @@ def test_balanced_brackets_are_never_named_whatever_the_layout():
 
 def test_a_condition_on_two_lines_is_one_statement():
     text = "function f() {\n  if (a &&\n        b) {\n    x();\n  }\n  g(1;\n}\n"
-    assert unclosed(text, tokens(text))[:2] == (6, 4)
+    assert unclosed(text, tokens(text))[1:3] == (6, 4)
 
 
 def test_a_closer_in_excess_is_left_to_the_parser():
@@ -58,4 +58,15 @@ def test_a_closer_in_excess_is_left_to_the_parser():
 
 def test_several_open_at_the_end_name_the_innermost():
     text = "a {\n  b {\n    c(\n"
-    assert unclosed(text, tokens(text))[:2] == (3, 6)
+    assert unclosed(text, tokens(text))[1:3] == (3, 6)
+
+
+@pytest.mark.parametrize("name, text", [
+    ("a.js", 'function f() {\n  foo("abc);\n  return 1;\n}\n'),                                  # a quote
+    ("a.go", "package main\n\nfunc f() {\n\ts := `abc\n\t_ = s\n}\n"),                          # a raw string
+    ("a.tsx", "export function C() {\n  return (\n    <div><p>x</div>\n  );\n}\n"),                # a tag
+    ("a.c", "int x = = ;\n#ifdef A\nint f(int a) {\n#else\nint f(long a) {\n#endif\n  return 1;\n}\n"),
+])
+def test_another_mistake_is_never_blamed_on_a_bracket(name, text):
+    message = check_edit(name, None, text)
+    assert message is None or "opened here is not closed" not in message

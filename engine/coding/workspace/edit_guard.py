@@ -396,14 +396,16 @@ def _located(path: Path, text: str, issue: SyntaxIssue) -> SyntaxIssue:
     """
     The issue where it can be corrected. One wrong bracket often makes the whole file an ERROR node of tree-sitter,
     which starts at line 1 (v2/14 read "line 1, column 1: syntax error near 'import ...'" for a `};` at line 398), or is
-    only noticed at the end of the file: the bracket never closed is named (bracket_place.py), else the line where the
+    only noticed at the end of the file: a bracket never closed is named when closing it
+    makes the file correct (bracket_place.py), else the line where the
     JavaScript engine stops. Only the place and the message change, never the verdict.
     """
-    from engine.coding.workspace.bracket_place import unclosed
+    from engine.coding.workspace.bracket_place import proven
 
     suffix = path.suffix.lower()
     try:
-        found = unclosed(text, _brackets(text, suffix))
+        language = TREE_SITTER_LANGUAGES.get(suffix, "")
+        found = proven(text, _brackets(text, suffix), lambda closed: _tree_sitter_issues(closed, language) == [])
     except Exception as exc:                                   # a help for the message: the parser's place stays
         logger.debug("Bracket place not found: %s", exc)
         found = None
