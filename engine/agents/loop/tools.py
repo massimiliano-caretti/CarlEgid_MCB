@@ -276,8 +276,8 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             from engine.agents.loop import impasse_hooks
             impasse_hooks.observe(self, call, result, denied)
         if self.verification is not None:                # edits, test/build/lint runs -> evidence of the turn
-            from engine.coding.verification.loop_hooks import observe
-            observe(self, call, result)
+            from engine.coding.verification.command_changes import observe_call
+            await observe_call(self, call, result)
         probes = getattr(self, "probes", None)          # absent where the loop is not built (mcp DirectCall)
         if probes is not None and not denied:            # print-only debug scripts: nudge, never progress (probe_scripts.py)
             probes.after_call(self, call, edited, progress_before)

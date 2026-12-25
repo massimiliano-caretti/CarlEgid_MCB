@@ -88,6 +88,8 @@ class RunsMixin:
         if timed_out:
             record.note = f"timed out after {timeout:.0f} s"
         self.evidence.record(record)
+        if self.command_watch.table is not None:
+            await asyncio.to_thread(self.command_watch.absorb)       # what the tests write is not an edit
         if not record.in_copy:
             self._failure_texts.update(outcome.failures)
             self._track_failures(record)

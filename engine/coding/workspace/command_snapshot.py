@@ -451,6 +451,47 @@ def differences(snapshot: dict) -> list[tuple[str, str]]:
     return sorted(rows, key=lambda row: (row[1], row[0]))
 
 
+def turn_snapshot(store, conversation_id: str) -> dict[str, Any] | None:
+    """The snapshot taken before the commands of the current turn (None: none taken, or not known)."""
+    if store is None or not hasattr(store, "snapshots") or not hasattr(store, "turn_token"):
+        return None
+    token = store.turn_token(conversation_id)
+    return next((item for item in store.snapshots(conversation_id)
+                 if token and (item.get("token") == token or str(item.get("ref", "")).endswith(f"-{token}"))), None)
+
+
+def originals(snapshot: dict, root: Path, paths: list[str]) -> dict[str, str | None]:
+    """The text of the project files (relative to root) in the snapshot: None = not there; unreadable ones left out."""
+    found: dict[str, str | None] = {}
+    if snapshot.get("kind") == FILE_SNAPSHOT_KIND:
+        saved, known = Path(snapshot["dir"]) / "files", _manifest(snapshot)["files"]
+        for path in paths:
+            try:
+                found[path] = (saved / path).read_text(encoding="utf-8") if path in known else None
+            except (OSError, UnicodeDecodeError):
+                continue
+        return found
+    top = Path(snapshot["top"])
+    prefix = Path(root).resolve().relative_to(top)
+    names = {path: (prefix / path).as_posix() for path in paths}
+    listed = _git(top, "ls-tree", "-r", "-z", "--name-only", "--full-tree", snapshot["commit"], "--",
+                  *(f":(literal){name}" for name in names.values()))
+    if listed.returncode != 0:
+        return found
+    present = set(listed.stdout.split("\0"))
+    for path, name in names.items():
+        if name not in present:
+            found[path] = None
+            continue
+        try:
+            shown = _git(top, "cat-file", "blob", f"{snapshot['commit']}:{name}")
+        except UnicodeDecodeError:
+            continue
+        if shown.returncode == 0:
+            found[path] = shown.stdout
+    return found
+
+
 def preview(snapshot: dict, rows: list[tuple[str, str]]) -> dict:
     """Preview for the confirmation dialog (same shape as the destructive guard's)."""
     from engine.core.i18n import localization_fields, msg

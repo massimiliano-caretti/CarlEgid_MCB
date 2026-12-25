@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from engine.coding.verification.app_check import AppCheckResult, Launcher
+from engine.coding.verification.command_changes import CommandWatch
 from engine.coding.verification.evidence import EvidenceLog, RunRecord
 from engine.coding.verification.frameworks import Framework, detect_framework, no_framework_reason
 from engine.coding.verification.history import ProjectHistory
@@ -68,6 +69,8 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         self.changed: list[str] = []                  # relative paths changed in the turn, in order
         self._snapshots: dict[Path, str | None] = {}  # originals read before the first edit of each file
         self._changed_since_impact: set[str] = set()
+        self.command_watch = CommandWatch(self.root)              # files changed by commands (command_changes.py)
+        self._command_originals: dict[Path, str | None] = {}      # ... and how they were before the first command
         # EV-6 (agent.impact_preview): the impact list made before the first edit and the tests of its consumers,
         # merged into every impact / final selection (impact_preview.py, session_runs._selection_for)
         self.impact_preview = None
@@ -180,6 +183,7 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
                     result[Path(path).resolve()] = original
             except Exception as exc:
                 logger.info("Restore point not readable: %s", exc)
+        result.update(self._command_originals)       # a restore point taken after a command holds the changed file
         changed = {(self.root / c).resolve() for c in self.changed}
         return {path: original for path, original in result.items() if path in changed}
 
@@ -262,6 +266,18 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
             self.changed.append(relative)
         self._changed_since_impact.add(relative)
         self._changed_since_static.add(relative)
+        self.command_watch.refresh(relative)
+
+    def note_command_changes(self, paths: list[str], known: dict[str, str | None]) -> None:
+        """Files changed by a command, with their originals when known (command_changes.py): edits of the turn."""
+        for relative in paths:
+            path = (self.root / relative).resolve()
+            if relative in known and relative not in self.changed and path not in self._snapshots:
+                self._command_originals[path] = known[relative]
+            self.note_edit(self.root / relative)
+        if self.baseline_state == "pending":
+            # measured now it would call the command's own damage "already failing": the original copy decides instead
+            self.baseline_state = "skipped"
 
     def note_run(self, record: RunRecord) -> RunRecord:
         """A run made outside the session (run_tests tool, shell): recorded; a fresh test run satisfies the debounce."""

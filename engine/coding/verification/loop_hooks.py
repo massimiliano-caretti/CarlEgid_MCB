@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING
 
 from engine.agents.modes.edits import FILE_CHANGING_TOOLS, changed_paths, is_file_change, may_change_files
 from engine.agents.runs import turn_cost
+from engine.coding.verification import command_changes
 # Acceptance-tests-first note and its helpers live in acceptance.py; re-exported here for their callers
 from engine.coding.verification.acceptance import ACCEPTANCE_NOTE, BUG_REQUEST, EXAMPLES_TITLE  # noqa: F401
 from engine.coding.verification.acceptance import FEATURE_REQUEST, acceptance_first, example_lines  # noqa: F401
@@ -386,6 +387,7 @@ async def before_tool_calls(loop, calls: list[dict]) -> None:
     try:
         from engine.coding.verification.early_baseline import settle
         await settle(session, calls)                              # the baseline started at step 1 ends first
+        await command_changes.start(session, calls)
         edits = [call for call in calls if may_change_files(call["name"])]
         if edits:
             paths = [p for p in (_call_path(loop, call) for call in edits) if p is not None]
@@ -542,6 +544,7 @@ def mask_tool_output(result) -> int:
 async def turn_end_gate(loop) -> bool:
     """Final verification when the model wants to finish; True = it must keep working on the blocking findings."""
     session: VerificationSession | None = getattr(loop, "verification", None)
+    await command_changes.sync(loop)                         # a background command may still have changed files
     if session is None or session.generation == 0 or session.final_generation == session.generation:
         return False
     try:
