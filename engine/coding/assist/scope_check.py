@@ -6,14 +6,17 @@ localization, nor a caller / callee of the code the request is about. The check 
 one note at the end of the turn and a row in the verification card (the mechanics of the ripple checklist); it
 never sends the model back.
 
-  unrelated_changes(root, changes, named, localized)   [ScopeFinding(path, hunks)] for the changed files unrelated
-                                                        to the anchors (the named and localized files). A changed file
+  unrelated_changes(root, changes, named, localized,   [ScopeFinding(path, hunks)] for the changed files unrelated
+                    request)                            to the anchors (the named and localized files). A changed file
                                                         is related when it is a test or a package sibling of an anchor
-                                                        (requirements.unrelated_to_goal), when it imports an anchor or
-                                                        an anchored changed file imports it, or when the repository
-                                                        index links its edited symbols to an anchor (their callers,
-                                                        the symbols they call) or an anchored file's edited symbols
-                                                        to it
+                                                        (requirements.unrelated_to_goal), when it imports a related
+                                                        file (also by its installed name, installed_imports.py) or a
+                                                        related changed file imports it, or when the repository
+                                                        index links its edited symbols to a related file (their
+                                                        callers, the symbols they call) or the other way round.
+                                                        A test file is never a finding when the request asks for tests
+                                                        or the test belongs to a changed or requested source
+  asks_for_tests(request)                               the request asks to write, update or extend tests
   scope_note(findings)                                  the information note for the model
   card_rows(findings, noted)                            rows of the verification card (kind "scope")
 
@@ -24,8 +27,9 @@ from __future__ import annotations
 
 import difflib
 import logging
+import re
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterable
 
 from engine.core.i18n import localization_fields, msg
@@ -37,6 +41,19 @@ HUNK_CONTEXT = 3                    # lines of context that join two changes int
 EDITED_KINDS = {"function", "method", "class", "struct", "interface", "type"}
 MAX_INDEX_NAMES = 40
 JS_SUFFIXES = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts")
+# Multilingual user-input data: a request for tests (English and Italian first; keep the languages when editing).
+# Changing the existing ones ("update the tests", "aggiorna i test") is integrity_guard.asks_to_change_tests
+_TESTS = r"(?:unit\s+|regression\s+|integration\s+)?(?:tests?|specs?|test\s*suite|test\s*cases?|pruebas|testes)\b"
+_FEW_WORDS = r"(?:(?!(?:not|non|no|without|senza)\b)[\w'/.-]+\s+){0,5}?"
+ASKS_NEW_TESTS = re.compile(
+    rf"\b(?:add|write|create|extend|include|adapt|expand|provide|need|want|aggiung\w*|scriv\w*|crea\w*|estend\w*|"
+    rf"includ\w*|adatta\w*|serv\w+|vorrei|voglio|ajoute\w*|écri\w*|añad\w*|escrib\w*|schreib\w*|ergänz\w*|"
+    rf"adicion\w*|escrev\w*)\s+{_FEW_WORDS}{_TESTS}"
+    rf"|(?:\b(?:with|plus|and|con|più|e|avec|mit|com)|\+)\s+(?:the\s+|its\s+|some\s+|new\s+|i\s+|dei\s+|"
+    rf"relativi\s+|suoi\s+)*{_TESTS}\s*(?:[.,;:!)]|$)", re.IGNORECASE | re.MULTILINE)
+NEGATED = re.compile(r"\b(?:don'?t|do not|never|without|not|no|non|senza|mai|ne|sans|sin|nicht|ohne|não|sem)\s+"
+                     r"(?:\w+\s+){0,2}$", re.IGNORECASE)
+WITHOUT_TESTS = re.compile(rf"\b(?:without|senza|sans|sin|ohne|sem)\s+(?:\w+\s+){{0,3}}{_TESTS}", re.IGNORECASE)
 
 
 @dataclass
@@ -50,11 +67,11 @@ class ScopeFinding:
 # --------------------------------------------------------------------------- #
 
 def unrelated_changes(root: Path | str, changes: Iterable[tuple[Path, str | None]], named: Iterable[str],
-                      localized: Iterable[str] = ()) -> list[ScopeFinding]:
+                      localized: Iterable[str] = (), request: str = "") -> list[ScopeFinding]:
     from engine.agents.modes.requirements import unrelated_to_goal
     from engine.coding.assist.self_review import read_current
 
-    root = Path(root)
+    root, named, localized = Path(root), list(named), list(localized)
     texts: dict[str, tuple[str | None, str]] = {}
     for path, original in changes:
         current = read_current(Path(path))
@@ -64,20 +81,74 @@ def unrelated_changes(root: Path | str, changes: Iterable[tuple[Path, str | None
     anchors = [name.replace("\\", "/") for name in dict.fromkeys([*named, *localized]) if name]
     if not texts or not anchors:
         return []
-    changed = list(texts)
-    candidates = unrelated_to_goal(changed, list(named), list(localized))
+    candidates = unrelated_to_goal(list(texts), named, localized)
+    if candidates and asks_for_tests(request):
+        candidates = [rel for rel in candidates if not _is_test(rel)]
     if not candidates:
         return []
-    anchored = [path for path in changed if path not in candidates]      # changed files tied to the request
-    anchors += anchored
+    candidates = _without_neighbours(root, texts, anchors, candidates)
+    sources = [path for path in dict.fromkeys([*anchors, *texts]) if not _is_test(path)]
+    return [ScopeFinding(rel, _hunks(*texts[rel])) for rel in candidates
+            if not (_is_test(rel) and _tests_a_source(rel, sources))]
+
+
+def _without_neighbours(root: Path, texts: dict[str, tuple[str | None, str]], anchors: list[str],
+                        candidates: list[str]) -> list[str]:
+    """The candidates nothing links to the related files: a file linked to one of them is related too, so its own
+    neighbours are looked at again (a changed package, its caller, the caller's test)."""
     index = _index(root)
-    neighbours = {rel: _neighbours(root, rel, texts[rel], index) for rel in changed}
-    findings = []
-    for rel in candidates:
-        if any(_matches(near, anchors) for near in neighbours[rel]) or any(rel in neighbours[a] for a in anchored):
-            continue
-        findings.append(ScopeFinding(rel, _hunks(*texts[rel])))
-    return findings
+    facts = {rel: _facts(rel, after) for rel, (_before, after) in texts.items()}
+    neighbours = {rel: _neighbours(root, rel, texts[rel], facts[rel], index) for rel in texts}
+    related = [rel for rel in texts if rel not in candidates]
+
+    def linked(rel: str) -> bool:
+        return (any(_matches(near, anchors + related) for near in neighbours[rel])
+                or any(rel in neighbours[other] for other in related)
+                or any(_imports(root, facts[rel], path) for path in dict.fromkeys(anchors + related))
+                or any(_imports(root, facts[other], rel) for other in related))
+
+    left = list(candidates)
+    while found := [rel for rel in left if linked(rel)]:
+        related += found
+        left = [rel for rel in left if rel not in found]
+    return left
+
+
+def _imports(root: Path, facts, target: str) -> bool:
+    from engine.coding.assist.installed_imports import imports_installed
+    return facts is not None and imports_installed(root, facts, target)
+
+
+# --------------------------------------------------------------------------- #
+# Test files: asked by the request, or of a source it changes
+# --------------------------------------------------------------------------- #
+
+def asks_for_tests(request: str) -> bool:
+    """The request asks for tests: new ones ("add a test") or a change to the existing ones ("update the tests")."""
+    from engine.coding.verification.integrity_guard import asks_to_change_tests
+
+    text = WITHOUT_TESTS.sub(" ", request or "")
+    return asks_to_change_tests(text) or any(not NEGATED.search(text[max(0, match.start() - 40):match.start()])
+                                             for match in ASKS_NEW_TESTS.finditer(text))
+
+
+def _is_test(path: str) -> bool:
+    from engine.coding.workspace.request_protections import is_test_path
+    return is_test_path(path)
+
+
+def _tests_a_source(test: str, sources: list[str]) -> bool:
+    """The test file is of one of the sources: the same module name, or the tests folder of its package
+    (packages/route/tests/ and packages/route/route/eta.py; a tests folder of the whole project tells nothing)."""
+    from engine.agents.modes.requirements_check import _stem
+    from engine.coding.workspace.request_protections import TEST_FOLDERS
+
+    if _stem(test) in {_stem(path) for path in sources}:
+        return True
+    parts = PurePosixPath(test).parts
+    folder = next((index for index, part in enumerate(parts[:-1]) if part.lower() in TEST_FOLDERS), 0)
+    home = "/".join(parts[:folder])
+    return bool(home) and any(path.startswith(f"{home}/") for path in sources)
 
 
 def _matches(path: str, anchors: list[str]) -> bool:
@@ -118,10 +189,9 @@ def _index(root: Path):
         return None
 
 
-def _neighbours(root: Path, rel: str, change: tuple[str | None, str], index) -> set[str]:
+def _neighbours(root: Path, rel: str, change: tuple[str | None, str], facts, index) -> set[str]:
     """Files a changed file imports, plus (index) the callers of its edited symbols and the files they call into."""
     before, after = change
-    facts = _facts(rel, after)
     if facts is None:
         return set()
     found = import_targets(root, rel, facts)

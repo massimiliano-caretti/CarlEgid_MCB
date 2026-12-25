@@ -499,7 +499,8 @@ async def _scope_notes(loop: "AgentLoop", session: AssistSession, changes) -> li
         from engine.coding.assist.scope_check import scope_note, unrelated_changes
         named = _named_files(loop, session)
         localized = _localized_files(loop)
-        session.scope_findings = await asyncio.to_thread(unrelated_changes, session.root, changes, named, localized)
+        session.scope_findings = await asyncio.to_thread(unrelated_changes, session.root, changes, named, localized,
+                                                         session.request_text or "")
     except Exception as exc:                            # information only: never costs the other checks their findings
         logger.warning("Unrelated-hunks check failed: %s", exc, exc_info=True)
         return []

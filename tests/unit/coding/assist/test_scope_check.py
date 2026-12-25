@@ -94,7 +94,8 @@ def test_index_call_graph_relates_a_caller(tmp_path, monkeypatch, services):
     assert index is not None
     index.refresh()
     assert repo_index.existing_index(project) is not None
-    monkeypatch.setattr(scope_check, "import_targets", lambda root, rel, facts: set())   # the import relation off
+    monkeypatch.setattr(scope_check, "import_targets", lambda root, rel, facts: set())   # the import relations off
+    monkeypatch.setattr(scope_check, "_imports", lambda root, facts, target: False)
     changes = [change(project, "pkg/lib.py", LIB_BEFORE, LIB_AFTER),
                change(project, "reports/report.py", (project / "reports" / "report.py").read_text(),
                       "from pkg.lib import parse\n\n\ndef build(raw):\n    return parse(raw, strict=True)\n")]
