@@ -24,7 +24,7 @@ for folder in (ROOT, ROOT / "scripts" / "bench"):
         sys.path.insert(0, str(folder))
 import coding_staging_ab as staging  # noqa: E402
 import openhands_runs as oh  # noqa: E402
-from coding_vs_openhands_plan import DEFAULT_NUM_CTX, IMAGE, MODEL, OPENHANDS_ENV, STAGING_SETS  # noqa: E402
+from coding_vs_openhands_plan import DEFAULT_NUM_CTX, IMAGE, MODEL, OPENHANDS_ENV, staging_sets  # noqa: E402
 from engine.maintenance.evaluation import ledger  # noqa: E402
 
 CONTAINER = "pc13-openhands"
@@ -47,8 +47,8 @@ def wait_port(host: str, port: int, timeout_s: float = 120.0) -> bool:
 class Services:
     """Started in order, stopped in reverse (also on SIGTERM); each stop only touches what this run started."""
 
-    def __init__(self, root: Path, key: str, log):
-        self.root, self.key, self.log = root, key, log
+    def __init__(self, root: Path, key: str, log, model: str = MODEL):
+        self.root, self.key, self.log, self.model = root, key, log, model
         self.stage = ""
         self.proxy: subprocess.Popen | None = None
         self.container = False
@@ -57,8 +57,8 @@ class Services:
         self.starts = 0
 
     def start_staging(self, extra_sets: tuple[str, ...] = ()) -> None:
-        sets = (*STAGING_SETS, *extra_sets)                # frozen.carlegid_sets: the plan's settings under trial
-        arm = staging.Arm(("PC-1.3",), MODEL, (), sets)
+        sets = (*staging_sets(self.model), *extra_sets)    # frozen.carlegid_sets: the plan's settings under trial
+        arm = staging.Arm(("PC-1.3",), self.model, (), sets)
         empty = self.root / "empty_data"
         empty.mkdir(parents=True, exist_ok=True)
         self.stage = f"pc13-{datetime.now().strftime('%Y%m%d_%H%M%S')}" + (f"-{self.starts}" if self.starts else "")
@@ -96,10 +96,10 @@ class Services:
 
     def set_context(self, num_ctx: int) -> None:
         """The staging engine starts the model's context from num_ctx, as the proxy does for OpenHands."""
-        response = httpx.post(f"{self.engine}/api/models/context", json={"model": MODEL, "context": num_ctx},
+        response = httpx.post(f"{self.engine}/api/models/context", json={"model": self.model, "context": num_ctx},
                               timeout=30)
         response.raise_for_status()
-        self.log(f"staging context of {MODEL}: {num_ctx}")
+        self.log(f"staging context of {self.model}: {num_ctx}")
 
     def start_container(self, projects: Path) -> None:
         subprocess.run(["docker", "rm", "-f", CONTAINER], capture_output=True)       # a leftover of this campaign only

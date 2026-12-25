@@ -253,6 +253,28 @@ Commit it before its run. It can show gross harm only, never a win.
 `scripts/bench/coding_step_losses.py FOLDER...` reads the same traces and asks no model: the seconds lost in calls cut at
 the output limit, and what stopping silent calls earlier would have saved and broken.
 
+### Choosing the engine and the model for coding
+
+`eval/plans/ca0-mtp35b.yaml` asks two questions in one run of at most 4 hours (`scripts/bench/coding_engine_ab.py`): do the
+9B's weights end coding tasks sooner on CarlEgid's own llama-server with their multi-token-prediction (MTP) head than on
+Ollama, and does the installed 35B solve more in the same time although it is slower?
+
+- **An arm** is an engine, a model file and a draft (`engines` in the plan). llama-server is always started by CarlEgid's own
+  backend, in both stages. The files are checked by size and by their first and last MiB before the start.
+- **Stage 1, the first look** (at most 40 minutes, hard). Recorded real steps, rebuilt as for the step replay, asked to every
+  arm in one order and then in the reversed one. No tool call is run. Per arm: tokens/s written, seconds to the first token,
+  cold prompt reading, answers whose tool calls are well formed and whose edits apply, drafts kept, VRAM. An arm below the
+  plan's bar goes no further; with none left the run ends there.
+- **Stage 2.** Whole development tasks, each twice per arm, the arms' order alternating per block and per repeat. The model is
+  loaded before the first task's clock starts. With two arms left, four tasks fit at the very longest and two more run only
+  while the limit allows.
+- **A quiet machine** (`coding_engine_machine.py`). Besides the chats and the other programs in Ollama, a measure is void when
+  other programs kept more than 4 CPU cores busy or one of them was on the GPU. It is taken again once, then *not measured*,
+  never a failure. The load average is not used: it counts the bench's own work. A machine that stays busy for 15 minutes
+  stops the run, and `--resume` takes only what is missing.
+- **The verdicts**: candidate, harm, not shown or not measured, by thresholds fixed in the plan. All tasks are tuning tasks, so
+  a candidate goes to a held-out run of its own and nothing is switched on.
+
 ## 7. The release gate
 
 `scripts/release/release_gate.sh <label> [baseline] [min-pass-rate]` runs the whole suite three times (variance), compares

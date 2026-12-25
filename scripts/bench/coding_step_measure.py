@@ -64,6 +64,9 @@ class Answer:
     prompt_s: float = 0.0
     wall_s: float = 0.0
     done: str = ""               # Ollama's done_reason; think_budget, cut (call_s), parse_error
+    prompt_tokens: int = 0       # the prompt tokens read: without the cached ones where the server tells them apart
+    drafted: int = 0             # llama-server's speculative drafts, and how many of them were kept
+    accepted: int = 0
     schemas: dict = field(default_factory=dict)
 
     @property
@@ -125,6 +128,9 @@ async def ask(client, model: str, messages: list[dict], tools: list[dict], think
                         answer.tokens = int(chunk.get("eval_count") or 0)
                         answer.gen_s = (chunk.get("eval_duration") or 0) / 1e9
                         answer.prompt_s = (chunk.get("prompt_eval_duration") or 0) / 1e9
+                        answer.prompt_tokens = int(chunk.get("prompt_new_tokens", chunk.get("prompt_eval_count")) or 0)
+                        answer.drafted = int(chunk.get("draft_tokens") or 0)
+                        answer.accepted = int(chunk.get("draft_accepted_tokens") or 0)
                     elif time.monotonic() - started >= limits.call_s:
                         answer.done = answer.done or "cut"
             finally:                            # a read still waiting ends before its stream is closed

@@ -37,9 +37,13 @@ MODEL = "qwen3.5:9b"
 # ollama.keep_alive: staging's 2m (scripts/dev/staging.py) unloads the embedding model during a 5-minute task, and the
 # next task then loses 10-20 s before its first step; real use has 30m. Part of a CarlEgid arm's identity: one recorded
 # before 2026-12-25 (2m) is never reused.
-STAGING_SETS = ('agent.escalation="off"', f'router.agent_model="{MODEL}"', f'router.conversation_model="{MODEL}"',
-                f'agent.specialists.coder.model="{MODEL}"', f'ollama.title_model="{MODEL}"',
-                'ollama.keep_alive="10m"')
+def staging_sets(model: str = MODEL) -> tuple[str, ...]:
+    """The staging copy's settings of every CarlEgid arm: one model for the whole turn."""
+    return ('agent.escalation="off"', f'router.agent_model="{model}"', f'router.conversation_model="{model}"',
+            f'agent.specialists.coder.model="{model}"', f'ollama.title_model="{model}"', 'ollama.keep_alive="10m"')
+
+
+STAGING_SETS = staging_sets()
 IMAGE = "ghcr.io/openhands/agent-canvas:1.46.0"
 TOOL_NAME = "openhands-1.46.0"
 OPENHANDS_ENV = ("VITE_ENABLE_BROWSER_TOOLS=false",)      # the container's settings beside its session key

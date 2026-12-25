@@ -130,7 +130,8 @@ def image_id(image: str = IMAGE) -> str:
 # --------------------------------------------------------------------------- #
 
 def bench_command(block: list[str], arm: str, label: str, engine: str, root: Path, projects: Path,
-                  arms: tuple[str, ...] = ARMS, keep_measures: bool = True, suite: str = "v2") -> list[str]:
+                  arms: tuple[str, ...] = ARMS, keep_measures: bool = True, suite: str = "v2",
+                  model: str = MODEL) -> list[str]:
     """run_coding_bench.py for one arm's block. With a lean arm in the plan, both CarlEgid arms name their mode (on /
     off) so the engine's agent.coding_lean_mode never decides; without one the command is as before. keep_measures
     (the plan's frozen.keep_measures): CarlEgid's turns run in ordinary chats of the staging copy, not temporary ones,
@@ -141,12 +142,12 @@ def bench_command(block: list[str], arm: str, label: str, engine: str, root: Pat
     command = [sys.executable, str(ROOT / staging.BENCH), "--suite", suite, *block, "--results-dir",
                str(root / "bench"), "--label", label]
     if arm == MINIMAL_ARM:
-        return command + ["--model", MODEL, "--minimal", "--ollama", OLLAMA_URL, "--allow-busy-gpu",
+        return command + ["--model", model, "--minimal", "--ollama", OLLAMA_URL, "--allow-busy-gpu",
                           "--work-root", str(root / "work_minimal")]
     if arm.startswith("carlegid"):
         lean = ["--coding-lean-mode", "on" if arm == LEAN_ARM else "off"] if LEAN_ARM in arms else []
         own = lean or sum(name.startswith("carlegid") for name in arms) > 1      # one working folder per arm
-        return command + ["--model", MODEL, *staging.COMMON, *lean, "--engine", engine, "--allow-busy-gpu",
+        return command + ["--model", model, *staging.COMMON, *lean, "--engine", engine, "--allow-busy-gpu",
                           "--work-root", str(root / (f"work_{arm}" if own else "work")), "--grade-at-cap",
                           *(["--keep-measures"] if keep_measures else [])]
     return command + ["--compare-tool", str(projects), "--tool-name", TOOL_NAME, "--work-root", str(root / "grade")]
