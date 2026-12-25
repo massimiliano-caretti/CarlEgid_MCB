@@ -8,6 +8,10 @@ arm before it had others (RESTAGE_S each, counted in the length). The lean arm (
 and is asked per turn, as before.
 Blocks (stopping.blocks, optional): the arms' order alternates per block; without it the blocks are the looks. A run
 stops only at a look, so a plan with one look and two blocks alternates the arms and never stops early.
+Designs (design, coding_vs_openhands_design.py): each block names its own two arms and tasks; plan_steps() is the one
+place that says which arm runs which tasks, in what order, for every plan.
+A plan's own limit (stopping.max_minutes, optional; default the owner's 5 h): --dry-run judges the length against it, a
+plan whose very longest run passes it is refused, and a run starts no step that could end after it.
 Reused arms (reuse_arms, coding_vs_openhands_reuse.py): not run, so not counted in the length.
 """
 
@@ -21,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 for folder in (ROOT, ROOT / "scripts" / "bench"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
+import coding_vs_openhands_design as designs  # noqa: E402
 import openhands_runs as oh  # noqa: E402
 from coding_bench_tasks import load_tasks  # noqa: E402
 from coding_vs_openhands_rows import ARMS  # noqa: E402
@@ -29,8 +34,12 @@ LEAN_ARM = "carlegid_lean"                # G2.1: CarlEgid with the lean coding 
 MINIMAL_ARM = "minimal_loop"              # BENCH-HONEST: the same model through scripts/bench/minimal_loop.py
 OLLAMA_URL = "http://127.0.0.1:11434"     # the Ollama every arm uses (the proxy forwards OpenHands' calls to it)
 MODEL = "qwen3.5:9b"
+# ollama.keep_alive: staging's 2m (scripts/dev/staging.py) unloads the embedding model during a 5-minute task, and the
+# next task then loses 10-20 s before its first step; real use has 30m. Part of a CarlEgid arm's identity: one recorded
+# before 2026-12-25 (2m) is never reused.
 STAGING_SETS = ('agent.escalation="off"', f'router.agent_model="{MODEL}"', f'router.conversation_model="{MODEL}"',
-                f'agent.specialists.coder.model="{MODEL}"', f'ollama.title_model="{MODEL}"')
+                f'agent.specialists.coder.model="{MODEL}"', f'ollama.title_model="{MODEL}"',
+                'ollama.keep_alive="10m"')
 IMAGE = "ghcr.io/openhands/agent-canvas:1.46.0"
 TOOL_NAME = "openhands-1.46.0"
 OPENHANDS_ENV = ("VITE_ENABLE_BROWSER_TOOLS=false",)      # the container's settings beside its session key
@@ -80,6 +89,8 @@ def first_tasks(plan: dict, count: int | None) -> dict:
     order = plan["stopping"]["task_order"]
     if not count or count >= len(order):
         return plan
+    if designs.of(plan):
+        raise ValueError(designs.refusal(plan, max_tasks=count))
     cut = {**plan["stopping"], "task_order": order[:count],
            "looks": sorted({look for look in plan["stopping"]["looks"] if look < count} | {count})}
     if plan["stopping"].get("blocks"):
@@ -93,6 +104,26 @@ def blocks(plan: dict) -> list[list[str]]:
         found.append(order[start:size])
         start = size
     return found
+
+
+def plan_steps(plan: dict, arms: tuple[str, ...], plan_blocks: list[list[str]] | None = None) \
+        -> list[list[tuple[str, list[str]]]]:
+    """Per block, the (arm, its tasks) to run, in order: every arm on the block's tasks, the order alternating, or
+    the design's own steps."""
+    if designs.of(plan):
+        return [designs.steps(block) for block in plan["design"]["blocks"]]
+    return [[(arm, block) for arm in arm_order(index, arms)]
+            for index, block in enumerate(blocks(plan) if plan_blocks is None else plan_blocks)]
+
+
+def plan_limit_s(plan: dict) -> float:
+    """stopping.max_minutes in seconds, else the owner's limit for all trials together."""
+    minutes = plan["stopping"].get("max_minutes")
+    if minutes is None:
+        return OWNER_LIMIT_S
+    if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or not 0 < minutes * 60 <= OWNER_LIMIT_S:
+        raise ValueError(f"stopping.max_minutes {minutes!r}: minutes, at most the owner's {OWNER_LIMIT_S / 60:.0f}")
+    return minutes * 60.0
 
 
 # --------------------------------------------------------------------------- #
@@ -196,14 +227,25 @@ def restarts(plan: dict, arms: tuple[str, ...]) -> list[int]:
     """Per block, how often the staging copy is started again with another CarlEgid arm's settings (the arms in the
     order they run; the first CarlEgid arm's settings are the copy's at the start)."""
     sets, current, found = plan_arm_sets(plan), None, []
-    for index, _block in enumerate(blocks(plan)):
+    for steps in plan_steps(plan, arms):
         count = 0
-        for arm in arm_order(index, arms):
+        for arm, _tasks in steps:
             if arm in sets:
                 count += current is not None and sets[arm] != current
                 current = sets[arm]
         found.append(count)
     return found
+
+
+def task_grace_s(arm: str) -> float:
+    """How long a task of the arm may go on past its cap: OpenHands' pause wait, CarlEgid's stop grace (the minimal
+    loop's overrun, at most its last test run, minimal_loop.TEST_TIMEOUT_S 120 s, or 30 s of a call, fits it too)."""
+    return oh.PAUSE_WAIT_S if arm == "openhands" else CARLEGID_GRACE_S
+
+
+def step_longest_s(arm: str, caps: list[float]) -> float:
+    """The longest one arm takes on tasks with these caps (every task to its cap, then its grace)."""
+    return sum(caps) + len(caps) * task_grace_s(arm)
 
 
 def estimate(plan: dict, budget_s: float | None = None, reused=None) -> dict:
@@ -216,12 +258,12 @@ def estimate(plan: dict, budget_s: float | None = None, reused=None) -> dict:
     arms = plan_arms(plan)
     reused = tuple(plan_reuse(plan) if reused is None else reused)
     live = tuple(arm for arm in arms if arm not in reused)
-    # the minimal loop's overrun is at most its last test run (minimal_loop.TEST_TIMEOUT_S, 120 s) or 30 s of a call
-    grace = sum(oh.PAUSE_WAIT_S if arm == "openhands" else CARLEGID_GRACE_S for arm in live)
-    looks, total, again, end = [], START_S, restarts(plan, live), 0
+    cap = {name: float(budget or task.time_budget_s) for name, task in tasks.items()}
+    looks, total, again, end, steps = [], START_S, restarts(plan, live), 0, plan_steps(plan, live)
     for index, block in enumerate(blocks(plan)):
-        caps = [float(budget or tasks[task].time_budget_s) for task in block]
-        longest = sum(caps) * len(live) + len(caps) * grace + again[index] * RESTAGE_S
+        caps = [cap[task] for task in block]
+        longest = again[index] * RESTAGE_S + sum(step_longest_s(arm, [cap[task] for task in chosen])
+                                                 for arm, chosen in steps[index])
         total, end = total + longest, end + len(block)
         looks.append({"look": index + 1, "tasks": block, "cap_s": sorted(set(caps)), "longest_s": round(longest),
                       "cumulative_s": round(total), "is_look": end in plan["stopping"]["looks"]})
@@ -230,8 +272,8 @@ def estimate(plan: dict, budget_s: float | None = None, reused=None) -> dict:
             "longest_s": round(total), "extra_models": plan_extra_models(plan), "live_arms": list(live),
             "reused": {arm: (plan_reuse(plan).get(arm) or "another run") for arm in reused},
             "carlegid_arms": {arm: list(sets) for arm, sets in plan_arm_sets(plan).items() if arm in live},
-            "restarts": sum(again),
-            "caps_only_s": round(sum(len(live) * float(budget or tasks[t].time_budget_s) for t in tasks))}
+            "restarts": sum(again), "limit_s": plan_limit_s(plan), "steps": steps if designs.of(plan) else None,
+            "caps_only_s": round(sum(cap[task] for block in steps for _arm, chosen in block for task in chosen))}
 
 
 def fitting_tasks(plan: dict, reused=None, limit_s: float = OWNER_LIMIT_S) -> int:
@@ -268,14 +310,19 @@ def format_estimate(found: dict) -> str:
         stop = "" if not blocked else " (a look)" if look.get("is_look") else " (not a look: the run does not stop here)"
         lines.append(f"  {'block' if blocked else 'look'} {look['look']}: {len(look['tasks'])} tasks ({', '.join(look['tasks'])}); at most "
                      f"{hours(look['longest_s'])}, {hours(look['cumulative_s'])} from the start{stop}")
-    lines.append(f"longest run: {hours(found['longest_s'])} = {found['start_s']:.0f} s to start + every task on every "
-                 f"arm to its cap ({hours(found['caps_only_s'])}) + the stop grace of each (CarlEgid's stream "
+        for arm, tasks in (found["steps"][look["look"] - 1] if found.get("steps") else ()):       # a design's own order
+            lines.append(f"    {arm}: {', '.join(tasks)}")
+    each = "its two arms" if found.get("steps") else "every arm"
+    lines.append(f"longest run: {hours(found['longest_s'])} = {found['start_s']:.0f} s to start + every task on {each} "
+                 f"to its cap ({hours(found['caps_only_s'])}) + the stop grace of each (CarlEgid's stream "
                  f"{CARLEGID_GRACE_S:.0f} s, OpenHands' pause {oh.PAUSE_WAIT_S:.0f} s); tasks that end before the cap, "
                  "and a stop at an earlier look, make it shorter")
-    caps_fit = found["caps_only_s"] + found["start_s"] <= OWNER_LIMIT_S
-    lines.append(f"the owner's {OWNER_LIMIT_S / 3600:.0f} h limit: the caps alone {'fit' if caps_fit else 'DO NOT fit'}; "
-                 f"the very longest run {'fits' if found['longest_s'] <= OWNER_LIMIT_S else 'DOES NOT fit'}"
-                 " (--max-tasks N runs the first N tasks only)")
-    if found["longest_s"] > OWNER_LIMIT_S and found.get("fitting_tasks") is not None:
+    limit = found.get("limit_s", OWNER_LIMIT_S)
+    caps_fit = found["caps_only_s"] + found["start_s"] <= limit
+    whole = " (a design runs whole: no --max-tasks)" if found.get("steps") else \
+        " (--max-tasks N runs the first N tasks only)"
+    lines.append(f"the owner's {limit / 3600:g} h limit: the caps alone {'fit' if caps_fit else 'DO NOT fit'}; "
+                 f"the very longest run {'fits' if found['longest_s'] <= limit else 'DOES NOT fit'}{whole}")
+    if found["longest_s"] > limit and found.get("fitting_tasks") is not None:
         lines.append(f"  what fits: the first {found['fitting_tasks']} tasks (--max-tasks {found['fitting_tasks']})")
     return "\n".join(lines)

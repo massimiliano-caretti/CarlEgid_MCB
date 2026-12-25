@@ -37,6 +37,17 @@ def read_state(root: Path) -> dict:
     return found if isinstance(found, dict) else {}
 
 
+def used_s(root: Path, state: dict) -> float:
+    """Seconds a stopped run has used of its plan's own limit (stopping.max_minutes): `used_s` at its last started
+    step, plus the time until the last task it finished. The task it was stopped in is not counted (at most one)."""
+    used = float(state.get("used_s") or 0)
+    try:
+        last_row = (Path(root) / "bench" / "results.jsonl").stat().st_mtime
+        return used + max(0.0, last_row - datetime.fromisoformat(state["updated"]).timestamp())
+    except (OSError, KeyError, ValueError):
+        return used
+
+
 def resume_problem(state: dict, plan_id: str, run: str, commit: str) -> str:
     """'' when the run in `state` may be resumed as run `run` of plan `plan_id` at `commit`; else why not."""
     if not state:

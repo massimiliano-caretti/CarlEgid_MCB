@@ -9,6 +9,7 @@ Added here, for what that module does not cover:
                    binomial test on the discordant pairs and the difference of rates with a bootstrap interval
   bootstrap        a seeded percentile interval of a mean (a rate) or a median of one condition (L3.3)
   paired_bootstrap the difference of a statistic between two conditions on the same items, resampled jointly
+  sign_flip_mean   the (weighted) mean of a few paired differences with its exact sign-flip interval and p value
   wilson           Wilson's score interval of a rate (exact at 0 / n and n / n, where a bootstrap collapses)
   mcnemar_needed   the pairs McNemar needs to detect a difference of rates (Connor 1987's approximation)
   spearman         rank correlation with average ranks for ties (a judge against human labels, L1)
@@ -89,6 +90,33 @@ def paired_bootstrap(a: Sequence[float], b: Sequence[float], statistic: str = "m
     draws = function(x[index], axis=1) - function(y[index], axis=1)
     return {"estimate": float(function(x) - function(y)), "ci": _interval(draws, confidence),
             "bootstrap": {"statistic": statistic, "resamples": resamples, "seed": seed, "confidence": confidence}}
+
+
+SIGN_FLIP_MAX = 20                # 2^n subsets are listed
+
+
+def sign_flip_mean(values: Sequence[float], weights: Sequence[float] | None = None, confidence: float = 0.95) -> dict:
+    """
+    {n, estimate, ci, p_value}: sum(values) / sum(weights) (weights 1: the mean) of a few paired differences, with the
+    exact interval obtained by inverting the sign-flip test: values[i] is symmetric around weights[i] * theta, nothing
+    is assumed normal or equally spread. The bounds are "typical values" (Hartigan 1969): of the sorted ratios of all
+    2^n - 1 non-empty subsets, the k-th from each end, k = floor(2^n (1 - confidence) / 2); tied values only make it
+    wider. Differences centred elsewhere, their offsets summing to zero, widen it too (they count as noise). ci is
+    None when n is too small for the confidence (under 6 values at 0.95). p_value: two-sided, for theta = 0.
+    """
+    z = np.asarray(values, dtype=float)
+    w = np.ones_like(z) if weights is None else np.asarray(weights, dtype=float)
+    if z.size == 0 or z.size != w.size or z.size > SIGN_FLIP_MAX or not np.all(w > 0) or not np.all(np.isfinite(z)):
+        raise StatsError(f"a sign-flip interval needs 1-{SIGN_FLIP_MAX} finite values with positive weights")
+    sums, shares = np.zeros(1), np.zeros(1)
+    for value, weight in zip(z, w):
+        sums, shares = np.concatenate([sums, sums + value]), np.concatenate([shares, shares + weight])
+    total, slack = float(z.sum()), 1e-9 * max(1.0, float(np.abs(z).sum()))
+    typical = np.sort(sums[1:] / shares[1:])
+    k = math.floor(sums.size * (1.0 - confidence) / 2.0 + 1e-9)
+    return {"n": int(z.size), "estimate": total / float(w.sum()),
+            "ci": [float(typical[k - 1]), float(typical[-k])] if k >= 1 else None,
+            "p_value": float(np.mean(np.abs(total - 2.0 * sums) >= abs(total) - slack)), "confidence": confidence}
 
 
 def wilson(successes: int, total: int, confidence: float = 0.95) -> list[float]:

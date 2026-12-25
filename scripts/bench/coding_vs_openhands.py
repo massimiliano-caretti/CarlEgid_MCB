@@ -39,6 +39,11 @@ set (eval/plans/code-unseen-tw8.yaml, bench/heldout/code_unseen_tw8, the same ru
 Several CarlEgid arms in one run: frozen.carlegid_arms gives each condition carlegid_<name> its own settings on top of
 frozen.carlegid_sets; the staging copy is started again with an arm's settings before its block (eval/plans/ca0-ablations.yaml;
 coding_vs_openhands_plan.py). stopping.blocks (optional) alternates the arms per block where the plan has no look.
+Fold-over designs: a plan's `design` gives each block its own tasks and its own two arms, so that several settings are
+measured in one run (coding_vs_openhands_design.py; the effects and the verdicts: coding_vs_openhands_effects.py;
+eval/plans/ca0-four.yaml). It runs whole or resumed: --max-tasks, --smoke, --reuse and --live are refused.
+stopping.max_minutes (optional): the plan's own limit instead of the owner's 5 h; a longer plan is refused and a step
+that could end after it is not started (its tasks: not measured).
 Reused arms: reuse_arms (plan) or --reuse ARM=RECORD take an arm's rows from a recorded run instead of running it, only
 when every frozen identity matches (coding_vs_openhands_reuse.py; refused naming each differing field); recorded with
 its source and "not paired in time". --live ARM runs a plan-reused arm.
@@ -88,17 +93,19 @@ from engine.maintenance.evaluation import ledger, plans  # noqa: E402
 from coding_vs_openhands_rows import (  # noqa: E402,F401 - split by size; the names stay importable from here
     ARMS, ROW_KEYS, compare, descriptive, format_totals, merged_rows, openhands_meta, other_pairs, per_task,
     proxy_calls, rows_of, slow_decode, thresholds_met, totals)
-from coding_vs_openhands_state import State, read_state, resume_problem  # noqa: E402,F401
+from coding_vs_openhands_state import State, read_state, resume_problem, used_s  # noqa: E402,F401
 from coding_vs_openhands_services import (  # noqa: E402,F401 - split by size; the names stay importable from here
     CONTAINER, LIVE_LOCAL_CONFIG, OH_PORT, PROXY_LISTEN, Services, wait_port)
 from live_chat_guard import (DAYTIME_POLL_S, DISTURBED_RERUNS, QUIET_S, STAGING_PORTS, bench_guard,  # noqa: E402
                               ollama_clients)
+import coding_vs_openhands_design as designs  # noqa: E402
+import coding_vs_openhands_effects as effects  # noqa: E402
 import coding_vs_openhands_reuse as reuse  # noqa: E402
 from coding_vs_openhands_plan import (  # noqa: E402,F401 - split by size; the names stay importable from here
     CARLEGID_GRACE_S, CONTEXT_CHOICES, DEFAULT_NUM_CTX, IMAGE, LEAN_ARM, MINIMAL_ARM, MODEL, OLLAMA_URL, OPENHANDS_ENV,
-    OWNER_LIMIT_S, PLAN_SUITES, SET_ITEM, STAGING_SETS, START_S, TOOL_NAME, arm_order, block_sizes, blocks, estimate,
-    first_tasks, fitting_tasks, format_estimate, plan_arm_sets, plan_arms, plan_extra_models, plan_num_ctx, plan_reuse,
-    plan_sets, plan_suite, primary_pair, restarts)
+    OWNER_LIMIT_S, PLAN_SUITES, RESTAGE_S, SET_ITEM, STAGING_SETS, START_S, TOOL_NAME, arm_order, block_sizes, blocks,
+    estimate, first_tasks, fitting_tasks, format_estimate, plan_arm_sets, plan_arms, plan_extra_models, plan_limit_s,
+    plan_num_ctx, plan_reuse, plan_sets, plan_steps, plan_suite, primary_pair, restarts, step_longest_s)
 
 PLAN_ID = "ca0-reduced"
 KNOWN_ARMS = ("carlegid", LEAN_ARM, MINIMAL_ARM, "openhands")     # and carlegid_<name> (frozen.carlegid_arms)
@@ -177,7 +184,8 @@ def arm_identities(plan: dict, facts: dict | None) -> dict[str, dict]:
     """Every arm's identity in this run (coding_vs_openhands_reuse.arm_identity)."""
     commit = ledger.commit()
     local = reuse.live_config_digest(LIVE_LOCAL_CONFIG if LIVE_LOCAL_CONFIG.is_file() else None)
-    return {arm: reuse.arm_identity(plan, arm, commit=commit, local_config=local, live=facts) for arm in plan_arms(plan)}
+    return {arm: reuse.arm_identity(designs.arm_plan(plan, arm), arm, commit=commit, local_config=local, live=facts)
+            for arm in plan_arms(plan)}
 
 
 def openhands_dirs(root: Path) -> tuple[Path, Path]:
@@ -230,8 +238,27 @@ def run_arm(arm: str, tasks: list[str], label: str, *, services: Services, guard
     log(f"OpenHands' answers graded (code {done.returncode})")
 
 
+def step_caps(plan: dict, tasks: list[str], budget) -> list[float]:
+    return [float(budget or task.time_budget_s) for task in load_tasks(plan_suite(plan), tasks)]
+
+
+def analyse_rows(plan: dict, rows: dict, done: list[str], arms: tuple[str, ...], primary: tuple[str, str]) -> dict:
+    """The comparisons after a block: McNemar on the primary pair and the other pairs described, or a design's effects
+    per setting (never a stop: its one look is its end)."""
+    if designs.of(plan):
+        return effects.analyse(plan, rows)
+    analysis = compare(rows, done, plans.look_confidence(plan), primary)
+    if len(arms) > 2:
+        analysis["pairs"] = other_pairs(rows, done, plans.look_confidence(plan), primary)
+    return analysis
+
+
 def run_campaign(args, plan: dict, services: Services, log) -> int:
     root, run = args.root, args.run
+    refused = designs.refusal(plan, smoke=args.smoke, reuse=getattr(args, "reuse", []), live=getattr(args, "live", []))
+    if refused:
+        log(f"refused: {refused}")
+        return 2
     projects = openhands_dirs(root)[0]
     plan_blocks = [[args.smoke]] if args.smoke else blocks(plan)
     plan_id, arms, primary = plan["id"], plan_arms(plan), primary_pair(plan)
@@ -282,7 +309,10 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
             f"{reuse.NOT_PAIRED}")
     state.update(phase="starting services")
     num_ctx, arm_sets = plan_num_ctx(plan), plan_arm_sets(plan)
-    first = next((arm for arm in arm_order(0, live_arms) if arm in arm_sets), None)
+    run_steps, clock = plan_steps(plan, live_arms, plan_blocks), time.monotonic()
+    used_before, limit_s = used_s(root, previous) if resuming else 0.0, plan_limit_s(plan)
+    own_limit = plan["stopping"].get("max_minutes") is not None and not args.smoke
+    first = next((arm for arm, _tasks in run_steps[0] if arm in arm_sets), None)
     services.start_staging(arm_sets[first] if first else plan_sets(plan))
     if num_ctx:
         services.set_context(num_ctx)
@@ -293,6 +323,7 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     llm_base = f"http://{PROXY_LISTEN}/v1"
     done: list[str] = []
     analysis: dict = {}
+    out_of_time = False
     config_digests: dict[str, str] = {}
     # the daytime guard of this process: OpenHands' tasks, and the quiet before each arm's bench starts (that bench
     # then guards its own tasks with the same rule)
@@ -301,56 +332,67 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     measured = measured_tasks(root, run, live_arms) if resuming else {arm: set() for arm in live_arms}
     try:
         for index, block in enumerate(plan_blocks):
-            for arm in arm_order(index, live_arms):
-                todo = [task for task in block if task not in measured[arm]]
+            for arm, tasks in run_steps[index]:
+                todo = [task for task in tasks if task not in measured[arm]]
                 if not todo:
                     log(f"block {index + 1}: {arm} already measured (resumed run)")
                     continue
-                state.update(phase=f"block {index + 1}: {arm}", done=done)
+                used = used_before + time.monotonic() - clock
+                if own_limit and used + RESTAGE_S + step_longest_s(arm, step_caps(plan, todo, budget)) > limit_s:
+                    log(f"block {index + 1}: {arm} not started: it could end after the plan's {limit_s / 60:g} min "
+                        f"({used / 60:.0f} used); what is left is not measured")
+                    out_of_time = True
+                    break
+                state.update(phase=f"block {index + 1}: {arm}", done=done,
+                             **({"used_s": round(used)} if own_limit else {}))
                 guard.wait_idle()
                 run_arm(arm, todo, f"{run}-{arm}", services=services, guard=guard, api=api, plan=plan, root=root,
                         arms=arms, arm_sets=arm_sets, num_ctx=num_ctx, budget=budget, llm_base=llm_base,
                         config_digests=config_digests, log=log)
-            done += block
+            done += [] if out_of_time else block
             rows = campaign_rows(root, run, arms, reused)
-            analysis = compare(rows, done, plans.look_confidence(plan), primary)
-            if len(arms) > 2:
-                analysis["pairs"] = other_pairs(rows, done, plans.look_confidence(plan), primary)
+            analysis = analyse_rows(plan, rows, done, arms, primary)
             at_look = args.smoke or len(done) in plan["stopping"]["looks"]      # a run stops only at a look
             log(f"{'look' if at_look else 'block (not a look: no stop)'} at {len(done)}: {json.dumps(analysis)}")
-            log(f"totals at {len(done)}: {format_totals(totals(rows, done))}")
+            log(f"totals at {len(done)}: {format_totals(designs.per_arm(plan, totals, rows, done))}")
             state.update(phase=f"block {index + 1} analysed", done=done, analysis=analysis)
-            if analysis["resolved"].get("stopped") and at_look:
+            if out_of_time or (at_look and analysis.get("resolved", {}).get("stopped")):
                 break
     finally:
         guard.close()
     rows = campaign_rows(root, run, arms, reused)
-    described = descriptive(rows, done)
+    described = designs.per_arm(plan, descriptive, rows, done)
     if args.smoke:
         state.update(phase="smoke done", analysis=analysis, descriptive=described)
         log(f"smoke: {json.dumps(described)}")
         return 0
-    stopped_by = "rule" if analysis["resolved"].get("stopped") and len(done) in plan["stopping"]["looks"] \
-        else "maximum"
-    claims = bench_claims.claims_report({arm: {task: row for task, row in rows[arm].items() if task in done}
+    is_design = bool(designs.of(plan))
+    stopped_by = "limit" if out_of_time else "rule" if analysis.get("resolved", {}).get("stopped") and \
+        len(done) in plan["stopping"]["looks"] else "maximum"
+    counted_tasks = plan["stopping"]["task_order"] if is_design else done       # a design's rows count, all of them
+    claims = bench_claims.claims_report({arm: {task: row for task, row in rows[arm].items() if task in counted_tasks}
                                          for arm in arms})
     log(bench_claims.format_claims(claims))
-    starved = slow_decode(rows, done)
+    starved = slow_decode(rows, counted_tasks)
     if any(starved["tasks"].values()):
         log(f"FAIRNESS: tasks written below half the median speed ({starved['median_tokens_per_s']} tokens/s), their "
             f"outcome is not a measure of the harness: {json.dumps(starved['tasks'])}")
-    counted = totals(rows, done)                        # resolved / measured, the tasks not measured beside
+    counted = designs.per_arm(plan, totals, rows, done)     # resolved / measured, the tasks not measured beside
     log(f"totals: {format_totals(counted)}")
+    if is_design:
+        log(effects.format_effects(analysis))
+    measured_pairs = analysis["pairs"] if is_design else analysis["resolved"].get("n")
     summary = {"comparisons": analysis, "descriptive": described, "claims": claims, "totals": counted,
-               "thresholds_met": thresholds_met(plan, analysis, described),
-               "per_task": per_task(rows, done),          # None = not measured, never False
+               "thresholds_met": effects.thresholds_met(analysis) if is_design else
+               thresholds_met(plan, analysis, described),
+               "per_task": designs.per_task(plan, per_task, rows, done),          # None = not measured, never False
                "staging_config_digest": services.config_digest,
                "fairness": {"num_ctx_start": num_ctx or None, "proxy_num_ctx": num_ctx or DEFAULT_NUM_CTX,
-                            "grade_at_cap": True, "budget_s": budget, "slow_decode": slow_decode(rows, done)},
+                            "grade_at_cap": True, "budget_s": budget, "slow_decode": starved},
                "arm_identity": identity,
                "_run": {"runs_planned": plan["sample"]["n"], "runs_done": len(done), "stopped_by": stopped_by,
                         # complete only when every task run so far has a graded row on both arms
-                        "complete": analysis["resolved"].get("n") == len(done),
+                        "complete": measured_pairs == len(counted_tasks),
                         "not_measured": {arm: item["not_measured"] for arm, item in counted.items()}}}
     if notes:
         summary["reused_arms"] = notes                  # source plan, run, date, commit; "not paired in time"
@@ -378,8 +420,14 @@ def plan_problems(plan: dict) -> list[str]:
     try:
         sets = plan_arm_sets(plan)
         plan_reuse(plan), block_sizes(plan), plan_extra_models(plan), plan_suite(plan), plan_num_ctx(plan)
+        found = designs.problems(plan)
+        if not found and plan["stopping"].get("max_minutes") is not None and \
+                (longest := estimate(plan)["longest_s"]) > plan_limit_s(plan):
+            found = [f"stopping.max_minutes: the very longest run is {longest / 60:.0f} min, over the plan's own limit"]
     except ValueError as exc:
         return [str(exc)]
+    if found:
+        return found
     return [f"unknown arm {arm!r} (known: {', '.join(KNOWN_ARMS)}, or carlegid_<name> in frozen.carlegid_arms)"
             for arm in plan_arms(plan) if arm not in KNOWN_ARMS and arm not in sets]
 
@@ -389,7 +437,7 @@ def dry_run(plan: dict, records: dict, max_tasks: int | None) -> str:
     each reused arm whose record is given, its identity checked now (Ollama's version and the machine: at the start)."""
     cut = first_tasks(plan, max_tasks)
     found = estimate(cut, reused=tuple(records))
-    if found["longest_s"] > OWNER_LIMIT_S:
+    if found["longest_s"] > found["limit_s"] and not designs.of(plan):
         found["fitting_tasks"] = fitting_tasks(plan, reused=tuple(records))
     lines = [format_estimate(found)]
     for arm, path in records.items():
@@ -432,6 +480,10 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
         if plan_problems(plan):
             print(plan_problems(plan))
             return 0
+        refused = designs.refusal(plan, max_tasks=args.max_tasks, smoke=args.smoke, reuse=args.reuse, live=args.live)
+        if refused:
+            print(f"refused: {refused}")
+            return 2
         try:
             print(dry_run(plan, reuse.chosen(plan, reuse.parse_reuse(args.reuse), args.live, dry_run=True),
                           args.max_tasks))
@@ -454,6 +506,10 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
     problems = plan_problems(plan)
     if problems:
         print(f"the plan has problems: {problems}", file=sys.stderr)
+        return 2
+    refused = designs.refusal(plan, max_tasks=args.max_tasks, smoke=args.smoke, reuse=args.reuse, live=args.live)
+    if refused:
+        print(f"refused: {refused}", file=sys.stderr)
         return 2
     plan = first_tasks(plan, args.max_tasks)
 

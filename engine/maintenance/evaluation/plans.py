@@ -12,10 +12,13 @@ A plan (every key required unless marked optional):
     metrics       [{name, direction: higher | lower}]
     conditions    the conditions compared (names), and baseline: one of them
     sample        {n: int, rationale: how n was chosen (power analysis, pilot)}
-    analysis      {test: paired | mcnemar | agreement | descriptive, confidence, correction: holm | none}
+    analysis      {test: paired | mcnemar | factorial | agreement | descriptive, confidence,
+                  correction: holm | bonferroni | none}
     thresholds    {name: number} the acceptance criteria
     sets          {test: the evaluation set, tuning: the set used to tune, or "none"} (disjoint: rule R3)
     frozen        optional {models: [...], other pins}
+    design        optional, only with analysis.test factorial: several settings in one run, read and checked by the
+                  harness that runs it (scripts/bench/coding_vs_openhands_design.py)
     stopping      optional, a sequential stopping rule (PC-1): {rule: interval_excludes_zero, looks: [sizes],
                   confidence_per_look}. Each comparison is analysed at each look (a planned sample size, the last
                   one = sample.n) and stops as soon as its interval of the difference excludes 0; each look's
@@ -34,8 +37,8 @@ ROOT = Path(__file__).resolve().parents[3]
 PLANS = ROOT / "eval" / "plans"
 REQUIRED = ("id", "item", "fixed_at", "hypothesis", "metrics", "conditions", "baseline", "sample", "analysis",
             "thresholds", "sets")
-TESTS = ("paired", "mcnemar", "agreement", "descriptive")
-CORRECTIONS = ("holm", "none")
+TESTS = ("paired", "mcnemar", "factorial", "agreement", "descriptive")
+CORRECTIONS = ("holm", "bonferroni", "none")
 STOP_RULES = ("interval_excludes_zero",)
 
 

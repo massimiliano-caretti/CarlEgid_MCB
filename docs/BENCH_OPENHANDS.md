@@ -193,6 +193,36 @@ clean clone of the same commit. All four arms live would take 8.8 h at the most 
 (13 tasks fit), so the rematch's CarlEgid arm is reused too. The second opinion stays its own plan (ca0-second): it
 adds a second model and its RAM.
 
+### Several settings in one run: a fold-over design
+
+`eval/plans/ca0-four.yaml` measures four OFF settings (agent.decode_diet, agent.agentless_require_proof,
+agent.think_budget_carry, agent.cut_call_note) in one run of at most 4 hours instead of four nights. CarlEgid only.
+
+- **The design** (`design` in the plan, `scripts/bench/coding_vs_openhands_design.py`). Each block names its own tasks
+  and its own two arms, one the complement of the other (every setting the other way round). Each task runs on both, so
+  its difference holds no level of the task and no interaction of two settings; the settings' signs are orthogonal over
+  the blocks, so each main effect is clear of the others. It is not clear of the interaction of the other three settings
+  together. Inside a block half of the tasks run each arm first (three steps): balancing the order between
+  blocks cannot work for four settings on four blocks. The harness checks all this before it starts.
+- **The analysis** (`coding_vs_openhands_effects.py`). Per setting, the effect (on - off) on resolved, generated tokens,
+  seconds and false done, with the exact interval of the sign-flip test (`stats.sign_flip_mean`: nothing assumed normal),
+  at 0.9875 for four settings. A task without both of its runs is *not measured* and left out, never a zero; a block with
+  none measured leaves every effect not estimable.
+- **The verdict**, by the plan's rule: *candidate*, *harm*, *not shown* or *not measured*. A candidate goes to a held-out
+  run of its own; nothing is switched on, and nothing on tuning tasks is a win.
+- **What it cannot show.** 16 pairs find a resolved gain only at 8 tasks won and none lost, and with 80 % power only
+  about 2,100 generated tokens or 75 s less per task (from the spread of five dev nights). The decode diet's replay
+  promises 18.8 s at most: found in about 1 run of 20. *Not shown* does not mean useless.
+- **The limit.** `stopping.max_minutes: 240` replaces the owner's 5 h for this plan: a longer plan is refused, and a
+  running step that could end after it is not started (its tasks: not measured), waits and repeated tasks included. A
+  wait inside a step already started can still pass it.
+- **Whole or resumed.** `--resume` works as always (the minutes used before the stop count); `--max-tasks`, `--smoke`,
+  `--reuse` and `--live` are refused, since a part of the design no longer separates the settings.
+
+Every comparison's staging copy also sets `ollama.keep_alive: 10m` since 2026-12-25 (`STAGING_SETS`): with staging's 2m
+the embedding model was unloaded during each 5-minute task and the next one lost 10-20 s before its first step (real use
+has 30m). It is part of a CarlEgid arm's identity, so an arm recorded with 2m is never reused.
+
 ## 7. The release gate
 
 `scripts/release/release_gate.sh <label> [baseline] [min-pass-rate]` runs the whole suite three times (variance), compares
