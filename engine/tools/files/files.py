@@ -316,6 +316,9 @@ def read_max_bytes(context: ToolContext) -> int:
     return getattr(services.settings.agent, "read_max_bytes", 65536)
 
 
+LINE_SPAN = re.compile(r"\[?\s*(\d+)\s*(?:,|-|–|:|\.\.)\s*(\d+)\s*\]?")
+
+
 class ReadFileTool(Tool):
     name = "read_file"
     read_only = True
@@ -352,6 +355,19 @@ class ReadFileTool(Tool):
             return
         properties = {**type(self).input_schema["properties"], "paths": MULTI_PATH_PARAMETER}
         self.input_schema = {**type(self).input_schema, "properties": properties}
+
+    def choice_words(self, arguments: dict) -> dict:
+        """
+        A range in start_line ("115,200", "115-200") is the first line and the count it means: refused as "not an
+        integer" it was sent again the same way (v2/13, 2026-12-24: three times in a row).
+        """
+        span = LINE_SPAN.fullmatch(str(arguments.get("start_line") or "").strip())
+        if span is None:
+            return arguments
+        first, last = int(span.group(1)), int(span.group(2))
+        if not 1 <= first <= last:
+            return arguments
+        return {**arguments, "start_line": first, "max_lines": arguments.get("max_lines") or last - first + 1}
 
     def requires_confirmation(self, arguments: dict, context: ToolContext) -> bool:
         if sensitive_target(self, arguments, context):
@@ -521,6 +537,7 @@ class WriteFileTool(Tool):
         if problem:
             return ToolResult.failure(lazy_refusal(markers, self.name) if fast_model else problem)
         from engine.coding.workspace.edit_guard import guard_async
+        from engine.tools.files import rejected_edit
         refusal = await guard_async(path, original, content, context)   # edit-time syntax guard
         if refusal:
             if fast_model:
@@ -535,11 +552,11 @@ class WriteFileTool(Tool):
         except OSError as exc:
             return ToolResult.failure(str(exc))
         services.file_reads.record(context.conversation_id, path, data)
+        rejected_edit.forget(context, path)
         checks = await after_write_checks(context, path, original, content)   # formatter, diagnostics, project lint
         content = checks.after
         verb = "File overwritten" if original is not None else "File created"
         from engine.coding.repo_index import after_write    # repository index update + "search before writing" note
-        from engine.tools.files import rejected_edit
         index_note = await after_write(context, path, original, content)
         from engine.coding.workspace.scratch import run_hint
         result = ToolResult((merged_note(fast_model, "sketch") if fast_model else "")
@@ -552,7 +569,6 @@ class WriteFileTool(Tool):
         result.edit_texts = (path, original, content)    # read by the model-gap assists (engine/coding/assist)
         return result
 
-        rejected_edit.forget(context, path)
 
 class OpenPathTool(Tool):
     name = "open_path"

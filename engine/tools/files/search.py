@@ -520,6 +520,14 @@ def _first_code_line(root: Path, relative: str, start: int, end: int) -> str:
 # find_files
 # --------------------------------------------------------------------------- #
 
+def _patterns_of(pattern: str) -> list[str]:
+    """Several patterns written in one string, by spaces or commas; one pattern when a piece is not one by itself."""
+    pieces = [piece for piece in re.split(r"[\s,]+", pattern) if piece]
+    if len(pieces) < 2 or "{" in pattern or not all(re.search(r"[*?/]|\.\w+$", piece) for piece in pieces):
+        return [pattern]                                   # "My notes*.txt" is a name with a space
+    return pieces
+
+
 class FindFilesTool(Tool):
     name = "find_files"
     read_only = True
@@ -555,9 +563,9 @@ class FindFilesTool(Tool):
         def skipped(part: str) -> bool:                    # IGNORED_DIRS (.git among them) even with hidden
             return part in IGNORED_DIRS or (part.startswith(".") and not hidden)
 
-        def collect() -> list[Path]:
+        def collect(patterns: list[str]) -> list[Path]:
             found, inside = [], foreign_dirs.checker(root)        # never inside a foreign folder (foreign_dirs.py)
-            for path in root.glob(pattern):
+            for path in dict.fromkeys(path for one in patterns for path in root.glob(one)):
                 relative = path.relative_to(root).parts
                 if path.is_file() and not any(skipped(part) for part in relative[:-1]) and not inside(relative):
                     found.append(path)
@@ -566,7 +574,8 @@ class FindFilesTool(Tool):
             return sorted(found, key=_mtime, reverse=True)
 
         try:
-            files = await asyncio.to_thread(collect)
+            several = _patterns_of(pattern)                # "**/*.ini **/*.toml": every one of them
+            files = await asyncio.to_thread(collect, several)
         except (ValueError, NotImplementedError) as exc:
             return ToolResult.failure(f"invalid pattern: {exc}")
         if not files:
