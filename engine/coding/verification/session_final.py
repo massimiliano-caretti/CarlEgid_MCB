@@ -19,6 +19,7 @@ from engine.coding.verification.frameworks import Framework, python_env
 from engine.coding.verification.history import content_hash
 from engine.coding.verification.impact import count_test_files
 from engine.coding.verification.integrity_guard import asks_to_change_tests, details_text, turn_problems
+from engine.coding.verification.other_suites import verify_other_suites
 from engine.coding.verification.redgreen import (TurnChanges, WorktreeError, build_original_copy, changed_test_targets,
                                                  negative_case, python_probe_module, target_matches, wrong_red)
 from engine.core.i18n import msg
@@ -96,10 +97,12 @@ class FinalMixin:
             if pending is not None:                  # before any copy of the project is made (red/green, full suite)
                 await pending
                 _merge_first(report, checks)
+            others = await verify_other_suites(self, report, framework, copy_provider)
             if framework is None:
-                report.findings.append(F.not_run(self._no_framework, "tests"))
+                if not others:
+                    report.findings.append(F.not_run(self._no_framework, "tests"))
                 await self._final_app_check(report)
-                await self._final_visual_check(report, tests_ran=False)
+                await self._final_visual_check(report, tests_ran=others)
                 return self._finish(report, started)
             if self.level in (STANDARD, THOROUGH):
                 await self._red_green(report, framework, changes, copy_provider)

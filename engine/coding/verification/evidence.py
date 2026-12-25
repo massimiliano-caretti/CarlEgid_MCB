@@ -35,7 +35,7 @@ TIMED_OUT_REASON = mark("Not verified: the test run after the last change did no
 class RunRecord:
     kind: str                                   # test | build | lint
     source: str                                 # baseline | impact | final | full | redgreen | flaky_rerun (alone) |
-                                                # group_rerun (the same run again) | run_tests | shell
+                                                # group_rerun (the same run again) | other_suite (other_suites.py) | run_tests | shell
     command: str
     framework: str = ""
     selection: list[str] = field(default_factory=list)       # test files / ids / packages ([] with full_suite = everything)

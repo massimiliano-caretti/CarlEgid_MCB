@@ -140,6 +140,24 @@ def no_framework_reason(root: Path, default_python: str = "", configured_command
 
 def _detect_core(root: Path, default_python: str, detection: adapters.Detection) -> Framework | None:
     """pytest / unittest / node / jest / vitest / npm / go / cargo (+ deno, bun, JS workspaces first)."""
+    return (_detect_js_package(root, detection) or _detect_python(root, default_python) or _detect_node(root)
+            or _detect_go(root, detection) or _detect_cargo(root, detection))
+
+
+def detect_language(root: Path, language: str, default_python: str) -> Framework | None:
+    """The framework of ONE language in a folder ("python" | "js" | "go" | "rust"): in a project with several, detect()
+    names only the first (engine/coding/verification/other_suites.py asks for the others)."""
+    detection = adapters.Detection()
+    if language == "python":
+        return _detect_python(root, default_python)
+    if language == "js":
+        return _detect_js_package(root, detection) or _detect_node(root)
+    if language == "go":
+        return _detect_go(root, detection)
+    return _detect_cargo(root, detection) if language == "rust" else None
+
+
+def _detect_js_package(root: Path, detection: adapters.Detection) -> Framework | None:
     special = adapters.detect_adapter_js(root, detection)
     if special is not None:
         return special
@@ -158,24 +176,40 @@ def _detect_core(root: Path, default_python: str, detection: adapters.Detection)
         if ("node --test" in script or (not script and js_test_files(root, 1))) and shutil.which("node"):
             return Framework("node", root)
         if script and "no test specified" not in script and shutil.which("npm"):
-            return Framework("npm", root)
-    if has_pytest_tests(root):
-        python = project_python(root, default_python)
-        return Framework("pytest" if python_can_import(python, "pytest") else "unittest", root, python=python)
-    if shutil.which("node") and js_test_files(root, 1):
-        return Framework("node", root)
-    if (root / "go.mod").exists() or (root / "go.work").exists():
-        if shutil.which("go"):
-            match = re.search(r"^module\s+(\S+)", (root / "go.mod").read_text(errors="replace"), re.MULTILINE) \
-                if (root / "go.mod").exists() else None
-            modules = adapters.go_work_modules(root) if (root / "go.work").exists() else []
-            return Framework("go", root, go_module=match.group(1) if match else "",
-                             extra={"go_modules": adapters.go_module_paths(root, modules)} if modules else {})
-        detection.missing.append("Go module (go.mod): go is not installed")
-    if (root / "Cargo.toml").exists():
-        if shutil.which("cargo"):
-            return Framework("cargo", root)
-        detection.missing.append("Rust crate (Cargo.toml): cargo is not installed")
+            return Framework("npm", root, extra={"script": script})
+    return None
+
+
+def _detect_python(root: Path, default_python: str) -> Framework | None:
+    if not has_pytest_tests(root):
+        return None
+    python = project_python(root, default_python)
+    return Framework("pytest" if python_can_import(python, "pytest") else "unittest", root, python=python)
+
+
+def _detect_node(root: Path) -> Framework | None:
+    return Framework("node", root) if shutil.which("node") and js_test_files(root, 1) else None
+
+
+def _detect_go(root: Path, detection: adapters.Detection) -> Framework | None:
+    if not ((root / "go.mod").exists() or (root / "go.work").exists()):
+        return None
+    if shutil.which("go"):
+        match = re.search(r"^module\s+(\S+)", (root / "go.mod").read_text(errors="replace"), re.MULTILINE) \
+            if (root / "go.mod").exists() else None
+        modules = adapters.go_work_modules(root) if (root / "go.work").exists() else []
+        return Framework("go", root, go_module=match.group(1) if match else "",
+                         extra={"go_modules": adapters.go_module_paths(root, modules)} if modules else {})
+    detection.missing.append("Go module (go.mod): go is not installed")
+    return None
+
+
+def _detect_cargo(root: Path, detection: adapters.Detection) -> Framework | None:
+    if not (root / "Cargo.toml").exists():
+        return None
+    if shutil.which("cargo"):
+        return Framework("cargo", root)
+    detection.missing.append("Rust crate (Cargo.toml): cargo is not installed")
     return None
 
 
