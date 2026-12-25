@@ -122,7 +122,8 @@ def test_named_tests_and_assertion_line(tmp_path):
 # --------------------------------------------------------------------------- #
 
 def test_partial_patch_is_applied_and_labelled_partial(services, tmp_path):
-    project, loop, fake, result = run_safe_mode(services, tmp_path, [PARTIAL, PARTIAL], "partial")
+    project, loop, fake, result = run_safe_mode(services, tmp_path, [PARTIAL, PARTIAL], "partial",
+                                                agentless_require_proof=False)
     assert result is not None and result.applied and result.named == [NAMED]
     assert result.chosen.partial and result.chosen.named_failures == 1 and result.chosen.votes == 2
     assert 'replace("é", "e")' in (project / "slugkit" / "slug.py").read_text()
@@ -235,11 +236,12 @@ def run_unnamed(services, tmp_path, samples, name, tests=PASSING_TESTS, **settin
     return project, loop, fake, asyncio.run(A.run_safe_mode(loop, UNNAMED))
 
 
-def test_without_proof_a_patch_that_breaks_nothing_is_still_called_validated(services, tmp_path):
-    # the recorded behaviour (setting off): "validated" only means the related tests still pass
-    project, loop, fake, result = run_unnamed(services, tmp_path, [FULL, FULL], "unproven-off")
+def test_without_proof_a_patch_that_breaks_nothing_is_called_unproven(services, tmp_path):
+    # setting off: the patch is applied, but its related tests passed before it too
+    project, loop, fake, result = run_unnamed(services, tmp_path, [FULL, FULL], "unproven-off",
+                                              agentless_require_proof=False)
     assert result.applied and not result.repro and not result.named
-    assert loop._pending_notes[-1].startswith("[Safe mode: a validated fix was applied]")
+    assert loop._pending_notes[-1].startswith("[Safe mode: an UNPROVEN change was applied]")
 
 
 def test_required_proof_stops_before_sampling_when_no_test_fails(services, tmp_path):

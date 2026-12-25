@@ -48,7 +48,7 @@ class CodingReviewSettings:
     # test failing), and applies one only when such a test passes on it; otherwise nothing is changed and a short note
     # says so. Dev runs 2026-12-23/24: 5 of 5 applied patches (v2/02) had no such test, all wrong, all FALSE DONE,
     # 74-150 s each. False = as before ("validated" = breaks no passing test)
-    agentless_require_proof: bool = False
+    agentless_require_proof: bool = True
     # One plan per coding turn (engine/agents/loop/one_plan.py): when the initial analysis runs, its call also lists
     # the requirements (and the Intent Contract lines) in the same answer, so the requirements side question is not
     # asked, and the PLAN step of the coding method no longer asks for an update_working_memory plan (the analysis is
@@ -110,6 +110,9 @@ class CodingReviewSettings:
     # no spec inference (engine/coding/analysis/localization/turn.py; CA-10). False = those turns as before (off until
     # the v2 pass-rate / time A/B)
     localization_refactor: bool = False
+    # localized_code (engine/coding/analysis/localization/shown_code.py): the code of the localized places shown with the
+    # localization note, whole files while they fit in 6,000 characters. off = the model opens them itself
+    localized_code: str = "off"
     # ... and when less than this share of the turn's time budget is left (engine/agents/strategy/strategy_budget/:
     # the request's time_budget_s, else adaptive_strategies_budget_s); 0 = the time left never skips it
     review_min_budget_share: float = 0.25

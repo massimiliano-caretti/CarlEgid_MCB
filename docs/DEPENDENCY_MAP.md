@@ -16,7 +16,7 @@ imports.
 | api | 0 | 291 | core 409, security 137, assistant 112, agents 108, integrations 90, llm 74, tools 58, formats 52, memory 51, domains 39, coding 33, storage 31, maintenance 21, app 19, sandbox 14, knowledge 8 | 3 |
 | app | 0 | 19 | core 43, integrations 31, llm 22, agents 21, assistant 20, storage 14, memory 13, security 11, domains 10, api 8, coding 8, sandbox 6, maintenance 5, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 332 | core 225, tools 43, agents 25, storage 25, memory 21, formats 17, llm 17, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
-| coding | 0 | 408 | core 202, agents 79, sandbox 42, tools 35, llm 30, domains 14, security 8, storage 8, integrations 6, memory 4, formats 3, assistant 1, maintenance 1 | 12 |
+| coding | 0 | 410 | core 202, agents 80, sandbox 42, tools 36, llm 30, domains 14, security 8, storage 8, integrations 6, memory 4, formats 3, assistant 1, maintenance 1 | 12 |
 | domains | 0 | 1233 | tools 697, core 457, formats 273, coding 46, storage 37, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
 | formats | 0 | 490 | core 31, domains 15, storage 9, knowledge 4, sandbox 4, security 4, assistant 2, integrations 1, llm 1, tools 1 | 10 |
 | integrations | 0 | 225 | core 226, security 44, assistant 27, tools 27, coding 26, agents 25, storage 21, domains 10, sandbox 9, memory 8, formats 7, knowledge 3, llm 3, app 1 | 11 |
@@ -126,7 +126,7 @@ imports.
 
 | Part | Imports |
 |---|---|
-| analysis | core 27, agents 22 |
+| analysis | core 27, agents 22, tools 1 |
 | approvals | core 3, integrations 2, assistant 1, maintenance 1, tools 1 |
 | assist | core 12, agents 8, llm 8, sandbox 5, tools 2 |
 | batch | llm 2 |
@@ -142,7 +142,7 @@ imports.
 | runtime_trace | agents 1, core 1, sandbox 1, tools 1 |
 | strategies | agents 25, core 23, llm 14, tools 6, integrations 3, sandbox 3, security 1 |
 | turn | core 9, agents 2, storage 1 |
-| verification | core 29, sandbox 15, agents 14, tools 9, domains 4, llm 4, security 2 |
+| verification | core 29, agents 15, sandbox 15, tools 9, domains 4, llm 4, security 2 |
 | workspace | core 47, sandbox 10, tools 8, agents 4, storage 4, security 3, integrations 1, memory 1 |
 
 ## domains

@@ -21,7 +21,7 @@ a fixed pipeline with many cheap samples and execution-based selection is more r
                  agent loop goes on with a note: check the change, run the tests, report. A winner that leaves a named
                  test failing is a PARTIAL fix: the note says what still fails and never "validated" (with
                  agent.agentless_require_named_test it is rejected instead). No valid patch -> a note and the normal
-                 loop (fallback). agent.agentless_require_proof (off): no sampling without a test failing now, and no
+                 loop (fallback). agent.agentless_require_proof (on): no sampling without a test failing now, and no
                  patch applied unless such a test passes on it (agentless_checks.provable / proven)
 
 Setting agent.agentless_mode: auto (bug-fix requests of a model measured weak at tool calls or edits, or of the
@@ -52,6 +52,7 @@ from typing import Any
 from engine.coding.strategies.agentless_checks import (  # noqa: F401 (select, summed: also imported from here)
     NO_PROOF, assertion_line, introduced_note, must_pass, named_tests, no_patch_note, not_passing, proof_wanted, provable,
     proven, select, static_problems, summed)
+from engine.coding.strategies.agentless_notes import NO_PATCH_NOTE, applied_note
 from engine.coding.strategies.agentless_patches import (apply_blocks, code_context, current_text, first_code_block,
                                                        normalize_diff, parse_blocks, unified_diff)
 from engine.coding.verification import same_test
@@ -73,7 +74,6 @@ SAMPLE_HINTS = (
     "look one call deeper: the bug may be in a helper the named function uses.",
     "fix the cause, not the symptom: do not special-case the reported input.",
 )
-NOTE_DIFF_CHARS = 3000
 
 PATCH_PROMPT = """You fix a bug in a software project. Write the fix as SEARCH/REPLACE blocks; do not explain.
 
@@ -102,20 +102,7 @@ BUG REPORT:
 CODE:
 {code}"""
 
-APPLIED_NOTE = (
-    "[Safe mode: a validated fix was applied] Fault localization + {samples} sampled patches checked in isolated "
-    "copies; the selected patch {why}. It is ALREADY written in the project:\n```diff\n{diff}\n```\n"
-    "Read the changed code, run the related tests to confirm, fix only what is still wrong, then report.")
-PARTIAL_NOTE = (
-    "[Safe mode: a PARTIAL fix was applied] Fault localization + {samples} sampled patches checked in isolated "
-    "copies; the selected patch {why}, but the test named in the request ({named}) STILL FAILS on: {assertion}. "
-    "It is ALREADY written in the project:\n```diff\n{diff}\n```\n"
-    "Read the changed code, then fix what is still wrong until {named} passes (run it with run_tests), then report. "
-    "Do not call the bug fixed before that.")
 RESAMPLE_HINT = " Your previous attempt was rejected ({problem}): write complete, syntactically valid code."
-NO_PATCH_NOTE = (
-    "[Safe mode: no validated patch] {samples} sampled patches were checked in isolated copies and none passed "
-    "({why}). Nothing was changed: fix the bug yourself, starting from the localization above.")
 
 
 @dataclass
@@ -157,6 +144,7 @@ class SafeModeResult:
     named: list[str] = field(default_factory=list)          # the acceptance criterion (tests named in the request)
     reason: str = ""
     elapsed_s: float = 0.0
+    proven: bool = False                                    # a test that failed before passes on the applied patch
 
     @property
     def resampled(self) -> int:
@@ -329,7 +317,7 @@ async def _reproduce(loop, copies: _Copies, request: str, code: str) -> tuple[st
     result = results.get(path)
     if result is None or not (result["failed"] or result["errors"]):
         return "", "", []                                 # passes (or did not run): it does not reproduce the bug
-    relates, why = reproduction.failure_relates(result["output"], request, reproduction.test_names(content))
+    relates, why = reproduction.failure_relates(result["output"], request)     # a test's own name proves nothing
     if not relates:
         logger.info("Safe mode: reproduction test discarded (%s)", why)
         return "", "", []
@@ -491,7 +479,7 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
                     "now pass" if require_proof else introduced_note(result.candidates, baseline_failures, baseline_names)]
             result.reason = "; ".join(problems)[:400]
             return result
-        result.chosen = chosen
+        result.chosen, result.proven = chosen, proven(chosen, repro_path, named, baseline_failures)
         stale = [path for path in chosen.files if current_text(root / path) != contents.get(path)]
         if stale:                                     # edited meanwhile: never overwritten (review 2026-10-29)
             result.reason = f"{', '.join(stale[:3])} changed after the patches were made: not applied"
@@ -525,29 +513,6 @@ def _apply(loop, candidate: Candidate) -> None:
     if forget is not None:
         forget(loop._ctx.conversation_id)
     loop.tests_after_last_edit = False
-
-
-def _why(candidate: Candidate, repro: str, named: list[str] | None = None) -> str:
-    parts = []
-    if repro and candidate.repro_passed:
-        parts.append(f"makes the reproduction test {repro} pass")
-    if named and candidate.named_failures == 0 and candidate.named_proven:
-        parts.append(f"makes the named test {', '.join(named)} pass")
-    if candidate.tests_ran:
-        parts.append(f"keeps the related tests at {candidate.failures} failing ({candidate.passed} passing)")
-    parts.append(f"was produced by {candidate.votes} of the samples")
-    return ", ".join(parts)
-
-
-def applied_note(result: SafeModeResult) -> str:
-    """The note of an applied patch: validated, or PARTIAL when a test named in the request still fails."""
-    chosen = result.chosen
-    diff = chosen.diff if len(chosen.diff) <= NOTE_DIFF_CHARS else chosen.diff[:NOTE_DIFF_CHARS] + "\n... (diff truncated)"
-    why = _why(chosen, result.repro, result.named)
-    if chosen.partial:
-        return PARTIAL_NOTE.format(samples=len(result.candidates), why=why, named=", ".join(result.named),
-                                   assertion=chosen.named_failure or "see the test output", diff=diff)
-    return APPLIED_NOTE.format(samples=len(result.candidates), why=why, diff=diff)
 
 
 async def run_safe_mode(loop, request_text: str) -> SafeModeResult | None:

@@ -173,6 +173,8 @@ async def prepare_turn(loop, request_text: str, *, model_picks: bool | None = No
             loop.add_note(note)
             await context.emit(stream_events.attachment(result.card()))
             loop._localization_card_due = True
+            from engine.coding.analysis.localization import shown_code
+            shown_code.add(loop, Path(context.project_root), result)       # agent.localized_code (off: nothing)
         reproduction.request_first(loop, request_text, result)
         await _reproducer_first(loop, request_text, result)
         if note and spec:

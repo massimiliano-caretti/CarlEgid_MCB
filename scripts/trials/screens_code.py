@@ -71,6 +71,8 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.second_opinion", "elsewhere", "a larger local model's one-step second opinion when the small "
                 "model is stuck (TODO CODE-SECOND) is judged by eval/plans/ca0-second.yaml against the rematch's "
                 "CarlEgid arm, not by the screens"),
+    NotTrialled("agent.localized_code", "elsewhere", "the code of the localized places shown at the start (review "
+                "2026-12-25) is judged by a paired coding run against the same settings without it, not by the screens"),
     NotTrialled("agent.decode_diet", "elsewhere", "fewer generated tokens on a small model (lean edits, no narration; "
                 "TODO CODE-SPEED) is judged by eval/plans/ca0-diet.yaml against the rematch's CarlEgid arm, not by the "
                 "screens"),
@@ -86,9 +88,6 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.test_evidence", "elsewhere", "evidence-first test writing (the named code's observed results, "
                 "the runner kit, legible node failures) is judged by eval/plans/ca0-testwrite.yaml against the rematch's "
                 "CarlEgid arm, not by the screens"),
-    NotTrialled("agent.agentless_require_proof", "elsewhere", "the safe mode's proof rule (no patch without a test that "
-                "failed before passing on it; study 2026-12-24) is judged by eval/plans/ca0-safeproof.yaml against the "
-                "rematch's CarlEgid arm, not by the screens"),
     NotTrialled("agent.think_budget_carry", "elsewhere", "the reasoning of a step stopped by the thinking budget carried "
                 "into its retry (study 2026-12-24) is judged by eval/plans/ca0-thinkcarry.yaml against the rematch's "
                 "CarlEgid arm, not by the screens"),

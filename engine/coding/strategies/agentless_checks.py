@@ -16,7 +16,7 @@ Acceptance and static checks of the safe-mode samples (agentless.py).
   summed(results, targets)                   the counts (and failing test names) of several runs added up
   must_pass(results, targets, failing)       the reproduction / named tests judged by identity (same_test.py): the
                                              same test failing before must run and pass after (CRIT-5)
-  provable / proven / no_patch_note          agent.agentless_require_proof (off by default): no sampling without a test
+  provable / proven / no_patch_note          agent.agentless_require_proof (on by default): no sampling without a test
                                              failing now (a kept reproduction, a named or a related test), and a patch
                                              applied only when such a test passes on it (2026-12-24 failure analysis:
                                              5 of 5 patches applied on v2/02 had none, were wrong and ended FALSE DONE)
@@ -176,7 +176,7 @@ NO_PROOF_NOTE = (
 
 
 def proof_wanted(settings) -> bool:
-    """agent.agentless_require_proof (off by default; YAML bare on accepted)."""
+    """agent.agentless_require_proof (on by default since 2026-12-25; YAML bare on accepted)."""
     value = getattr(settings, "agentless_require_proof", False)
     return value is True or str(value).strip().lower() in ("on", "true", "yes")
 

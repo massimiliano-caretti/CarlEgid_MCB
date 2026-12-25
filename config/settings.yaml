@@ -619,7 +619,7 @@ agent:
   agentless_require_named_test: false  # failing-test request: the test the user named is the acceptance criterion of
                                        # the safe mode. false = a patch that leaves it failing is applied but labelled
                                        # PARTIAL (what still fails, fix hint); true = rejected, the agent loop fixes it
-  agentless_require_proof: false       # safe mode: sample patches only when a test fails now (reproduction kept, named
+  agentless_require_proof: true        # safe mode: sample patches only when a test fails now (reproduction kept, named
                                        # or related test failing) and apply one only when such a test passes on it;
                                        # else nothing changes and a note says so (dev runs: 5 of 5 applied patches had
                                        # no such test, all wrong). false = as before | true
@@ -925,6 +925,8 @@ agent:
   localization_spectrum_max_s: 40      # coverage -> Ochiai suspiciousness merged into the ranking (skipped if too slow)
   localization_refactor: false         # refactor turns (renames, splits, migrations, speed-ups) localized too, deterministic
                                        # only (no model question); off until the v2 A/B (CA-10)
+  localized_code: "off"                # the code of the localized places shown with the localization note (small files
+                                       # whole, at most 6,000 characters, no model call): auto | off
   spec_inference: true                 # bug fixes: the intended behaviour of the localized functions (docstrings, tests,
   spec_inference_max_s: 30             # issue, callers) as a note and the reviewer's yardstick; skipped when trivial / too costly
   reproduction_tests: true             # bug turns: a reproduction test first (fails before the fix, passes after)

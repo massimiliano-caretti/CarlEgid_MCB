@@ -11,13 +11,18 @@ import re
 from pathlib import Path
 
 CONTEXT_FILES = 3                    # localized files shown to the model
+EXTRA_CHARS = 9000                   # further localized files, whole, while the code shown stays within this size
 FILE_CHARS = 9000                    # a whole file up to this size, else the localized region
 REGION_MARGIN = 40                   # lines around a localized range when the file is too large
 COMMENT_LINE = re.compile(r"^\s*(#|//|/\*|\*)")
 
 
 def code_context(root: Path, localization, max_files: int = CONTEXT_FILES) -> tuple[str, dict[str, str]]:
-    """Text shown to the model (localized files, whole or the localized regions) and the files' current contents."""
+    """
+    Text shown to the model (localized files, whole or the localized regions) and the files' current contents. In a
+    small project the other localized files follow while the whole stays within EXTRA_CHARS: the cause is often one
+    call away from the named code, and a patch may only change a file shown here. An empty file takes no place.
+    """
     paths: list[str] = []
     for location in getattr(localization, "ranges", []) or []:
         if location.path not in paths:
@@ -26,12 +31,13 @@ def code_context(root: Path, localization, max_files: int = CONTEXT_FILES) -> tu
         if candidate.path not in paths:
             paths.append(candidate.path)
     from engine.coding.analysis.localization import is_test_path
-    paths = [p for p in paths if not is_test_path(p)][:max_files]
-    blocks, contents = [], {}
-    for path in paths:
+    blocks, contents, size = [], {}, 0
+    for path in (p for p in paths if not is_test_path(p)):
         try:
             text = (Path(root) / path).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
+            continue
+        if not text.strip() or (len(contents) >= max_files and size + len(text) > EXTRA_CHARS):
             continue
         contents[path] = text
         if len(text) <= FILE_CHARS:
@@ -49,6 +55,7 @@ def code_context(root: Path, localization, max_files: int = CONTEXT_FILES) -> tu
                 shown.append(lines[number - 1])
                 previous = number
             shown = "\n".join(shown)[:FILE_CHARS]
+        size += len(shown)
         blocks.append(f"{path}\n```\n{shown}\n```")
     return "\n\n".join(blocks), contents
 
