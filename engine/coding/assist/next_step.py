@@ -9,7 +9,8 @@ early. Here a few deterministic rules turn the facts of the loop into ONE short 
 
 Known prerequisites (unread file, missing submodule/model, failed package install) always keep their specific recovery,
 including on a repeated failure. Otherwise the first match wins; a hint equal to the previous one is skipped:
-  - the same tool failed 2+ times in a row            -> a different approach (alternatives that are available);
+  - the same tool failed 2+ times in a row            -> a different approach (alternatives that are available), not
+    for red tests after an edit: the failing test and its place say more;
   - run_tests / run_python / run_shell: No module named 'x' -> install_package (one interpreter), never read_file;
   - run_tests failed                                  -> first failing test + location, read_file / trace_execution;
   - edit_file / multi_edit: text not found            -> re-read the lines (nearest line), or replace_symbol;
@@ -84,6 +85,7 @@ class LoopFacts:
     tests_known: bool = False                 # the project has tests (run_tests can verify the edits)
     edits_since_test: int = 0                 # successful edits since the last run_tests
     last_test_ok: bool | None = None
+    edited_before_test: bool = False          # the last run_tests followed an edit: a new measure, not a repetition
     files_read: set[str] = field(default_factory=set)
     files_outlined: set[str] = field(default_factory=set)
     consecutive_failures: dict[str, int] = field(default_factory=dict)
@@ -101,6 +103,7 @@ class LoopFacts:
             if path:                              # the file changed: reading it again is new information
                 self.reads = {key: count for key, count in self.reads.items() if key[0] != path}
         elif tool_name == "run_tests":
+            self.edited_before_test = self.edits_since_test > 0
             self.edits_since_test, self.last_test_ok, self.tests_known = 0, bool(ok), True
         elif tool_name == "read_file" and ok and path:
             self.files_read.add(path)
@@ -194,7 +197,8 @@ def _candidates(tool: str, arguments: dict, ok: bool, output: str, state: LoopFa
     available = state.tools_available
     if tool in RUNNING_TOOLS and not ok:
         yield _missing_module_hint(output, available)
-    if not ok and state.consecutive_failures.get(tool, 0) >= REPEATED_FAILURES:
+    red_after_edit = tool == "run_tests" and state.edited_before_test    # red tests are the news, not a failing tool
+    if not ok and state.consecutive_failures.get(tool, 0) >= REPEATED_FAILURES and not red_after_edit:
         yield _different_approach(tool, state.consecutive_failures[tool], available)
     if tool == "run_tests" and not ok:
         yield _failing_test_hint(output, available)

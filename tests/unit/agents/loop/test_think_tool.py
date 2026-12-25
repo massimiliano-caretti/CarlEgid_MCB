@@ -239,3 +239,40 @@ def test_the_reviewer_still_gets_the_test_command():
                                                                          "0 errors, 0 skipped"],
                            last_test_command="python -m pytest -q")
     assert collect_evidence(loop, verification=False).test_command == "python -m pytest -q"
+
+
+def test_a_red_run_after_an_edit_is_not_a_failing_tool():
+    """Rematch traces: "this tool failed 3 times, another dedicated tool, a different library" under red tests that
+    had just measured an edit (30 runs); without an edit in between the warning stays."""
+    from engine.agents.loop.progress import ProgressMixin
+
+    def third_red(edited: bool) -> str:
+        loop = SimpleNamespace(_consecutive_failures={"run_tests": 2}, _config=SimpleNamespace(coding=True),
+                               add_note=lambda note: None, modified_files=["a.py"], tests_after_last_edit=not edited,
+                               _failing_tests_moved=lambda result: False)
+        loop._red_after_edit = lambda name, result: ProgressMixin._red_after_edit(loop, name, result)
+        result = ToolResult("red", ok=False)
+        result.test_record = SimpleNamespace(failing=lambda: ["a"])
+        ProgressMixin._track_failures(loop, "run_tests", result)
+        return result.output
+
+    assert "failed 3 times" not in third_red(edited=True)
+    assert "failed 3 times" in third_red(edited=False)
+
+
+def test_a_read_of_a_file_after_a_change_is_progress_again():
+    """21 of the 41 recorded "no progress" resets fell on a step that read a file changed since the last read."""
+    from engine.agents.loop.progress import ProgressMixin
+
+    loop = SimpleNamespace(_last_signature=None, _seen_calls=set(), _step_progress=False, recent_errors=[],
+                           add_note=lambda note: None)
+
+    def progress(name, **arguments) -> bool:
+        loop._step_progress = False
+        ProgressMixin._record_progress(loop, {"name": name, "arguments": arguments}, ToolResult("ok"))
+        return loop._step_progress
+
+    assert progress("read_file", path="a.py") and progress("edit_file", path="a.py", new_text="x")
+    assert progress("read_file", path="a.py")                     # its content is new
+    assert not progress("read_file", path="a.py")                 # the same again is not
+    assert not progress("edit_file", path="a.py", new_text="x")   # neither is the same edit

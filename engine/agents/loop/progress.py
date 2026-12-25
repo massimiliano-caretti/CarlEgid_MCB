@@ -68,6 +68,10 @@ class ProgressMixin:
         rerun = observe(call, result, signature) if observe else False
         if result.ok and signature not in self._seen_calls and not rerun and call["name"] not in NOT_PROGRESS_TOOLS:
             self._step_progress = True                   # a thought or a to-do list is not progress: the stuck limit applies
+        if is_file_change(call["name"], result) and signature not in self._seen_calls:
+            # The same read or test run can now say something new: 21 of 41 recorded resets hit a read after an edit. Not
+            # after an edit made before too: an edit done and undone in turn is no progress
+            self._seen_calls = {seen for seen in self._seen_calls if seen.split(":", 1)[0] in EDITING_TOOLS}
         self._seen_calls.add(signature)
         if not result.ok:
             self.recent_errors = (self.recent_errors + [f"{call['name']}: {result.output[:200]}"])[-4:]
@@ -387,6 +391,14 @@ class ProgressMixin:
         self._last_failing_tests = failing
         return previous is not None and failing != previous
 
+    def _red_after_edit(self, tool_name: str, result: ToolResult) -> bool:
+        """
+        run_tests ran and found red tests after an edit: it measured the edit, it did not fail. "This tool failed 3
+        times, use another tool or library" hid that (30 recorded runs); the attempts tracker still watches the error.
+        """
+        return (tool_name == RUN_TESTS_TOOL and getattr(result, "test_record", None) is not None
+                and bool(self.modified_files) and not self.tests_after_last_edit)
+
     def _track_failures(self, tool_name: str, result: ToolResult) -> None:
         """Counts the consecutive failures and, beyond the threshold, adds the invitation to change strategy."""
         if result.ok or self._failing_tests_moved(result):
@@ -396,5 +408,5 @@ class ProgressMixin:
         self._consecutive_failures[tool_name] = count
         if self._config.coding and count == REFLECTION_THRESHOLD:
             self.add_note(REFLECTION_NOTE.format(name=tool_name, count=count))
-        if count >= REPEATED_FAILURE_THRESHOLD:
+        if count >= REPEATED_FAILURE_THRESHOLD and not self._red_after_edit(tool_name, result):
             result.output += CHANGE_STRATEGY_HINT.format(count=count)
