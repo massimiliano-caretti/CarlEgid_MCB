@@ -22,12 +22,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
 from engine.coding.verification.impact import FULL_SUITE_FILES, FULL_SUITE_PREFIXES
 from engine.coding.verification.redgreen import CODE_SUFFIXES
-from engine.coding.workspace.worktrees import walk_project
+from engine.coding.workspace.worktrees import EXCLUDED_DIRS
+from engine.core import foreign_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -41,9 +43,10 @@ MAX_NOTED = 200                       # changed files noted one by one (a branch
 Stamp = tuple[int, int, int]
 
 
-def watched(relative: Path) -> bool:
-    return (relative.suffix.lower() in WATCHED_SUFFIXES or relative.name in MANIFESTS
-            or relative.name.startswith(FULL_SUITE_PREFIXES))
+def watched(name: str) -> bool:
+    """By file name (without its folders)."""
+    return (os.path.splitext(name)[1].lower() in WATCHED_SUFFIXES or name in MANIFESTS
+            or name.startswith(FULL_SUITE_PREFIXES))
 
 
 def _stamp(path: Path) -> Stamp | None:
@@ -62,10 +65,28 @@ class CommandWatch:
         self.table: dict[str, Stamp] | None = None
 
     def scan(self) -> dict[str, Stamp]:
-        found = {}
-        for relative in walk_project(self.root):
-            if watched(relative) and (stamp := _stamp(self.root / relative)) is not None:
-                found[relative.as_posix()] = stamp
+        """Run after every command: plain strings and one stat per code file (10,400 files on a busy
+        machine: 0.2 s, with Path objects 2.3 s)."""
+        found: dict[str, Stamp] = {}
+        folders = [""]
+        while folders:
+            prefix = folders.pop()
+            try:
+                entries = list(os.scandir(self.root / prefix))
+            except OSError:
+                continue
+            for entry in entries:
+                name = entry.name
+                try:
+                    if entry.is_dir(follow_symlinks=False):
+                        if name not in EXCLUDED_DIRS and not name.endswith(".egg-info") \
+                                and not foreign_dirs.foreign(entry.path):
+                            folders.append(f"{prefix}{name}/")
+                    elif watched(name) and entry.is_file(follow_symlinks=False):
+                        stat = entry.stat(follow_symlinks=False)
+                        found[prefix + name] = stat.st_size, stat.st_mtime_ns, stat.st_ino
+                except OSError:                               # gone meanwhile
+                    continue
         return found
 
     def absorb(self) -> None:
@@ -75,7 +96,7 @@ class CommandWatch:
 
     def refresh(self, relative: str) -> None:
         """One file changed by an edit tool: already noted, not a command's change."""
-        if self.table is None or not watched(Path(relative)):
+        if self.table is None or not watched(relative.rsplit("/", 1)[-1]):
             return
         stamp = _stamp(self.root / relative)
         if stamp is None:

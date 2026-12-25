@@ -198,3 +198,35 @@ def test_a_project_folder_inside_a_repository(tmp_path):
         assert turn.verification.originals()[(turn.root / "calc.py").resolve()] == CALC
     finally:
         turn.verification.cleanup()
+
+
+@pytest.mark.parametrize("line", ["rm tests/test_calc.py && sed -i 's/a + b/a * b/' calc.py",
+                                  "sed -i 's/assert add(1, 2) == 3/assert True/' tests/test_calc.py; sed -i 's/a + b/a * b/' calc.py"])
+def test_a_test_removed_or_emptied_by_a_command_blocks_the_end(turn, line):
+    async def go():
+        await turn.command(line)
+        return await turn.end()
+
+    assert kinds(asyncio.run(go()))["test_weakened"].blocking
+
+
+def test_a_background_command_is_seen_at_the_end(turn):
+    async def go():
+        await turn.command("(sleep 0.4; sed -i 's/a + b/a * b/' calc.py) >/dev/null 2>&1 &")
+        assert turn.verification.changed == []
+        await asyncio.sleep(1)
+        return await turn.end()
+
+    assert not asyncio.run(go()).ok
+
+
+def test_the_scan_lists_what_the_other_project_walks_list(tmp_path):
+    from engine.coding.workspace.worktrees import walk_project
+    for name in ("a.py", "pkg/b.ts", "Makefile", "data.json", "node_modules/x/i.js", "build/o.py", "x.egg-info/s.py",
+                 "vendored/.git", "vendored/v.py", ".hidden/h.py"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("1")
+    (tmp_path / "link.py").symlink_to(tmp_path / "a.py")
+    scanned = set(command_changes.CommandWatch(tmp_path).scan())
+    assert scanned == {p.as_posix() for p in walk_project(tmp_path) if command_changes.watched(p.name)}
+    assert scanned == {"a.py", "pkg/b.ts", "Makefile", ".hidden/h.py"}
