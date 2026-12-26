@@ -9,6 +9,10 @@ Night trial 2026-12-20, v2/15 ("make them fast ... without changing their signat
 the rewrite emitted a pair twice when both keys matched; the probes ran on dicts without the fields the code reads,
 found nothing, and the turn was delivered as done (a hidden-test regression). No model call is added: the probes ran
 anyway; one fix round (the existing gate rounds) is the cost when a change is found.
+
+Classes: the probes call functions only, so the changed classes are compared apart (class_probe.py: constructors, their
+deliberate errors, attributes, methods, comparisons). After a change was found the turn is checked ONCE more, so a fix
+that did not bring the old results back is seen; the same findings again never block twice (the answer explains them).
 """
 
 from __future__ import annotations
@@ -17,7 +21,11 @@ import logging
 from dataclasses import replace
 from typing import Any
 
+from engine.coding.assist.probes.report import BEHAVIOUR_CHANGE
+
 logger = logging.getLogger(__name__)
+
+LEAST_LEFT_S = 25.0                 # with less of the turn's time left the classes are not compared
 
 KEPT_NOTE = ("The request asks to keep the results, but these inputs give other results than the code before this "
              "turn (old -> new). Fix the code so they match again, or say in the answer why the old result was wrong:")
@@ -57,12 +65,34 @@ def probe_kwargs(loop: Any, kwargs: dict) -> dict:
     return {**kwargs, "options": replace(options, record_inputs=True)}
 
 
+async def settle(loop: Any, session: Any, changes: list, report: Any) -> tuple[list[str], list[str]]:
+    """split() of the functions' report joined with the comparison of the changed classes, and the one second check."""
+    if not active(loop):
+        return split(loop, report)
+    from engine.agents.strategy import turn_deadline
+    from engine.coding.assist.probes import class_probe
+    left = turn_deadline.left(loop)
+    if left is None or left > LEAST_LEFT_S:
+        found = await class_probe.compare(loop._ctx, session.root, changes, str(getattr(loop, "_request_text", "") or ""))
+        loop._trace.event("class_probes", f"{len(found.probed)} compared, {len(found.findings)} changed, "
+                                          f"{len(found.skipped)} skipped {found.not_run}".strip(), problem=False)
+        report.probed += found.probed
+        report.findings += found.findings
+        report.summaries.update(found.summaries)
+    changed = {f.text for f in report.findings if f.kind == BEHAVIOUR_CHANGE}
+    before = getattr(session, "kept_changes", None)
+    if before is None and changed:
+        session.kept_changes, session.probed = changed, False          # looked at once more after the fix
+    elif before is not None and changed and changed <= before:
+        return ([], [report.note()]) if not report.confident_warnings else ([report.note()], [])
+    return split(loop, report)
+
+
 def split(loop: Any, report: Any) -> tuple[list[str], list[str]]:
     """(blocking notes, information notes) of the probes' report: crashes on typed inputs block, as before; behaviour
     changes block too when the request keeps the behaviour and the setting is on."""
     if not report.findings:
         return [], []
-    from engine.coding.assist.probes.report import BEHAVIOUR_CHANGE
     changes = [f for f in report.findings if f.kind == BEHAVIOUR_CHANGE]
     if changes and active(loop):
         loop._trace.event("kept_behaviour", f"{len(changes)} behaviour change(s) where the request keeps the results",

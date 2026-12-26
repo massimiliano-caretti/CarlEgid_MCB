@@ -8,6 +8,8 @@ version before the turn, so the model reads facts instead of simulating the code
     edge_cases.py    unexpected exceptions and timeouts -> findings
     complexity.py    growth exponent fit and classification -> findings
     differential.py  old -> new behaviour changes -> information
+    kept_behaviour.py, records.py, class_probe.py (class_probe_script.py)   a request that keeps the results: colliding
+                     records, changed classes compared with their version before the turn -> the answer waits
     report.py        ProbeFinding / ProbeReport (note for the model, card data)
     runner.py        selection of the changed functions, job folder, sandbox run, analysis
 """
