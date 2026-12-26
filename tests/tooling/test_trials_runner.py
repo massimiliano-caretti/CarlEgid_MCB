@@ -174,7 +174,7 @@ def test_every_switch_of_the_gpu_lane_has_exactly_one_judging_trial():
             owners.setdefault(switch, []).append(item.id)
         assert len(set(item.switches)) == len(item.switches), item.id
     assert not {switch: ids for switch, ids in owners.items() if len(ids) > 1}
-    assert len(owners) == 184 and plan.coverage(whole) == {switch: ids[0] for switch, ids in owners.items()}
+    assert len(owners) == 185 and plan.coverage(whole) == {switch: ids[0] for switch, ids in owners.items()}
     assert owners["mlresearch.training_video"] == ["gpu-media-lora"] and owners["agent.yarn"] == ["screens-engine"]
     assert {owners[s][0] for s in ("llamacpp.self_calibration", "agent.run_model_by_reliability",
                                    "engines.selector")} == {"llamacpp-calibration", "agent-reliability",
@@ -466,7 +466,7 @@ def test_the_dry_run_prints_plan_estimate_skips_pending_and_preconditions(monkey
     assert "sudo apt install docker-compose-v2" in text and "pass --base-model DIR" in text
     assert "Pending, later:\n  - none" in text and "[MISSING] Docker" in text and "gpu-artifact-list" in text
     assert "REDUCED: one round, 20 steps" in text and "cannot show:" in text
-    assert "judges 57 switch(es): " in text and "Switches judged: 184 by" in text
+    assert "judges 57 switch(es): " in text and "Switches judged: 185 by" in text
     assert "-- the CPU lane starts beside the next trial --" in text and "CPU lane, beside" in text
     # OFF-Q: the queue's order follows eval/off_status.yaml (each night's verdicts change it), so only its shape here
     assert "Measure queue (OFF-Q: value / cost to measure" in text
