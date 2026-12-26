@@ -326,6 +326,7 @@ class ModelTurn:
     eval_count: int = 0
     estimated_tokens: int = 0            # estimate of the prompt (messages + tool definitions)
     unparsed_calls: int = 0              # tool calls returned without a name (cut too early to be identified)
+    cut_notes: dict[str, str] = field(default_factory=dict)   # call id -> how to go on with a cut write (cut_write.py)
     call_failed: bool = False            # every recovery of a malformed tool call failed: content is a system notice
 
 

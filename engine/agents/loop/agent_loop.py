@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from engine.agents.runs import activity, agent_runs
-from engine.agents.loop import adaptive_thinking, args_only_calls, file_answer
+from engine.agents.loop import adaptive_thinking, args_only_calls, cut_write, file_answer
 from engine.agents.strategy.attempts import AttemptsLog
 from engine.agents.loop.common import offered_tools
 from engine.agents.loop.common import (  # noqa: F401  (re-exported: the public import path of these names)
@@ -462,7 +462,7 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
                     continue                                 # tests found regressions / ineffective tests: fix first
                 self.stop_reason = "error" if turn.call_failed else "finished"
                 closing = file_answer.empty_answer(self, turn.content)    # files made, no words: a short answer
-                return await self._finish_with(closing) if closing else turn.content
+                return await self._finish_with(closing) if closing else await cut_write.honest(self, turn)
             self._step_progress = False
             await self._execute_tool_calls(turn.tool_calls)
             await live_pages.read_due(self)                  # a live fact: CarlEgid opens the pages (loop/live_pages.py)

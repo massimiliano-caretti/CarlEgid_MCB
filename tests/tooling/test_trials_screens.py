@@ -497,5 +497,5 @@ def test_the_coverage_file_matches_the_plan_and_names_real_settings():
     import plan_cpu_extra
 
     assert written == plan.coverage(run_all.with_extra(plan.PLAN, (), plan_cpu_extra.gpu_trials()))
-    assert len(written) == 185
+    assert len(written) == 186
     assert set(written.values()) <= {trial.id for trial in (*plan.PLAN, *plan_cpu_extra.gpu_trials())}

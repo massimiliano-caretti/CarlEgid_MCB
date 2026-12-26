@@ -81,13 +81,14 @@ class RobustnessMixin:
         self._trace.event("truncated_tool_calls", TRUNCATED_CALL_NOTE, calls=names, eval_count=turn.eval_count,
                           unparsed=turn.unparsed_calls)
         for call in turn.tool_calls:
+            note = turn.cut_notes.get(call["id"], TRUNCATED_CALL_NOTE)     # agent.cut_write_resume: its part is kept
             await self._ctx.emit(stream_events.StreamEvent("tool_call", {
                 "call_id": call["id"], "name": call["name"], "arguments": self._public_arguments(call),
                 "agent": self._config.agent_label,
             }))
-            self._transcript.add_tool_result(call, TRUNCATED_CALL_NOTE, [], ok=False)
+            self._transcript.add_tool_result(call, note, [], ok=False)
             await self._ctx.emit(stream_events.StreamEvent("tool_result", {
-                "call_id": call["id"], "name": call["name"], "output": TRUNCATED_CALL_NOTE, "ok": False,
+                "call_id": call["id"], "name": call["name"], "output": note, "ok": False,
                 "agent": self._config.agent_label, "attachments": [],
             }))
         if not turn.tool_calls:

@@ -4,6 +4,7 @@ more model step when it fires, so a turn they do not concern is unchanged.
 
   same pattern   (agent.same_pattern_sweep) an expression the diff removed, still elsewhere in the project
                  (engine/coding/analysis/ripple/same_pattern.py)
+  cut write      (agent.cut_write_resume, off) a file whose write_file was cut is still not written (cut_write.py)
   own diff       (agent.finish_diff_note, off) the turn's diff, at most DIFF_CHARS: careful engineers read it, and
                  git_diff was used once in 14 tasks
 """
@@ -69,6 +70,9 @@ async def _own_diff(loop: Any, agent: Any) -> bool:
 async def turn_end(loop: Any) -> bool:
     """True when a note was given and the model goes on. Never raises."""
     try:
+        from engine.agents.loop import cut_write
+        if cut_write.remind(loop):                       # agent.cut_write_resume: a file is still not written
+            return True
         if not getattr(loop, "_edits_done", 0) or not getattr(loop._config, "coding", False) \
                 or getattr(loop._ctx, "delegation_depth", 0):
             return False

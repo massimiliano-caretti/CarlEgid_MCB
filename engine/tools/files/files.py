@@ -480,7 +480,10 @@ class WriteFileTool(Tool):
             if problem:
                 return ToolResult.failure(problem)
             original, fmt, original_bytes = read_text_file(path)     # overwrite keeps line endings and encoding
-        content = str(arguments.get("content", ""))
+        from engine.tools.files import cut_text                 # the rest of a write_file that was cut: joined to it
+        content, seam, refusal = cut_text.resumed(context, path, original, str(arguments.get("content", "")))
+        if refusal:
+            return ToolResult.failure(refusal)
         # "Lazy" content ("# ... existing code ..." placeholders): merged into the original by the apply model, or
         # refused, never written as it is (it would truncate the file) (engine/coding/strategies/fast_apply.py)
         from engine.coding.strategies.fast_apply import find_lazy_markers, lazy_refusal, merge_edit, merged_note, sketch_request
@@ -522,7 +525,7 @@ class WriteFileTool(Tool):
         from engine.coding.workspace.scratch import run_hint
         result = ToolResult((merged_note(fast_model, "sketch") if fast_model else "")
                             + f"{verb}: {path} ({content.count(chr(10)) + 1} lines)\n{checks.text}{index_note}"
-                            + run_hint(path, context), files=[path])
+                            + run_hint(path, context) + seam, files=[path])
         if fast_model:
             from engine.tools.files.edit import unified_diff
             result.output += "\n" + unified_diff(original or "", content, path.name)

@@ -21,6 +21,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from engine.agents.loop import cut_write
+
 logger = logging.getLogger(__name__)
 
 MAX_FILES = 25
@@ -51,7 +53,7 @@ def _display(path: Any, root: Path | None) -> str:
 
 def test_facts(loop: Any) -> list[str]:
     """The last test run, and the state of the evidence after the last edit when the turn keeps one."""
-    lines = [_last_test_line(loop)]
+    lines = [*cut_write.facts(loop), _last_test_line(loop)]
     evidence = getattr(getattr(loop, "verification", None), "evidence", None)
     if evidence is not None and getattr(loop, "modified_files", None):
         try:
@@ -90,7 +92,7 @@ def facts(loop: Any, time_over: bool = False) -> list[str]:
         lines.append(f"- Files changed in this turn: {shown}")
     log = list(getattr(loop, "tool_log", []) or [])
     outputs = list(getattr(loop, "tool_outputs", []) or [])
-    lines += test_facts(loop) if time_over else [_last_test_line(loop)]
+    lines += test_facts(loop) if time_over else [*cut_write.facts(loop), _last_test_line(loop)]
     failed = [(i, name) for i, (name, ok) in enumerate(log) if not ok]
     if failed:
         index, name = failed[-1]

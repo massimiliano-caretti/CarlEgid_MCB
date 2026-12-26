@@ -15,7 +15,7 @@ from engine.agents.loop.common import (
     MALFORMED_CALL_NOTE, TEXT_TOOLS_NOTE, TOOL_CALL_FAILED_TEXT, ModelTurn, describe_tools_as_text,
     is_tool_call_parse_error,
 )
-from engine.agents.loop import artifact_draft, constrained_recovery, dialect_hooks, model_stall, thinking_budget
+from engine.agents.loop import artifact_draft, constrained_recovery, cut_write, dialect_hooks, model_stall, thinking_budget
 from engine.agents.chat import context_usage
 from engine.agents.tool_choice import tool_telemetry
 from engine.agents.strategy.strategy_budget import cold_prefill_stats
@@ -297,10 +297,11 @@ class ModelCallMixin:
         mask = TextCallMask() if self._config.stream_to_user and (tools or text_tools or self._tools) else None
         draft = artifact_draft.relay_for(self)             # an artifact being written: its live preview
         desk = _desk_plan(self)                            # a ```desk block: each step runs as it is written
+        cut, asked = cut_write.collector(self, options)    # agent.cut_write_resume (off: None, the same options)
         from engine.agents.strategy.turn_deadline import step_seconds     # None: no time budget from the caller
         try:
             # aclosing: even if the turn is interrupted the stream closes and frees the GPU right away
-            stream = self._services.ollama.chat_stream(model.name, messages, tools=tools, think=think, options=options)
+            stream = self._services.ollama.chat_stream(model.name, messages, tools=tools, think=think, options=asked)
             try:
                 async with aclosing(stream), asyncio.timeout(step_seconds(self)) as guard.scope:
                     async for chunk in stream:
@@ -329,6 +330,8 @@ class ModelCallMixin:
                             if desk is not None:
                                 desk.feed(message["content"])
                         raw_calls += message.get("tool_calls") or []
+                        if cut is not None:
+                            cut.feed(chunk)
                         if draft is not None:
                             await artifact_draft.relay_chunk(self, draft, message, bool(mask is not None and mask.held))
                         if degenerate is not None or over_budget:   # looping / over budget: stop (frees the GPU)
@@ -416,6 +419,8 @@ class ModelCallMixin:
                 turn.content = cleaned
             from engine.agents.loop import edit_blocks
             edit_blocks.recover(self, turn, text_formats)   # text SEARCH/REPLACE edit blocks (agent.text_edit_blocks)
+        if cut_write.resolve(self, turn, final, cut, options):     # a write_file cut at the limit: its part is kept
+            text_formats.append("cut_write")                # it was in the text: not shown
         if mask is not None and not text_formats:           # nothing recovered from the held text: it is shown now
             held = mask.release()
             if held:

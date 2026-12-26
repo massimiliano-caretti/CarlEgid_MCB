@@ -99,6 +99,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.cut_call_note", "elsewhere", "the note of a tool call cut at the output limit and kept back by the "
                 "server (study 2026-12-24) is judged by eval/plans/ca0-cutnote.yaml against the rematch's CarlEgid arm, "
                 "not by the screens"),
+    NotTrialled("agent.cut_write_resume", "elsewhere", "the kept first part of a write_file cut at the output limit "
+                "(study 2026-12-24) is judged by a paired coding run against the rematch's CarlEgid arm, with the "
+                "tokens/s of Ollama's log-probabilities measured: the screens' tasks rarely reach the limit"),
     NotTrialled("lab.learned_localization", "elsewhere", "LAB-4's ranking learned from the user's own verified fixes "
                 "of a project: a fresh copy has no fixes, so a screen would compare two identical rankings; judged per "
                 "project on its held-out fixes (learned.measure) and by the lab's A/B (TODO EV-AB: LAB-1 ab.py on the "

@@ -1,7 +1,8 @@
 """
 An edit that does not apply to the file as it is, and what can still be done with it without a new answer of the model.
 
-  correct_refused(...)      it corrects the text the syntax guard refused for this file (rejected_edit.py)
+  correct_refused(...)      it corrects the text the syntax guard refused for this file (rejected_edit.py), or goes on
+                            with a file whose write_file was cut at the output limit (cut_text.py)
   fast_apply_fallback(...)  the local apply model merges it (engine/coding/strategies/fast_apply.py)
 
 Both write through the same guards as any edit (edit.write_and_report). edit.py imports them, so its functions are
@@ -15,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from engine.coding.workspace.paths import is_freely_writable
 from engine.core.atomic_write import read_text_file
-from engine.tools.files import rejected_edit
+from engine.tools.files import cut_text, rejected_edit
 from engine.tools.framework.base import ToolContext, ToolResult
 
 if TYPE_CHECKING:
@@ -55,6 +56,9 @@ async def correct_refused(path: Path, edits: list[Replacement], tolerant: bool, 
         before = read_text_file(path)[0] if path.is_file() else None
     except OSError:
         return None
+    if (cut := rejected_edit.cut_kept(context, path, before)) is not None and \
+            (result := await _continue_cut(path, before, cut, edits, tolerant, context)) is not None:
+        return result
     refused = rejected_edit.kept(context, path, before)
     if refused is None or (before is None and path.exists()):
         return None
@@ -78,6 +82,41 @@ async def correct_refused(path: Path, edits: list[Replacement], tolerant: bool, 
         result = await write_and_report(path, before, after, context, "File edited (refused edit corrected)")
     if result.ok:
         result.output = f"(your edit was applied to the refused text of {path.name}, now without syntax errors)\n{result.output}"
+    return result
+
+
+async def _continue_cut(path: Path, before: str | None, cut: str, edits: list[Replacement], tolerant: bool,
+                        context: ToolContext) -> ToolResult | None:
+    """
+    The edit that goes on from the end of a cut write_file (cut_text.py): the joined text is written like any write.
+    Another edit of the kept part changes it there: it is not the whole file yet, so it is not written. None = an edit
+    of the file itself, or of nothing.
+    """
+    from engine.tools.files import masked_text
+    from engine.tools.files.edit import write_and_report
+
+    if (before is None and path.exists()) or not (context.computer_access or is_freely_writable(path, context)):
+        return None
+    joined = cut_text.continued(cut, edits[0].old_text, edits[0].new_text) if len(edits) == 1 else None
+    if joined is None:
+        if before is not None and _applied(before, edits, tolerant, path.name) is not None:
+            return None
+        after = _applied(cut, edits, tolerant, path.name)
+        if after is None:
+            return None
+        rejected_edit.keep_cut(context, path, before, after)
+        return ToolResult.failure(f"Your edit was applied to the kept first part of {path.name}, which is still NOT "
+                                  f"written: it is not the whole file yet. {cut_text.go_on(path.name, after)}")
+    after, seam = joined
+    if before is None:                                     # as a write_file of the whole text: same checks
+        from engine.tools.files.files import WriteFileTool
+        result = await WriteFileTool().run({"path": str(path), "content": after}, context)
+    else:
+        problem = masked_text.problem(after, before) or cut_text.unfinished(context, path, before, after)
+        result = ToolResult.failure(problem) if problem else await write_and_report(
+            path, before, after, context, "File edited (the cut write_file completed)")
+    if result.ok:
+        result.output = f"(your text was added after the kept first part of {path.name})\n{result.output}{seam}"
     return result
 
 
