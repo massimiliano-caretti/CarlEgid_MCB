@@ -23,13 +23,15 @@ After every model call of the agent loop (engine/agents/loop/model_call.py):
      programs), the diagnosis names it, and an idle one is stopped while the model is split (llamacpp.yield_to_ollama,
      backend_yield.py), so the re-planned load gets its VRAM; so do the helper workers on the GPU (Granite-Docling,
      Parakeet, the saved voices...: helper_gpu.py) that are not in the middle of a request;
-  3. a short note tells the user, once per turn and model.
+  3. a short note tells the user, once per turn and model; other programs that keep the processor busy are named too
+     (cpu_load.py).
 Every call joins the recent speeds, the slow ones too: the 90th percentile ignores a passing slow mode, while a lasting
 change of the machine becomes its new normal after about RECENT_KEPT calls.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import sys
 from dataclasses import dataclass
@@ -94,7 +96,8 @@ async def observe_call(services: ModelAccess, model: str, eval_tokens: int, eval
         return None
 
 
-def _note(slow: SlowCall, diagnosis: Any, replanned: bool, holder: tuple[str, int, bool] | None = None) -> str:
+def _note(slow: SlowCall, diagnosis: Any, replanned: bool, holder: tuple[str, int, bool] | None = None,
+          cpu: Any = None) -> str:
     params = dict(model=slow.model, speed=f"{slow.speed:.1f}", usual=f"{slow.usual:.1f}")
     percent = getattr(diagnosis, "vram_percent", None)
     if percent is not None and percent < 100:
@@ -112,6 +115,11 @@ def _note(slow: SlowCall, diagnosis: Any, replanned: bool, holder: tuple[str, in
                    holder=name, held=held) if stopped else
                msg("CarlEgid's own llama-server ({holder}) holds {held} MB of GPU memory.", holder=name, held=held))
         text = f"{text} {own}"
+    if cpu is not None:
+        from engine.llm.residency.cpu_load import names
+        busy = msg("Other programs keep {busy} of the {cores} processor cores busy: {programs}.",
+                   busy=round(cpu.busy), cores=cpu.cores, programs=names(cpu))
+        text = f"{text} {busy}"
     if replanned:
         text = f"{text} {msg('Its GPU memory will be planned again at the start of the next turn.')}"
     return text
@@ -160,6 +168,9 @@ async def handle(services: ModelAccess, slow: SlowCall, model_info: Any = None) 
     except Exception as exc:
         logger.debug("Slow-mode diagnosis failed: %s", exc)
     percent = getattr(diagnosis, "vram_percent", None)
+    from engine.llm.residency import cpu_load
+    cpu = await asyncio.to_thread(cpu_load.read)
+    cpu = cpu if cpu is not None and cpu.contended and cpu.programs else None
     holder = None
     try:
         holder = await _own_server_holder(services, slow.model, percent is not None and percent < 100)
@@ -167,6 +178,8 @@ async def handle(services: ModelAccess, slow: SlowCall, model_info: Any = None) 
         logger.debug("llama-server holder not checked: %s", exc)
     reason = (f"{slow.speed:.1f} tokens/s < {slow.ratio:.0%} of its usual {slow.usual:.1f}"
               + (f", {percent}% in GPU memory" if percent is not None else ""))
+    if cpu is not None:
+        reason += f", other programs on {cpu.busy:.0f} of {cpu.cores} cores ({cpu_load.names(cpu)})"
     if holder is not None:
         reason += (f", CarlEgid's own llama-server of {holder[0]} {'held' if holder[2] else 'holds'} {holder[1]} MB "
                    f"of VRAM" + (" (stopped)" if holder[2] else ""))
@@ -199,4 +212,6 @@ async def handle(services: ModelAccess, slow: SlowCall, model_info: Any = None) 
         data["llama_server"] = {"model": holder[0], "vram_mb": holder[1], "stopped": holder[2]}
     if helpers:
         data["helpers_stopped"] = helpers
-    return _note(slow, diagnosis, replanned, holder), data
+    if cpu is not None:
+        data["cpu"] = {"busy": round(cpu.busy, 1), "cores": cpu.cores, "programs": [name for name, _ in cpu.programs]}
+    return _note(slow, diagnosis, replanned, holder, cpu), data

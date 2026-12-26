@@ -5816,6 +5816,7 @@
  "Other files",
  "Other kinds and ways to start",
  "Other programs hold {used} MB of the {total} MB of video memory: {programs}. The chat models then run partly on the processor, much slower.",
+ "Other programs keep {busy} of the {cores} processor cores busy: {programs}.",
  "Other results",
  "Other saved measurements",
  "Other tools",
