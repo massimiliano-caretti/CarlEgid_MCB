@@ -13,6 +13,9 @@ Stage 2 (coding_engine_tasks.py): whole development tasks, the arm chosen per qu
 
 Every measure, a step or a task, is taken on a quiet machine: no chat on the live CarlEgid, nobody else asking Ollama
 (live_chat_guard.py), few CPU cores kept busy by other programs and none of them on the GPU (coding_engine_machine.py).
+A plan without `steps` has no stage 1: its arms go straight to whole tasks, for one of two other questions:
+  settings   the same engine and model with other settings (engines.arms.<name>.sets), each task twice or more
+  ceiling    which tasks can be solved at all here, with a cap wide enough: named one by one, no test (once is enough)
 A measure they disturb is void: kept in the rows, taken again once, then "not measured", never a failure.
 
 Time: the plan's max_minutes is the wall time of the whole run from the moment it holds both locks, waits included;
@@ -51,8 +54,9 @@ from engine.maintenance.evaluation import ledger, plans  # noqa: E402
 PLAN_ID = "ca0-mtp35b"
 RERUNS = 1                          # a void measure is taken again once
 QUESTIONS = ("speed", "model")
-LIMITS = ("min_steps", "max_usable_loss", "min_decode_ratio", "max_step_s_model", "tie", "min_tasks", "max_runs_lost",
-          "max_false_done_rise", "min_seconds_gain", "min_runs_gained")
+DIRECT_QUESTIONS = ("settings", "ceiling")             # a plan without stage 1
+TASK_LIMITS = ("min_tasks", "max_runs_lost", "max_false_done_rise", "min_seconds_gain", "min_runs_gained")
+LIMITS = ("min_steps", "max_usable_loss", "min_decode_ratio", "max_step_s_model", "tie", *TASK_LIMITS)
 
 
 # --------------------------------------------------------------------------- #
@@ -68,21 +72,24 @@ def plan_problems(plan: dict) -> list[str]:
     except ValueError as exc:
         return [str(exc)]
     questions, rule = plan.get("questions") or {}, plan["tasks"]
+    allowed = DIRECT_QUESTIONS if direct(plan) else QUESTIONS
     asked = [arm for item in questions.values() for arm in item["arms"]]
-    if not questions or not set(questions) <= set(QUESTIONS):
-        found.append(f"questions: some of {QUESTIONS}")
+    if not questions or not set(questions) <= set(allowed):
+        found.append(f"questions: some of {allowed}")
+    if direct(plan) and any(len(item["arms"]) != 1 for item in questions.values()):
+        found.append("questions: one arm each without stage 1, which chooses among several")
     if sorted([plan["baseline"], *asked]) != sorted(plan["conditions"]) or list(arms) != plan["conditions"]:
         found.append("conditions: the arms of `engines`, in order: the baseline, and each other arm under one question")
-    missing = [name for name in LIMITS if name not in plan["thresholds"]]
+    missing = [name for name in (TASK_LIMITS if direct(plan) else LIMITS) if name not in plan["thresholds"]]
     if missing:
         return [*found, f"thresholds: missing {missing}"]
-    if rule["repeats"] < 2:
+    if rule["repeats"] < (1 if set(questions) == {"ceiling"} else 2):
         found.append("tasks.repeats: at least 2")
     if len(set(rule["order"])) != len(rule["order"]) or plan["sample"]["n"] != len(rule["order"]):
         found.append("tasks.order: each task once, sample.n of them")
     if len(load_tasks("v2", rule["order"])) != len(rule["order"]):
         found.append("tasks.order: development tasks of bench/suite_v2")
-    for count in range(2, len(questions) + 2):
+    for count in range(len(questions) + 1 if direct(plan) else 2, len(questions) + 2):
         if not plan["thresholds"]["min_tasks"] <= tasks_stage.sure_tasks(plan, count) <= len(rule["order"]):
             found.append(f"tasks.sure.{count}: between min_tasks and the whole order")
         elif longest_s(plan, count) > limit_s(plan):
@@ -93,20 +100,32 @@ def plan_problems(plan: dict) -> list[str]:
     return found
 
 
+def direct(plan: dict) -> bool:
+    """No stage 1: the arms go straight to whole tasks."""
+    return not plan.get("steps")
+
+
 def limit_s(plan: dict) -> float:
     return plan["max_minutes"] * 60.0
 
 
 def longest_s(plan: dict, arms: int) -> float:
     """The very longest run with this many arms on whole tasks (which ones does not matter: every cap is the same)."""
+    if direct(plan):
+        return tasks_stage.longest_s(plan, plan["conditions"][:arms])
     looks = plan["steps"]["passes"] * len(plan["conditions"]) * CALM_S       # stage 1's limit does not count them
     return plan["steps"]["max_minutes"] * 60.0 + looks + tasks_stage.longest_s(plan, plan["conditions"][:arms])
 
 
 def dry_run(plan: dict, found: list, chosen: list) -> str:
     """What the run would do. Files are looked at, nothing is started and nothing is asked."""
-    arms, rule = engine_arms.arms_of(plan), plan["steps"]
-    lines = [f"plan {plan['id']}: at most {limit_s(plan) / 60:g} min from the locks to the end, waits included",
+    arms, rule = engine_arms.arms_of(plan), plan.get("steps")
+    head = f"plan {plan['id']}: at most {limit_s(plan) / 60:g} min from the locks to the end, waits included"
+    if rule is None:
+        own = [f"  {name}: {arm.model} on {arm.engine}" + (f"; {', '.join(arm.sets)}" if arm.sets else "")
+               for name, arm in arms.items()]
+        return "\n".join([head, "no stage 1", *own, *_files_refused(plan), *_task_lines(plan)])
+    lines = [head,
              f"stage 1, at most {rule['max_minutes']} min: {len(chosen)} recorded steps (of {len(found)} usable, "
              f"{select.counts(found)['tasks']} tasks) x {len(arms)} arms x {rule['passes']} passes"]
     lines += [f"    {step.id}: prompt {step.call.record['prompt_eval_count']} tokens, wrote {step.call.record['eval_count']}"
@@ -122,20 +141,29 @@ def dry_run(plan: dict, found: list, chosen: list) -> str:
                  + ", ".join(name for _number, name in steps_stage.passes(list(arms), rule["passes"])))
     problem = steps_stage.choice_problem(plan, chosen) if chosen else "no recorded step found: the traces of steps.sources"
     lines.append(f"  REFUSED: {problem}" if problem else "  the steps are the plan's")
-    lines += [f"  REFUSED: {item}" for item in engine_arms.missing_files(plan)]
+    return "\n".join([*lines, *_files_refused(plan), *_task_lines(plan), "no arm passes stage 1: the run ends there"])
+
+
+def _files_refused(plan: dict) -> list[str]:
+    return [f"  REFUSED: {item}" for item in engine_arms.missing_files(plan)]
+
+
+def _task_lines(plan: dict) -> list[str]:
+    """Stage 2 with each number of arms it can have."""
+    lines, first = [], len(plan["questions"]) + 1 if direct(plan) else 2
     names, tasks = [plan["baseline"], *(item["arms"][0] for item in plan["questions"].values())], plan["tasks"]
-    for count in range(2, len(names) + 1):
+    for count in range(first, len(names) + 1):
         sure, chosen_arms = tasks_stage.sure_tasks(plan, count), names[:count]
         parts = tasks_stage.schedule(chosen_arms, tasks["order"][:sure], tasks["repeats"], tasks["block"])
         runs = sum(len(item) for _arm, item in parts)
-        lines.append(f"stage 2 with {count - 1} arm{'s' if count > 2 else ''} that passed: {sure} tasks x {tasks['repeats']} "
+        head = "whole tasks" if direct(plan) else f"stage 2 with {count - 1} arm{'s' if count > 2 else ''} that passed"
+        lines.append(f"{head}: {sure} tasks x {tasks['repeats']} "
                      f"repeats x {count} arms = {runs} runs of {tasks['budget_s']} s; the very longest "
                      f"{tasks_stage.longest_s(plan, chosen_arms) / 60:.0f} min, the whole run {longest_s(plan, count) / 60:.0f} min")
         lines += [f"    {arm}: " + ", ".join(f"{task} #{repeat}" for task, repeat in item) for arm, item in parts]
         if sure < len(tasks["order"]):
             lines.append(f"    then, only while the limit allows: {', '.join(tasks['order'][sure:])}")
-    lines.append("no arm passes stage 1: the run ends there")
-    return "\n".join(lines)
+    return lines
 
 
 # --------------------------------------------------------------------------- #
@@ -246,8 +274,8 @@ class Lab:
 
 
 def result(plan: dict, lab: Lab, went_on: dict[str, str], stopped: str) -> dict:
-    numbers = steps_stage.analyse(plan, lab.rows("steps"))
-    passed = steps_stage.bar(plan, numbers)
+    numbers = {} if direct(plan) else steps_stage.analyse(plan, lab.rows("steps"))
+    passed = {} if direct(plan) else steps_stage.bar(plan, numbers)
     return {"steps": numbers, "bar": passed, "went_on": went_on, "stopped": stopped,
             "verdicts": {question: tasks_stage.verdict(plan, lab.rows("tasks"), question, arm)
                          for question, arm in went_on.items()},
@@ -257,6 +285,9 @@ def result(plan: dict, lab: Lab, went_on: dict[str, str], stopped: str) -> dict:
 
 async def run_stages(plan: dict, arms: dict, chosen: list, lab: Lab, rig, stage, state) -> dict:
     """Both stages; the result, whatever ended them."""
+    if direct(plan):
+        went_on = {question: item["arms"][0] for question, item in plan["questions"].items()}
+        return await whole_tasks(plan, arms, lab, stage, state, went_on)
     state.update(phase="stage 1")
     stopped = await steps_stage.StepStage(plan, arms, chosen, rig, lab).run()
     numbers = steps_stage.analyse(plan, lab.rows("steps"))
@@ -265,6 +296,10 @@ async def run_stages(plan: dict, arms: dict, chosen: list, lab: Lab, rig, stage,
     went_on = steps_stage.winners(plan, numbers, passed)
     if not went_on:
         return result(plan, lab, {}, stopped or "no arm passed stage 1")
+    return await whole_tasks(plan, arms, lab, stage, state, went_on)
+
+
+async def whole_tasks(plan: dict, arms: dict, lab: Lab, stage, state, went_on: dict[str, str]) -> dict:
     state.update(phase="stage 2", went_on=went_on, used_s=round(lab.used_s()))
     names = [plan["baseline"], *went_on.values()]
     stopped = await asyncio.to_thread(tasks_stage.TaskStage(plan, arms, names, stage, lab).run)
@@ -272,8 +307,8 @@ async def run_stages(plan: dict, arms: dict, chosen: list, lab: Lab, rig, stage,
 
 
 def format_result(found: dict) -> str:
-    lines = [f"{found['used_min']} min used, {found['void']} void measures; stage 1:",
-             steps_stage.format_numbers(found["steps"], found["bar"])]
+    lines = [f"{found['used_min']} min used, {found['void']} void measures" + ("; stage 1:" if found["steps"] else "")]
+    lines += [steps_stage.format_numbers(found["steps"], found["bar"])] if found["steps"] else []
     lines += ["stage 2:", *(tasks_stage.format_verdict(question, item) for question, item in found["verdicts"].items())] \
         if found["verdicts"] else ["stage 2: not run"]
     return "\n".join([*lines, *([f"ended early: {found['stopped']}"] if found["stopped"] else [])])
@@ -351,13 +386,13 @@ def main(argv: list[str] | None = None) -> int:
     if problems:
         print(f"the plan has problems: {problems}", file=sys.stderr)
         return 2
-    found, chosen = steps_stage.chosen_steps(plan)
+    found, chosen = ([], []) if direct(plan) else steps_stage.chosen_steps(plan)
     if args.dry_run:
         print(dry_run(plan, found, chosen))
         return 0
     if not (args.run and args.root and args.gpu_lock and args.staging_lock):
         parser.error("--run, --root, --gpu-lock and --staging-lock are needed to run (or --dry-run)")
-    problem = steps_stage.choice_problem(plan, chosen)
+    problem = "" if direct(plan) else steps_stage.choice_problem(plan, chosen)
     if problem:
         print(f"refused: {problem}", file=sys.stderr)
         return 2

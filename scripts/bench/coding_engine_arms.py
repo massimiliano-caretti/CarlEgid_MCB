@@ -41,6 +41,7 @@ class EngineArm:
     thinking: bool = True
     draft: dict = field(default_factory=dict)
     extra_args: tuple[str, ...] = ()
+    sets: tuple[str, ...] = ()                            # the arm's own settings, dotted.key=VALUE
     expected: dict = field(default_factory=dict)          # load_s, prefill_tps, decode_tps: the dry run's estimate only
 
     @property
@@ -79,10 +80,14 @@ def arms_of(plan: dict) -> dict[str, EngineArm]:
             raise ValueError(f"engines.arms.{name}: a llama-server arm names one of engines.files, an ollama arm none")
         if not local and (item.get("draft") or item.get("extra_args")):
             raise ValueError(f"engines.arms.{name}: a draft or extra_args only on llama-server")
+        own = tuple(str(part) for part in item.get("sets") or ())
+        taken = {part.partition("=")[0] for part in (*STAGING, *(plan["frozen"].get("carlegid_sets") or ()))}
+        if any("=" not in part or part.partition("=")[0] in taken for part in own):
+            raise ValueError(f"engines.arms.{name}.sets: each one dotted.key=VALUE, no key that every arm already gets")
         found[name] = EngineArm(name, item["engine"], item["model"], files[item["file"]]["path"] if local else "",
                                 bool(item.get("thinking", True)), dict(item.get("draft") or {}),
                                 tuple(str(part) for part in item.get("extra_args") or ()),
-                                dict(item.get("expected") or {}))
+                                own, dict(item.get("expected") or {}))
     if not found:
         raise ValueError("engines.arms: at least one arm")
     return found
@@ -108,7 +113,7 @@ def staging_sets(arm: EngineArm, plan: dict) -> tuple[str, ...]:
     own = (f"llamacpp.binary={json.dumps(full(plan['engines']['llama_server']))}",
            f"llamacpp.local_models={json.dumps(local_model(arm, plan['frozen']['num_ctx']))}",
            f"llamacpp.extra_args={json.dumps(list(arm.extra_args))}") if arm.local else ("llamacpp.local_models={}",)
-    return (*STAGING, *own, *(plan["frozen"].get("carlegid_sets") or ()))
+    return (*STAGING, *own, *(plan["frozen"].get("carlegid_sets") or ()), *arm.sets)
 
 
 def backend(arm: EngineArm, plan: dict, data_dir: Path, ollama):

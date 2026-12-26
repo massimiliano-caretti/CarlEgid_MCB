@@ -179,6 +179,11 @@ def verdict(plan: dict, rows: list[dict], question: str, arm: str) -> dict:
               "seconds_ratio_ci": [round(math.exp(value), 3) for value in interval] if interval else None}
     if len(pairs) < limits["min_tasks"]:
         return found
+    if question == "ceiling":                  # which tasks are in reach at all: named, never a win of an arm
+        solved = [{task for task, both in pairs.items() if any(row["passed"] for row in both[side])} for side in (0, 1)]
+        nobody = [task for task in pairs if task not in solved[0] | solved[1]]
+        return {**found, "solved": [sorted(names) for names in solved], "by_nobody": nobody,
+                "verdict": f"{len(pairs) - len(nobody)} of {len(pairs)} in reach"}
     gained = found["resolved"][1] - found["resolved"][0]
     worse_claims = found["false_done"][1] - found["false_done"][0]
     if -gained > limits["max_runs_lost"] or worse_claims > limits["max_false_done_rise"]:
@@ -197,7 +202,8 @@ def format_verdict(question: str, item: dict) -> str:
     base, mine = item["resolved"]
     return (f"  {question}: {item['arm']}: {item['verdict'].upper()} over {item['tasks']} tasks: resolved runs {mine} against "
             f"{base} of {item['runs']}, false done {item['false_done'][1]} against {item['false_done'][0]}, seconds x "
-            f"{item['seconds_ratio']} {item['seconds_ratio_ci'] or '(too few tasks for an interval)'}")
+            f"{item['seconds_ratio']} {item['seconds_ratio_ci'] or '(too few tasks for an interval)'}"
+            + (f"; solved by nobody: {', '.join(item['by_nobody']) or 'none'}" if "by_nobody" in item else ""))
 
 
 __all__ = ["TaskStage", "format_verdict", "kept", "longest_s", "paired", "run_longest_s", "schedule", "segments",
