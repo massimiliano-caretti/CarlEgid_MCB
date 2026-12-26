@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0807 - 2026-12-26
+
+- Coding, trial scripts: when the model uses a harmless standard module (`re`, `math`, `random`...) before importing it, or
+  without importing it, CarlEgid adds the import at the top and says so in the result, instead of losing a step on the
+  error. Modules that reach files, processes or the network are never added, and your project's files are not changed.
+- For developers: one test no longer fails in the first minutes after midnight, and one no longer depends on how many file
+  watches the editor has left free.
+
 ## G:001.0806 - 2026-12-25
 
 - Coding, refused edits: when an edit leaves a bracket open, the message now names the line where that bracket opens, not
