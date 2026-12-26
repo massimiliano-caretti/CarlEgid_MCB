@@ -191,8 +191,8 @@ class RunPythonTool(Tool):
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         repaired_from = previous = None
+        from engine.tools.code import missing_imports, script_repair
         if self.repair_edits:
-            from engine.tools.code import script_repair
             arguments = script_repair.expand_call(arguments, context)          # not expanded yet (direct call)
             if arguments.get(script_repair.ERROR_KEY):
                 return ToolResult.failure(str(arguments[script_repair.ERROR_KEY]))
@@ -205,8 +205,7 @@ class RunPythonTool(Tool):
         lines = escaped_lines(code)
         if lines is not None:
             code = lines                                          # never "True" printed as a note
-        if not arguments.get("_run_path"):                        # script_repair.PATH_KEY: a file runs as it is
-            from engine.tools.code import missing_imports
+        if not arguments.get(script_repair.PATH_KEY):             # a file runs as it is
             code, imported = missing_imports.add(code)            # before the guard: it reads what will run
             repaired = "\n".join(note for note in (repaired, imported) if note)
         # `arguments` stay the ones the permission step saw: its deferral, approval and grants are keyed by them (review
