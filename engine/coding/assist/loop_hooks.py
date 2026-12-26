@@ -383,6 +383,7 @@ async def turn_end_gate(loop: "AgentLoop") -> bool:
       - violations of the constraints the user stated ("standard library only", "no new files"...)
       - call sites resolved to the changed symbol (same module / import / self) whose mismatch is certain
       - probe crashes on inputs whose types come from annotations (or defaults), not guessed from names
+      - agent.near_variant_checks (off by default): inputs close to the examples that the change left out, once a turn
     Everything else (possible call sites, timeouts, growth, behaviour changes, formatting) is added as information
     without sending the model back: a false alarm costs a small model more than a missed one.
     The self-review note (once per turn, after the deterministic checks are settled) is the one exception that sends
@@ -413,6 +414,8 @@ async def turn_end_gate(loop: "AgentLoop") -> bool:
             blocking += await asyncio.to_thread(_written_code_problems, session, changes)
             probe_blocking, probe_info = await _probe_turn(loop, session, changes)
             blocking += probe_blocking
+            from engine.coding.assist.probes.near_variants import end_note      # agent.near_variant_checks (off)
+            blocking += await end_note(loop, session, changes)
             notes += probe_info
             notes += await _scope_notes(loop, session, changes)
         except Exception as exc:
@@ -443,14 +446,8 @@ from engine.core.service_views import ModelAccess
 
 
 def _turn_changes(loop: "AgentLoop") -> list[tuple[Path, str | None]]:
-    checkpoints = getattr(loop._services, "checkpoints", None)
-    if checkpoints is None:
-        return []
-    try:
-        return checkpoints.turn_changes(loop._ctx.conversation_id)
-    except Exception as exc:
-        logger.debug("Turn changes not read: %s", exc)
-        return []
+    from engine.coding.verification.final_gate import turn_changes
+    return turn_changes(loop)
 
 
 async def _format_turn(loop: "AgentLoop", session: AssistSession, changes) -> list[str]:

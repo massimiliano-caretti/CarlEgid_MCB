@@ -311,6 +311,14 @@ class CodingReviewSettings:
     # keys the code reads, with colliding fields, and a behaviour change old -> new blocks the final answer like a crash
     # (night trial v2/15: a dedup rewrite that doubled pairs was delivered as done). off (until a GPU trial) | auto | on
     kept_behaviour_check: str = "off"
+    # near_variant_checks (engine/coding/assist/probes/near_variants/): at the end of a coding turn the changed Python
+    # functions run on close neighbours of the examples of the request and of the tests (other letters of the same
+    # Unicode class, n-1 / n+1, one more item, other month ends), before and after the turn; what stands out is told to
+    # the model once, as facts. No model call. property_checks and kept_behaviour_check are not enough: the first needs a
+    # property stated in words, the second a request that keeps the results, and neither compares a neighbour with the
+    # example, so a fix for the visible example only passes both (dev nights 2026-12-23/24: 5 of 48 failures, "visible
+    # tests green, hidden test fails"). off (until a GPU trial) | auto (small models) | on
+    near_variant_checks: str = "off"
     # candidate_fixes (engine/coding/strategies/candidate_fixes.py, TODO CODE-NBEST): at a bug turn's first failing
     # reproduction, when the time left fits at least two, 2-4 diverse candidate fixes of the localized code, each run in
     # an isolated copy against the reproduction and the related tests; the passing one with the smallest diff is applied

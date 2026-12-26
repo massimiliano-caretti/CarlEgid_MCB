@@ -104,6 +104,9 @@ pieces of about 1,199. Prose cut short (v2/03 second: 1,276 characters of text, 
   VRAM, and only a GPU-side measurement can confirm that.
 - **Test-file size, FALSE DONE checks**: OpenHands writes test files just as large and fails v2/11 too. A fix would
   need either a task-category instruction or extra model calls, and these logs do not show that either pays.
+  (2026-12-26: a check without either was built for FALSE DONE, `agent.near_variant_checks`, off until a GPU trial:
+  neighbours of the visible examples are run at the end of the turn. On the recorded diffs it speaks on the 10 distinct
+  v2/11 fixes whose visible tests are green and on none of the passed runs.)
 - **No tool schema or description was changed.** No fix here needed one.
 
 ## 6. How to read the coming trials

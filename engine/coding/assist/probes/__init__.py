@@ -10,6 +10,7 @@ version before the turn, so the model reads facts instead of simulating the code
     differential.py  old -> new behaviour changes -> information
     report.py        ProbeFinding / ProbeReport (note for the model, card data)
     runner.py        selection of the changed functions, job folder, sandbox run, analysis
+    near_variants/   neighbours of the examples of the request and of the tests (agent.near_variant_checks, off)
 """
 
 from engine.coding.assist.probes.report import ProbeFinding, ProbeReport

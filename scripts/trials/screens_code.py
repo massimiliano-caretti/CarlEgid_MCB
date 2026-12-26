@@ -65,6 +65,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.kept_behaviour_check", "elsewhere", "the colliding-records probe of a speed-up or refactor "
                 "that keeps the results (study 2026-12-22, v2/15) is judged by the paired rematch "
                 "eval/plans/ca0-rematch.yaml, not by the screens"),
+    NotTrialled("agent.near_variant_checks", "elsewhere", "neighbours of the examples run at the end of the turn "
+                "(failure analysis 2026-12-24, visible tests green and hidden test red) are judged by a paired coding run "
+                "against the same settings without it, not by the screens"),
     NotTrialled("agent.candidate_fixes", "elsewhere", "several candidate fixes chosen by tests at a bug turn's first "
                 "failing reproduction (TODO CODE-NBEST) is judged by eval/plans/ca0-nbest.yaml against the rematch's "
                 "CarlEgid arm, not by the screens"),

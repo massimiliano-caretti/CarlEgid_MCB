@@ -826,6 +826,9 @@ agent:
   kept_behaviour_check: "off"          # coding: a request that keeps the results ("same results / order / errors"): the
                                        # end-of-turn probes add records with colliding fields and an old -> new change
                                        # blocks the answer (night trial v2/15). off until a GPU trial | auto | on
+  near_variant_checks: "off"           # coding: at the end of the turn the changed functions run on close neighbours of
+                                       # the request's and the tests' examples (other letters of the class, n+1, other
+                                       # month ends); what the fix left out is told once. off until a GPU trial | auto | on
   candidate_fixes: "off"               # coding (CODE-NBEST): at a bug turn's first failing reproduction, 2-4 diverse
                                        # candidate fixes checked in isolated copies, the passing one with the smallest
                                        # diff applied; no model call when only one fits the time. off until a GPU trial |
