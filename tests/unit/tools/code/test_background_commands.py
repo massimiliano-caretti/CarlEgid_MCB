@@ -105,7 +105,8 @@ def test_a_watcher_goes_to_the_background_after_its_first_look(services, tmp_pat
     async def main():
         context = _context(services, tmp_path)
         started = asyncio.get_running_loop().time()
-        result = await RunShellTool().run({"command": "tail -f app.log"}, context)
+        # polling: with the system's file watches used up (an editor on a big project) a plain tail -f cannot start
+        result = await RunShellTool().run({"command": "tail ---disable-inotify -f app.log"}, context)
         took = asyncio.get_running_loop().time() - started
         stopped = await bg.stop_for_chat(services.shells, "c1")  # its project closed
         return result, took, stopped, dict(services.shells.background("c1"))

@@ -153,7 +153,7 @@ def test_here_and_now_lines(services):
     from engine.domains.everyday.presence import here_now
     from engine.domains.everyday.presence.diary import diary_store
 
-    now = local_now().replace(second=0, microsecond=0)
+    now = local_now().replace(hour=12, minute=0, second=0, microsecond=0)     # "today" also holds just after midnight
     start = now + timedelta(minutes=45)
     services.calendar.add_event(None, "Dentista", start.strftime("%Y-%m-%dT%H:%M"), location="Via Roma 1")
     services.calendar.add_event(None, "Far away", (now + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M"))
