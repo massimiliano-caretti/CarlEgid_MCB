@@ -1,5 +1,5 @@
 """
-Two mistakes of written Python that no linter reports and that make a program look fine while it does nothing
+Mistakes of written Python that no linter reports and that make a program look fine while it does nothing
 (live 2026-11-06, FACE_TAG: core/engine.py loaded "models/retinaface_resnet50.onnx", a file nobody had, and wrapped the
 detection in `except Exception: detected_faces = []`, so every frame silently had no face).
 
@@ -7,6 +7,9 @@ detection in `except Exception: detected_faces = []`, so every frame silently ha
                                         path that exists neither from the project nor from the file's folder
   silent_handlers(text)                 `except Exception as e:` whose body never uses e and neither raises, nor calls
                                         anything (log, print, warn), nor returns something else than a constant
+  help_formats(tree)                    argparse help / usage texts with a bare "%": argparse formats them with "%", so
+                                        --help raises (2026-12-23/24: optparse's "%default" kept in two of ten recorded
+                                        moves to argparse, with every visible test green)
   smell_note(...)                       the WARNING block of the write tool's result, for the lines this write changed
 
 Pure functions of the text (plus existence checks); never raise.
@@ -23,6 +26,8 @@ from pathlib import Path
 RESOURCE = re.compile(r"^(?!/|~|[a-z]+://)[\w .()+-]+(?:/[\w .()+-]+)*/[\w .()+-]*\w\.(?:onnx|pt|pth|pb|tflite|caffemodel|prototxt|"
                       r"h5|keras|weights|safetensors|gguf)$", re.IGNORECASE)
 WRITERS = re.compile(r"(?:^|_)(?:save|dump|export|write|to)(?:_|$)|^to[A-Z]|^save", re.IGNORECASE)
+# what argparse can expand: "%%" and "%(name)s"; any other "%" of a help text raises when the help is printed
+HELP_EXPANDED = re.compile(r"%(?:%|\([^)]*\)[#0\- +]*\d*(?:\.\d+)?[hlL]?[diouxXeEfFgGcrsa])")
 BROAD = {"Exception", "BaseException"}
 MAX_LISTED = 5
 
@@ -95,6 +100,28 @@ def silent_handlers(tree: ast.AST) -> list[int]:
     return lines
 
 
+def _imports_argparse(tree: ast.AST) -> bool:
+    return any(isinstance(node, ast.Import) and any(alias.name == "argparse" for alias in node.names)
+               or isinstance(node, ast.ImportFrom) and node.module == "argparse" for node in ast.walk(tree))
+
+
+def help_formats(tree: ast.AST) -> list[tuple[int, str]]:
+    """(line, the part that cannot be expanded) of each argparse help= / usage= text written as one plain string."""
+    if not _imports_argparse(tree):
+        return []
+    found = []
+    for node in ast.walk(tree):
+        wanted = {"add_argument": "help", "add_parser": "usage", "ArgumentParser": "usage"}.get(
+            _call_name(node)) if isinstance(node, ast.Call) else None
+        for keyword in node.keywords if wanted else ():
+            text = keyword.value.value if isinstance(keyword.value, ast.Constant) else None
+            if keyword.arg == wanted and isinstance(text, str):
+                rest = HELP_EXPANDED.sub("", text)
+                if "%" in rest:
+                    found.append((keyword.value.lineno, rest[rest.index("%"):][:12].split("]")[0].strip()))
+    return sorted(found)
+
+
 def smell_note(path: Path, before: str | None, after: str, root: Path | None) -> str:
     """"" or the WARNING block for the Python lines this write changed."""
     if path.suffix.lower() not in (".py", ".pyw"):
@@ -112,9 +139,12 @@ def smell_note(path: Path, before: str | None, after: str, root: Path | None) ->
     for line in [line for line in silent_handlers(tree) if keep(line)][:MAX_LISTED]:
         notes.append(f"  {path.name}:{line}: a broad except hides every error and the program goes on as if nothing "
                      "happened: catch the specific exception, or log / re-raise it")
+    for line, part in [item for item in help_formats(tree) if keep(item[0])][:MAX_LISTED]:
+        notes.append(f"  {path.name}:{line}: argparse expands '%' in this text, so printing the help raises at {part!r}: "
+                     "write %(default)s for the default value, %% for a percent sign")
     if not notes:
         return ""
     return "WARNING, problems a linter does not see:\n" + "\n".join(notes)
 
 
-__all__ = ["missing_resources", "silent_handlers", "smell_note"]
+__all__ = ["help_formats", "missing_resources", "silent_handlers", "smell_note"]
