@@ -308,7 +308,8 @@ class CodingReviewSettings:
     acceptance_minimal: str = "off"
     # kept_behaviour_check (engine/coding/assist/probes/kept_behaviour.py): when the request keeps the results (a
     # speed-up or a refactor "without changing the results"), the end-of-turn probes also feed records built from the
-    # keys the code reads, with colliding fields, and a behaviour change old -> new blocks the final answer like a crash
+    # keys the code reads, with colliding fields, the changed classes are compared with their version before the turn
+    # (class_probe.py: v2/06, 4 recorded turns), and a behaviour change old -> new blocks the final answer like a crash
     # (night trial v2/15: a dedup rewrite that doubled pairs was delivered as done). off (until a GPU trial) | auto | on
     kept_behaviour_check: str = "off"
     # candidate_fixes (engine/coding/strategies/candidate_fixes.py, TODO CODE-NBEST): at a bug turn's first failing

@@ -824,7 +824,8 @@ agent:
                                        # behaviour (night trial: ~480 s of a 9B's generation on its own tests). off until
                                        # a GPU trial | auto (small models) | on
   kept_behaviour_check: "off"          # coding: a request that keeps the results ("same results / order / errors"): the
-                                       # end-of-turn probes add records with colliding fields and an old -> new change
+                                       # end-of-turn probes add records with colliding fields, the changed classes are
+                                       # compared with their version before the turn, and an old -> new change
                                        # blocks the answer (night trial v2/15). off until a GPU trial | auto | on
   candidate_fixes: "off"               # coding (CODE-NBEST): at a bug turn's first failing reproduction, 2-4 diverse
                                        # candidate fixes checked in isolated copies, the passing one with the smallest
