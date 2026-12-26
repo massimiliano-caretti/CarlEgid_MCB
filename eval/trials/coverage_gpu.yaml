@@ -32,6 +32,7 @@ agent.stable_prefix: screens-code
 agent.test_evidence: screens-code
 agent.think_budget_carry: screens-code
 agent.cut_call_note: screens-code
+agent.cut_write_resume: screens-code
 agent.delegation_resume: screens-code
 agent.delegation_rewrite_retry: screens-code
 agent.delegation_step_thinking: screens-code

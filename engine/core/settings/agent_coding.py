@@ -296,6 +296,12 @@ class CodingReviewSettings:
     # limit and asks for the call again in pieces of about half of it, instead of the generic "stopped mid-sentence"
     # (dev runs: 14 such cuts, 1,204 s, 13 in failed tasks). off (until a GPU run) | auto (small models) | on
     cut_call_note: str = "off"
+    # cut_write_resume (engine/agents/loop/cut_write.py; same analysis): the first part of a write_file cut at the output
+    # limit is kept in memory and the model goes on from its end with edit_file. cut_call_note is not enough: it only
+    # asks for the same text again in pieces, so what was written is paid for twice, with less time left. Ollama gives
+    # that text only with its log-probabilities, asked for in every step that has an output limit: their cost is not
+    # measured yet. off (until a GPU run) | auto (small models) | on
+    cut_write_resume: str = "off"
     # step_output_cap (engine/agents/loop/step_output_cap.py): with the caller's real time budget (bench, automation), one
     # step writes at most step_output_time_share of the time left at the turn's measured speed (num_predict); Ollama
     # does not stream a tool call's body, and night trial v2/18 lost 260 s to one 7,833-token step. off | auto (small

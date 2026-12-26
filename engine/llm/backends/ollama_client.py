@@ -406,6 +406,8 @@ class OllamaClient:
         if think is not None:
             payload["think"] = think
         options = dict(options or {})
+        if options.pop("call_text", False):            # every token's text, also inside a call its parser holds back
+            payload["logprobs"] = True                 # (agent.cut_write_resume, engine/agents/loop/cut_write.py)
         if "num_ctx" in options:
             self._loaded_context[model] = options["num_ctx"]
         elif model in self._loaded_context:

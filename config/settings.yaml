@@ -815,6 +815,11 @@ agent:
                                        # back gets a note naming the limit and asking for the call in pieces of about
                                        # half of it (dev runs: 14 cuts, 1,204 s). off until a GPU trial | auto (small
                                        # models) | on
+  cut_write_resume: "off"              # coding: the first part of a write_file cut at the output limit is kept in memory
+                                       # and the model goes on from its end. cut_call_note is not enough: it asks for
+                                       # the same text again, paid for twice. With Ollama every step with an output
+                                       # limit also asks for the log-probabilities (cost not measured). off until a GPU
+                                       # trial | auto (small models) | on
   step_output_cap: auto                # with a real deadline (bench, automation) one step writes at most
   step_output_time_share: 0.6          # this share of the time left at the measured speed (num_predict), never more than
                                        # fits before the turn's closing step: a tool call's
