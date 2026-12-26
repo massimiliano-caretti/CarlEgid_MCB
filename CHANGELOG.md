@@ -7,6 +7,24 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0808 - 2026-12-26
+
+- Coding, command-line programs: a help text that makes `--help` fail (a bare `%`, or the old `%default` left after moving to
+  `argparse`) is now named as soon as it is written. Tests rarely notice this mistake.
+- Slow model: when other programs keep the processor busy, the note about a slow model now names them. Nothing is stopped.
+- Coding, new option, off until it is measured with a real model (`agent.coding_embed_wait_cap`): a coding turn waits at most
+  1.5 seconds for the search model before its first step. In recorded trials that wait was 9.7 seconds on average.
+- Coding, new option, off until it is measured (`agent.cut_write_resume`): when a long new file is cut off at the model's
+  output limit, the part already written is kept and the model goes on from there. A file left unfinished is never saved, and
+  the answer says so.
+- Coding, new option, off until it is measured (`agent.near_variant_checks`): at the end of the turn the changed Python
+  functions run on inputs close to the examples of your request and of your tests (other accented letters, one more item,
+  other month ends), and the model is told once when only the example itself was fixed.
+- Coding, the option that checks that a refactor keeps the results (`agent.kept_behaviour_check`, still off): it now compares
+  classes too, with the whole project as it was before the turn.
+- For developers: the coding trials can compare settings with repeated runs, and a plan measures which tasks can be solved at
+  all with a wider time limit (not run yet).
+
 ## G:001.0807 - 2026-12-26
 
 - Coding, trial scripts: when the model uses a harmless standard module (`re`, `math`, `random`...) before importing it, or
