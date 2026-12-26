@@ -65,6 +65,7 @@ agent.impact_preview: screens-code
 agent.impasse_rule: screens-code
 agent.kept_behaviour_check: screens-code
 agent.localization_refactor: screens-code
+agent.near_variant_checks: screens-code
 agent.one_plan_per_turn: screens-code
 agent.one_turn_format_note: screens-chat
 agent.own_actions_rule: screens-chat

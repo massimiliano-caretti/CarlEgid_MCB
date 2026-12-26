@@ -67,6 +67,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "eval/plans/ca0-rematch.yaml, not by the screens"),
     NotTrialled("agent.coding_embed_wait_cap", "elsewhere", "the longest wait for the request's embedding before a coding "
                 "turn's first step is judged by paired coding runs with an unloaded embedding model, not by the screens"),
+    NotTrialled("agent.near_variant_checks", "elsewhere", "neighbours of the examples run at the end of the turn "
+                "(failure analysis 2026-12-24, visible tests green and hidden test red) are judged by a paired coding run "
+                "against the same settings without it, not by the screens"),
     NotTrialled("agent.candidate_fixes", "elsewhere", "several candidate fixes chosen by tests at a bug turn's first "
                 "failing reproduction (TODO CODE-NBEST) is judged by eval/plans/ca0-nbest.yaml against the rematch's "
                 "CarlEgid arm, not by the screens"),
