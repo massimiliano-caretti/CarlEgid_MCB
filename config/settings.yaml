@@ -875,6 +875,9 @@ agent:
   flaky_rerun_skip_deterministic: true # a failure that cannot be flaky (ImportError, SyntaxError, a module that does not
                                        # load) is not re-run alone to check flakiness; false = as before
   coding_keyword_guard: true           # coding: tool keywords ignore quoted code, paths and identifiers; at most 2 added
+  coding_embed_wait_cap: false         # coding: a turn waits at most 1.5 s for its request's embedding, then goes on with the
+                                       # text searches (recorded turns: 9.7 s on average); false = as long as it takes (off
+                                       # until its GPU run)
   coding_no_personal_context: true     # coding: no memory index, no location, one-line date, only highly similar memories,
                                        # agents offered only when named
   coding_short_method: false           # coding: the lean method text in the full profile too (off: A/B pending)

@@ -389,6 +389,11 @@ class CodingReviewSettings:
     # coding_keyword_guard: in a coding turn the tool keywords ignore quoted code, paths and identifiers
     # (test_due_on_sunday adds no calendar tool) and add at most 2 tools; the ones cut stay callable by name
     coding_keyword_guard: bool = True
+    # coding_embed_wait_cap: a coding turn waits at most 1.5 s for its request's embedding; after it the turn goes on
+    # with the text searches while the embedding model finishes loading for the next turns. 154 recorded turns waited
+    # 9.7 s on average (20 s, then no embedding at all, in 26) for one to three extra tools, mostly unrelated to code.
+    # False = as long as it takes, as before (off until a GPU run)
+    coding_embed_wait_cap: bool = False
     # coding_no_personal_context: a coding turn carries no memory index, no space section, a one-line date, only the
     # memories at least context_budget.HIGH_SIMILARITY similar to the request (feedback memories always: they say how
     # to work), no agents note for a mere text similarity and no unsolicited to-do reminder (only when asked). False =

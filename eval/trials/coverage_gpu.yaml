@@ -19,6 +19,7 @@ agent.bug_reproducer_first: screens-code
 agent.candidate_fixes: screens-code
 agent.code_mode: screens-code
 agent.code_mode_programs: screens-code
+agent.coding_embed_wait_cap: screens-code
 agent.coding_lean_mode: lean-mode
 agent.coding_lean_tools: screens-code
 agent.coding_short_method: screens-code

@@ -367,7 +367,9 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     # The request is embedded ONCE (one batched call); tools, memories, skills and documents reuse the vector. A
     # desktop request looks none of them up (desk_turn.py, tools.py): no embedding (live 2026-12-22: 4.2 s)
     if turn.desk_turn is None:
-        await _timed(turn, "embed", runner._embed_turn_text(turn.user_text))
+        capped = turn.coding_task and getattr(services.settings.agent, "coding_embed_wait_cap", False) is True
+        from engine.llm.backends.embed_guard import CODING_WAIT_S
+        await _timed(turn, "embed", runner._embed_turn_text(turn.user_text, **({"wait_s": CODING_WAIT_S} if capped else {})))
     _report(turn)
     return True
 

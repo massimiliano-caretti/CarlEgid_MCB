@@ -13,6 +13,7 @@ headroom, so such a request runs on the CPU; the warning below names the case if
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 
@@ -22,11 +23,18 @@ logger = logging.getLogger(__name__)
 
 QUERY_TIMEOUT_S = 20.0
 QUERY_TEXTS = 8
+CODING_WAIT_S = 1.5           # agent.coding_embed_wait_cap: the most a coding turn waits before its first step
 BATCH_TIMEOUT_S = 120.0
 PAUSE_S = 60.0
 EMBEDDING_NAME_HINTS = ("embed", "bge", "minilm", "e5-")
 # A model with less than this share of its size in VRAM is split between GPU and CPU (as residency.SPLIT_THRESHOLD)
 SPLIT_SHARE = 0.97
+
+
+def _outcome_read(task: asyncio.Task) -> None:
+    """The end of a request nobody waits for any more: its error is logged, never "exception was never retrieved"."""
+    if not task.cancelled() and task.exception() is not None:
+        logger.info("Embedding the turn went on without: %s", task.exception())
 
 
 def _is_embedding_name(name: str) -> bool:
@@ -52,13 +60,35 @@ def own_server_holds_gpu(backends) -> bool:
 class EmbedGuard:
     def __init__(self):
         self.paused_until = 0.0
+        self.behind = None              # the request a coding turn stopped waiting for (agent.coding_embed_wait_cap)
 
     @staticmethod
     def _short(texts: list[str]) -> bool:
         return len(texts) <= QUERY_TEXTS
 
     def paused(self, texts: list[str]) -> bool:
-        return self._short(texts) and time.monotonic() < self.paused_until
+        if self.behind is not None and self.behind.done():
+            self.behind = None
+        return self._short(texts) and (self.behind is not None or time.monotonic() < self.paused_until)
+
+    async def wait_at_most(self, request, seconds: float) -> bool:
+        """
+        Runs the coroutine `request` and waits `seconds` for it: True = answered. After that it goes on by itself (the
+        embedding model finishes loading, its vectors reach the cache) and short requests fail at once until it ends,
+        so the turn's lookups use their text search instead of queueing behind the same load.
+        """
+        task = asyncio.ensure_future(request)
+        try:
+            done, _ = await asyncio.wait({task}, timeout=seconds)
+        except asyncio.CancelledError:
+            task.cancel()
+            raise
+        if done:
+            task.result()
+            return True
+        self.behind = task
+        task.add_done_callback(_outcome_read)
+        return False
 
     async def post(self, client: httpx.AsyncClient, url: str, payload: dict, texts: list[str]) -> httpx.Response:
         short = self._short(texts)

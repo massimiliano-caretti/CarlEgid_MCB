@@ -385,11 +385,12 @@ class TurnContextMixin:
             logger.warning("Instruction file on disk not read: %s", exc)
             return text
 
-    async def _embed_turn_text(self, user_text: str) -> None:
+    async def _embed_turn_text(self, user_text: str, wait_s: float = 0.0) -> None:
         """
         Embeds the request once, in a single batched call, in every form the lookups of the turn use
         (tool selection, memories and skills, documents with their query prefix). The vectors land in
         the client's embedding cache, so the lookups find them without calling Ollama again.
+        wait_s: the most the turn waits (agent.coding_embed_wait_cap, coding turns); 0 = as long as it takes.
         """
         services = self._services
         if not user_text.strip():
@@ -403,7 +404,12 @@ class TurnContextMixin:
         if prefix and len(user_text.split()) >= 3:
             texts.append(prefix + user_text)
         try:
-            await services.ollama.embed(model, list(dict.fromkeys(texts)))
+            request = services.ollama.embed(model, list(dict.fromkeys(texts)))
+            guard = getattr(services.ollama, "embed_guard", None) if wait_s > 0 else None
+            if guard is None:
+                await request
+            elif not await guard.wait_at_most(request, wait_s):
+                logger.info("The turn goes on without its request's embedding after %.1f s", wait_s)
         except Exception as exc:
             logger.info("Embedding of the request not available (each lookup falls back on its own): %s", exc)
 
