@@ -155,8 +155,9 @@ SETTINGS = """async ([frameUrl]) => {
   const items = [...place.querySelectorAll(".mods-item")];
   const command = items[0].innerText;
   items[1].querySelectorAll(".mods-item-actions button")[1].click();                    // Preview
-  await new Promise((done) => setTimeout(done, 100));
-  const frame = items[1].querySelector(".mods-panel-preview iframe");
+  const shown = () => items[1].querySelector(".mods-panel-preview iframe");              // 110-190 ms on a busy computer
+  for (let i = 0; i < 250 && !shown(); i += 1) await new Promise((done) => setTimeout(done, 20));
+  const frame = shown();
   const kind = place.querySelector(".mods-kind-choice"); kind.value = "command"; kind.dispatchEvent(new Event("change"));
   return { command, sandbox: frame?.getAttribute("sandbox"), panels: !!document.getElementById("mod-panels"),
            template: place.querySelector(".mods-css").placeholder, calls };
