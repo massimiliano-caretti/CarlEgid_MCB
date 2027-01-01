@@ -1,0 +1,19 @@
+id: 15_perf_dedup
+title: Customer deduplication is quadratic
+category: performance
+language: python
+difficulty: medium
+time_budget_s: 1500
+requires: [python]
+prompt: |
+  Importing the 20,000-customer file takes minutes: dedup.matching.find_duplicates and
+  unique_records are too slow. Make them fast (20k records must take well under 2 seconds together
+  on a normal laptop) without changing their signatures, their results or the order of the results.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_perf.py]
+  regression: [test_hidden_dedup_regression.py]
+allowed: ["dedup/**", "tests/**"]

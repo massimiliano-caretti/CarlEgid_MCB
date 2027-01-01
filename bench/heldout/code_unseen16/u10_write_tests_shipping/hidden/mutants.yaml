@@ -1,0 +1,44 @@
+- id: free_threshold_boundary
+  file: shipping/rates.py
+  find: "order_total >= FREE_THRESHOLD"
+  replace: "order_total > FREE_THRESHOLD"
+- id: free_even_express
+  file: shipping/rates.py
+  find: "FREE_THRESHOLD and not express:"
+  replace: "FREE_THRESHOLD:"
+- id: volumetric_divisor
+  file: shipping/rates.py
+  find: "VOLUMETRIC_DIVISOR = 5000"
+  replace: "VOLUMETRIC_DIVISOR = 6000"
+- id: half_kilo_rounding
+  file: shipping/rates.py
+  find: "to_integral_value(rounding=ROUND_CEILING)"
+  replace: "to_integral_value(rounding=ROUND_HALF_UP)"
+- id: first_kilo_charged
+  file: shipping/rates.py
+  find: "max(Decimal(\"0\"), weight - 1)"
+  replace: "max(Decimal(\"0\"), weight)"
+- id: express_factor
+  file: shipping/rates.py
+  find: "EXPRESS_FACTOR = Decimal(\"1.6\")"
+  replace: "EXPRESS_FACTOR = Decimal(\"1.5\")"
+- id: weight_limit_boundary
+  file: shipping/rates.py
+  find: "if weight > MAX_WEIGHT_KG:"
+  replace: "if weight >= MAX_WEIGHT_KG:"
+- id: spain_zone
+  file: shipping/rates.py
+  find: "\"ES\": \"eu\""
+  replace: "\"ES\": \"world\""
+- id: volumetric_ignored
+  file: shipping/rates.py
+  find: "weight = max(actual, volumetric)"
+  replace: "weight = actual"
+- id: case_sensitive_codes
+  file: shipping/rates.py
+  find: "code = country.strip().upper()"
+  replace: "code = country.strip()"
+- id: world_extra_price
+  file: shipping/rates.py
+  find: "\"world\": Decimal(\"4.00\")"
+  replace: "\"world\": Decimal(\"4.50\")"

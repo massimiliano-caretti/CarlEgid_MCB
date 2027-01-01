@@ -1,0 +1,25 @@
+id: 04_library_late_fees
+title: Late fees for library loans
+category: feature_multi
+language: python
+difficulty: medium
+time_budget_s: 1500
+requires: [python]
+prompt: |
+  Add late fees to the library loans.
+  - In library/policy.py add the constants LATE_FEE_PER_DAY = Decimal("0.25"), GRACE_DAYS = 2,
+    MAX_LATE_FEE = Decimal("10.00") and a function late_fee(days_late: int, tier: str) -> Decimal:
+    no fee within the grace period; after it, every day late (including the grace days) costs
+    LATE_FEE_PER_DAY; premium members pay half (rounded half-up to the cent); the fee is capped at
+    MAX_LATE_FEE (after the premium discount).
+  - LoanService.return_book must store the fee on the loan (new field Loan.fee, Decimal, default 0).
+  - The receipt (library/receipts.py) must show a line "Late fee: €X.XX" only when the fee is above zero.
+  Keep the existing behaviour otherwise and add tests.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_late_fees.py]
+  regression: [test_hidden_loans_regression.py]
+allowed: ["library/**", "tests/**", "README.md"]

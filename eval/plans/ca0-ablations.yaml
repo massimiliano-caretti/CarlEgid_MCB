@@ -1,0 +1,104 @@
+# CODE-NBEST + CODE-SPEED in ONE night (TODO_LIST): the two ablations of the rematch (eval/plans/ca0-rematch.yaml),
+# agent.candidate_fixes="auto" (ca0-nbest) and agent.decode_diet="auto" (ca0-diet), run together as two CarlEgid arms
+# of one staging-copy harness, each against the rematch's CarlEgid arm (their "off") and OpenHands Agent Canvas 1.46.0.
+# The same commit, tasks, order, model, cap, context and grading as the rematch; each arm only adds its one setting to
+# the rematch's frozen.carlegid_sets (frozen.carlegid_arms; the staging copy is started again with an arm's settings
+# before its block). agent.second_opinion stays its own plan (eval/plans/ca0-second.yaml): it adds a second model and
+# about 18 GB of RAM.
+# WHY REUSE (it does not fit otherwise): all four arms live on the 19 tasks are 6.3 h of caps alone and 8.8 h at the
+# very most; with only OpenHands reused, three CarlEgid arms are still 6.8 h at the very most (the first 13 tasks fit,
+# which would drop 6 of the 7 clean tasks). So this plan REUSES BOTH reference arms from the recorded rematch run
+# (reuse_arms below; coding_vs_openhands_reuse.py): OpenHands and the rematch's CarlEgid arm are NOT run again; their
+# per-task rows come from that run's record, ONLY if every frozen identity matches exactly (image and model digests,
+# the task ids, order and each task folder's digest, the cap, the starting context, the grading files' digest, the
+# arm's driver files, Ollama's version, the machine; for CarlEgid also the same CLEAN commit, every staging setting and
+# the live local settings' digest); any difference refuses the run, naming the field. Practically: run this plan from
+# a clean clone of the SAME commit as the rematch, on the next night, without changing the live settings or Ollama.
+# The reused arms are recorded with their source run and date and are NOT PAIRED IN TIME; McNemar still pairs by task.
+# If the CarlEgid arm is refused (another commit), `--live carlegid` runs it here: then only the first 13 tasks fit
+# (`--max-tasks 13`), which the owner decides.
+# Primary comparison: carlegid_nbest - carlegid (the stopping rule's pair); carlegid_diet - carlegid and every other
+# pair are read beside it at the same confidence. Two settings, two hypotheses: each at 0.975 (Bonferroni over the
+# two). One look at 19 (no early stop: an early stop on candidate_fixes would cut the decode diet's clean tasks); two
+# blocks (12 tuning, 7 clean) so that the two live arms alternate their order.
+# Honesty: as the rematch, the first 12 tasks are the tuning set, the last 7 (05, 23, 08, 09, 24, 01, 04) the clean
+# test, reported apart.
+# WRITTEN 2026-12-22, BEFORE any task was run under it. NOT LAUNCHED: it runs only on the owner's word, after the
+# rematch. Length (`python scripts/bench/coding_vs_openhands.py --plan ca0-ablations --dry-run`): 19 tasks x 2 live
+# arms x 300 s = 3.2 h of caps; with about 4 min to start, each arm's stop grace (120 s) and 2 restarts of the staging
+# copy (60 s each) 4.5 h AT THE VERY MOST: it fits the owner's 5 h limit. Three nights (rematch, nbest, diet; 4.3 h
+# each, OpenHands run three times) become two.
+# Harness: scripts/bench/coding_vs_openhands.py --plan ca0-ablations --reuse openhands=RECORD --reuse carlegid=RECORD
+# (RECORD: data/results/ca0-rematch/<run>.json of the clone that ran the rematch).
+id: ca0-ablations
+item: CODE-NBEST and CODE-SPEED (TODO_LIST), the rematch's two ablations in one night, reusing its reference arms
+fixed_at: "2026-12-22T18:00:00+01:00"
+hypothesis: >-
+  On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), 300 s per task, CarlEgid with the rematch's
+  settings plus agent.candidate_fixes on resolves more tasks than the rematch's CarlEgid arm and loses none, with no new
+  false done; the same holds for the rematch's settings plus agent.decode_diet (no fewer resolved tasks, no new false
+  done, fewer generated edit tokens); against OpenHands Agent Canvas 1.46.0 each is described beside the rematch's.
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included (secondary)
+  - {name: out_of_scope, direction: lower}          # tasks with edits outside the task's allowed files (secondary)
+  - {name: false_done, direction: lower}            # every arm: the final message claims done, hidden checks fail
+conditions: [carlegid_nbest, carlegid_diet, carlegid, openhands]
+baseline: carlegid
+reuse_arms: {openhands: ca0-rematch, carlegid: ca0-rematch}   # rows from the recorded rematch run, identity checked
+sample:
+  n: 19
+  rationale: >-
+    ca0-new3arm's 19 tasks in its order, as the rematch: the 12 the night trial ran (the study's tuning set) then the 7
+    it never reached (the clean test). Paired by task, one run each. 19 pairs detect only a large gap (about 40 points
+    with 30 % discordant pairs at power 0.8): a smaller difference is reported with its interval as inconclusive,
+    never as a win; the 7 clean tasks alone are described, never tested.
+analysis: {test: mcnemar, confidence: 0.975, correction: none}   # 0.95 / 2 settings (Bonferroni over the two)
+stopping:
+  rule: interval_excludes_zero
+  looks: [19]                        # one look: the run never stops early (both settings see every task)
+  blocks: [12, 19]                   # the live arms' order alternates per block (nbest, diet; then diet, nbest)
+  confidence_per_look: 0.975
+  task_order: [17_monorepo_geo_units, 11_failing_test_slug, 22_api_pagination, 06_shapes_refactor, 15_perf_dedup,
+               13_write_tests_ledger, 20_js_emitter_once_off, 16_perf_moving_median, 02_report_dates,
+               14_write_tests_js_validators, 03_inventory_reservations, 18_monorepo_js_money, 05_agenda_tags,
+               23_optparse_to_argparse, 08_split_utils_module, 09_config_ini_to_toml, 24_price_cache_ttl,
+               01_invoice_rounding, 04_library_late_fees]   # ca0-new3arm's order (the rematch's)
+  applies_to: >-
+    the comparison carlegid_nbest - carlegid of the resolved rate (McNemar's bootstrap interval of the difference of
+    rates, 10,000 resamples, seed 42) on the 19 tasks at 0.975; carlegid_diet - carlegid and the pairs with openhands
+    at the same confidence beside it. The run ends after the last task (one look).
+thresholds:
+  min_resolved_gain_ci_low: 0.0      # "resolves more": the whole interval of carlegid_nbest - carlegid above 0
+  max_false_done: 0                  # CarlEgid's tasks (every CarlEgid arm) that claim done with failing hidden checks
+sets:
+  test: "bench/suite_v2 tasks 05, 23, 08, 09, 24, 01, 04 (never run under ca0-new3arm, never read by the study)"
+  tuning: "bench/suite_v2 tasks 17, 11, 22, 06, 15, 13, 20, 16, 02, 14, 03, 18 (the night trial's 12, read step by step)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  openhands_image: "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554"   # agent-canvas:1.46.0
+  openhands_repo_digest: "sha256:3d805efd6bfefb006e86a1390b5b015094320d7b8820423050047c8f6b472f9d"
+  budget_s: 300                      # the same cap for every arm on every task (read by the runner)
+  num_ctx: 32768                     # CarlEgid's and the proxy's starting context
+  keep_measures: true                # CarlEgid's turns in ordinary chats: every call traced (memory frozen)
+  carlegid_sets: ['agent.finish_when_green=true', 'agent.acceptance_minimal="auto"',
+                  'agent.kept_behaviour_check="auto"']   # the rematch's: every CarlEgid arm has them
+  carlegid_arms:                     # each arm's one setting on top of carlegid_sets (carlegid: none, the "off")
+    carlegid_nbest: ['agent.candidate_fixes="auto"']     # CODE-NBEST, as ca0-nbest
+    carlegid_diet: ['agent.decode_diet="auto"']          # CODE-SPEED, as ca0-diet
+  budget: "300 s per task for every arm (frozen.budget_s), one attempt, no retries; at the cap CarlEgid's turn is
+    stopped by the bench (its working copy copied first and graded as it was), OpenHands' conversation is paused (the
+    same)"
+  carlegid_setup: >-
+    as ca0-new3arm: a staging copy of this commit with agent.escalation off and qwen3.5:9b as the only model, plus
+    frozen.carlegid_sets and the arm's frozen.carlegid_arms entry (a fresh staging copy for each arm's block);
+    run_coding_bench.py --suite v2 --model qwen3.5:9b --harness-profile full --grade-at-cap --keep-measures, effort
+    normal, memory frozen, the engine's other settings at their defaults
+  openhands_setup: "as ca0-fair23 (frozen.openhands_setup), unchanged"
+  grading: >-
+    run_coding_bench.py's hidden checks, constraints and regression tests, the same for every arm; OpenHands' answers
+    through --compare-tool, after the writes after its cap have been put back
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET); an idle resident of another application is accepted (--allow-busy-gpu) and recorded

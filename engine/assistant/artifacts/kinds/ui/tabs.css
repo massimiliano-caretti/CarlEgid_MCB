@@ -1,0 +1,15 @@
+.cui-tabs { display: flex; flex-direction: column; gap: .5rem; }
+.cui-tabs[data-orientation="vertical"] { flex-direction: row; }
+.cui-tabs-list { display: inline-flex; align-items: center; justify-content: center; width: fit-content; gap: 2px;
+  padding: 3px; border-radius: var(--cui-radius); background: var(--code-bg); color: var(--ink-2); }
+.cui-tabs-list[aria-orientation="vertical"] { flex-direction: column; align-items: stretch; height: fit-content; }
+.cui-tabs-trigger { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: .375rem;
+  padding: .3rem .75rem; border: 1px solid transparent; border-radius: calc(var(--cui-radius) - 2px); background: transparent;
+  color: var(--ink-2); font: inherit; font-size: .875rem; font-weight: 500; white-space: nowrap; cursor: pointer;
+  transition: background-color .15s, color .15s, box-shadow .15s; }
+.cui-tabs-trigger:hover { color: var(--ink); border-color: transparent; }
+.cui-tabs-trigger[data-state="active"] { background: var(--surface); color: var(--ink); border-color: var(--border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.cui-tabs-trigger:disabled { opacity: .5; pointer-events: none; }
+.cui-tabs-trigger :where(svg) { width: 1rem; height: 1rem; }
+.cui-tabs-content { flex: 1; border-radius: calc(var(--cui-radius) - 2px); }

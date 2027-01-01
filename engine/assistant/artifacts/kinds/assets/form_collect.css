@@ -1,0 +1,100 @@
+/* A form that collects responses (kinds/form_collect.py, assets/form_collect.js), on top of form.css: one column of
+   questions, the label above its control, the error under it, a bar that fills as the answers come, a big Submit and a
+   confirmation that draws its tick. Theme colours only (light and dark); white text only on --accent-fill. */
+.fm-collect { max-width: 720px; }
+.fm-collect .fm-fields { margin-top: 22px; }
+.fm-collect .fm-fields[hidden], .fm-collect [hidden] { display: none; }
+.fm-collect .fm-field { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 16px 0; margin: 0; border-left: 0;
+  border-right: 0; border-bottom: 0; min-width: 0; }
+.fm-collect fieldset.fm-field { padding: 16px 0; }
+.fm-collect fieldset.fm-field > legend { padding: 0; margin: 0 0 8px; font-weight: 600; float: left; width: 100%;
+  font-size: 1em; letter-spacing: normal; text-transform: none; color: var(--ink); }
+.fm-collect fieldset.fm-field > legend + * { clear: both; }
+.fm-collect .fm-field > label { font-weight: 600; }
+.fm-collect .fm-hint { grid-column: auto; margin-top: -4px; }
+.fm-star { color: color-mix(in srgb, #d92d20 75%, var(--ink)); font-weight: 700; }
+.fm-required-note { margin: 10px 0 0; color: var(--muted); font-size: .88em; }
+.fm-collect .fm-field input[type="email"], .fm-collect .fm-field textarea {
+  width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 10px; padding: .55em .75em; min-height: 42px;
+  transition: border-color .15s, box-shadow .15s; }
+.fm-collect .fm-field textarea { resize: vertical; min-height: 7.5em; line-height: 1.45; }
+.fm-collect .fm-field textarea:focus-visible, .fm-collect .fm-field input:focus-visible {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+.fm-collect .fm-field textarea[aria-invalid="true"], .fm-collect .fm-field select[aria-invalid="true"],
+.fm-collect fieldset[aria-invalid="true"] .fm-options, .fm-collect fieldset[aria-invalid="true"] .fm-scale {
+  border-color: #c2410c; box-shadow: 0 0 0 3px rgb(194 65 12 / .18); }
+.fm-collect .fm-error { grid-column: auto; }
+.fm-collect .fm-error::before { content: "! "; }
+
+/* choices: big targets, the whole row clickable */
+.fm-options { display: grid; gap: 6px; border-radius: 12px; }
+.fm-option { display: flex; align-items: center; gap: 10px; padding: .6em .8em; border: 1px solid var(--border);
+  border-radius: 10px; background: var(--bg); cursor: pointer; transition: border-color .15s, background .15s; }
+.fm-option:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.fm-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
+.fm-option:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--bg)); }
+.fm-option:has(input:focus-visible) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+
+/* rating: stars (up to 5) or numbered points (up to 10); the real radios stay for keys and screen readers */
+.fm-scale { display: flex; flex-wrap: wrap; gap: 6px; border-radius: 12px; }
+.fm-point { position: relative; display: inline-grid; place-items: center; min-width: 44px; height: 44px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--bg); cursor: pointer; font-weight: 700;
+  font-variant-numeric: tabular-nums; transition: transform .12s, background .15s, border-color .15s, color .15s; }
+.fm-point input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.fm-point:has(input:focus-visible) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+.fm-point.fm-lit { background: var(--accent-fill, var(--accent)); border-color: var(--accent-fill, var(--accent)); color: #fff; }
+.fm-stars .fm-point { border: 0; background: none; min-width: 40px; font-size: 1.9em; color: var(--grid); }
+.fm-stars .fm-point.fm-lit { background: none; color: #e8a10c; }
+.fm-point:hover { transform: translateY(-1px); }
+.fm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* a file: the browser's own picker, its button drawn in the theme */
+.fm-collect input[type="file"] { font: inherit; color: var(--ink-2); max-width: 100%; }
+.fm-collect input[type="file"]::file-selector-button { font: inherit; margin-right: 12px; padding: .5em 1em; cursor: pointer;
+  border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+.fm-collect input[type="file"]:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px; border-radius: 10px; }
+.fm-collect input[type="file"][aria-invalid="true"]::file-selector-button { border-color: #c2410c; }
+
+/* Submit and its note */
+.fm-send { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px; }
+.fm-submit { font: inherit; font-weight: 700; font-size: 1.05em; padding: .75em 1.8em; border-radius: 12px; border: 0;
+  cursor: pointer; background: var(--accent-fill, var(--accent)); color: #fff;
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 80%, transparent); transition: transform .12s, filter .15s; }
+.fm-submit:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.fm-submit:disabled { cursor: progress; filter: saturate(.6); transform: none; }
+.fm-collect .fm-submit:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 3px; }
+.fm-status { margin: 0; color: var(--ink-2); font-weight: 600; }
+.fm-status.fm-bad { color: color-mix(in srgb, #d92d20 70%, var(--ink)); }
+
+/* the bar at the top: how much of the form is answered */
+.fm-progress { position: sticky; top: 0; z-index: 2; height: 4px; margin: -28px -22px 24px; background: var(--grid); }
+.fm-progress span { display: block; height: 100%; width: var(--done, 0%); background: var(--accent);
+  border-radius: 0 4px 4px 0; transition: width .3s ease-out; }
+
+/* the confirmation */
+.fm-done { margin-top: 28px; padding: 36px 24px; text-align: center; border-radius: 18px; border: 1px solid var(--border);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface) 65%); outline: none; }
+.fm-done[hidden] { display: none; }
+.fm-done h2 { margin: 12px 0 6px; }
+.fm-message { margin: 0 auto 18px; max-width: 46ch; color: var(--ink-2); white-space: pre-line; }
+.fm-done-mark svg { width: 64px; height: 64px; fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round;
+  stroke-linejoin: round; }
+.fm-done-mark circle { stroke-dasharray: 151; stroke-dashoffset: 151; animation: fm-draw .5s ease-out forwards; }
+.fm-done-mark path { stroke-dasharray: 36; stroke-dashoffset: 36; animation: fm-draw .35s .35s ease-out forwards; }
+@keyframes fm-draw { to { stroke-dashoffset: 0; } }
+.fm-again { border-radius: 10px; padding: .55em 1.1em; }
+
+@media (max-width: 760px) {
+  .fm-progress { margin: -18px -14px 18px; }
+  .fm-collect { padding-bottom: 40px; }
+  .fm-submit { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fm-done-mark circle, .fm-done-mark path { animation: none; stroke-dashoffset: 0; }
+  .fm-progress span, .fm-point, .fm-option, .fm-submit { transition: none; }
+}
+@media print {
+  .fm-progress, .fm-send { display: none; }
+}

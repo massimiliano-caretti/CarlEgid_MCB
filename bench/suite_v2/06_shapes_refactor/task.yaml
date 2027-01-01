@@ -1,0 +1,24 @@
+id: 06_shapes_refactor
+title: Remove duplication in the shapes package
+category: refactor_api
+language: python
+difficulty: medium
+time_budget_s: 1500
+requires: [python]
+prompt: |
+  The three shape classes in shapes/ duplicate the same validation and comparison code. Refactor:
+  - move the validation into one function `require_positive(name, value)` in a new module
+    shapes/validation.py (same error type and messages as today) and use it everywhere;
+  - add a base class `Shape` in shapes/base.py with the shared logic (describe(), ordering and
+    equality by area) and make Circle, Rectangle and Triangle inherit from it;
+  - remove the per-class `_validate` helpers.
+  The public API must not change: `from shapes import Circle, Rectangle, Triangle, total_area`,
+  constructors, area(), perimeter(), describe(), sorting, error messages.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_structure.py]
+  regression: [test_hidden_public_api.py]
+allowed: ["shapes/**", "tests/**"]

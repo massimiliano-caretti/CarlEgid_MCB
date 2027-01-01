@@ -1,0 +1,3 @@
+schema_version: "1.1"
+name: python-library
+expected_outcome: "A workflow that installs, tests on every push, with few rights and no fake green."

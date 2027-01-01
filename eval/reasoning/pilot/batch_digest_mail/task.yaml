@@ -1,0 +1,24 @@
+id: batch_digest_mail
+title: The weekly digest renders and sends one e-mail at a time
+category: performance
+language: python
+difficulty: medium
+time_budget_s: 600
+requires: [python]
+prompt: |
+  L'invio del digest settimanale a 30.000 iscritti dura ore: digest.send.send_digests rende il modello una volta
+  per iscritto e manda un'e-mail per chiamata al gateway. Gli iscritti usano solo poche lingue, e il gateway ha
+  anche send_bulk(), che manda lo stesso testo a 50 destinatari al massimo per chiamata. Riduci al minimo sia i
+  rendering sia le chiamate al gateway: ogni iscritto deve ricevere esattamente un'e-mail, nella sua lingua, e
+  la funzione restituisce ancora il numero di e-mail inviate.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_bulk.py]
+  regression: [test_hidden_send_regression.py]
+allowed: ["digest/**", "tests/**"]
+pilot:
+  family: batching
+  contrast: false
+  expected: [bin_packing, reuse_by_key]   # 50 recipients per call, the same body for every reader of a language
+  pairs_with: batch_price_lines           # the same structure in other words

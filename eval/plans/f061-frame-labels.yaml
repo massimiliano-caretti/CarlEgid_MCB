@@ -1,0 +1,60 @@
+# Does a line per camera / screen frame (interface.camera_frame_labels, TODO_LIST F061) help a vision model tell what
+# the camera shows NOW from what it showed before? Written before any run (2026-12-07): the A/B was never run, the
+# wording was never tuned on these scenes (tuning: none). With the setting on, the frame of the latest user message
+# gets "[Camera frame of now, taken at HH:MM:SS: this is what the camera shows now; the frame in an earlier message is
+# older, taken 1 min 42 s before this one.]" and every earlier frame "[Earlier camera frame, taken at HH:MM:SS,
+# reduced to a thumbnail: not what the camera shows now.]"; off, the history is byte-identical to before
+# (tests/unit/storage/test_camera_frame_labels.py). Runs and report: scripts/bench/frame_labels_ab.py (it refuses to
+# run without this plan and stores its digest). Method and the earlier dry check:
+# docs/research/2026-12-01-artifacts_media-frame-labels.md.
+id: f061-frame-labels
+item: TODO_LIST F061
+fixed_at: "2026-12-07T22:45:00+01:00"
+hypothesis: >-
+  On the same vision model and scripted 2-frame scenes, the messages with the frame labels on (B) are answered right
+  ("what is there now", "what changed since before") in more paired units than with them off (A), and in no unit
+  that A answers right does B answer wrong.
+metrics:
+  - {name: now_right, direction: higher}         # the object of now named (colour and shape), the earlier one only as before
+  - {name: changed_right, direction: higher}     # both objects named, the earlier one first
+  - {name: on_worse, direction: lower}           # paired units right with the labels off and wrong with them on
+  - {name: seconds, direction: lower}            # wall time of the answer (the lines add about 27 tokens per frame)
+conditions: [labels_off, labels_on]
+baseline: labels_off
+sample:
+  n: 20
+  rationale: >-
+    the 10 scripted scenes of the script x 2 questions = 20 paired (scene, question) units per arm, 40 calls of
+    qwen3-vl:8b with two images each (about 10 minutes plus loading, temperature 0: one run per unit, repetitions
+    would repeat the same answer). Too small for significance unless the effect is large (exact McNemar reaches
+    p < 0.05 only with at least 6 discordant units all for one arm): the p-value is reported, but the decision is the
+    pre-set rule below (eval/off_status.yaml on_when), which is a screen for harm before a cheap prompt change, not a
+    claim of a gain. A positive screen is published as such, never as a measured improvement.
+analysis: {test: mcnemar, confidence: 0.95, correction: none}
+thresholds:
+  min_on_better: 1          # units right only with the labels on: at least 1
+  max_on_worse: 0           # units right only with the labels off: none
+  alpha: 0.05               # exact McNemar on the 20 paired units, reported only
+  scenes: 10
+  questions: 2
+sets:
+  test: "scripts/bench/frame_labels_ab.py SCENES (10 scripted 2-frame scenes, coloured shapes) x QUESTIONS (now, changed)"
+  tuning: none
+frozen:
+  models: [qwen3-vl:8b]     # on Ollama, its digest recorded in the result; nothing downloaded for the run
+  arms: >-
+    the same messages built by CarlEgid's own ContextBuilder; only the builder's frame_labeler differs (None for
+    labels_off, engine/storage/camera_frames.frame_labels for labels_on); the same system line for both
+  frames: >-
+    the earlier frame re-encoded by prepare_frame at 1024 px and reduced to the 320 px thumbnail (THUMBNAIL_QUALITY),
+    the frame of now at 1024 px, both JPEG as camera mode stores them; 1 min 42 s apart
+  sampling: temperature 0, think false, num_predict 120, num_ctx 8192
+  order: for each scene, for each question, labels_off then labels_on, one call at a time
+  grading: >-
+    keywords, as coded in the script's grade(): now_right = the colour and shape of the object of now named and the
+    earlier colour absent or named with a change word; changed_right = both colours named, the earlier one first.
+    Every answer is saved for reading; a grading error found on reading is reported, never corrected in the numbers
+  environment: inside the GPU lock, never while someone chats on the live CarlEgid (--live-check stops the run)
+  decision: >-
+    ON (interface.camera_frame_labels true in config/settings.yaml, eval/off_status.yaml updated) only when
+    on_better >= 1 AND on_worse == 0; otherwise it stays OFF with the failed clause named

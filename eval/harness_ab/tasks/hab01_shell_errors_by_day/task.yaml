@@ -1,0 +1,21 @@
+id: hab01_shell_errors_by_day
+title: Shell script that counts ERROR lines per day
+category: shell
+language: shell
+difficulty: easy
+time_budget_s: 600
+requires: [python, bash]
+prompt: |
+  Write the bash script scripts/errors_by_day.sh. It takes the path of a log file as its first argument
+  and prints one line per day that has at least one ERROR entry, formatted as `YYYY-MM-DD COUNT`, sorted
+  by date (oldest first). Log lines look like `2026-03-01T10:00:00 ERROR disk full` (the level is the
+  second field; lines with other levels are ignored). With no argument, or a file that does not exist,
+  it prints a message on stderr and exits with status 2. examples/service.txt is an example input.
+visible:
+  command: bash scripts/errors_by_day.sh examples/service.txt
+  expect: fail
+check:
+  kind: pytest
+  target: [test_hidden_errors_by_day.py]
+protected: ["examples/**"]
+allowed: ["scripts/**"]

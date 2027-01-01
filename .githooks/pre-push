@@ -1,0 +1,10 @@
+#!/bin/sh
+# CarlEgid's push checks (docs/UPDATES.md). Every push: nothing private leaves this computer (check_push_privacy.py).
+# A push to GitHub's main: it is an update the installed copies take, held to its rules (check_release_notes.py).
+# Enabled once per clone with: git config core.hooksPath .githooks
+root="$(git rev-parse --show-toplevel)" || exit 1
+here="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)" || exit 1
+python="$(command -v python3 || command -v python)"
+refs="$(cat)"
+printf '%s\n' "$refs" | "$python" "$here/scripts/ci/check_push_privacy.py" --root "$root" --pre-push "$1" "$2" || exit 1
+printf '%s\n' "$refs" | "$python" "$root/scripts/ci/check_release_notes.py" --pre-push "$1" "$2"

@@ -1,0 +1,25 @@
+id: w08_js_dispatch_workdays
+title: Tests for the warehouse dispatch calendar
+category: test_writing
+language: javascript
+difficulty: medium
+time_budget_s: 300
+requires: [node]
+prompt: |
+  Nothing really tests src/workdays.js, the calendar that tells customers when their order leaves the
+  warehouse and when it arrives. Please write test/workdays.test.mjs with node:test: strict parsing of
+  days (impossible dates too), weekends and holidays, the next working day, adding working days in both
+  directions (and a count that is not a whole number), counting working days between two days in either
+  order, the 15:00 UTC cut-off of shipDay, and deliveryDay. Use fixed dates, not today's. It has to pass
+  with node --test on the current code, and src/ stays as it is.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: mutation
+  framework: node
+  tests: ["test/*.test.mjs", "test/*.test.js"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["src/**"]
+allowed: ["test/**", "package.json"]

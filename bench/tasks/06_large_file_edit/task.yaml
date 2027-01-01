@@ -1,0 +1,4 @@
+title: Modifica precisa in un file lungo
+prompt: 'In pricing.py: porta TAX_RATE da 0.20 a 0.22 e correggi apply_discount (lo
+  sconto viene applicato due volte). Non toccare nient''altro nel file.'
+check: pytest

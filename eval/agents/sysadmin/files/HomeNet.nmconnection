@@ -1,0 +1,7 @@
+[connection]
+id=HomeNet
+type=wifi
+
+[wifi-security]
+key-mgmt=wpa-psk
+psk=SuperSecretWifi

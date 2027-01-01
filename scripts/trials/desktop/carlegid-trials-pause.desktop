@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Prove CarlEgid: pausa (libera la GPU)
+Comment=Pause the CarlEgid trials and free the GPU; the results are kept (scripts/trials/pause.py pause --free-gpu)
+Exec="@PYTHON@" "@REPO@/scripts/trials/pause.py" pause --free-gpu --notify
+Path=@REPO@
+Icon=media-playback-pause
+Terminal=false
+Categories=Development;

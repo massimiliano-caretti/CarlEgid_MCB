@@ -1,0 +1,23 @@
+id: u11_timerange_api_refactor
+title: Replace start/end arguments with a TimeRange, old calls deprecated
+category: refactor_api
+language: python
+difficulty: medium
+time_budget_s: 300
+requires: [python]
+prompt: |
+  People keep swapping start and end when they call Client.fetch_series(name, start, end, step). Let's
+  change the API: add a frozen dataclass TimeRange(start, end) in a new module metricsdb/timerange.py
+  (ValueError if end is before start, exported from the metricsdb package too) and make the new form
+  client.fetch_series(name, TimeRange(start, end), step=60), with step keyword-only. For one release the old
+  calls (start and end positional or as start=/end= keywords, step positional or keyword) must keep working
+  with the same results, but emit a DeprecationWarning. Move every caller inside metricsdb (dashboard,
+  alerts) to the new form so they no longer trigger the warning. Results must not change.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_timerange_api.py]
+  regression: [test_hidden_series_values.py]
+allowed: ["metricsdb/**", "tests/**", "README.md"]

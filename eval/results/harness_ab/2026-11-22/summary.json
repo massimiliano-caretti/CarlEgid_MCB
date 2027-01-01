@@ -1,0 +1,146 @@
+{
+  "label": "",
+  "ended": "calibrate-only",
+  "budget_s": 10800.0,
+  "used_s": 149,
+  "arms": {
+    "A": {
+      "label": "CarlEgid today (carlegid tools, current coding model)",
+      "model": "auto",
+      "kind": "engine",
+      "dialect": "carlegid",
+      "standard_only": false
+    },
+    "B": {
+      "label": "pure pi harness on the pi adapter",
+      "model": "qwen3.8:27b-pi",
+      "kind": "harness",
+      "dialect": "carlegid",
+      "standard_only": false
+    },
+    "C": {
+      "label": "CarlEgid + pi dialect (dual tools) on the pi adapter",
+      "model": "qwen3.8:27b-pi",
+      "kind": "engine",
+      "dialect": "pi",
+      "standard_only": false
+    },
+    "D": {
+      "label": "CarlEgid + pi dialect, standard tools only, on the pi adapter",
+      "model": "qwen3.8:27b-pi",
+      "kind": "engine",
+      "dialect": "pi",
+      "standard_only": true
+    }
+  },
+  "dropped_arms": {},
+  "left_out_tasks": {},
+  "runs": 0,
+  "decision": {
+    "arms": [
+      "A",
+      "B",
+      "C",
+      "D"
+    ],
+    "complete_tasks": [],
+    "incomplete_tasks": [],
+    "overall": {},
+    "categories": {},
+    "pairs": [],
+    "verdicts": [],
+    "combined_on": false,
+    "combined_arm": null,
+    "routing": {},
+    "strength": "no complete task: nothing can be concluded"
+  },
+  "scenarios": [
+    {
+      "decode_tps": 3,
+      "prefill_tps": 60,
+      "load_s": 120,
+      "tasks": 2,
+      "arms": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 110
+    },
+    {
+      "decode_tps": 6,
+      "prefill_tps": 120,
+      "load_s": 90,
+      "tasks": 4,
+      "arms": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 137
+    },
+    {
+      "decode_tps": 10,
+      "prefill_tps": 200,
+      "load_s": 60,
+      "tasks": 7,
+      "arms": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 148
+    },
+    {
+      "decode_tps": 3,
+      "prefill_tps": 60,
+      "load_s": 120,
+      "tasks": 3,
+      "arms": [
+        "A",
+        "B",
+        "C"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 114
+    },
+    {
+      "decode_tps": 6,
+      "prefill_tps": 120,
+      "load_s": 90,
+      "tasks": 7,
+      "arms": [
+        "A",
+        "B",
+        "C"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 155
+    },
+    {
+      "decode_tps": 10,
+      "prefill_tps": 200,
+      "load_s": 60,
+      "tasks": 10,
+      "arms": [
+        "A",
+        "B",
+        "C"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 157
+    }
+  ]
+}

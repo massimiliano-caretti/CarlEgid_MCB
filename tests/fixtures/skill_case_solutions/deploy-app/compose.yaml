@@ -1,0 +1,8 @@
+services:
+  note:
+    build: .
+    restart: unless-stopped
+    ports: ["8000:8000"]
+    volumes: ["note:/dati"]
+volumes:
+  note:

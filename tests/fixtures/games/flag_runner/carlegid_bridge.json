@@ -1,0 +1,11 @@
+{
+  "protocol": 1,
+  "actions": ["move_right", "move_left", "jump"],
+  "observations": {
+    "scene_tree": true,
+    "nodes": {"Player": ["position", "velocity", "script"], "Flag": ["position"], "../Outside": ["position"]},
+    "state": ["reached_flag", "jumps", "on_floor", "wind"],
+    "frame": true
+  },
+  "limits": {"max_step_frames": 300, "max_episode_frames": 3600}
+}

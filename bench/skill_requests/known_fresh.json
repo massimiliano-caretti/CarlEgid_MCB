@@ -1,0 +1,154 @@
+{
+ "3d-scene": [
+  "vorrei vedere un elicottero in 3D che atterra su un prato",
+  "animate a teapot in 3D on a wooden table"
+ ],
+ "godot-game": [
+  "fammi un gioco dove una navicella spara agli asteroidi, in Godot",
+  "I'd like a platformer with enemies built in Godot"
+ ],
+ "web-mini-app": [
+  "mi fai una paginetta per calcolare la rata del mutuo?",
+  "a little tool in the browser to split a restaurant bill"
+ ],
+ "shape-an-idea": [
+  "ho in testa un progetto ma è ancora confuso, mi dai una mano a chiarirlo?",
+  "I have a vague idea and need someone to reason with"
+ ],
+ "compare-and-choose": [
+  "meglio un'auto ibrida o diesel per fare trentamila chilometri l'anno?",
+  "which vacuum cleaner is the best buy for a small flat?"
+ ],
+ "official-paperwork": [
+  "cosa devo portare per fare il cambio di residenza?",
+  "help me write a formal letter to cancel my gym contract"
+ ],
+ "job-application": [
+  "mi candido come magazziniere, sistemami il CV",
+  "prepare me for a job interview next week"
+ ],
+ "fill-form": [
+  "compilami questa richiesta di rimborso in PDF",
+  "can you fill out the attached registration form"
+ ],
+ "data-from-documents": [
+  "ho cento scontrini fotografati, mi serve un foglio con data e importo",
+  "read all these delivery notes and list number, date and customer"
+ ],
+ "clean-table": [
+  "il file dei clienti ha righe ripetute e telefoni scritti male, ripuliscilo",
+  "merge these two spreadsheets even if the names are spelled differently"
+ ],
+ "long-document": [
+  "vorrei scrivere un manuale d'uso completo, capitolo per capitolo",
+  "help me write a fifty page report"
+ ],
+ "compare-documents": [
+  "il nuovo contratto d'affitto è diverso da quello di prima? dimmi dove",
+  "show me the differences between the old and the new policy"
+ ],
+ "meeting-minutes": [
+  "ho registrato l'assemblea di condominio, scrivi il verbale",
+  "turn my notes of the call into minutes with action items"
+ ],
+ "narrated-video": [
+  "realizza un filmato di due minuti con una voce che presenta il nostro agriturismo",
+  "make a short documentary with narration about volcanoes"
+ ],
+ "audiobook-podcast": [
+  "registra questo testo con una bella voce così lo ascolto in macchina",
+  "make a two-voice podcast about this paper"
+ ],
+ "subtitle-translate-video": [
+  "questo video è in tedesco, mettici i sottotitoli in italiano",
+  "translate the speech of this video and add captions"
+ ],
+ "organise-files": [
+  "la scrivania del computer è un disastro, sistema i file in cartelle",
+  "sort my photos into folders by year"
+ ],
+ "inbox-triage": [
+  "ho duecento mail arretrate, dimmi quali sono importanti",
+  "go through my unread emails and draft answers"
+ ],
+ "daily-brief": [
+  "che cosa mi aspetta oggi?",
+  "summarise my appointments and deadlines for this week"
+ ],
+ "create-automation": [
+  "ogni mattina alle sette scarica il listino e salvalo",
+  "check this page every hour and tell me when tickets are available"
+ ],
+ "understand-project": [
+  "ho ereditato questo codice, dimmi com'è fatto e da dove partire",
+  "walk me through the structure of this repo"
+ ],
+ "upgrade-migration": [
+  "porta l'applicazione da Vue 2 a Vue 3",
+  "migrate this script from Python to Go"
+ ],
+ "performance-tuning": [
+  "l'elaborazione dura mezz'ora, si può accorciare?",
+  "this function is slow, optimise it"
+ ],
+ "hard-bug": [
+  "il server cade una volta ogni tanto senza motivo apparente",
+  "tests pass locally but sometimes fail on CI"
+ ],
+ "web-app-check": [
+  "fai un giro sul mio negozio online e segnala i difetti",
+  "try the signup form on a phone screen and report problems"
+ ],
+ "build-mcp-server": [
+  "mi serve un server MCP che legga il mio magazzino",
+  "write an MCP server exposing a search tool"
+ ],
+ "collect-web-data": [
+  "prendi da questo sito tutti gli orari dei treni e mettili in un CSV",
+  "gather the product names and prices from this shop's pages"
+ ],
+ "project-docs": [
+  "il progetto non ha un README, scrivilo",
+  "write user documentation for this library"
+ ],
+ "web-design": [
+  "la mia pagina sembra vecchia, dalle un aspetto moderno",
+  "redesign this landing page so it looks elegant"
+ ],
+ "anonymise-documents": [
+  "devo mandare questa sentenza senza i nomi delle persone",
+  "strip all personal information from this document before I share it"
+ ],
+ "-": [
+  "ciao, come va?",
+  "che ore sono a Tokyo?",
+  "traduci in inglese: il gatto dorme",
+  "quanto fa 17 per 23?",
+  "scrivi una poesia sull'autunno",
+  "spiegami la relatività in parole semplici",
+  "what is the capital of Australia?",
+  "che tempo fa domani a Torino?",
+  "ricordami di chiamare la mamma alle 18",
+  "metti un po' di musica jazz",
+  "correggi questa frase: io ho andato a casa",
+  "dammi una ricetta con le zucchine",
+  "chi ha vinto il mondiale del 1982?",
+  "write a function that reverses a string",
+  "che cos'è un buco nero?",
+  "grazie, perfetto",
+  "riassumi questo articolo",
+  "disegna un gatto astronauta",
+  "apri il file note.txt",
+  "quanto è alto il Monte Bianco?",
+  "consigliami un libro giallo",
+  "cosa significa la parola resilienza?",
+  "aggiungi un pulsante rosso alla barra",
+  "perché il cielo è blu?",
+  "fix the typo in line 12",
+  "racconta una barzelletta",
+  "quali sono i sintomi dell'influenza?",
+  "converti 10 miglia in chilometri",
+  "continua",
+  "scrivi una mail a Paolo per spostare la cena"
+ ]
+}

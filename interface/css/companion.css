@@ -1,0 +1,103 @@
+/* =====================================================================
+   Animated companion (floating window)
+   ===================================================================== */
+
+.companion-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 120px;
+  z-index: 60;                         /* above the chat, below the dialogs (70) */
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(6px);
+  user-select: none;
+}
+.companion-panel[hidden] { display: none; }
+.companion-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 0 12px;
+  cursor: grab;
+  touch-action: none;
+}
+.companion-header:active { cursor: grabbing; }
+/* the CE mark before the name "CarlEgid" (the owner, 27/11): the same icon as the chat bar's round button */
+.companion-mark { flex: none; width: 18px; height: 18px; display: block; margin-right: 4px; pointer-events: none; }
+.companion-header:has(.companion-mark) { gap: 2px; }    /* room for the whole name beside its four buttons */
+.companion-name {
+  flex: 1;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.companion-panel .icon-button.small { width: 28px; height: 28px; }
+.companion-canvas { display: block; width: 200px; height: 200px; margin: 0 auto; }
+.companion-modes { display: flex; justify-content: center; gap: 6px; padding: 6px 0 2px; }
+.companion-controls { display: grid; gap: 2px; }
+.companion-modes .toggle-chip { padding: 2px 10px; font-size: 12px; }
+/* the window large: centred, the sphere as big as the screen allows */
+.companion-panel.maximized {
+  left: 50% !important; top: 50% !important; right: auto !important; bottom: auto !important;
+  width: min(92vw, calc(92vh - 120px)); transform: translate(-50%, -50%);
+}
+.companion-panel.maximized .companion-canvas { width: calc(100% - 20px); height: auto; aspect-ratio: 1 / 1; }
+/* its speaker and its microphone: two chips bordered like the others, each on and off by itself; grey = off,
+   CarlEgid's green = on (no red; 2026-11-16: two independent buttons) */
+.companion-panel .companion-voice { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.companion-panel .companion-voice:not(.on) { color: var(--text-muted, #888); }
+.companion-panel .companion-voice.on { --chip-on: var(--carlegid-ring, #10a37f); border-color: var(--chip-on); color: var(--chip-on);
+  background: color-mix(in srgb, var(--chip-on) 14%, transparent); }
+/* the window in the bar: a chip with its name at the bottom; a click brings it back */
+.companion-dock {
+  position: fixed; left: 16px; bottom: 16px; z-index: 60;
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--bg-elevated); color: var(--text); box-shadow: var(--shadow);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.companion-dock[hidden] { display: none; }
+.companion-dock svg { width: 16px; height: 16px; }
+.companion-status {
+  padding: 0 12px 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* the window out of the browser (companion_popout.js): it fills its own OS window, which the system moves and sizes */
+body.companion-popout-body { height: auto; min-height: 100vh; overflow: hidden; background: var(--bg-elevated); }
+.companion-panel.popped-out, .companion-panel.popped-out.maximized {
+  position: static !important; inset: auto !important; transform: none !important;
+  width: 100%; min-height: 100vh; box-sizing: border-box;
+  border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; background: var(--bg-elevated);
+}
+.companion-panel.popped-out .companion-header { cursor: default; }
+.companion-panel.popped-out .companion-canvas { width: min(calc(100vw - 20px), calc(100vh - 140px)); height: auto; aspect-ratio: 1 / 1; }
+.companion-panel .companion-popout.on { color: var(--accent); }
+
+@media (max-width: 700px) {
+  .companion-panel { width: 150px; right: 12px; bottom: 140px; }
+  .companion-canvas { width: 130px; height: 130px; }
+}
+
+/* the buttons under its picture on one row as far as they go, then the next row */
+.companion-buttons { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 6px 8px 8px; }
+.companion-buttons > .companion-modes, .companion-buttons > .companion-controls { display: contents; }
+/* no "Ready" / "Thinking..." under the picture: kept for screen readers only */
+.companion-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* the voice's pace (companion_tempo.js): a gauge, a slider and the value, on the row of its buttons */
+.companion-panel .companion-tempo { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 140px; max-width: 190px;
+  padding: 2px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-muted); }
+.companion-panel .companion-tempo svg { width: 16px; height: 16px; flex: none; }
+.companion-panel .companion-tempo-range { flex: 1; min-width: 60px; height: 16px; margin: 0; accent-color: var(--accent); }
+.companion-panel .companion-tempo-value { min-width: 34px; font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }

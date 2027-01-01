@@ -1,0 +1,40 @@
+- id: age_lower_bound
+  file: src/validate.js
+  find: "if (age < 18)"
+  replace: "if (age <= 18)"
+- id: age_upper_bound
+  file: src/validate.js
+  find: "if (age > 120)"
+  replace: "if (age >= 120)"
+- id: min_length_off_by_one
+  file: src/validate.js
+  find: "password.length < minLength"
+  replace: "password.length <= minLength"
+- id: no_digit_rule
+  file: src/validate.js
+  find: "if (!/[0-9]/.test(password)) errors.push(\"password needs a digit\");"
+  replace: ""
+- id: spaces_allowed
+  file: src/validate.js
+  find: "if (/\\s/.test(password))"
+  replace: "if (false)"
+- id: tld_one_letter
+  file: src/validate.js
+  find: "[a-z]{2,}"
+  replace: "[a-z]{1,}"
+- id: email_length_limit
+  file: src/validate.js
+  find: "email.length > 254"
+  replace: "email.length > 2540"
+- id: integer_age
+  file: src/validate.js
+  find: "Number.isInteger(age)"
+  replace: "Number.isFinite(age)"
+- id: email_name_rule
+  file: src/validate.js
+  find: "errors.password = [...(errors.password ?? []), \"password cannot contain the email name\"];"
+  replace: ""
+- id: signup_valid_flag
+  file: src/validate.js
+  find: "valid: Object.keys(errors).length === 0"
+  replace: "valid: Object.keys(errors).length <= 1"

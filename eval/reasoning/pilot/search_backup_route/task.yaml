@@ -1,0 +1,24 @@
+id: search_backup_route
+title: The backup route has the fewest hops, not the fastest transfer
+category: bugfix_single
+language: python
+difficulty: medium
+time_budget_s: 600
+requires: [python]
+prompt: |
+  Nightly backups between our sites crawl: netplan.routes.backup_route picks the route with the fewest hops, but a
+  transfer runs at the speed of the slowest link on its route. Make it return the route whose slowest link is as
+  fast as possible, as (list of sites from source to target, that speed in Mbit/s); any such route is fine when
+  several tie. Links work in both directions. Return (None, 0) when the target cannot be reached, and ([source],
+  0) when source and target are the same site. We have up to 2,000 sites and 20,000 links.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_widest.py]
+  regression: [test_hidden_routes_regression.py]
+allowed: ["netplan/**", "tests/**"]
+pilot:
+  family: search
+  contrast: false
+  expected: [widest_path, monotone_binary_search]   # max-min path; or bisect the speed with a reachability test
+  pairs_with: state_ticket_events                    # a graph search in other words

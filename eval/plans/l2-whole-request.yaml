@@ -1,0 +1,21 @@
+# L2 of TODO.md's LAUNCH PLAN: what a person waits for, by request class and load state. Written before any run.
+# The preparation share of 3b has its own plan on the micro suite, where the turn-phase timings are recorded.
+id: l2-whole-request
+item: L2.2
+fixed_at: "2026-10-26T00:00:00+00:00"
+hypothesis: >-
+  With the CPU lane on, a one-line question asked while another chat's coding turn holds the GPU finishes with p90 at
+  most 3x its idle p90 (today 36x: 320 s vs 8.8 s); no other cell gets worse than its lane-off run.
+metrics:
+  - {name: total_p90, direction: lower}
+  - {name: ttft_p50, direction: lower}
+conditions: [lane_on, lane_off]
+baseline: lane_off
+sample:
+  n: 30
+  rationale: >-
+    30 runs per cell gives a p90 resting on 3 observations above it; the bootstrap interval of p90 is reported and
+    a cell whose interval overlaps the target is called inconclusive, never passed
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+thresholds: {max_busy_over_idle_p90: 3.0, max_cell_regression: 0.10}
+sets: {test: bench/latency/whole_request_bench.py CLASSES v1, tuning: none}

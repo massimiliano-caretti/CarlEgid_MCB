@@ -1,0 +1,38 @@
+/* the calendar (react-day-picker's parts, classNames in calendar.js) */
+.cui-cal { display: inline-block; padding: .75rem; border-radius: var(--cui-radius); background: var(--surface);
+  color: var(--ink); font-size: .875rem; --cui-cal-cell: 2.25rem; }
+.cui-cal-frame { display: inline-block; }
+.cui-cal-months { position: relative; display: flex; flex-wrap: wrap; gap: 1rem; }
+.cui-cal-month { display: flex; flex-direction: column; gap: .75rem; }
+.cui-cal-nav { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
+  align-items: center; height: var(--cui-cal-cell); pointer-events: none; }
+.cui-cal-nav-btn { pointer-events: auto; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--cui-cal-cell); height: var(--cui-cal-cell); padding: 0; border: 1px solid transparent;
+  border-radius: calc(var(--cui-radius) - 2px); background: transparent; color: var(--ink); cursor: pointer; }
+.cui-cal-nav-btn:hover { background: var(--code-bg); }
+.cui-cal-nav-btn:disabled, .cui-cal-nav-btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+.cui-cal-caption { display: flex; align-items: center; justify-content: center; height: var(--cui-cal-cell);
+  padding: 0 var(--cui-cal-cell); }
+.cui-cal-caption-label { font-weight: 600; display: inline-flex; align-items: center; gap: .25rem; }
+.cui-cal-dropdowns { display: flex; align-items: center; justify-content: center; gap: .375rem; font-weight: 600; }
+.cui-cal-dropdown-root { position: relative; display: inline-flex; border: 1px solid var(--border);
+  border-radius: calc(var(--cui-radius) - 2px); padding: .125rem .375rem; }
+.cui-cal-dropdown { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.cui-cal-grid { border-collapse: collapse; }
+.cui-cal-weekday { width: var(--cui-cal-cell); padding: 0 0 .25rem; font-size: .75rem; font-weight: 400;
+  color: var(--ink-2); text-align: center; }
+.cui-cal-week-number { font-size: .75rem; color: var(--ink-2); text-align: center; }
+.cui-cal-day { width: var(--cui-cal-cell); height: var(--cui-cal-cell); padding: 0; text-align: center; }
+.cui-cal-day-btn { width: var(--cui-cal-cell); height: var(--cui-cal-cell); padding: 0; border: 0;
+  border-radius: calc(var(--cui-radius) - 2px); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cui-cal-day-btn:hover { background: var(--code-bg); }
+.cui-cal-today .cui-cal-day-btn { background: var(--code-bg); font-weight: 600; }
+.cui-cal-outside { color: var(--ink-2); opacity: .6; }
+.cui-cal-disabled { opacity: .4; }
+.cui-cal-disabled .cui-cal-day-btn { cursor: default; }
+.cui-cal-hidden { visibility: hidden; }
+.cui-cal-range-middle { background: var(--code-bg); }
+.cui-cal-range-start { background: var(--code-bg); border-radius: calc(var(--cui-radius) - 2px) 0 0 calc(var(--cui-radius) - 2px); }
+.cui-cal-range-end { background: var(--code-bg); border-radius: 0 calc(var(--cui-radius) - 2px) calc(var(--cui-radius) - 2px) 0; }
+.cui-cal-selected .cui-cal-day-btn:not([data-range-middle]) { background: var(--accent-fill, var(--accent)); color: #fff; }
+.cui-cal-footer { padding-top: .5rem; font-size: .8125rem; color: var(--ink-2); }

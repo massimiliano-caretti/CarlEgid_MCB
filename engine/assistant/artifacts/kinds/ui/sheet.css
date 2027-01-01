@@ -1,0 +1,19 @@
+.cui-sheet { position: fixed; z-index: 50; display: flex; flex-direction: column; gap: 1rem; overflow: auto;
+  background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgba(0, 0, 0, .25); }
+.cui-sheet:focus { outline: none; }
+.cui-sheet-right, .cui-sheet-left { top: 0; bottom: 0; width: 75%; max-width: 24rem; }
+.cui-sheet-right { right: 0; border-left: 1px solid var(--border); }
+.cui-sheet-left { left: 0; border-right: 1px solid var(--border); }
+.cui-sheet-top, .cui-sheet-bottom { left: 0; right: 0; max-height: 80vh; }
+.cui-sheet-top { top: 0; border-bottom: 1px solid var(--border); }
+.cui-sheet-bottom { bottom: 0; border-top: 1px solid var(--border); }
+.cui-sheet-header { display: flex; flex-direction: column; gap: .375rem; padding: 1.25rem 3rem 0 1.25rem; }
+.cui-sheet-footer { display: flex; flex-direction: column; gap: .5rem; margin-top: auto; padding: 1.25rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .cui-sheet-right { animation: cui-from-right .2s ease-out; } .cui-sheet-left { animation: cui-from-left .2s ease-out; }
+  .cui-sheet-top { animation: cui-from-top .2s ease-out; } .cui-sheet-bottom { animation: cui-from-bottom .2s ease-out; }
+}
+@keyframes cui-from-right { from { transform: translateX(100%); } }
+@keyframes cui-from-left { from { transform: translateX(-100%); } }
+@keyframes cui-from-top { from { transform: translateY(-100%); } }
+@keyframes cui-from-bottom { from { transform: translateY(100%); } }

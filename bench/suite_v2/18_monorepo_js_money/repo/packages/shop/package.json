@@ -1,0 +1,1 @@
+{ "name": "@bakery/shop", "version": "0.9.0", "type": "module", "dependencies": { "@bakery/shared": "1.2.0" } }

@@ -1,0 +1,41 @@
+/* The Responses tab of a collecting form (assets/form_responses.js), for its owner and editors: the tabs, the
+   summary cards with their bars, the table. Theme colours only; hidden while the form is being edited. */
+.fr-tabs { display: flex; gap: 4px; max-width: 720px; margin: 14px auto 0; padding: 0 22px; }
+.fr-tab { border-radius: 10px 10px 0 0; border: 1px solid var(--border); border-bottom: 0; background: var(--surface);
+  color: var(--ink-2); padding: .5em 1.1em; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; }
+.fr-tab[aria-selected="true"] { background: var(--bg); color: var(--ink); box-shadow: inset 0 3px 0 var(--accent); }
+.fr-tab:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+.fr-badge { min-width: 1.6em; padding: 0 .45em; border-radius: 99px; font-size: .8em; font-variant-numeric: tabular-nums;
+  background: var(--accent-fill, var(--accent)); color: #fff; }
+.fr-badge:empty { display: none; }
+.fr-panel { max-width: 1080px; margin: 0 auto; padding: 22px 22px 48px; }
+.fr-panel[hidden], body.ce-editing .fr-tabs, body.ce-editing .fr-panel { display: none !important; }
+.fr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 16px; }
+.fr-head h2 { margin: 0; }
+.fr-actions { margin-left: auto; display: flex; gap: 8px; }
+.fr-actions button { border-radius: 10px; }
+.fr-note { color: var(--muted); font-size: .9em; margin: 4px 0; }
+.fr-bad { color: color-mix(in srgb, #d92d20 70%, var(--ink)); }
+.fr-empty { margin: 40px 0; text-align: center; color: var(--ink-2); }
+.fr-sub { margin: 26px 0 10px; font-size: .82em; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.fr-cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.fr-card { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 14px 16px; min-width: 0; }
+.fr-card h3 { margin: 0; font-size: 1em; }
+.fr-big { font-size: 1.35em; font-weight: 700; margin: 6px 0 8px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.fr-bars { display: grid; gap: 6px; margin-top: 8px; }
+.fr-bar { display: grid; grid-template-columns: minmax(0, 7em) minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: .9em; }
+.fr-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-track { height: 10px; border-radius: 6px; background: var(--grid); overflow: hidden; }
+.fr-fill { display: block; height: 100%; border-radius: 6px; background: var(--accent); transition: width .4s ease-out; }
+.fr-bar-value { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.fr-latest { margin: 8px 0 0; padding-left: 1.1em; color: var(--ink-2); }
+.fr-latest li { overflow-wrap: anywhere; }
+.fr-scroll { overflow: auto; border: 1px solid var(--border); border-radius: 12px; }
+.fr-table { border-collapse: collapse; width: 100%; font-size: .92em; }
+.fr-table th, .fr-table td { padding: 8px 10px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: top;
+  max-width: 24em; overflow-wrap: anywhere; }
+.fr-table th { position: sticky; top: 0; background: var(--surface); font-weight: 650; white-space: nowrap; }
+.fr-when { white-space: nowrap; color: var(--ink-2); }
+.fr-tools { white-space: nowrap; text-align: right; }
+.fr-tools button { margin-left: 4px; }
+@media (prefers-reduced-motion: reduce) { .fr-fill { transition: none; } }

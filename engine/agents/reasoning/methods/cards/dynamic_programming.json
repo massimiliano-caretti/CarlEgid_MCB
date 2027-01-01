@@ -1,0 +1,127 @@
+{
+ "id": "dynamic_programming",
+ "version": 1,
+ "name": "dynamic programming",
+ "signature": {
+  "objective": [
+   "min",
+   "max",
+   "count"
+  ],
+  "any": [
+   "property:overlapping_subproblems",
+   "property:optimal_substructure"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "optimal_substructure",
+   "text": "the best answer is built from best answers of smaller cases",
+   "test": {
+    "property": "optimal_substructure"
+   }
+  },
+  {
+   "id": "overlapping_subproblems",
+   "text": "the same smaller cases recur (a table pays off)",
+   "test": {
+    "property": "overlapping_subproblems"
+   }
+  },
+  {
+   "id": "discrete_state",
+   "text": "the state is discrete and small enough to tabulate",
+   "test": {
+    "no_domain": [
+     "real"
+    ]
+   }
+  }
+ ],
+ "limitations": [
+  "the table grows with the product of the state dimensions",
+  "the solver given here is the 0/1 knapsack; other recurrences are written with the same table pattern"
+ ],
+ "principle": "Define the value of a state from smaller states, fill a table in dependency order, and read the choices back from it.",
+ "prerequisite": "Optimal substructure and a modest number of distinct states.",
+ "counterexample": "Subproblems that share nothing (divide and conquer is simpler) or a continuous state.",
+ "solver": {
+  "kind": "methods",
+  "function": "knapsack",
+  "call": "run_python: from carlegid_math import methods; methods.knapsack(weights, values, capacity, labels)"
+ },
+ "domains": [
+  "finance",
+  "manufacturing",
+  "logistics",
+  "networking"
+ ],
+ "example": {
+  "problem": "Projects of cost 2, 3, 4, 5 and value 3, 4, 5, 6 with a budget of 5: the most value.",
+  "structure": {
+   "entities": [
+    "P1",
+    "P2",
+    "P3",
+    "P4"
+   ],
+   "objective": {
+    "sense": "max",
+    "of": "value within the budget"
+   },
+   "variables": [
+    {
+     "name": "take project",
+     "domain": "boolean"
+    }
+   ],
+   "constraints": [
+    {
+     "kind": "budget",
+     "text": "total cost at most 5"
+    }
+   ],
+   "properties": [
+    "optimal_substructure",
+    "overlapping_subproblems"
+   ]
+  },
+  "solver_args": {
+   "weights": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "values": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "capacity": 5,
+   "labels": [
+    "P1",
+    "P2",
+    "P3",
+    "P4"
+   ]
+  },
+  "expected": [
+   [
+    "value",
+    7,
+    1e-09
+   ],
+   [
+    "items",
+    [
+     "P1",
+     "P2"
+    ],
+    0
+   ]
+  ],
+  "answer": "P1 and P2, value 7"
+ }
+}

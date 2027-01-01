@@ -1,0 +1,92 @@
+{
+ "id": "negative_feedback",
+ "version": 1,
+ "name": "negative feedback",
+ "signature": {
+  "objective": [
+   "decide",
+   "estimate",
+   "find",
+   "min"
+  ],
+  "any": [
+   "relation:feeds_back",
+   "property:feedback"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "corrective_loop",
+   "text": "the loop pushes against a deviation (negative sign)",
+   "test": {
+    "no_property": "positive_feedback"
+   }
+  },
+  {
+   "id": "dynamics_known",
+   "text": "the process's response is known (a transfer function)",
+   "test": {
+    "property": "model_known"
+   }
+  }
+ ],
+ "limitations": [
+  "linear, time-invariant models; saturation and delays need simulation"
+ ],
+ "principle": "Feeding back the error with gain K shrinks the steady-state error by about 1/(1 + K G(0)); stability is read from the closed-loop poles.",
+ "prerequisite": "A corrective loop and a known linear model of the process.",
+ "counterexample": "A loop that amplifies a deviation (positive feedback): it runs away instead of settling.",
+ "solver": {
+  "kind": "math_lab",
+  "operation": "control",
+  "call": "math_lab control {numerator, denominator, pid: {kp, ki, kd}}"
+ },
+ "domains": [
+  "physics",
+  "manufacturing",
+  "chemistry",
+  "biology"
+ ],
+ "example": {
+  "problem": "A heater with response 1/(s + 1) under a proportional controller of gain 2: stable, and its steady-state gain?",
+  "structure": {
+   "objective": {
+    "sense": "decide",
+    "of": "stable and its gain"
+   },
+   "relations": [
+    {
+     "kind": "feeds_back",
+     "between": [
+      "temperature",
+      "heater"
+     ]
+    }
+   ],
+   "properties": [
+    "feedback",
+    "model_known"
+   ]
+  },
+  "solver_args": {
+   "numerator": "1",
+   "denominator": "s + 1",
+   "pid": {
+    "kp": 2
+   }
+  },
+  "expected": [
+   [
+    "stable",
+    true,
+    0
+   ],
+   [
+    "dc_gain",
+    0.6666666666666666,
+    1e-09
+   ]
+  ],
+  "answer": "closed loop 2/(s + 3): stable, gain 2/3"
+ }
+}

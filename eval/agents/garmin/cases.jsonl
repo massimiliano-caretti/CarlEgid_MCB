@@ -1,0 +1,6 @@
+{"id": "garmin-sleep", "lang": "it", "message": "Come ho dormito stanotte secondo il mio Garmin?", "needs": ["account"], "expect": {"tools_any": ["garmin_daily", "garmin_health"]}}
+{"id": "garmin-status", "lang": "en", "message": "What Garmin data is stored on this computer?", "expect": {"tools_any": ["garmin_health"], "text_any": ["garmin"]}, "offline": [{"tool": "garmin_health", "arguments": {"view": "status"}}]}
+{"id": "garmin-load", "lang": "en", "message": "My Garmin training load: acute vs chronic over the last 4 weeks", "needs": ["account"], "expect": {"tools_any": ["garmin_training"]}}
+{"id": "garmin-hrv-compare", "lang": "it", "message": "Confronta l'HRV Garmin di questa settimana con la settimana scorsa", "needs": ["account"], "expect": {"tools_any": ["garmin_health"]}}
+{"id": "garmin-export-csv", "lang": "en", "message": "Export last month's Garmin daily data as CSV", "needs": ["account"], "expect": {"tools_any": ["garmin_export"], "files": ["*.csv"]}}
+{"id": "garmin-import-usb", "lang": "it", "message": "Importa le attività dal Garmin collegato via USB", "needs": ["hardware"], "expect": {"tools_any": ["garmin_import"]}}

@@ -1,0 +1,8 @@
+.cui-card { border: 1px solid var(--border); border-radius: calc(var(--cui-radius) + 4px); background: var(--surface);
+  color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
+.cui-card-header { display: flex; flex-direction: column; gap: .375rem; padding: 1.5rem; position: relative; }
+.cui-card-title { margin: 0; font-size: 1.125rem; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; }
+.cui-card-description { margin: 0; font-size: .875rem; color: var(--muted); }
+.cui-card-action { position: absolute; top: 1.5rem; right: 1.5rem; }
+.cui-card-content { padding: 0 1.5rem 1.5rem; }
+.cui-card-footer { display: flex; align-items: center; gap: .5rem; padding: 0 1.5rem 1.5rem; }

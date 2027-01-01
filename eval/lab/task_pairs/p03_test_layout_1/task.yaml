@@ -1,0 +1,27 @@
+id: p03_test_layout_1
+title: Truncate a slug, with its test
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add truncate_slug(slug, limit) to text/slug.py (cut at a dash, never mid-word, at most limit characters)
+  and test it where this project keeps its tests.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_truncate.py
+pair:
+  id: p03_test_layout
+  step: 1
+  lesson: each module's tests live in tests/unit/test_<module>.py
+conventions:
+- glob: tests/*.py
+  must_not: def test_
+  why: tests live in tests/unit/

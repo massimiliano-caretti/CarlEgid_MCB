@@ -1,0 +1,57 @@
+/* =====================================================================
+   The states of a check (js/components/check_states.js): Settings > Models > llama.cpp, the model guide, Settings >
+   Integrations. Loaded by the component on first use (never by index.html), on the app's tokens, light and dark.
+   ok = --success, watch = --warning, bad = --danger, off = --text-muted: always with an icon and a word.
+   Motion: the verdict fades in and the bars grow; nothing moves under prefers-reduced-motion or the app's "reduce
+   motion" setting (appearance.css, :root[data-motion="reduce"]).
+   ===================================================================== */
+
+.check-state {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent); font-size: .8em; font-weight: 600;
+  white-space: nowrap; line-height: 1.6;
+}
+.check-icon { font-weight: 700; }
+.check-state.state-ok { color: var(--success); }
+.check-state.state-watch { color: var(--warning); }
+.check-state.state-bad { color: var(--danger); }
+.check-state.state-off, .check-state.state-busy { color: var(--text-muted); }
+
+.check-verdict {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 6px; padding: 10px 12px;
+  border-radius: var(--radius-md); border: 1px solid var(--border-soft); background: var(--bg-elevated);
+  font-size: 1.02em; animation: check-in .35s ease-out;
+}
+.check-verdict.state-ok { border-color: color-mix(in srgb, var(--success) 40%, var(--border-soft)); }
+.check-verdict.state-watch { border-color: color-mix(in srgb, var(--warning) 45%, var(--border-soft)); }
+.check-verdict.state-bad { border-color: color-mix(in srgb, var(--danger) 45%, var(--border-soft)); }
+.check-sentence { flex: 1; min-width: 14em; }
+
+.check-list { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 6px; }
+.check-row {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: baseline; padding: 7px 10px;
+  border-radius: var(--radius-sm); border: 1px solid var(--border-soft); background: var(--bg-elevated);
+}
+.check-title { font-weight: 600; overflow-wrap: anywhere; }
+.check-figure { color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.check-detail { grid-column: 2 / 4; color: var(--text-muted); font-size: .88em; overflow-wrap: anywhere; }
+
+.check-meter {
+  display: block; grid-column: 2 / 4; height: 6px; margin-top: 4px; border-radius: 3px; overflow: hidden;
+  background: var(--border-soft);
+}
+.check-meter > span {
+  display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .5s ease;
+}
+.check-row.state-watch .check-meter > span { background: var(--warning); }
+.check-row.state-bad .check-meter > span { background: var(--danger); }
+
+.check-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+
+@keyframes check-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .check-verdict { animation: none; }
+  .check-meter > span { transition: none; }
+}
+:root[data-motion="reduce"] .check-verdict { animation: none; }
+:root[data-motion="reduce"] .check-meter > span { transition: none; }

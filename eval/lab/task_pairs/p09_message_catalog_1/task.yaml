@@ -1,0 +1,27 @@
+id: p09_message_catalog_1
+title: A message for a missing file
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add load(store, name, lang="en") to files/ops.py: the body, or the user message "Not found." ("Non trovato."
+  in Italian) when the name is missing.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_load.py
+pair:
+  id: p09_message_catalog
+  step: 1
+  lesson: user messages come from i18n/messages.py t(key), each key in both en and it
+conventions:
+- glob: files/**/*.py
+  must_not: return\s+[\"'][A-Z]
+  why: messages come from t(key)

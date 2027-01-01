@@ -1,0 +1,22 @@
+id: u12_it_room_bookings
+title: Meeting-room bookings, wrong conflicts (Italian request)
+category: bugfix_multi
+language: python
+difficulty: medium
+time_budget_s: 300
+requires: [python]
+prompt: |
+  Il sistema di prenotazione delle sale riunioni sbaglia i conflitti in due casi. Primo: una prenotazione
+  10:00-11:00 e una 11:00-12:00 nella stessa sala vengono rifiutate come sovrapposte, ma sono consecutive e
+  devono essere accettate (la fine è esclusa). Secondo: se la sala è occupata dalle 22:00 alle 02:00 del
+  giorno dopo, una prenotazione alle 01:00 di quel giorno dopo viene accettata, e non deve. Anche
+  Agenda.libera() deve dare risposte coerenti con queste regole. Correggi il pacchetto prenotazioni senza
+  cambiare l'interfaccia pubblica.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_conflitti.py]
+  regression: [test_hidden_agenda_regression.py]
+allowed: ["prenotazioni/**", "tests/**"]

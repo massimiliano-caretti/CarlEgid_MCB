@@ -1,0 +1,33 @@
+/* The spreadsheet kind, the style of the tools loaded on their first use (sheet_tools.js): the chart panel and the
+   conditional formatting editor. */
+/* the chart panel (sheet_chart_panel.js): a type picker of thumbnails drawn from the data, the series, a preview */
+.sh-panel .f { display: block; margin: 8px 0 4px; color: var(--of-muted); font-size: 12px; }
+.ch-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sh-panel .ch-type { display: grid; justify-items: center; gap: 3px; padding: 6px 4px 5px; border-radius: 9px;
+  border: 1.5px solid var(--of-border-soft); background: var(--of-surface); color: var(--of-ink-2); font-size: 11.5px; }
+.sh-panel .ch-type svg { width: 84px; height: 56px; display: block; }
+.sh-panel .ch-type:hover { border-color: var(--of-border); background: var(--of-surface-2); }
+.sh-panel .ch-type.on { border-color: var(--of-accent); background: var(--of-accent-soft); color: var(--of-ink); }
+.ch-series .line { margin-top: 4px; }
+.ch-preview { margin-top: 10px; border: 1px solid var(--of-border-soft); border-radius: 10px; background: var(--of-surface); overflow: hidden; }
+.ch-preview:empty { display: none; }
+.ch-preview svg { display: block; width: 100%; height: auto; }
+.ch-preview text { font-family: system-ui, sans-serif; fill: var(--of-muted); }
+.ch-preview .ttl { fill: var(--of-ink); font-weight: 600; }
+.sh-panel .ch-actions { position: sticky; bottom: -14px; margin: 8px -14px -14px; padding: 10px 14px;
+  background: var(--of-surface); border-top: 1px solid var(--of-border-soft); border-radius: 0 0 12px 12px; }
+.sh-panel .ch-go { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the conditional formatting panel (sheet_cf.js): style presets, samples of each rule */
+.cf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sh-panel .cf-chip { width: 40px; height: 28px; padding: 0; border-radius: 7px; font: 600 12px/1 system-ui, sans-serif;
+  display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--of-border); }
+.sh-panel .cf-chip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--of-surface), 0 0 0 4px var(--of-accent); }
+.cf-chip b, .cf-sample b { display: block; height: 10px; width: 70%; border-radius: 0 3px 3px 0; align-self: center; margin-right: auto; }
+.cf-style .line { flex-wrap: wrap; }
+.cf-sample { flex: none; width: 30px; height: 20px; border-radius: 5px; border: 1px solid var(--of-border); display: inline-flex;
+  align-items: center; justify-content: center; font: 600 11px/1 system-ui, sans-serif; font-style: normal; }
+.sh-panel .list li.on { background: var(--of-accent-soft); border-radius: 6px; }
+.sh-panel .list li button { padding: 5px 8px; }
+.sh-panel input[type=color] { width: 34px; height: 26px; padding: 0 2px; border: 1px solid var(--of-border); border-radius: 6px;
+  background: var(--of-surface); }
+.sh-panel input[type=color]:disabled { opacity: .4; }

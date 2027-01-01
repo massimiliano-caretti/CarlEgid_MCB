@@ -1,0 +1,56 @@
+$ curl -s http://127.0.0.1:8780/v1/models | python -m json.tool
+{
+    "object": "list",
+    "data": [
+        {
+            "id": "carlegid",
+            "object": "model",
+            "owned_by": "CarlEgid",
+            "type": "model",
+            "display_name": "carlegid",
+            "created_at": "1970-01-01T00:00:00Z"
+        },
+        {
+            "id": "qwen3.5:4b",
+            "object": "model",
+            "owned_by": "ollama",
+            "type": "model",
+            "display_name": "qwen3.5:4b",
+            "created_at": "1970-01-01T00:00:00Z"
+        },
+        {
+            "id": "bge-m3",
+            "object": "model",
+            "owned_by": "ollama",
+            "type": "model",
+            "display_name": "bge-m3",
+            "created_at": "1970-01-01T00:00:00Z"
+        }
+    ],
+    "has_more": false,
+    "first_id": "carlegid",
+    "last_id": "bge-m3"
+}
+
+$ curl -s http://127.0.0.1:8780/v1/chat/completions -H 'Content-Type: application/json' -d '{"model":"carlegid","messages":[{"role":"user","content":"Say hello in five words"}]}' | python -m json.tool
+{
+    "id": "chatcmpl-178126286fa2411dbb2caea807d66a90",
+    "object": "chat.completion",
+    "created": 1796676801,
+    "model": "carlegid",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "Hello there, nice to meet!"
+            },
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+    }
+}

@@ -1,0 +1,3101 @@
+{
+ "date": "2026-12-08 10:35",
+ "load_start": [
+  48.8,
+  35.74,
+  42.67
+ ],
+ "models": {
+  "bge-m3": {
+   "rows": {
+    "hybrid": [
+     {
+      "id": "q01",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/expenses_2025.csv"
+      ],
+      "retrieval_s": 3.267,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q02",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 2.565,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q03",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/box_auto_contratto.txt",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 2.041,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q04",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/box_auto_contratto.txt"
+      ],
+      "retrieval_s": 1.745,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q05",
+      "kind": "table",
+      "lang": "en",
+      "top": [
+       "home/expenses_2025.csv",
+       "home/lease_addendum_2025.md",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/appliances.html"
+      ],
+      "retrieval_s": 2.813,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q06",
+      "kind": "multi_part",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/box_auto_contratto.txt",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 2.937,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q07",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx"
+      ],
+      "retrieval_s": 3.234,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q08",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/quarterly_report_q1_2025.docx",
+       "work/mail_offer_rossi.eml",
+       "work/quarterly_report_q1_2025.docx"
+      ],
+      "retrieval_s": 2.583,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q09",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/kickoff_deck.pptx",
+       "work/contract_nordic_2025.pdf",
+       "work/project_orion_minutes.md",
+       "work/travel_policy.txt"
+      ],
+      "retrieval_s": 2.86,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q10",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 2.972,
+      "source_hit": true,
+      "reciprocal_rank": 0.5,
+      "ndcg": 0.631,
+      "answer_recall": true
+     },
+     {
+      "id": "q11",
+      "kind": "multi_part",
+      "lang": "en",
+      "top": [
+       "work/travel_policy.txt",
+       "work/quarterly_report_q1_2025.docx",
+       "work/project_orion_minutes.md",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf"
+      ],
+      "retrieval_s": 6.487,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q12",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md",
+       "papers/appunti_rag.md"
+      ],
+      "retrieval_s": 3.251,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q13",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "papers/retrieval_survey_notes.txt",
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 3.204,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q14",
+      "kind": "cross_language",
+      "lang": "it",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/fornitori_contatti.txt"
+      ],
+      "retrieval_s": 3.174,
+      "source_hit": true,
+      "reciprocal_rank": 0.5,
+      "ndcg": 0.631,
+      "answer_recall": true
+     },
+     {
+      "id": "q15",
+      "kind": "negative",
+      "lang": "en",
+      "top": [
+       "home/expenses_2025.csv",
+       "home/box_auto_contratto.txt",
+       "home/appliances.html",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 3.159,
+      "scope_ok": true
+     },
+     {
+      "id": "q16",
+      "kind": "collection_scope",
+      "lang": "en",
+      "top": [
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/appunti_rag.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 3.373,
+      "scope_ok": true
+     },
+     {
+      "id": "q17",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "work/contract_nordic_2024.pdf",
+       "work/quarterly_report_q1_2025.docx",
+       "work/contract_nordic_2025.pdf",
+       "work/supplier_invoices.txt",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 2.708,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 0.92,
+      "answer_recall": true
+     },
+     {
+      "id": "q18",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "work/contract_nordic_2025.pdf",
+       "work/supplier_invoices.txt",
+       "work/kickoff_deck.pptx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/contract_nordic_2024.pdf"
+      ],
+      "retrieval_s": 2.901,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q19",
+      "kind": "table",
+      "lang": "en",
+      "top": [
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 2.801,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q20",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx",
+       "work/supplier_invoices.txt"
+      ],
+      "retrieval_s": 2.854,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q21",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 2.668,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q22",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 2.793,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q23",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "work/mail_offer_rossi.eml",
+       "work/fornitori_contatti.txt",
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf"
+      ],
+      "retrieval_s": 2.969,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q24",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_addendum_2025.md",
+       "home/appliances.html"
+      ],
+      "retrieval_s": 3.147,
+      "source_hit": true,
+      "reciprocal_rank": 0.5,
+      "ndcg": 0.631,
+      "answer_recall": true
+     },
+     {
+      "id": "q25",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/expenses_2025.csv",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 3.068,
+      "requires": "ocr",
+      "source_hit": false,
+      "reciprocal_rank": 0.0,
+      "ndcg": 0.0,
+      "answer_recall": false
+     },
+     {
+      "id": "q26",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "home/lease_addendum_2025.md",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/appliances.html"
+      ],
+      "retrieval_s": 2.992,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 0.613,
+      "answer_recall": true
+     },
+     {
+      "id": "q27",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "home/box_auto_contratto.txt",
+       "home/expenses_2025.csv",
+       "home/lease_agreement.md",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 3.083,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q28",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "home/box_auto_contratto.txt",
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 3.242,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q29",
+      "kind": "exact_id",
+      "lang": "mixed",
+      "top": [
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 3.028,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q30",
+      "kind": "ambiguous",
+      "lang": "it",
+      "top": [
+       "work/mail_offer_rossi.eml",
+       "work/fornitori_contatti.txt",
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "papers/appunti_rag.md"
+      ],
+      "retrieval_s": 3.147,
+      "source_hit": true,
+      "reciprocal_rank": 0.5,
+      "ndcg": 0.693,
+      "ambiguity_covered": true,
+      "answer_recall": true
+     },
+     {
+      "id": "q31",
+      "kind": "negative",
+      "lang": "it",
+      "top": [
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/box_auto_contratto.txt",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 2.834,
+      "scope_ok": true
+     },
+     {
+      "id": "q32",
+      "kind": "negative",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 3.385,
+      "scope_ok": true
+     },
+     {
+      "id": "q33",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt"
+      ],
+      "retrieval_s": 3.199,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q34",
+      "kind": "cross_language",
+      "lang": "en",
+      "top": [
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 3.112,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q35",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf",
+       "work/fornitori_contatti.txt",
+       "work/project_orion_minutes.md"
+      ],
+      "retrieval_s": 3.06,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     }
+    ],
+    "dense": [
+     {
+      "id": "q01",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q02",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q03",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/box_auto_contratto.txt",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q04",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/box_auto_contratto.txt"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q05",
+      "kind": "table",
+      "lang": "en",
+      "top": [
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/appliances.html",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q06",
+      "kind": "multi_part",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/box_auto_contratto.txt",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q07",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf",
+       "work/quarterly_report_q1_2025.docx",
+       "work/project_orion_minutes.md"
+      ],
+      "retrieval_s": 0.01,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q08",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf",
+       "work/project_orion_minutes.md",
+       "work/quarterly_report_q1_2025.docx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q09",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/project_orion_minutes.md",
+       "work/contract_nordic_2024.pdf",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q10",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q11",
+      "kind": "multi_part",
+      "lang": "en",
+      "top": [
+       "work/travel_policy.txt",
+       "work/quarterly_report_q1_2025.docx",
+       "work/project_orion_minutes.md",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q12",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md",
+       "papers/appunti_rag.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q13",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "papers/retrieval_survey_notes.txt",
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q14",
+      "kind": "cross_language",
+      "lang": "it",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.007,
+      "source_hit": true,
+      "reciprocal_rank": 0.5,
+      "ndcg": 0.631,
+      "answer_recall": true
+     },
+     {
+      "id": "q15",
+      "kind": "negative",
+      "lang": "en",
+      "top": [
+       "home/expenses_2025.csv",
+       "home/box_auto_contratto.txt",
+       "home/appliances.html",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 0.001,
+      "scope_ok": true
+     },
+     {
+      "id": "q16",
+      "kind": "collection_scope",
+      "lang": "en",
+      "top": [
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/appunti_rag.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 0.0,
+      "scope_ok": true
+     },
+     {
+      "id": "q17",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "work/contract_nordic_2024.pdf",
+       "work/contract_nordic_2025.pdf",
+       "work/supplier_invoices.txt",
+       "work/quarterly_report_q1_2025.docx",
+       "work/project_orion_minutes.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q18",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf",
+       "work/supplier_invoices.txt",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.008,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q19",
+      "kind": "table",
+      "lang": "en",
+      "top": [
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/quarterly_report_q1_2025.docx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q20",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md"
+      ],
+      "retrieval_s": 0.006,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q21",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q22",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md"
+      ],
+      "retrieval_s": 0.008,
+      "source_hit": true,
+      "reciprocal_rank": 0.5,
+      "ndcg": 0.631,
+      "answer_recall": true
+     },
+     {
+      "id": "q23",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "work/mail_offer_rossi.eml",
+       "work/fornitori_contatti.txt",
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q24",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "home/utility_bills_2025.xlsx",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/appliances.html",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q25",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/expenses_2025.csv",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.001,
+      "requires": "ocr",
+      "source_hit": false,
+      "reciprocal_rank": 0.0,
+      "ndcg": 0.0,
+      "answer_recall": false
+     },
+     {
+      "id": "q26",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "home/lease_addendum_2025.md",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 0.85,
+      "answer_recall": true
+     },
+     {
+      "id": "q27",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "home/box_auto_contratto.txt",
+       "home/expenses_2025.csv",
+       "home/lease_agreement.md",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q28",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "home/box_auto_contratto.txt",
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q29",
+      "kind": "exact_id",
+      "lang": "mixed",
+      "top": [
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q30",
+      "kind": "ambiguous",
+      "lang": "it",
+      "top": [
+       "work/fornitori_contatti.txt",
+       "work/mail_offer_rossi.eml",
+       "home/appliances.html",
+       "home/box_auto_contratto.txt",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 0.92,
+      "ambiguity_covered": true,
+      "answer_recall": true
+     },
+     {
+      "id": "q31",
+      "kind": "negative",
+      "lang": "it",
+      "top": [
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/box_auto_contratto.txt",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.001,
+      "scope_ok": true
+     },
+     {
+      "id": "q32",
+      "kind": "negative",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/utility_bills_2025.xlsx",
+       "home/expenses_2025.csv",
+       "home/lease_agreement.md",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 0.001,
+      "scope_ok": true
+     },
+     {
+      "id": "q33",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q34",
+      "kind": "cross_language",
+      "lang": "en",
+      "top": [
+       "papers/appunti_rag.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q35",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     }
+    ]
+   },
+   "index": {
+    "chunks": 33,
+    "dims": [
+     1024
+    ],
+    "vector_bytes": 135168,
+    "bytes_per_vector": 4096,
+    "db_bytes": 1196032,
+    "files_indexed": 18
+   },
+   "summary": {
+    "hybrid": {
+     "by_lang": {
+      "all": {
+       "n": 30,
+       "mrr": 0.9333,
+       "ndcg@5": 0.9373,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "en": {
+       "n": 23,
+       "mrr": 0.9565,
+       "ndcg@5": 0.9476,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "it": {
+       "n": 6,
+       "mrr": 0.8333,
+       "ndcg@5": 0.8873,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "mixed": {
+       "n": 1,
+       "mrr": 1.0,
+       "ndcg@5": 1.0,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      }
+     },
+     "scope_ok": 1.0
+    },
+    "dense": {
+     "by_lang": {
+      "all": {
+       "n": 30,
+       "mrr": 0.9667,
+       "ndcg@5": 0.9677,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "en": {
+       "n": 23,
+       "mrr": 0.9783,
+       "ndcg@5": 0.9774,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "it": {
+       "n": 6,
+       "mrr": 0.9167,
+       "ndcg@5": 0.9252,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "mixed": {
+       "n": 1,
+       "mrr": 1.0,
+       "ndcg@5": 1.0,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      }
+     },
+     "scope_ok": 1.0
+    }
+   },
+   "health": {
+    "vectors": 70,
+    "nan": 0,
+    "inf": 0,
+    "zero": 0,
+    "dims": [
+     1024
+    ],
+    "min_norm": 0.999999,
+    "max_norm": 1.0,
+    "safe": true
+   }
+  },
+  "qwen3-embedding-0.6b": {
+   "rows": {
+    "hybrid": [
+     {
+      "id": "q01",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 2.637,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q02",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 2.161,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q03",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/expenses_2025.csv",
+       "home/box_auto_contratto.txt"
+      ],
+      "retrieval_s": 2.198,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q04",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/box_auto_contratto.txt",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 2.267,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q05",
+      "kind": "table",
+      "lang": "en",
+      "top": [
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_addendum_2025.md",
+       "home/appliances.html",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 2.719,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q06",
+      "kind": "multi_part",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/appliances.html",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 2.89,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q07",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 2.043,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q08",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx",
+       "work/contract_nordic_2025.pdf",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 1.815,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q09",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf"
+      ],
+      "retrieval_s": 1.517,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q10",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 1.518,
+      "source_hit": true,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg": 0.5,
+      "answer_recall": true
+     },
+     {
+      "id": "q11",
+      "kind": "multi_part",
+      "lang": "en",
+      "top": [
+       "work/travel_policy.txt",
+       "work/supplier_invoices.txt",
+       "work/kickoff_deck.pptx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/mail_offer_rossi.eml"
+      ],
+      "retrieval_s": 6.556,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q12",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt"
+      ],
+      "retrieval_s": 2.361,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q13",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "papers/retrieval_survey_notes.txt",
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 2.011,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q14",
+      "kind": "cross_language",
+      "lang": "it",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/fornitori_contatti.txt"
+      ],
+      "retrieval_s": 2.028,
+      "source_hit": true,
+      "reciprocal_rank": 0.5,
+      "ndcg": 0.631,
+      "answer_recall": true
+     },
+     {
+      "id": "q15",
+      "kind": "negative",
+      "lang": "en",
+      "top": [
+       "home/expenses_2025.csv",
+       "home/box_auto_contratto.txt",
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 2.161,
+      "scope_ok": true
+     },
+     {
+      "id": "q16",
+      "kind": "collection_scope",
+      "lang": "en",
+      "top": [
+       "papers/notes_transformers.md",
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 1.578,
+      "scope_ok": true
+     },
+     {
+      "id": "q17",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "work/contract_nordic_2024.pdf",
+       "work/contract_nordic_2025.pdf",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/supplier_invoices.txt"
+      ],
+      "retrieval_s": 2.925,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q18",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "work/contract_nordic_2025.pdf",
+       "work/quarterly_report_q1_2025.docx",
+       "work/supplier_invoices.txt",
+       "work/kickoff_deck.pptx",
+       "work/contract_nordic_2024.pdf"
+      ],
+      "retrieval_s": 2.588,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q19",
+      "kind": "table",
+      "lang": "en",
+      "top": [
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx",
+       "work/supplier_invoices.txt"
+      ],
+      "retrieval_s": 2.176,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q20",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx",
+       "work/supplier_invoices.txt"
+      ],
+      "retrieval_s": 2.532,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q21",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md"
+      ],
+      "retrieval_s": 2.289,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q22",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 2.375,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q23",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "work/mail_offer_rossi.eml",
+       "work/fornitori_contatti.txt",
+       "work/supplier_invoices.txt",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 2.702,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q24",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_addendum_2025.md",
+       "home/appliances.html"
+      ],
+      "retrieval_s": 2.499,
+      "source_hit": true,
+      "reciprocal_rank": 0.5,
+      "ndcg": 0.631,
+      "answer_recall": true
+     },
+     {
+      "id": "q25",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md",
+       "home/expenses_2025.csv"
+      ],
+      "retrieval_s": 1.789,
+      "requires": "ocr",
+      "source_hit": false,
+      "reciprocal_rank": 0.0,
+      "ndcg": 0.0,
+      "answer_recall": false
+     },
+     {
+      "id": "q26",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "home/lease_addendum_2025.md",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/appliances.html"
+      ],
+      "retrieval_s": 2.523,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 0.613,
+      "answer_recall": true
+     },
+     {
+      "id": "q27",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "home/box_auto_contratto.txt",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 1.877,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q28",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "home/box_auto_contratto.txt",
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/expenses_2025.csv"
+      ],
+      "retrieval_s": 2.081,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q29",
+      "kind": "exact_id",
+      "lang": "mixed",
+      "top": [
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 2.216,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q30",
+      "kind": "ambiguous",
+      "lang": "it",
+      "top": [
+       "work/fornitori_contatti.txt",
+       "work/mail_offer_rossi.eml",
+       "papers/appunti_rag.md",
+       "home/expenses_2025.csv",
+       "home/appliances.html"
+      ],
+      "retrieval_s": 1.944,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 0.85,
+      "ambiguity_covered": true,
+      "answer_recall": true
+     },
+     {
+      "id": "q31",
+      "kind": "negative",
+      "lang": "it",
+      "top": [
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/box_auto_contratto.txt",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 2.015,
+      "scope_ok": true
+     },
+     {
+      "id": "q32",
+      "kind": "negative",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/box_auto_contratto.txt"
+      ],
+      "retrieval_s": 1.786,
+      "scope_ok": true
+     },
+     {
+      "id": "q33",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 2.467,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q34",
+      "kind": "cross_language",
+      "lang": "en",
+      "top": [
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 1.531,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q35",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf",
+       "work/fornitori_contatti.txt",
+       "work/travel_policy.txt"
+      ],
+      "retrieval_s": 1.373,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     }
+    ],
+    "dense": [
+     {
+      "id": "q01",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.01,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q02",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q03",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/expenses_2025.csv",
+       "home/box_auto_contratto.txt"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q04",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/box_auto_contratto.txt",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 0.004,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q05",
+      "kind": "table",
+      "lang": "en",
+      "top": [
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/appliances.html",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q06",
+      "kind": "multi_part",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/utility_bills_2025.xlsx",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q07",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/quarterly_report_q1_2025.docx",
+       "work/contract_nordic_2025.pdf",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q08",
+      "kind": "exact_id",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/contract_nordic_2025.pdf"
+      ],
+      "retrieval_s": 0.01,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q09",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/project_orion_minutes.md",
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q10",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 0.5,
+      "ndcg": 0.631,
+      "answer_recall": true
+     },
+     {
+      "id": "q11",
+      "kind": "multi_part",
+      "lang": "en",
+      "top": [
+       "work/travel_policy.txt",
+       "work/supplier_invoices.txt",
+       "work/kickoff_deck.pptx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/mail_offer_rossi.eml"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q12",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "papers/notes_transformers.md",
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt"
+      ],
+      "retrieval_s": 0.01,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q13",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "papers/retrieval_survey_notes.txt",
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q14",
+      "kind": "cross_language",
+      "lang": "it",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 0.3333333333333333,
+      "ndcg": 0.5,
+      "answer_recall": true
+     },
+     {
+      "id": "q15",
+      "kind": "negative",
+      "lang": "en",
+      "top": [
+       "home/expenses_2025.csv",
+       "home/box_auto_contratto.txt",
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.001,
+      "scope_ok": true
+     },
+     {
+      "id": "q16",
+      "kind": "collection_scope",
+      "lang": "en",
+      "top": [
+       "papers/notes_transformers.md",
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 0.001,
+      "scope_ok": true
+     },
+     {
+      "id": "q17",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf",
+       "work/supplier_invoices.txt",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q18",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "work/contract_nordic_2025.pdf",
+       "work/contract_nordic_2024.pdf",
+       "work/supplier_invoices.txt",
+       "work/quarterly_report_q1_2025.docx",
+       "work/project_orion_minutes.md"
+      ],
+      "retrieval_s": 0.01,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q19",
+      "kind": "table",
+      "lang": "en",
+      "top": [
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/supplier_invoices.txt",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q20",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/quarterly_report_q1_2025.docx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q21",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md",
+       "work/project_orion_minutes.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q22",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/kickoff_deck.pptx",
+       "work/project_orion_minutes.md"
+      ],
+      "retrieval_s": 0.01,
+      "source_hit": true,
+      "reciprocal_rank": 0.5,
+      "ndcg": 0.631,
+      "answer_recall": true
+     },
+     {
+      "id": "q23",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "work/mail_offer_rossi.eml",
+       "work/fornitori_contatti.txt",
+       "work/supplier_invoices.txt",
+       "work/project_orion_minutes.md",
+       "work/kickoff_deck.pptx"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q24",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/expenses_2025.csv",
+       "home/lease_addendum_2025.md",
+       "home/appliances.html"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q25",
+      "kind": "semantic",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/box_auto_contratto.txt",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 0.01,
+      "requires": "ocr",
+      "source_hit": false,
+      "reciprocal_rank": 0.0,
+      "ndcg": 0.0,
+      "answer_recall": false
+     },
+     {
+      "id": "q26",
+      "kind": "temporal",
+      "lang": "en",
+      "top": [
+       "home/lease_addendum_2025.md",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_agreement.md",
+       "home/utility_bills_2025.xlsx",
+       "home/expenses_2025.csv"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 0.92,
+      "answer_recall": true
+     },
+     {
+      "id": "q27",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "home/box_auto_contratto.txt",
+       "home/expenses_2025.csv",
+       "home/utility_bills_2025.xlsx",
+       "home/utility_bills_2025.xlsx",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q28",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "home/box_auto_contratto.txt",
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/expenses_2025.csv"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q29",
+      "kind": "exact_id",
+      "lang": "mixed",
+      "top": [
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md"
+      ],
+      "retrieval_s": 0.01,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q30",
+      "kind": "ambiguous",
+      "lang": "it",
+      "top": [
+       "work/fornitori_contatti.txt",
+       "home/lease_agreement.md",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md",
+       "home/box_auto_contratto.txt"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 0.613,
+      "ambiguity_covered": false,
+      "answer_recall": true
+     },
+     {
+      "id": "q31",
+      "kind": "negative",
+      "lang": "it",
+      "top": [
+       "home/lease_agreement.md",
+       "home/lease_agreement.md",
+       "home/box_auto_contratto.txt",
+       "home/lease_addendum_2025.md",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.001,
+      "scope_ok": true
+     },
+     {
+      "id": "q32",
+      "kind": "negative",
+      "lang": "en",
+      "top": [
+       "home/appliances.html",
+       "home/lease_agreement.md",
+       "home/utility_bills_2025.xlsx",
+       "home/box_auto_contratto.txt",
+       "home/lease_agreement.md"
+      ],
+      "retrieval_s": 0.01,
+      "scope_ok": true
+     },
+     {
+      "id": "q33",
+      "kind": "semantic",
+      "lang": "it",
+      "top": [
+       "papers/appunti_rag.md",
+       "papers/notes_transformers.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q34",
+      "kind": "cross_language",
+      "lang": "en",
+      "top": [
+       "papers/appunti_rag.md",
+       "papers/retrieval_survey_notes.txt",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md",
+       "papers/notes_transformers.md"
+      ],
+      "retrieval_s": 0.001,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     },
+     {
+      "id": "q35",
+      "kind": "comparative",
+      "lang": "en",
+      "top": [
+       "work/supplier_invoices.txt",
+       "work/contract_nordic_2024.pdf",
+       "work/contract_nordic_2025.pdf",
+       "work/fornitori_contatti.txt",
+       "work/travel_policy.txt"
+      ],
+      "retrieval_s": 0.01,
+      "source_hit": true,
+      "reciprocal_rank": 1.0,
+      "ndcg": 1.0,
+      "answer_recall": true
+     }
+    ]
+   },
+   "index": {
+    "chunks": 33,
+    "dims": [
+     1024
+    ],
+    "vector_bytes": 135168,
+    "bytes_per_vector": 4096,
+    "db_bytes": 1196032,
+    "files_indexed": 18
+   },
+   "summary": {
+    "hybrid": {
+     "by_lang": {
+      "all": {
+       "n": 30,
+       "mrr": 0.9444,
+       "ndcg@5": 0.9408,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "en": {
+       "n": 23,
+       "mrr": 0.9493,
+       "ndcg@5": 0.9454,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "it": {
+       "n": 6,
+       "mrr": 0.9167,
+       "ndcg@5": 0.9135,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "mixed": {
+       "n": 1,
+       "mrr": 1.0,
+       "ndcg@5": 1.0,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      }
+     },
+     "scope_ok": 1.0
+    },
+    "dense": {
+     "by_lang": {
+      "all": {
+       "n": 30,
+       "mrr": 0.9444,
+       "ndcg@5": 0.9432,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "en": {
+       "n": 23,
+       "mrr": 0.9565,
+       "ndcg@5": 0.9644,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "it": {
+       "n": 6,
+       "mrr": 0.8889,
+       "ndcg@5": 0.8522,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      },
+      "mixed": {
+       "n": 1,
+       "mrr": 1.0,
+       "ndcg@5": 1.0,
+       "source_hit@5": 1.0,
+       "answer_recall@5": 1.0
+      }
+     },
+     "scope_ok": 1.0
+    }
+   },
+   "health": {
+    "vectors": 70,
+    "nan": 0,
+    "inf": 0,
+    "zero": 0,
+    "dims": [
+     1024
+    ],
+    "min_norm": 1.0,
+    "max_norm": 1.0,
+    "safe": true
+   }
+  }
+ },
+ "args": {
+  "a": "ollama:bge-m3",
+  "b": "server:http://127.0.0.1:8784",
+  "a_prompts": null,
+  "b_prompts": "qwen3",
+  "ollama_device": "cpu"
+ },
+ "same_chunks": true,
+ "paired": {
+  "hybrid:mrr": {
+   "n": 30,
+   "a": 0.9333,
+   "b": 0.9444,
+   "diff": 0.0111,
+   "ci95": [
+    -0.0167,
+    0.05
+   ],
+   "b_wins": 1,
+   "b_losses": 1,
+   "ties": 28,
+   "sign_p": 1.0
+  },
+  "hybrid:ndcg@5": {
+   "n": 30,
+   "a": 0.9373,
+   "b": 0.9408,
+   "diff": 0.0035,
+   "ci95": [
+    -0.0096,
+    0.0184
+   ],
+   "b_wins": 2,
+   "b_losses": 1,
+   "ties": 27,
+   "sign_p": 1.0
+  },
+  "hybrid:source_hit@5": {
+   "n": 30,
+   "a": 1.0,
+   "b": 1.0,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "b_wins": 0,
+   "b_losses": 0,
+   "ties": 30,
+   "sign_p": 1.0
+  },
+  "hybrid:answer_recall@5": {
+   "n": 30,
+   "a": 1.0,
+   "b": 1.0,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "b_wins": 0,
+   "b_losses": 0,
+   "ties": 30,
+   "sign_p": 1.0
+  },
+  "dense:mrr": {
+   "n": 30,
+   "a": 0.9667,
+   "b": 0.9444,
+   "diff": -0.0222,
+   "ci95": [
+    -0.0611,
+    0.0
+   ],
+   "b_wins": 0,
+   "b_losses": 2,
+   "ties": 28,
+   "sign_p": 0.5
+  },
+  "dense:ndcg@5": {
+   "n": 30,
+   "a": 0.9677,
+   "b": 0.9432,
+   "diff": -0.0246,
+   "ci95": [
+    -0.0602,
+    0.0023
+   ],
+   "b_wins": 1,
+   "b_losses": 3,
+   "ties": 26,
+   "sign_p": 0.625
+  },
+  "dense:source_hit@5": {
+   "n": 30,
+   "a": 1.0,
+   "b": 1.0,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "b_wins": 0,
+   "b_losses": 0,
+   "ties": 30,
+   "sign_p": 1.0
+  },
+  "dense:answer_recall@5": {
+   "n": 30,
+   "a": 1.0,
+   "b": 1.0,
+   "diff": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "b_wins": 0,
+   "b_losses": 0,
+   "ties": 30,
+   "sign_p": 1.0
+  }
+ },
+ "pids": {
+  "bge-m3": null,
+  "qwen3-embedding-0.6b": 1129536
+ },
+ "timing": {
+  "bge-m3": {
+   "index_s": [
+    671.508,
+    68.603,
+    70.067
+   ],
+   "index_cpu_s": [
+    null,
+    null,
+    null
+   ],
+   "index_load": [
+    [
+     [
+      57.93,
+      60.83,
+      54.25
+     ],
+     [
+      30.59,
+      41.08,
+      49.02
+     ]
+    ],
+    [
+     [
+      4.37,
+      12.2,
+      30.91
+     ],
+     [
+      11.62,
+      12.85,
+      29.86
+     ]
+    ],
+    [
+     [
+      11.32,
+      12.73,
+      29.55
+     ],
+     [
+      14.17,
+      13.28,
+      28.52
+     ]
+    ]
+   ],
+   "query_s": [
+    0.0745,
+    0.059,
+    0.0667,
+    0.0613,
+    0.0659,
+    0.0753,
+    0.1354,
+    0.0688,
+    0.0673,
+    0.0707,
+    0.1085,
+    0.0842,
+    0.07,
+    0.06,
+    0.0635,
+    0.0585,
+    0.0782,
+    0.0638,
+    0.0693,
+    0.0654,
+    0.0693,
+    0.0693,
+    0.0793,
+    0.0813,
+    0.074,
+    0.0689,
+    0.0688,
+    0.0572,
+    0.0658,
+    0.0682,
+    0.0675,
+    0.0571,
+    0.0788,
+    0.0636,
+    0.0801,
+    0.0887,
+    0.0675,
+    0.0724,
+    0.0752,
+    0.0589,
+    0.0818,
+    0.0707,
+    0.0844,
+    0.0596,
+    0.0826,
+    0.0748,
+    0.0937,
+    0.0592,
+    0.0697,
+    0.0553,
+    0.0635,
+    0.0685,
+    0.0752,
+    0.0685,
+    0.0761,
+    0.069,
+    0.0858,
+    0.07,
+    0.0801,
+    0.0587,
+    0.0772,
+    0.0562,
+    0.0739,
+    0.061,
+    0.0658,
+    0.1059,
+    0.0634,
+    0.0737,
+    0.0736,
+    0.07,
+    0.0742,
+    0.0558,
+    0.0633,
+    0.0614,
+    0.0663,
+    0.074,
+    0.076,
+    0.0668,
+    0.0663,
+    0.0685,
+    0.0875,
+    0.0829,
+    0.0698,
+    0.0627,
+    0.0638,
+    0.054,
+    0.0771,
+    0.0594,
+    0.0657,
+    0.0677,
+    0.0735,
+    0.0679,
+    0.0762,
+    0.0691,
+    0.0648,
+    0.0658,
+    0.0567,
+    0.063,
+    0.0598,
+    0.0543,
+    0.065,
+    0.0553,
+    0.0758,
+    0.0662,
+    0.0756
+   ],
+   "query_load": [
+    [
+     [
+      7.35,
+      21.26,
+      38.68
+     ],
+     [
+      7.93,
+      20.71,
+      38.22
+     ]
+    ],
+    [
+     [
+      11.62,
+      12.85,
+      29.86
+     ],
+     [
+      11.32,
+      12.73,
+      29.55
+     ]
+    ],
+    [
+     [
+      6.79,
+      10.39,
+      25.21
+     ],
+     [
+      7.34,
+      10.4,
+      25.06
+     ]
+    ]
+   ],
+   "summary": {
+    "chunks": 330,
+    "rounds": 3,
+    "batch": 32,
+    "index_s_per_1000_median": 212.3,
+    "index_s_per_1000_min": 207.9,
+    "index_cpu_s_per_1000_median": null,
+    "query_ms_p50": 68.8,
+    "query_ms_p95": 87.5,
+    "queries": 105
+   }
+  },
+  "qwen3-embedding-0.6b": {
+   "index_s": [
+    267.888,
+    230.246,
+    146.325
+   ],
+   "index_cpu_s": [
+    956.03,
+    854.75,
+    711.22
+   ],
+   "index_load": [
+    [
+     [
+      30.59,
+      41.08,
+      49.02
+     ],
+     [
+      7.35,
+      21.26,
+      38.68
+     ]
+    ],
+    [
+     [
+      7.93,
+      20.71,
+      38.22
+     ],
+     [
+      4.37,
+      12.2,
+      30.91
+     ]
+    ],
+    [
+     [
+      14.17,
+      13.28,
+      28.52
+     ],
+     [
+      6.79,
+      10.39,
+      25.21
+     ]
+    ]
+   ],
+   "query_s": [
+    0.2175,
+    0.209,
+    0.1529,
+    0.2069,
+    0.1663,
+    0.2592,
+    0.2246,
+    0.2536,
+    0.2172,
+    0.2377,
+    0.2025,
+    0.3118,
+    0.3253,
+    0.1804,
+    0.2042,
+    0.1971,
+    0.3855,
+    0.1913,
+    0.3072,
+    0.2652,
+    0.2481,
+    0.2656,
+    0.3732,
+    0.2837,
+    0.2382,
+    0.2576,
+    0.3198,
+    0.232,
+    0.1674,
+    0.2134,
+    0.1347,
+    0.2168,
+    0.396,
+    0.202,
+    0.2491,
+    0.2153,
+    0.1694,
+    0.2632,
+    0.2372,
+    0.2582,
+    0.2642,
+    0.2656,
+    0.2911,
+    0.2082,
+    0.283,
+    0.2783,
+    0.298,
+    0.221,
+    0.249,
+    0.2103,
+    0.2581,
+    0.3087,
+    0.3422,
+    0.2242,
+    0.3138,
+    0.2086,
+    0.2771,
+    0.3117,
+    0.3311,
+    0.2057,
+    0.349,
+    0.2009,
+    0.2344,
+    0.2384,
+    0.1511,
+    0.2491,
+    0.3032,
+    0.2795,
+    0.2921,
+    0.2391,
+    0.2872,
+    0.1861,
+    0.2533,
+    0.1935,
+    0.2656,
+    0.2208,
+    0.2768,
+    0.2061,
+    0.2158,
+    0.2196,
+    0.2906,
+    0.2349,
+    0.2704,
+    0.1852,
+    0.1475,
+    0.1837,
+    0.2799,
+    0.2228,
+    0.2238,
+    0.2265,
+    0.2208,
+    0.2555,
+    0.3996,
+    0.1508,
+    0.2077,
+    0.2627,
+    0.1573,
+    0.2315,
+    0.1702,
+    0.2142,
+    0.2178,
+    0.2069,
+    0.3112,
+    0.1617,
+    0.2775
+   ],
+   "query_load": [
+    [
+     [
+      7.35,
+      21.26,
+      38.68
+     ],
+     [
+      7.93,
+      20.71,
+      38.22
+     ]
+    ],
+    [
+     [
+      11.62,
+      12.85,
+      29.86
+     ],
+     [
+      11.32,
+      12.73,
+      29.55
+     ]
+    ],
+    [
+     [
+      6.79,
+      10.39,
+      25.21
+     ],
+     [
+      7.34,
+      10.4,
+      25.06
+     ]
+    ]
+   ],
+   "summary": {
+    "chunks": 330,
+    "rounds": 3,
+    "batch": 32,
+    "index_s_per_1000_median": 697.7,
+    "index_s_per_1000_min": 443.4,
+    "index_cpu_s_per_1000_median": 2590.2,
+    "query_ms_p50": 237.2,
+    "query_ms_p95": 342.2,
+    "queries": 105
+   }
+  }
+ },
+ "rss_mb": {
+  "bge-m3": {
+   "idle": null,
+   "peak": null
+  },
+  "qwen3-embedding-0.6b": {
+   "idle": 1099.9,
+   "peak": 1105.3
+  }
+ },
+ "load_end": [
+  7.34,
+  10.4,
+  25.06
+ ]
+}

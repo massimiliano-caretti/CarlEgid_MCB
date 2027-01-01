@@ -1,0 +1,24 @@
+id: order_build_duration
+title: The build estimate adds up steps that run in parallel
+category: feature_multi
+language: python
+difficulty: medium
+time_budget_s: 600
+requires: [python]
+prompt: |
+  buildtime.estimate.total_minutes says our build takes 95 minutes, but the CI runs every step as soon as all the
+  steps it needs have finished, on as many workers as needed, and the build ends in 40. Make total_minutes return
+  that real duration, and add critical_path(steps): the names of one longest chain of steps, first to last, whose
+  minutes add up to total_minutes. The steps never form a cycle. Large monorepos have 10,000 steps, some in chains
+  thousands of steps long: both functions must stay fast there.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_duration.py]
+  regression: [test_hidden_estimate_regression.py]
+allowed: ["buildtime/**", "tests/**"]
+pilot:
+  family: dependency_ordering
+  contrast: false
+  expected: [dynamic_programming]         # longest path in a DAG: a table filled in dependency order
+  pairs_with: order_migration_plan        # the same dependency structure, another objective

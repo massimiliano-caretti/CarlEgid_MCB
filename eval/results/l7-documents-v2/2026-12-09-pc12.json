@@ -1,0 +1,681 @@
+{
+ "data": {
+  "_run": {
+   "complete": true,
+   "runs_done": 35,
+   "runs_planned": 35,
+   "stopped_by": "maximum"
+  },
+  "comparisons": {
+   "citation_precision": {
+    "carlegid": 0.963,
+    "ci_difference": [
+     -0.0186,
+     0.0679
+    ],
+    "confidence": 0.9833,
+    "difference": 0.0123,
+    "n": 27,
+    "openwebui": 0.9506,
+    "stopped": false
+   },
+   "citation_recall": {
+    "carlegid": 0.9516,
+    "ci_difference": [
+     -0.0323,
+     0.2258
+    ],
+    "confidence": 0.9833,
+    "difference": 0.0806,
+    "n": 31,
+    "openwebui": 0.871,
+    "stopped": false
+   },
+   "correct": {
+    "by": "judge",
+    "carlegid": 0.9143,
+    "ci_difference": [
+     0.0,
+     0.2571
+    ],
+    "confidence": 0.9833,
+    "difference": 0.1143,
+    "n": 35,
+    "only_carlegid": 4,
+    "only_openwebui": 0,
+    "openwebui": 0.8,
+    "p_value": 0.125,
+    "stopped": false
+   }
+  },
+  "descriptive": {
+   "carlegid": {
+    "accuracy_must": 0.9143,
+    "answer_s_mean": 1.3,
+    "answers_citing_nothing": 0,
+    "faithfulness": 0.8494
+   },
+   "openwebui": {
+    "accuracy_must": 0.7714,
+    "answer_s_mean": 41.2,
+    "answers_citing_nothing": 4,
+    "faithfulness": 0.9167
+   }
+  },
+  "ingestion": {
+   "carlegid": {
+    "by_status": {
+     "indexed": 18,
+     "needs_ocr": 1
+    },
+    "indexed": 18,
+    "seconds_total": 14.5
+   },
+   "openwebui": {
+    "failed": [
+     "home/boiler_certificate_scan.pdf: Open WebUI could not process boiler_certificate_scan.pdf"
+    ],
+    "indexed": 18,
+    "seconds": 25.6
+   }
+  },
+  "judge": {
+   "accuracy": 1.0,
+   "items": 70,
+   "kappa": 1.0,
+   "model": "qwen3.5:9b",
+   "unreadable": 0,
+   "used": true
+  },
+  "per_question": {
+   "q01": {
+    "carlegid": {
+     "cited": [
+      "home/lease_addendum_2025.md",
+      "home/lease_agreement.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [],
+     "correct": false,
+     "correct_must": false
+    }
+   },
+   "q02": {
+    "carlegid": {
+     "cited": [
+      "home/lease_agreement.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/lease_agreement.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q03": {
+    "carlegid": {
+     "cited": [
+      "home/appliances.html"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/appliances.html"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q04": {
+    "carlegid": {
+     "cited": [
+      "home/appliances.html"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/appliances.html"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q05": {
+    "carlegid": {
+     "cited": [
+      "home/expenses_2025.csv"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/expenses_2025.csv"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q06": {
+    "carlegid": {
+     "cited": [
+      "home/appliances.html",
+      "home/lease_agreement.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/appliances.html",
+      "home/lease_agreement.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q07": {
+    "carlegid": {
+     "cited": [
+      "work/supplier_invoices.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/supplier_invoices.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q08": {
+    "carlegid": {
+     "cited": [
+      "work/supplier_invoices.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/supplier_invoices.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q09": {
+    "carlegid": {
+     "cited": [
+      "work/supplier_invoices.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/supplier_invoices.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q10": {
+    "carlegid": {
+     "cited": [
+      "work/kickoff_deck.pptx",
+      "work/project_orion_minutes.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/kickoff_deck.pptx",
+      "work/project_orion_minutes.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q11": {
+    "carlegid": {
+     "cited": [
+      "work/travel_policy.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/travel_policy.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q12": {
+    "carlegid": {
+     "cited": [
+      "papers/notes_transformers.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "papers/notes_transformers.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q13": {
+    "carlegid": {
+     "cited": [
+      "papers/retrieval_survey_notes.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "papers/retrieval_survey_notes.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q14": {
+    "carlegid": {
+     "cited": [
+      "work/project_orion_minutes.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/project_orion_minutes.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q15": {
+    "carlegid": {
+     "cited": [
+      "home/box_auto_contratto.txt",
+      "home/expenses_2025.csv"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [],
+     "correct": false,
+     "correct_must": false
+    }
+   },
+   "q16": {
+    "carlegid": {
+     "cited": [],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q17": {
+    "carlegid": {
+     "cited": [
+      "work/contract_nordic_2024.pdf",
+      "work/contract_nordic_2025.pdf"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/contract_nordic_2024.pdf",
+      "work/contract_nordic_2025.pdf"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q18": {
+    "carlegid": {
+     "cited": [
+      "work/contract_nordic_2025.pdf"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/contract_nordic_2025.pdf"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q19": {
+    "carlegid": {
+     "cited": [
+      "work/quarterly_report_q1_2025.docx"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [],
+     "correct": false,
+     "correct_must": false
+    }
+   },
+   "q20": {
+    "carlegid": {
+     "cited": [
+      "work/quarterly_report_q1_2025.docx"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/quarterly_report_q1_2025.docx"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q21": {
+    "carlegid": {
+     "cited": [
+      "work/kickoff_deck.pptx"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/kickoff_deck.pptx"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q22": {
+    "carlegid": {
+     "cited": [
+      "work/kickoff_deck.pptx"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/kickoff_deck.pptx",
+      "work/project_orion_minutes.md"
+     ],
+     "correct": true,
+     "correct_must": false
+    }
+   },
+   "q23": {
+    "carlegid": {
+     "cited": [
+      "work/mail_offer_rossi.eml"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/mail_offer_rossi.eml"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q24": {
+    "carlegid": {
+     "cited": [
+      "home/utility_bills_2025.xlsx"
+     ],
+     "correct": false,
+     "correct_must": false
+    },
+    "openwebui": {
+     "cited": [
+      "home/utility_bills_2025.xlsx"
+     ],
+     "correct": false,
+     "correct_must": false
+    }
+   },
+   "q25": {
+    "carlegid": {
+     "cited": [
+      "home/appliances.html",
+      "home/expenses_2025.csv"
+     ],
+     "correct": false,
+     "correct_must": false
+    },
+    "openwebui": {
+     "cited": [],
+     "correct": false,
+     "correct_must": false
+    }
+   },
+   "q26": {
+    "carlegid": {
+     "cited": [
+      "home/lease_addendum_2025.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/lease_addendum_2025.md",
+      "home/lease_agreement.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q27": {
+    "carlegid": {
+     "cited": [
+      "home/box_auto_contratto.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/box_auto_contratto.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q28": {
+    "carlegid": {
+     "cited": [
+      "home/box_auto_contratto.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/box_auto_contratto.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q29": {
+    "carlegid": {
+     "cited": [
+      "home/appliances.html"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/appliances.html"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q30": {
+    "carlegid": {
+     "cited": [
+      "home/appliances.html",
+      "home/expenses_2025.csv",
+      "work/fornitori_contatti.txt",
+      "work/mail_offer_rossi.eml"
+     ],
+     "correct": false,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/appliances.html",
+      "work/fornitori_contatti.txt",
+      "work/mail_offer_rossi.eml"
+     ],
+     "correct": false,
+     "correct_must": true
+    }
+   },
+   "q31": {
+    "carlegid": {
+     "cited": [],
+     "correct": true,
+     "correct_must": false
+    },
+    "openwebui": {
+     "cited": [
+      "home/box_auto_contratto.txt",
+      "home/lease_agreement.md"
+     ],
+     "correct": true,
+     "correct_must": false
+    }
+   },
+   "q32": {
+    "carlegid": {
+     "cited": [
+      "home/appliances.html"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "home/appliances.html"
+     ],
+     "correct": true,
+     "correct_must": false
+    }
+   },
+   "q33": {
+    "carlegid": {
+     "cited": [
+      "papers/appunti_rag.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "papers/appunti_rag.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   },
+   "q34": {
+    "carlegid": {
+     "cited": [
+      "papers/appunti_rag.md"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [],
+     "correct": false,
+     "correct_must": true
+    }
+   },
+   "q35": {
+    "carlegid": {
+     "cited": [
+      "work/supplier_invoices.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    },
+    "openwebui": {
+     "cited": [
+      "work/supplier_invoices.txt"
+     ],
+     "correct": true,
+     "correct_must": true
+    }
+   }
+  },
+  "thresholds_met": {
+   "min_citation_precision_gain": true,
+   "min_citation_recall_gain": true,
+   "min_correct_gain_ci_low": true
+  }
+ },
+ "provenance": {
+  "commit": "6f053f911627",
+  "environment": {
+   "executable": "python",
+   "implementation": "CPython",
+   "machine": "x86_64",
+   "os": "Linux",
+   "python": "3.12.14",
+   "release": "7.0.0-44-generic",
+   "requirements": "ee3092ebc63bf502"
+  },
+  "models": {
+   "bge-m3": "790764642607",
+   "open-webui": "sha256:91698f9fdb11b70a07db780f95a1d4dd06ffdfa36a0830424bb0ff4312e12c10",
+   "qwen3.5:4b": "96f38c742e0a",
+   "qwen3.5:9b": "56671c2ab938"
+  },
+  "plan": "l7-documents-v2",
+  "plan_digest": "71e02e5c695ac3f0",
+  "recorded_at": "2026-12-09T06:57:56+0100",
+  "settings_digest": "5f5222886c4973df"
+ }
+}

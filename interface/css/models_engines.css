@@ -1,0 +1,188 @@
+/* =====================================================================
+   Settings > Models and engines (js/components/models_engines_view.js): the overview tiles, the tasks grouped in
+   cards, the engines measured on this computer as bars, the proposals waiting for the owner. Loaded when the section
+   first opens (never by index.html), on the app's tokens (tokens.css), light and dark.
+   A state is always a word AND a colour: in use = --success, not installed = --warning, measured = --accent.
+   Motion: the cards rise in once and the bars grow once; nothing moves under prefers-reduced-motion or the app's
+   "reduce motion" setting.
+   ===================================================================== */
+
+.models-engines {
+  --me-active: var(--success); --me-missing: var(--warning); --me-measured: var(--accent);
+  --me-ease: cubic-bezier(.2, .7, .2, 1);
+  display: grid; gap: 18px; margin-top: 4px;
+}
+.me-intro { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+.me-note { margin: 0; color: var(--text-muted); font-size: 12.5px; line-height: 1.45; }
+
+/* ---------------------------------------------------------------- the overview */
+.me-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.me-tile {
+  --me-tone: var(--border);
+  position: relative; overflow: hidden; display: grid; align-content: start; gap: 2px; padding: 12px 14px 12px 17px;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-lg); background: var(--bg-elevated);
+}
+.me-tile::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--me-tone); }
+.me-tile-value {
+  font: 600 28px/1.1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--text);
+}
+.me-tile-label { color: var(--text-muted); font-size: 12.5px; line-height: 1.35; }
+.me-tile-ready, .me-tile-active { --me-tone: var(--me-active); }
+.me-tile-measured { --me-tone: var(--me-measured); }
+.me-tile-waiting {
+  --me-tone: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--bg-elevated)),
+    var(--bg-elevated) 70%);
+}
+.me-tile-waiting .me-tile-value { color: var(--accent); }
+
+/* ---------------------------------------------------------------- the engine selector */
+.me-hero {
+  padding: 14px 16px; border: 1px solid var(--border-soft); border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, var(--bg-elevated)), var(--bg-elevated) 60%);
+  transition: border-color .25s;
+}
+.me-hero[data-on="true"] { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.me-hero .checkbox-row { font-weight: 600; }
+.me-hero p { margin: 6px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+
+/* ---------------------------------------------------------------- groups */
+.me-group { display: grid; gap: 10px; }
+.me-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.me-group-title { margin: 0; font: 400 19px/1.25 var(--font-serif); letter-spacing: -.005em; color: var(--text); }
+.me-group-hint { color: var(--text-muted); font-size: 12.5px; }
+.me-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px;
+  align-items: start; }
+
+/* ---------------------------------------------------------------- cards */
+.me-card {
+  --me-tone: var(--border);
+  position: relative; display: grid; gap: 10px; min-width: 0; padding: 14px 16px 16px 18px;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-lg); background: var(--bg-elevated);
+  transition: border-color .2s, box-shadow .2s, transform .2s var(--me-ease);
+}
+.me-card::before {
+  content: ""; position: absolute; inset: 14px auto 14px 0; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--me-tone);
+}
+.me-card:hover {
+  border-color: var(--border); transform: translateY(-1px);
+  box-shadow: 0 8px 24px -16px color-mix(in srgb, var(--text) 45%, transparent);
+}
+.me-card:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.me-card[data-state="active"] { --me-tone: var(--me-active); }
+.me-card[data-state="ready"] { --me-tone: color-mix(in srgb, var(--me-active) 50%, var(--border)); }
+.me-card[data-state="missing"] { --me-tone: var(--me-missing); }
+.me-card[data-state="off"] {
+  gap: 6px; padding-block: 10px; border-style: dashed; background: none; opacity: .7;
+}
+.me-card[data-state="off"]:hover { transform: none; box-shadow: none; }
+.me-enter .me-card { animation: me-rise .45s var(--me-ease) both; animation-delay: calc(var(--i, 0) * 30ms); }
+
+.me-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.me-card-icon {
+  display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+  background: color-mix(in srgb, var(--me-tone) 18%, transparent); color: var(--text-soft);
+}
+.me-card-icon svg, .me-callout-icon svg {
+  width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.me-card-title { flex: 1 1 auto; margin: 0; font: 600 14.5px/1.3 var(--font-sans); color: var(--text); }
+
+.me-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.me-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid var(--border-soft);
+  border-radius: 999px; color: var(--text-muted); font-size: 11.5px; font-weight: 600; white-space: nowrap;
+}
+.me-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.me-pill-active {
+  color: var(--me-active); border-color: color-mix(in srgb, var(--me-active) 45%, transparent);
+  background: color-mix(in srgb, var(--me-active) 9%, transparent);
+}
+.me-pill-active::before { animation: me-pulse 2.2s var(--me-ease) infinite; }
+.me-pill-ready { color: var(--text-soft); }
+.me-pill-missing {
+  color: var(--me-missing); border-color: color-mix(in srgb, var(--me-missing) 45%, transparent);
+  background: color-mix(in srgb, var(--me-missing) 9%, transparent);
+}
+.me-pill-measured {
+  color: var(--me-measured); border-color: color-mix(in srgb, var(--me-measured) 40%, transparent);
+}
+.me-pill-plain::before { background: none; border: 1px solid currentColor; }
+
+/* ---------------------------------------------------------------- model, engine, measured speeds */
+.me-facts {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 12px; margin: 0;
+}
+.me-facts dt { color: var(--text-muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.me-facts dd { min-width: 0; margin: 0; }
+.me-model-name { font: 500 14.5px/1.35 var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.me-also {
+  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; background: var(--bg-hover);
+  color: var(--text-soft); font: 11.5px/1.6 var(--font-mono); overflow-wrap: anywhere;
+}
+.me-chip {
+  display: inline-flex; padding: 1px 9px; border-radius: 6px; background: var(--bg-hover); color: var(--text);
+  font-size: 12.5px; font-weight: 600;
+}
+
+.me-speeds {
+  display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.me-speeds-title { color: var(--text-muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.me-speed { display: grid; gap: 4px; min-width: 0; }
+.me-speed-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12.5px; }
+.me-speed-name { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--text-soft); text-overflow: ellipsis;
+  white-space: nowrap; }
+.me-speed-value { flex: none; color: var(--text-soft); font: 12px var(--font-mono); font-variant-numeric: tabular-nums;
+  white-space: nowrap; }
+.me-speed-tag {
+  flex: none; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent); font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.me-speed-track {
+  height: 6px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.me-speed-bar {
+  display: block; height: 100%; border-radius: inherit; transform-origin: left center;
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.me-enter .me-speed-bar { animation: me-grow .8s var(--me-ease) both; animation-delay: .15s; }
+.me-speed-now .me-speed-name, .me-speed-now .me-speed-value { color: var(--text); font-weight: 600; }
+.me-speed-now .me-speed-bar { background: var(--accent); }
+
+/* ---------------------------------------------------------------- choices */
+.me-fields { display: grid; gap: 8px; }
+.me-fields .form-field { display: grid; gap: 4px; margin: 0; color: var(--text-muted); font-size: 12.5px; }
+.me-fields select { width: 100%; min-height: 34px; }
+.me-fields .checkbox-row { font-size: 13px; }
+
+/* ---------------------------------------------------------------- what waits for the owner */
+.models-engines .me-callout, .models-engines .models-engines-coding-proposal {
+  position: relative; display: grid; gap: 6px; padding: 12px 14px 12px 42px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--radius-sm);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 12%, var(--bg-elevated)), var(--bg-elevated));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.models-engines .models-engines-coding-proposal { padding-left: 14px; }
+.me-callout p { margin: 0; }
+.me-callout-text { color: var(--text); font-weight: 600; line-height: 1.4; }
+.me-callout-icon { position: absolute; top: 13px; left: 14px; color: var(--accent); }
+.me-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.me-footer { display: flex; justify-content: flex-end; }
+
+/* ---------------------------------------------------------------- motion */
+@keyframes me-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes me-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes me-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .me-enter .me-card, .me-enter .me-speed-bar, .me-pill-active::before { animation: none; }
+  .me-card, .me-hero { transition: none; }
+  .me-card:hover { transform: none; }
+}
+:root[data-motion="reduce"] .me-enter .me-card, :root[data-motion="reduce"] .me-enter .me-speed-bar,
+:root[data-motion="reduce"] .me-pill-active::before { animation: none; }
+:root[data-motion="reduce"] .me-card:hover { transform: none; }

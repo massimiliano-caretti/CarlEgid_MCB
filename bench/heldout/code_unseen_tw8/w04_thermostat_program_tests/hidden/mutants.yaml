@@ -1,0 +1,48 @@
+- id: saturday_is_a_workday
+  file: climate/program.py
+  find: "day.weekday() >= 5"
+  replace: "day.weekday() > 5"
+- id: holidays_ignored
+  file: climate/program.py
+  find: " or day in self.holidays:"
+  replace: ":"
+- id: set_point_starts_late
+  file: climate/program.py
+  find: "if point.at <= moment.time():"
+  replace: "if point.at < moment.time():"
+- id: night_uses_same_day
+  file: climate/program.py
+  find: "current = self.points_for(moment.date() - timedelta(days=1))[-1]"
+  replace: "current = points[-1]"
+- id: override_end_included
+  file: climate/program.py
+  find: "if moment < until:"
+  replace: "if moment <= until:"
+- id: minimum_excluded
+  file: climate/program.py
+  find: "if not MIN_TEMP <= temperature"
+  replace: "if not MIN_TEMP < temperature"
+- id: eco_offset
+  file: climate/program.py
+  find: "ECO_OFFSET = 2.0"
+  replace: "ECO_OFFSET = 1.5"
+- id: eco_without_floor
+  file: climate/program.py
+  find: "temperature = max(ECO_FLOOR, temperature - ECO_OFFSET)"
+  replace: "temperature = temperature - ECO_OFFSET"
+- id: eco_lowers_override
+  file: climate/program.py
+  find: "                return temperature"
+  replace: "                return max(ECO_FLOOR, temperature - ECO_OFFSET) if self.eco else temperature"
+- id: set_points_not_sorted
+  file: climate/program.py
+  find: "self.workdays = sorted(workdays, key=lambda p: p.at)"
+  replace: "self.workdays = list(workdays)"
+- id: override_not_checked
+  file: climate/program.py
+  find: "self._override = (checked(temperature), until)"
+  replace: "self._override = (float(temperature), until)"
+- id: cancel_does_nothing
+  file: climate/program.py
+  find: "    def cancel_override(self) -> None:\n        self._override = None"
+  replace: "    def cancel_override(self) -> None:\n        pass"

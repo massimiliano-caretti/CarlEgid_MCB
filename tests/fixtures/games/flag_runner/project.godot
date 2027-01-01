@@ -1,0 +1,15 @@
+; A tiny 2D game for the play-test bridge's tests (engine/integrations/games/): run right, jump the wall, reach the flag.
+config_version=5
+
+[application]
+config/name="Flag Runner"
+run/main_scene="res://main.tscn"
+
+[input]
+move_right={"deadzone": 0.2, "events": []}
+move_left={"deadzone": 0.2, "events": []}
+jump={"deadzone": 0.2, "events": []}
+debug_teleport={"deadzone": 0.2, "events": []}
+
+[physics]
+common/physics_ticks_per_second=60

@@ -1,0 +1,170 @@
+{
+ "security-audit": [
+  "Cerca falle nel mio codice di login",
+  "Guarda la cartella server/ e dimmi dove sono esposto: injection, token lasciati in chiaro, permessi sbagliati, quella roba lì.",
+  "Il mio capo mi ha chiesto di garantire che TurniFacili sia a posto prima della consegna di venerdì. È Flask, con sessioni fatte a mano in auth/sessione.py, un pannello admin su /gestione e un endpoint che accetta file CSV dai reparti. Non sono esperto di attacchi, quindi mi serve qualcuno che provi a ragionare come un hacker e mi faccia una lista ordinata per pericolosità.",
+  "Go through the Marlowe Inventory code and tell me where an attacker could get in, worst problems first.",
+  "I inherited a small Express backend called pennywhistle that handles donations for a local choir. The previous volunteer kept keys in config/default.json, and I noticed the admin routes only check a header called x-is-admin, which seems... not great? Before we open registrations on Monday I'd like a thorough look at the whole thing for vulnerabilities, including the dependencies, with a clear explanation of how each one could be exploited and what to change."
+ ],
+ "add-tests": [
+  "Copri calcolo_iva.py con pytest",
+  "Ho paura di toccare parser_bolle.js perché non ho niente che mi avvisi se rompo qualcosa. Mi costruisci una rete di sicurezza?",
+  "Mi hanno detto che la copertura di Granaio è al 4%, praticamente nulla. È un'app Kotlin per il magazzino di un mulino: c'è una classe GiacenzaService enorme e un repository che parla con il database. Vorrei arrivare almeno a coprire la logica importante, senza test finti che controllano solo che la funzione esista. Se serve usare dei mock per il db va bene, ma pochi che poi non capisco piu niente.",
+  "Our date-range helper library has never had a single unit test. Write a proper suite, including leap years and time zones.",
+  "So the Quillfeather repo is a Go service that converts knitting patterns between formats, and it works, but there's exactly one _test.go file and it's empty. I'd like meaningful coverage of convert/, especially chart parsing and the weird legacy gauge format that Odette added in 2021. Table-driven style if possible, small fixtures in testdata/, and tell me if you discover actual bugs while writing them rather than hiding them."
+ ],
+ "safe-refactor": [
+  "Dividi utils.py da 3000 righe, stesso comportamento",
+  "Funziona tutto, però nemmeno io riesco più a leggere la classe GestoreTurni. Rendila comprensibile senza cambiare quello che fa.",
+  "Dentro src/mappa/render.ts abbiamo un unico switch da 60 casi con if annidati fino a sei livelli. Ogni volta che aggiungiamo un tipo di sentiero ci perdiamo mezza giornata. Vorrei una struttura più pulita, magari con una tabella o piccole classi, ma attenzione: chi usa il componente SentieroMap da fuori non deve accorgersi di nulla, quindi stessi props, stessi eventi, stessi colori.",
+  "There are three nearly identical exporters in reports/. Merge the common parts so the generated files stay byte for byte the same.",
+  "I've been putting this off for months. Our little scheduling tool Tidewheel has a scheduler.rb that grew to 2,200 lines, with dead branches from a feature we dropped, flags nobody sets and methods named do_it_again. No new features please, and no behaviour changes, just make it something a new teammate could read in an afternoon. Do it in small commits so I can review each one, and stop if anything looks ambiguous."
+ ],
+ "design-api": [
+  "Crea un servizio REST per gestire libri e prestiti",
+  "Vorrei esporre il catalogo sementi in JSON, con ricerca, paginazione, autenticazione e codici di errore fatti bene. FastAPI mi andrebbe benissimo.",
+  "Devo sostituire un foglio condiviso con cui 12 officine si scambiano le richieste di ricambi. L'idea è un servizio web centrale: ogni officina manda una richiesta, le altre rispondono con prezzo e disponibilità, chi ha chiesto accetta. Mi servono gli endpoint, le regole sugli stati (aperta, offerta, accettata, chiusa), le chiavi di accesso per officina e un limite alle chiamate. Il linguaggio sceglilo tu, basta che giri su Linux.",
+  "Build the server side for our quiz game: players, rounds, answers, leaderboard. The mobile client will talk to it over HTTP.",
+  "Our volunteer ambulance group, Harrowgate Riders, tracks shifts on paper. I'd like a backend that a future web page and a phone app can both use: members, vehicles, shifts, swaps between members, and a monthly hours summary. Think through the resources and the error responses properly, version it from day one, and write it in whatever Python framework you prefer. Validation matters a lot because people will type nonsense in the date fields."
+ ],
+ "connect-api": [
+  "Voglio leggere il meteo da MeteoGufo nel mio script",
+  "Quando un cliente compila il modulo, il contatto deve finire automaticamente dentro il CRM Clientopoli, senza doppioni se esiste già.",
+  "Abbiamo 30 sensori di umidità della ditta Umidix nelle serre e i dati stanno solo sul loro cloud. Hanno un indirizzo tipo https://dati.umidix.example/v2/letture con una chiave nell'header e un massimo di 60 chiamate al minuto. Mi servirebbe che serre_app scaricasse le letture ogni quarto d'ora, le salvasse nel nostro sqlite e gestisse gli errori 429, che col tentativo precedente ci hanno bloccato mezza giornata.",
+  "Pull calendar events from Daybrook into our dashboard every ten minutes. They use OAuth2 and return paginated JSON.",
+  "Our bookshop software, Inkpot, needs live stock from the wholesaler Brackenbury Books. They gave us a sandbox URL, an HMAC signing scheme that I honestly don't understand, and webhooks for price changes. I'd like the client written properly: signed requests, timeouts, retries, webhook verification, and secrets kept out of the repo. We're on Django. Start with the sandbox, we'll switch to production credentials in January once their support replies."
+ ],
+ "full-application": [
+  "Voglio un programma per il mio agriturismo, da zero",
+  "Creami un diario di allenamento con pagine web, grafici dei progressi, utenti e database. Parti pure dal foglio bianco e decidi le tecnologie.",
+  "Per l'associazione teatrale Il Sipario Storto vorrei un sistema unico: iscrizioni ai corsi, calendario delle prove, cassa, magazzino dei costumi con le foto e un'area dove i soci vedono le proprie cose. Oggi usiamo tre quaderni e un gruppo di messaggi. Siamo una sessantina, quindi niente di mostruoso, ma deve avere login, ruoli diversi (segreteria, insegnante, socio) e essere carino da vedere. Costruiscilo tutto tu dall'inizio.",
+  "I want a desktop program for running a small kennel: dogs, owners, stays, invoices, with a nice interface and its own database.",
+  "My partner runs a tiny violin repair shop called Gutstring & Co and tracks everything in notebooks. I'd love to surprise them with a proper application: customers, instruments with photos, repair stages on a board you can drag, parts inventory, quotes and invoices, and reminders when something's been sitting for three weeks. It should run on one laptop, offline, with backups. Nothing exists yet, so plan it, build all the pieces, and make sure it really starts."
+ ],
+ "finish-project": [
+  "Mancano ancora dei pezzi a Tartufino, finiscilo",
+  "Nella cartella vecchio_gioco c'è il mio platform iniziato nel 2022: si muove il personaggio ma non ci sono livelli né punteggio. Portalo alla fine.",
+  "Un'agenzia ci ha consegnato il sito dei corsi serali incompleto e poi è sparita nel nulla, con i soldi ovviamente. Il catalogo si vede, ma l'iscrizione si ferma al secondo passaggio, l'area docenti è una pagina bianca e in db/migrations ci sono tabelle che nessuno usa. C'è un documento requisiti.md con quello che era stato concordato: confrontalo con il codice e realizza tutto quello che non hanno fatto.",
+  "I started a chess clock app last spring and lost steam. Work out what's left and take it over the line.",
+  "Confession: Pocket Orchard has been sitting on my drive untouched for fourteen months. It's a Flutter app for tracking fruit trees. Adding a tree works, photos sort of work, the reminder feature is commented out, and there's a branch of notes in IDEAS.txt which I barely remember writing. Please figure out what I was aiming for, list what's incomplete or broken, and then carry on until it's something I could hand to my aunt."
+ ],
+ "ci-pipeline": [
+  "Metti dei controlli automatici sul repository",
+  "Serve un workflow che compili il progetto per Linux e Windows a ogni commit su main e tenga da parte gli eseguibili prodotti.",
+  "Per la libreria Cifrario devo supportare Python dalla 3.10 alla 3.13 e io in locale ho solo la 3.12, quindi scopro i guai dagli utenti. Mi piacerebbe una matrice che provi tutte le versioni automaticamente quando faccio push, più un controllo notturno con le dipendenze aggiornate. Ho già una cartella .github ma dentro c'è solo un modello per le segnalazioni. Ah, e il badge nel readme, che fa figura.",
+  "Set things up so every pull request gets linted, type-checked and built, and nobody can merge when something is red.",
+  "At the moment our quality process is me yelling across the room. The repo is a monorepo called saltmarsh with a Vue frontend in web/ and a Java service in server/. I'd like something that runs only the relevant checks depending on which folder changed, uploads the test report when it fails, and builds the Docker image on main without publishing it. We host the repository on a self-managed Git server with runners already installed."
+ ],
+ "package-release": [
+  "Prepara la versione 2.0 di Trottola",
+  "È ora di far uscire la 1.4: numero di versione, elenco delle novità, tag e pacchetto da caricare. Fammi tutto con ordine.",
+  "Il programma per i cori, Ugola, gira bene sul mio portatile lanciandolo da terminale, ma i maestri usano chi Windows chi Mac e di terminale non vogliono saperne. Mi servirebbero dei file da scaricare e cliccare due volte, con l'icona giusta (assets/ugola.png), il numero di versione visibile e magari qualche riga su cosa è cambiato rispetto alla beta che ho mandato a novembre. È scritto in Electron.",
+  "Publish-ready npm package, please: the typings, exports map and files list are all missing and the build output isn't clean.",
+  "People keep asking me for Lanternfish, my little terminal music organiser written in Rust, and at the moment the instructions are 'clone it and pray'. I want prebuilt binaries for Linux, macOS and Windows, a .deb as well, checksums, and a proper first public version number. The man page exists in docs/lanternfish.1 but nothing installs it. Please check that a machine without a Rust toolchain can really run the result."
+ ],
+ "deploy-app": [
+  "Voglio farlo girare su un server sempre acceso",
+  "Metti backend, database e frontend in container e fammeli partire insieme con un comando solo sul server dell'ufficio.",
+  "Dobbiamo pubblicare Bandinella entro fine mese: è un sito Django con parecchie immagini caricate dagli utenti. Abbiamo già comprato il dominio bandinella.example e un server da 4 GB. Non ho mai fatto sta cosa quindi vai per gradi: nginx, certificato, variabili segrete, file statici, migrazioni. E soprattutto come faccio ad aggiornarlo dopo senza lasciare la gente davanti a una pagina di errore?",
+  "Dockerize the forum and its Redis, then set it up on our server so it survives reboots and renews its certificate.",
+  "I've got a finished FastAPI app plus a worker process, called Copperkettle, and a blank Linux box from a hosting provider I can ssh into as root. What I don't have is any clue how to go from one to the other. Please set up a non-root user, containers or systemd (your call), HTTPS, the firewall, a health check and an easy way to roll back when I inevitably push something broken on a Friday evening."
+ ],
+ "git-rescue": [
+  "Ho committato sul ramo sbagliato",
+  "Il merge di sviluppo in main mi dà 23 file in conflitto e non so quali versioni tenere. Risolviamolo senza buttare via roba.",
+  "Il mio collega Ottavio ha fatto un push forzato su main e sono scomparsi una dozzina di commit miei e di Ginevra. Io ho una copia locale vecchia di due giorni, Ginevra forse una più recente ma è in ferie fino a lunedì. Vorrei rimettere insieme la storia com'era, tenendo anche le due modifiche buone di Ottavio in listino/prezzi.py, senza fare altri danni a chi ha già scaricato la versione nuova.",
+  "I accidentally committed a 900 MB video five commits ago and now the push is rejected. Get it out of history without losing the rest.",
+  "Long story: I cherry-picked four commits from release-2 into main, then someone merged release-2 into main anyway, and I reverted the merge because the build broke. Now merging again says 'Already up to date' but the changes to harbor/schedule.ts aren't there. I also have uncommitted edits lying around which I can't lose. Please sort out what happened and get main to contain the right code, explaining each step before you run it."
+ ],
+ "understand-project": [
+  "Non ci capisco niente, da dove parto a leggere?",
+  "Mi hanno passato questa cartella con duecento file Java senza spiegazioni. Che cosa fa, e quali sono i pezzi principali?",
+  "Ho scaricato il codice di un simulatore di maree che si chiama Marelunga perché vorrei usarlo per la tesi. Ci sono cartelle solver, mesh, io e una che si chiama magic (?). Prima di metterci le mani vorrei capire il giro completo: dal file di configurazione fino al grafico finale, dove sta la matematica vera e propria e quale punto dovrei guardare per aggiungere il vento. Spiegamelo come a uno che sa programmare ma non sa di fluidi.",
+  "I'm joining the team that maintains Oxbow. Walk me through its architecture and what happens when a user uploads a file.",
+  "Somebody dropped a 60k-line Scala repository called Thistledown on me with the words 'you'll figure it out'. I've figured out that it has something to do with insurance quotes, and that's about it. Could you trace the main flows, tell me which modules are the core and which are leftovers, where the configuration comes from, and give me a reading order for the first two days? A diagram of the pieces would help too."
+ ],
+ "hard-bug": [
+  "L'ho corretto tre volte e ritorna sempre",
+  "Il test test_coda_stampa passa da solo ma fallisce a caso quando gira insieme agli altri. Già provato ad aumentare i timeout, inutile.",
+  "Nel nostro programma dei turni ogni tanto, diciamo due volte al mese, un'infermiera si ritrova assegnata a un reparto che non ha mai chiesto. Nel database la riga è giusta fino alle 23 e la mattina è cambiata. Ci hanno già guardato in tre: uno ha tolto la cache, uno ha aggiunto un lock in assegna_turni.py, uno ha dato colpa al fuso orario. Il problema è ancora lì, qualcuno mi aiuta a ragionarci seriamente?",
+  "Users get logged out at random, maybe one in two hundred requests. We've patched the session code twice and it's still happening.",
+  "Here's a fun one. Our label printer service, Inkwhistle, occasionally prints the previous customer's address. We caught it eleven times since August, always when it's busy, never when we're watching. Priya-in-shipping swears that it only happens after a paper jam. I rewrote the queue, Tobin added a mutex, and it still occurred on Tuesday. I've saved logs in incidents/ for four of the cases. I don't want another guess, I want to actually know why."
+ ],
+ "performance-tuning": [
+  "Lo script ci mette 6 ore, troppo",
+  "Dopo mezza giornata il programma occupa 9 GB di ram e il pc della segreteria ne ha 8. Bisogna farlo dimagrire parecchio.",
+  "Il gioco Talpa Express va a 60 fotogrammi sul mio pc ma sul tablet di mio nipote arriva a malapena a 14, e dopo un po' il tablet scotta. È scritto in TypeScript con canvas; sospetto delle particelle in effetti/polvere.ts però potrei sbagliarmi, l'ultima volta che ho ottimizzato a naso ho perso un weekend per niente. Misura cosa pesa davvero e poi alleggerisci, senza peggiorare troppo la grafica.",
+  "The nightly import went from ten minutes to three hours as data grew. Profile it and get it back to something reasonable.",
+  "Glasswing is a Python service that resizes museum scans, and it's painfully slow: around four seconds an image, with one CPU core pegged and the other fifteen asleep. We've got about 200,000 scans to get through before the exhibition opens in March, so you can do the maths. I'd like you to measure first, fix the biggest bottleneck, measure again, and keep going until it isn't worth it. Output quality must not drop."
+ ],
+ "upgrade-migration": [
+  "Dobbiamo passare a Vue 3, come facciamo?",
+  "Vorrei riscrivere in Rust questo programmino C++ che calcola le orbite, tenendo gli stessi input e output così posso confrontarli.",
+  "Il sito del vivaio usa jQuery 1.9 e una decina di plugin morti. Vorremmo passare a qualcosa di moderno, pensavamo a Svelte, ma non possiamo stare offline e il carrello è la parte più delicata. Dentro js/ ci sono una trentina di file, alcuni forse nemmeno usati. Mi serve qualcuno che faccia l'inventario, proponga l'ordine giusto e poi converta pagina per pagina, controllando che tutto si comporti come prima.",
+  "SQLAlchemy 1.4 is holding us back. Get everything onto 2.x, including the old query style in models/ and the deprecated calls.",
+  "We're stuck on Node 14 because of one ancient image dependency, and now half the packages in Marigold refuse to install. I'd like to land on the current LTS. That probably means replacing the image library, moving from webpack 4 to something newer, and dealing with CommonJS versus ES modules, which I've been cheerfully ignoring since 2020. Read the breaking changes, do it in reviewable steps, and keep the app running at each one."
+ ],
+ "web-app-check": [
+  "Clicca dappertutto e segnalami i problemi",
+  "Apri localhost:5173 nel browser, passa tutte le pagine anche in formato telefono e fammi un elenco di quello che è rotto o brutto.",
+  "Il modulo di iscrizione alla colonia estiva sembra andare, ma tre genitori hanno scritto che 'non funziona', senza dire altro ovviamente. Puoi aprirlo davvero e compilarlo in vari modi? Nomi con l'apostrofo, date di nascita strane, due figli, allegato troppo grande, doppio clic su invia. Guarda anche se escono errori nella console. Il sito di prova è su colonia-test.example e i dati inseriti lì li cancelliamo ogni notte, quindi vai tranquillo.",
+  "Try the signup and checkout flows as a first-time visitor on a small screen and tell me everything that feels wrong.",
+  "We've just finished the new version of Puddlejump, a site where parents swap outgrown raincoats, and nobody on the team has fresh eyes any more. Please use it the way a tired parent on a phone would: sign up, list a coat with a photo, message someone, change the listing, delete it. It's running at localhost:3000. Note anything confusing, slow, misaligned or plainly broken, with steps so we can reproduce it, most serious first."
+ ],
+ "build-mcp-server": [
+  "Crea un connettore MCP per le mie note",
+  "Abbiamo un programma interno per i ticket. Mi piacerebbe che un modello linguistico potesse cercarli, commentarli e chiuderli da solo, con il protocollo standard.",
+  "Uso un assistente che accetta server MCP e tutto il mio lavoro sta in Cartolaio, un archivio di pratiche con una sua interfaccia HTTP interna. Mi servirebbe il ponte tra i due: ricerca per cliente, lettura di una pratica, elenco delle scadenze, e i documenti esposti come risorse. Le descrizioni degli strumenti devono essere chiare perché il modello che uso è piccolo e si confonde facilmente. TypeScript o Python è uguale, purché si possa provare con l'ispettore.",
+  "I want my AI assistant to control our lighting rig. Expose scenes, dimming and status as tools over the Model Context Protocol.",
+  "At Hollowbrook Library we have a catalogue with an old SOAP interface that nobody enjoys. I'd like the AI assistant on the reading room computer to be able to look up titles, check whether a copy is on the shelf and place a hold, instead of making things up. So: an MCP server that hides the SOAP mess, has good tool descriptions and input validation, returns short results, and can be reached over HTTP by three machines. Tests would be nice."
+ ],
+ "project-docs": [
+  "Manca il manuale per chi usa il programma",
+  "Nessuno sa come installare Pettirosso tranne me. Metti per iscritto requisiti, installazione, configurazione ed errori tipici, controllando che i comandi funzionino davvero.",
+  "Tra un mese lascio il gruppo e Campanaccio, il sistema che segue le mucche col gps, resterà a persone che non l'hanno mai aperto. Mi serve qualcosa di scritto bene: come è organizzato, come si avvia in locale, come si sostituisce un collare guasto, cosa fare quando la mappa non si aggiorna. Una parte per i tecnici e una per gli allevatori, separate. Il README di adesso è del 2020 e mente su quasi tutto.",
+  "Write a user guide for the seating planner, aimed at wedding organisers who've never seen it, with one worked example.",
+  "I'm about to make Snailmail Studio public and the only documentation is a text file with my shopping list in it, no joke. I'd like a front page that explains what it is and shows a quick start, a longer guide for making your first postcard template, a page for contributors on how to build and run the tests, and a short troubleshooting section. Keep the tone friendly, not corporate, and verify that every command you write down works."
+ ],
+ "-": [
+  "aggiungi un parametro --verbose a sincronizza.py",
+  "Lancia i test e dimmi se passano",
+  "cos'è una pipeline CI, in due parole?",
+  "scrivi una regex per i codici tipo AB-1234",
+  "Cosa fa questa riga: xs[::-1]?",
+  "La query in report.sql carica tutto lo storico: mettici un limit 500 e un ordinamento per data così torna subito.",
+  "Scrivimi una funzione Python che prende una stringa con la data in formato italiano e restituisce il giorno della settimana.",
+  "Mi dà KeyError: 'telefono' in rubrica.py riga 31 quando il contatto non ha il numero. Metti una stringa vuota come valore predefinito.",
+  "Mi spieghi perché in questo snippet il setTimeout stampa sempre 5? for (var i=0;i<5;i++) setTimeout(()=>console.log(i))",
+  "Nel docker-compose.yml cambia la porta esposta del servizio web da 8080 a 8090, il resto lascialo com'è.",
+  "Nel form di registrazione, dentro componenti/FormIscrizione.vue, vorrei un campo facoltativo per la data di nascita, subito sotto al cognome. Deve usare lo stesso stile degli altri campi, accettare solo date passate e mostrare il messaggio 'data non valida' in rosso se uno mette una data futura. Il valore va mandato insieme agli altri nell'oggetto che già spediamo, con il nome data_nascita. Il server lo accetta già, l'ho provato ieri.",
+  "Nella funzione calcola_spedizione di spedizioni.py oggi il costo è fisso a 7 euro. Vorrei che diventasse gratis sopra i 60 euro di ordine e che per le isole si aggiungessero 4 euro, sempre, anche quando sarebbe gratis. La provincia arriva già nel parametro indirizzo.provincia, come sigla di due lettere. La lista delle sigle delle isole mettila come costante in cima al file, che poi magari la modifico io a mano.",
+  "Nella testata del sito, file templates/base.html, il logo sul telefono copre il menu. Basta ridurlo a 32 pixel di altezza sotto i 600 pixel di larghezza dello schermo e allinearlo a sinistra; su computer deve restare esattamente com'è adesso. Il css sta in static/css/testata.css, c'è già una media query in fondo che puoi riusare. Ah, e già che ci sei togli il punto esclamativo dopo 'Benvenuti', che a mia zia non piace.",
+  "Ho una funzione esporta_pdf in stampa/esporta.py che salva sempre nella cartella corrente. Aggiungi un argomento facoltativo cartella, con valore predefinito None: se manca si comporta come adesso, se c'è crea la cartella quando non esiste e salva lì. La funzione viene chiamata in due punti, menu.py e lotti.py; in lotti.py passa 'uscite/pdf', nell'altro non cambiare nulla. Un commento di una riga sul nuovo argomento è sufficiente.",
+  "Nel file config/impostazioni.toml abbiamo tre valori scritti a mano anche dentro invio.py: il mittente, il numero massimo di tentativi e l'attesa tra uno e l'altro. In invio.py leggili dal toml invece di averli fissi, usando la funzione carica_config che c'è già in comune.py. Se una voce manca usa i valori di oggi, cioè 3 tentativi e 10 secondi. Poi fai un commit unico, senza push, che lo mando io stasera.",
+  "What does CI/CD actually stand for?",
+  "Commit this with the message 'fix typo in footer'",
+  "how do I undo git add?",
+  "Write a function that reverses words in a sentence",
+  "run npm install and show me any warnings",
+  "Add a DELETE /tags/:id route to routes/tags.js, same style as the one for categories right above it.",
+  "Write a Python function that takes a list of file paths and returns them grouped by extension, ignoring case.",
+  "Explain what this one does, please: awk -F, '{s+=$3} END {print s/NR}' sales.csv",
+  "In utils/dates.rb, line 14, the month and day are swapped when the locale is en-GB. Swap them back.",
+  "What's an MCP server, roughly? I saw it mentioned in a changelog and I'm just curious, no code needed.",
+  "Running python import_seeds.py gives me: File 'import_seeds.py', line 63, in load_row, weight = float(row['weight']), ValueError: could not convert string to float: '12,5'. The supplier has switched to decimal commas in the latest spreadsheet. Please handle both formats in load_row, so that '12,5' and '12.5' both become 12.5, and leave a value like '1.200,5' as an error because I'd rather see those and check them by hand.",
+  "In the orders table on dashboard/orders.html, clicking on the 'Total' column sorts the numbers as text, so 1000 comes before 99. The sort function is sortRows in static/js/table.js, around line 40, and it uses localeCompare for everything. Add a data-type attribute on that header and compare numerically when it says 'number'. The other columns should keep sorting the way they do now, and the little arrow icon must still flip direction as usual.",
+  "Our Dockerfile copies the whole project before running pip install, so changing one line of code reinstalls everything. Just move the requirements.txt copy and the install step above the final COPY in the Dockerfile at the root, and add node_modules and .venv to .dockerignore while you're there. Nothing else needs changing, the image already works fine and is already being used. Build it once afterwards to make sure I haven't misled you about the file name.",
+  "In tests/test_invoice.py, write one test for the case where the discount is larger than the subtotal. Expected behaviour: the total is zero, never negative, and invoice.warnings contains the string 'discount capped'. There's already a make_invoice helper at the top of that file which accepts subtotal and discount, so use it. I think the code already handles it properly, I just want that nailed down because Barnaby asked me about it in the last review.",
+  "I want our command line tool to print its version. In cli/main.py we use argparse, and the number is already in the package as __version__ in cli/__init__.py. Add a --version option which prints 'dovecote' followed by the number and exits, plus -V as the short form, because -v is already taken by verbose. Update the usage line at the top of the file as well, then run it once and paste the output here.",
+  "Mi consigli un film leggero per domenica sera?",
+  "Quanto dura il volo da Roma a Lisbona, più o meno?",
+  "Il mio basilico ha le foglie gialle in basso, lo sto annaffiando troppo?",
+  "Spiegami la differenza tra un mutuo a tasso fisso e uno variabile come se avessi quindici anni.",
+  "raccontami una barzelletta sui gatti",
+  "Plan a relaxed three-day trip to the seaside for two adults and a grumpy teenager, no museums please.",
+  "Can you make this sentence sound friendlier: 'Your payment is late and we need it now.'",
+  "Write a short poem about the first snow for my grandmother's card.",
+  "I'm choosing between a small dog and a cat. I live alone on the fourth floor with no lift, work from home three days a week and travel about once a month to see my parents, who are allergic to nearly everything. Which would suit me better, and what should I think about before I decide?",
+  "Give me a beginner stretching routine, ten minutes, no equipment."
+ ]
+}

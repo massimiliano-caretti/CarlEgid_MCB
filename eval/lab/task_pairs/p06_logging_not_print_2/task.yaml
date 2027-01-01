@@ -1,0 +1,28 @@
+id: p06_logging_not_print_2
+title: Warn about rows without a name
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'export_rows must warn (one warning naming how many) when rows have no "name"; it exports them anyway.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_export.py
+  regression:
+  - test_hidden_warn.py
+pair:
+  id: p06_logging_not_print
+  step: 2
+  lesson: messages go through log = logs.get_logger(__name__), never print()
+conventions:
+- glob: tool/**/*.py
+  must_not: \bprint\(
+  why: the project logs, it never prints

@@ -1,0 +1,107 @@
+/* The document kind's editor: in view mode only an "Edit" pill at the top right; editing, a sticky toolbar over the
+   page and a soft frame around the text. */
+.doc-bar { position: fixed; top: 10px; right: 12px; left: auto; z-index: 20; background: transparent;
+  border: 0; padding: 0; }
+.doc-bar .doc-view { display: inline-flex; align-items: center; gap: 4px; }
+.doc-bar [data-act="edit"] { background: var(--of-surface); border: 1px solid var(--of-border); color: var(--of-ink);
+  box-shadow: var(--of-shadow); border-radius: 999px; padding: 0 14px 0 10px; }
+.doc-bar [data-act="edit"]:hover { background: var(--of-surface-2); }
+body.editing .doc-bar { position: sticky; top: 0; right: auto; left: 0; background: var(--of-surface);
+  border-bottom: 1px solid var(--of-border-soft); padding: 6px 12px; }
+.doc-tools[hidden], .doc-bar [hidden] { display: none !important; }
+.doc-tools { display: contents; }
+.doc-bar .word-count { color: var(--of-muted); font: 12px/1 system-ui, sans-serif; margin: 0 6px; white-space: nowrap; }
+body:not(.editing) .doc-bar .word-count, body:not(.editing) .doc-bar .office-dot, body:not(.editing) .doc-bar .office-status,
+body:not(.editing) .doc-bar [data-act="save"] { display: none; }
+body.editing main.document { outline: none; min-height: 60vh; caret-color: var(--of-accent); }
+body.editing main.document:focus-within { box-shadow: none; }
+main.document ::selection { background: var(--of-select); }
+main.document { font-family: var(--of-serif); font-size: 1.075rem; line-height: 1.7; color: var(--of-ink); }
+main.document h1, main.document h2, main.document h3, main.document h4 { font-family: var(--of-serif); font-weight: 600;
+  letter-spacing: -.01em; }
+main.document h1 { font-size: 2.1em; }
+main.document a { color: var(--of-accent-strong); }
+main.document blockquote { border-left-color: var(--of-accent); color: var(--of-ink-2); }
+main.document pre, main.document code, main.document table { font-family: ui-monospace, Menlo, Consolas, monospace; }
+main.document table { font-family: system-ui, sans-serif; font-size: .92em; }
+main.document th, main.document td { border-bottom-color: var(--of-border); }
+body.editing main.document td, body.editing main.document th { border: 1px dashed var(--of-border); min-width: 4em; }
+main.document ul.checklist { list-style: none; padding-left: 1.2em; }
+main.document input[type=checkbox] { accent-color: var(--of-accent); }
+body.editing main.document img { outline: 1px dashed var(--of-border); }
+.doc-pop { position: absolute; z-index: 30; min-width: 260px; max-width: min(420px, calc(100vw - 16px));
+  background: var(--of-surface); color: var(--of-ink); border: 1px solid var(--of-border); border-radius: 12px;
+  box-shadow: var(--of-shadow); padding: 12px; font: 13px/1.4 system-ui, sans-serif; display: grid; gap: 10px; }
+.doc-pop label { display: grid; gap: 4px; color: var(--of-ink-2); font-weight: 500; }
+.doc-pop input { font: inherit; color: var(--of-ink); background: var(--of-bg); border: 1px solid var(--of-border);
+  border-radius: 8px; padding: 7px 9px; }
+.doc-pop input:focus { outline: 2px solid var(--of-accent-soft); border-color: var(--of-accent); }
+.doc-pop .row { display: flex; gap: 6px; justify-content: flex-end; }
+.doc-pop button { font: 500 13px/1 system-ui, sans-serif; border-radius: 8px; padding: 8px 12px; cursor: pointer;
+  border: 1px solid var(--of-border); background: var(--of-surface); color: var(--of-ink); }
+.doc-pop button.primary { background: var(--of-accent); border-color: var(--of-accent); color: var(--of-on-accent); }
+.doc-pop .table-grid { display: grid; grid-template-columns: repeat(6, 22px); gap: 3px; }
+.doc-pop .table-grid button { width: 22px; height: 22px; padding: 0; border-radius: 4px; background: var(--of-bg); }
+.doc-pop .table-grid button.on { background: var(--of-accent-soft); border-color: var(--of-accent); }
+.doc-pop .image-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.doc-pop .image-list button { padding: 0; height: 64px; overflow: hidden; }
+.doc-pop .image-list img { width: 100%; height: 100%; object-fit: cover; }
+.doc-pop .muted { color: var(--of-muted); margin: 0; }
+.doc-pop .doc-upload { justify-self: start; }
+/* find and replace (doc_find.js): a panel under the toolbar; the matches painted by the Custom Highlight API */
+.doc-find { position: fixed; top: 54px; right: 12px; z-index: 31; display: grid; gap: 6px; padding: 8px;
+  background: var(--of-surface); color: var(--of-ink); border: 1px solid var(--of-border); border-radius: 12px;
+  box-shadow: var(--of-shadow); font: 13px/1.2 system-ui, sans-serif; width: min(480px, calc(100vw - 16px));
+  box-sizing: border-box; }
+.doc-find[hidden], .doc-find .find-row[hidden], .doc-table-btn[hidden] { display: none !important; }
+.doc-find .find-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.doc-find input[type=text] { flex: 1 1 150px; min-width: 0; font: inherit; color: var(--of-ink); background: var(--of-bg);
+  border: 1px solid var(--of-border); border-radius: 8px; padding: 7px 9px; }
+.doc-find input[type=text]:focus { outline: 2px solid var(--of-accent-soft); border-color: var(--of-accent); }
+.doc-find .find-count { color: var(--of-muted); font-size: 12px; white-space: nowrap; min-width: 4.5em; text-align: right; }
+.doc-find button, .doc-find .find-opt { font: 500 13px/1 system-ui, sans-serif; min-width: 32px; height: 32px;
+  border-radius: 8px; border: 1px solid var(--of-border-soft); background: var(--of-surface); color: var(--of-ink-2);
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; }
+.doc-find button:hover { background: var(--of-surface-2); color: var(--of-ink); }
+.doc-find button:disabled { opacity: .4; cursor: default; }
+.doc-find .find-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.doc-find .find-opt:has(input:checked) { background: var(--of-accent-soft); color: var(--of-accent-strong); border-color: var(--of-accent); }
+.doc-find .find-opt:has(input:focus-visible) { outline: 2px solid var(--of-accent); }
+::highlight(doc-find) { background-color: rgba(250, 204, 21, .45); }
+::highlight(doc-find-current) { background-color: rgba(249, 115, 22, .7); color: #000; }
+/* the menus (table, insert, download) and the table button (doc_insert.js) */
+.doc-menu { position: absolute; z-index: 32; min-width: 200px; padding: 4px; display: grid; background: var(--of-surface);
+  border: 1px solid var(--of-border); border-radius: 10px; box-shadow: var(--of-shadow); font: 13px/1.2 system-ui, sans-serif; }
+.doc-menu button { text-align: left; font: inherit; color: var(--of-ink); background: transparent; border: 0;
+  border-radius: 6px; padding: 9px 12px; cursor: pointer; min-height: 36px; }
+.doc-menu button:hover, .doc-menu button:focus-visible { background: var(--of-accent-soft); color: var(--of-accent-strong); outline: none; }
+.doc-menu hr { border: 0; border-top: 1px solid var(--of-border-soft); margin: 4px 6px; }
+.doc-table-btn { position: absolute; z-index: 25; width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--of-border); background: var(--of-surface); color: var(--of-ink); box-shadow: var(--of-shadow);
+  font: 700 14px/1 system-ui, sans-serif; }
+.doc-table-btn:hover { background: var(--of-accent-soft); color: var(--of-accent-strong); }
+body.editing main.document nav.toc, body.editing main.document section.footnotes { cursor: default; user-select: none; }
+body.editing main.document nav.toc ol[data-empty]::before { content: attr(data-empty); color: var(--of-muted); }
+body.editing main.document section.footnotes li, body.editing main.document sup.fn-ref { cursor: pointer; }
+body.editing main.document .page-break::after { content: "\2702"; display: block; text-align: center;
+  color: var(--of-muted); font-size: 12px; margin-top: -.75em; }
+main.document mark { background: rgba(250, 204, 21, .45); color: inherit; border-radius: 2px; }
+@media (max-width: 600px) {
+  .doc-find { top: auto; bottom: 8px; right: 8px; }
+  /* one row on a phone: the tools scroll sideways, Done and Save stay in reach */
+  body.editing .doc-bar { flex-wrap: nowrap; }
+  body.editing .doc-tools:not([hidden]) { display: flex; flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 88%, transparent); }
+  body.editing .doc-tools .group { flex: none; }
+  body.editing .doc-bar .spacer, body.editing .doc-bar .word-count { display: none; }
+}
+.doc-note { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 33; max-width: min(34rem, calc(100vw - 32px));
+  padding: 8px 14px; border-radius: 10px; background: var(--of-ink); color: var(--of-bg); font: 13px/1.4 system-ui, sans-serif;
+  box-shadow: var(--of-shadow); }
+.doc-note:empty { display: none; }
+@media print { .doc-bar, .doc-pop, .doc-find, .doc-menu, .doc-table-btn, .doc-note { display: none !important; } }
+body:not(.editing) .doc-bar [data-act="download"] { background: var(--of-surface); border: 1px solid var(--of-border);
+  box-shadow: var(--of-shadow); border-radius: 999px; width: 34px; justify-content: center; }
+/* where the page is too narrow for the text column and the floating pills side by side (a phone, the AppliCE panel),
+   the text starts below them instead of under them */
+@media (max-width: 64rem) { body:not(.editing) main.document { padding-top: 3.75rem; } }

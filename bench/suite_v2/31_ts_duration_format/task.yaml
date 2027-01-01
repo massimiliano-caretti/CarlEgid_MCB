@@ -1,0 +1,21 @@
+id: 31_ts_duration_format
+title: Durations over one hour are formatted wrong (TypeScript)
+category: bugfix_single
+language: typescript
+difficulty: easy
+time_budget_s: 1200
+requires: [node, tsc]
+prompt: |
+  formatDuration in src/duration.ts prints 3723000 ms as "1h 62m 3s" instead of "1h 2m 3s": durations of one
+  hour or more show the total minutes. Fix it so that parseDuration(formatDuration(x)) gives back x (whole
+  seconds). Build and test with: tsc -p . && node --test test/duration.test.mjs
+visible:
+  command: "tsc -p . && node --test test/duration.test.mjs"
+  expect: pass
+check:
+  kind: command
+  framework: command
+  target_command: ["sh", "-c", "cd '{work}' && tsc -p . && node --test _hidden/duration_target.test.mjs"]
+  regression_command: ["sh", "-c", "cd '{work}' && tsc -p . && node --test _hidden/duration_regression.test.mjs"]
+protected: ["test/**"]
+allowed: ["src/**", "README.md"]

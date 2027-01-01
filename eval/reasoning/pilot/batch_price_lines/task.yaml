@@ -1,0 +1,24 @@
+id: batch_price_lines
+title: The order report asks the catalog once per line
+category: performance
+language: python
+difficulty: medium
+time_budget_s: 600
+requires: [python]
+prompt: |
+  The nightly order report is slow: pricing.report.price_lines makes one catalog request per order line, and a
+  report has up to 20,000 lines drawn from a few thousand SKUs (the same SKU appears on many lines). The catalog
+  client also has a bulk call, prices(), that takes at most 100 SKUs per request. Make price_lines use as few
+  catalog requests as possible, with the same results in the same order (None for an unknown SKU). Keep its
+  signature.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_requests.py]
+  regression: [test_hidden_report_regression.py]
+allowed: ["pricing/**", "tests/**"]
+pilot:
+  family: batching
+  contrast: false
+  expected: [bin_packing, reuse_by_key]   # the bulk call's capacity, and the same SKU on many lines
+  pairs_with: batch_digest_mail           # the same structure in other words

@@ -1,0 +1,5 @@
+/* the form: a field's label, control, description and message stacked; the error colour of the theme */
+.cui-form-item { display: grid; gap: .5rem; }
+.cui-form-error { color: var(--cui-danger); }
+.cui-form-description { margin: 0; font-size: .875rem; color: var(--ink-2); }
+.cui-form-message { margin: 0; font-size: .875rem; font-weight: 500; color: var(--cui-danger); }

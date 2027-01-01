@@ -1,0 +1,59 @@
+/* The office kinds' shared look: the app's warm palette (interface/css/tokens.css, copied: a sandboxed page cannot read the app's CSS), a
+   compact toolbar, the unsaved dot, the "Ask CarlEgid" button and the newer-version bar. */
+:root { --of-bg: #faf9f5; --of-surface: #fffefb; --of-surface-2: #f4f1ea; --of-border: #e0d9cc; --of-border-soft: #ebe6dc;
+  --of-ink: #28251f; --of-ink-2: #5a5348; --of-muted: #6b6357; --of-accent: #ae5630; --of-accent-strong: #934526;
+  --of-accent-soft: rgba(174, 86, 48, .1); --of-on-accent: #fffaf5; --of-select: rgba(174, 86, 48, .12);
+  --of-shadow: 0 1px 2px rgba(70, 50, 30, .06), 0 8px 24px rgba(70, 50, 30, .1);
+  --of-serif: ui-serif, Georgia, "Times New Roman", serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --of-bg: #262624; --of-surface: #302f2c; --of-surface-2: #383632; --of-border: #48453f; --of-border-soft: #363430;
+  --of-ink: #ece8e0; --of-ink-2: #c2bcb1; --of-muted: #a8a195; --of-accent: #d9825b; --of-accent-strong: #e6997a;
+  --of-accent-soft: rgba(217, 130, 91, .16); --of-on-accent: #1c1714; --of-select: rgba(217, 130, 91, .2);
+  --of-shadow: 0 2px 6px rgba(0, 0, 0, .25), 0 12px 32px rgba(0, 0, 0, .35); } }
+:root[data-theme="dark"] {
+  --of-bg: #262624; --of-surface: #302f2c; --of-surface-2: #383632; --of-border: #48453f; --of-border-soft: #363430;
+  --of-ink: #ece8e0; --of-ink-2: #c2bcb1; --of-muted: #a8a195; --of-accent: #d9825b; --of-accent-strong: #e6997a;
+  --of-accent-soft: rgba(217, 130, 91, .16); --of-on-accent: #1c1714; --of-select: rgba(217, 130, 91, .2);
+  --of-shadow: 0 2px 6px rgba(0, 0, 0, .25), 0 12px 32px rgba(0, 0, 0, .35); }
+body { background: var(--of-bg); color: var(--of-ink); }
+.office-bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
+  padding: 6px 12px; background: var(--of-surface); border-bottom: 1px solid var(--of-border-soft); }
+.office-bar .group { display: inline-flex; align-items: center; gap: 2px; padding-right: 6px; margin-right: 4px;
+  border-right: 1px solid var(--of-border-soft); }
+.office-bar .group:last-of-type { border-right: 0; }
+.office-bar .spacer { flex: 1; }
+.office-bar button, .office-bar select, .office-bar label.tool { font: 500 13px/1 system-ui, sans-serif;
+  color: var(--of-ink-2); background: transparent; border: 1px solid transparent; border-radius: 7px; height: 30px;
+  min-width: 30px; padding: 0 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  gap: 5px; }
+.office-bar select { border-color: var(--of-border-soft); background: var(--of-surface); padding: 0 6px; }
+.office-bar button:hover, .office-bar label.tool:hover { background: var(--of-surface-2); color: var(--of-ink); }
+.office-bar button[aria-pressed="true"], .office-bar button.on { background: var(--of-accent-soft);
+  color: var(--of-accent-strong); }
+.office-bar button:disabled { opacity: .4; cursor: default; background: transparent; }
+.office-bar button.primary { background: var(--of-accent); color: var(--of-on-accent); border-color: var(--of-accent);
+  padding: 0 14px; }
+.office-bar button.primary:hover { background: var(--of-accent-strong); color: var(--of-on-accent); }
+.office-bar input[type=color] { width: 22px; height: 22px; padding: 0; border: 1px solid var(--of-border);
+  border-radius: 50%; background: none; cursor: pointer; }
+.office-bar input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.office-bar input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.office-status { color: var(--of-muted); font: 12px/1 system-ui, sans-serif; margin: 0 8px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 28ch; }
+.office-dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; margin-right: 6px; flex: none; }
+.office-dot.on { background: var(--of-accent); }
+.office-ask { position: absolute; z-index: 50; font: 600 12.5px/1 system-ui, sans-serif; color: var(--of-on-accent);
+  background: var(--of-ink); border: 0; border-radius: 999px; padding: 8px 12px; box-shadow: var(--of-shadow);
+  cursor: pointer; }
+.office-ask::before { content: "\2726"; margin-right: 6px; color: var(--of-accent); }
+.office-ask[hidden] { display: none; }
+.office-newer { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); z-index: 60; display: flex;
+  align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 12px; background: var(--of-surface);
+  border: 1px solid var(--of-border); box-shadow: var(--of-shadow); font: 14px/1.3 system-ui, sans-serif;
+  color: var(--of-ink); max-width: calc(100vw - 32px); flex-wrap: wrap; }
+.office-newer button { font: 500 13px/1 system-ui, sans-serif; border-radius: 8px; padding: 8px 12px; cursor: pointer;
+  border: 1px solid var(--of-border); background: var(--of-surface); color: var(--of-ink); }
+.office-newer button.primary { background: var(--of-accent); border-color: var(--of-accent); color: var(--of-on-accent); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 600px) { .office-bar { padding: 6px 8px; } .office-status { display: none; } }
+@media print { .office-bar, .office-ask, .office-newer { display: none !important; } }

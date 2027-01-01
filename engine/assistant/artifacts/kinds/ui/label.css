@@ -1,0 +1,2 @@
+.cui-label { display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 500; line-height: 1.2;
+  color: var(--ink); user-select: none; }

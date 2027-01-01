@@ -1,0 +1,60 @@
+/* =====================================================================
+   Settings > Setup check (js/components/setup_check.js, EV-10). Loaded by the component when Settings opens (never
+   by index.html), on the app's tokens, light and dark. Every state has an icon AND a word, never a colour alone:
+   to do = --accent, unknown = --warning, your choice = --text-soft, good to know / OK / applied = --text-muted /
+   --success. The things to do come first; what is fine folds into one line; nothing moves under reduced motion.
+   ===================================================================== */
+
+.setup-facts { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; padding: 0; }
+.setup-facts li {
+  padding: 3px 11px; border-radius: 999px; border: 1px solid var(--border-soft); background: var(--bg-elevated);
+  font-size: .88em; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.setup-summary { margin: 6px 0 10px; font-weight: 600; }
+
+.setup-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px; border-radius: 999px; font-weight: 600;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent); white-space: nowrap; line-height: 1.7;
+  font-size: .85em;
+}
+.setup-pill[data-state="suggest"] { color: var(--accent, var(--success)); }
+.setup-pill[data-state="unknown"] { color: var(--warning); }
+.setup-pill[data-state="yours"] { color: var(--text-soft); }
+.setup-pill[data-state="info"] { color: var(--text-muted); }
+.setup-pill[data-state="ok"], .setup-pill[data-state="applied"] { color: var(--success); }
+
+.setup-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.setup-row {
+  padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-soft);
+  background: var(--bg-elevated); border-left-width: 4px; animation: setup-in .3s ease-out;
+}
+.setup-row[data-state="suggest"] { border-left-color: var(--accent, var(--success)); }
+.setup-row[data-state="unknown"] { border-left-color: var(--warning); }
+.setup-row[data-state="yours"] { border-left-color: var(--text-soft); }
+.setup-row[data-state="info"] { border-left-color: var(--text-muted); }
+.setup-row[data-state="ok"], .setup-row[data-state="applied"] { border-left-color: var(--success); }
+.setup-row-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.setup-text, .setup-yours { margin: 6px 0 0; }
+.setup-yours { color: var(--text-soft); font-style: italic; }
+.setup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.setup-command {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding: 6px 10px;
+  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent, var(--success)) 7%, transparent);
+}
+.setup-command code { user-select: all; overflow-wrap: anywhere; }
+.setup-command-lead { color: var(--text-soft); }
+.setup-badge {
+  padding: 0 8px; border-radius: 999px; font-size: .8em; color: var(--warning);
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.setup-fine { margin-top: 10px; }
+.setup-fine > summary { cursor: pointer; color: var(--text-soft); padding: 4px 0; }
+.setup-fine .setup-row { padding: 6px 10px; }
+.setup-footer, .setup-skipped { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 10px; flex-wrap: wrap; }
+.setup-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@keyframes setup-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .setup-row { animation: none; } }
+:root[data-motion="reduce"] .setup-row { animation: none; }

@@ -1,0 +1,25 @@
+id: w06_js_color_helpers
+title: Node tests for the theme editor colour helpers
+category: test_writing
+language: javascript
+difficulty: medium
+time_budget_s: 300
+requires: [node]
+prompt: |
+  src/color.js holds the colour helpers of our theme editor (parseHex, toHex, mix, toHsl, contrast,
+  readableText) and there is only a smoke test. Write node:test tests in test/color.test.mjs that pin
+  their behaviour: short and long hex, upper case and a missing "#", invalid input, padding, rounding
+  and clamping of the channels, mixing weights and their range, HSL including hues past 300 degrees,
+  the WCAG contrast ratio and the text colour picked for a background. Run them with node --test; they
+  must pass on the current code. Leave src/ as it is.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: mutation
+  framework: node
+  tests: ["test/*.test.mjs", "test/*.test.js"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["src/**"]
+allowed: ["test/**", "package.json"]

@@ -1,0 +1,23 @@
+# list_functions.py
+import asyncio
+from carlegid_sdk import AssistantMessage, CarlEgidOptions, ResultMessage, ToolUse, query
+
+async def main():
+    allow_reads = lambda tool, input, context: "allow" if tool == "read_file" else "deny"
+    options = CarlEgidOptions(cwd="~/demo/calc", can_use_tool=allow_reads)
+    async for message in query("List the functions in calc.py", options):
+        if isinstance(message, ToolUse):
+            print("tool:", message.name, message.input)
+        elif isinstance(message, AssistantMessage):
+            print(message.text)
+        elif isinstance(message, ResultMessage):
+            print(f"{message.duration_s:.1f} s, {message.num_turns} steps, error: {message.is_error}")
+
+asyncio.run(main())
+
+$ python list_functions.py
+
+tool: read_file {'path': 'calc.py'}
+calc.py defines two functions: `average(values)` and `scale(values, factor)`.
+0.4 s, 2 steps, error: False
+[exit code 0]

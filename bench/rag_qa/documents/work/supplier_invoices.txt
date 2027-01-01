@@ -1,0 +1,9 @@
+Supplier invoices — accounting notes, year 2025
+
+Invoice INV-2025-0187 from Nordic Paper AB: 3,450.00 EUR for printing paper, due 2025-04-30, paid on 2025-04-28.
+Invoice INV-2025-0212 from Studio Grafico Luce: 1,200.00 EUR for the new logo, due 2025-05-15, still unpaid:
+the supplier was asked to correct the VAT number on the invoice.
+Invoice INV-2025-0233 from CloudHost GmbH: 289.90 EUR for the yearly server hosting, due 2025-06-01, paid by card.
+
+The accounting office closes the quarter on the 10th day after the end of each quarter. Every invoice above
+1,000 EUR needs the approval of the finance manager, Giulia Martini, before payment.

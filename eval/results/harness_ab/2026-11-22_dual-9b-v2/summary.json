@@ -1,0 +1,398 @@
+{
+  "label": "dual-9b-v2",
+  "ended": "the time left fits no further task on every arm",
+  "budget_s": 8700.0,
+  "used_s": 8472,
+  "arms": {
+    "A": {
+      "label": "CarlEgid today (carlegid tools, current coding model)",
+      "model": "qwen3.5:9b",
+      "kind": "engine",
+      "dialect": "carlegid",
+      "standard_only": false
+    },
+    "B": {
+      "label": "pure pi harness on qwen3.5:9b",
+      "model": "qwen3.5:9b",
+      "kind": "harness",
+      "dialect": "carlegid",
+      "standard_only": false
+    },
+    "C": {
+      "label": "CarlEgid + pi dialect (dual tools) on qwen3.5:9b",
+      "model": "qwen3.5:9b",
+      "kind": "engine",
+      "dialect": "pi",
+      "standard_only": false
+    },
+    "D": {
+      "label": "CarlEgid + pi dialect, standard tools only, on qwen3.5:9b",
+      "model": "qwen3.5:9b",
+      "kind": "engine",
+      "dialect": "pi",
+      "standard_only": true
+    }
+  },
+  "dropped_arms": {},
+  "left_out_tasks": {},
+  "runs": 16,
+  "decision": {
+    "arms": [
+      "A",
+      "B",
+      "C",
+      "D"
+    ],
+    "complete_tasks": [
+      "micro/m01_clamp_order",
+      "micro/m04_order_discount",
+      "micro/m06_keyword_only_flag",
+      "own/hab06_multi_currency"
+    ],
+    "incomplete_tasks": [],
+    "overall": {
+      "A": {
+        "passes": 2,
+        "tasks": 4,
+        "mean_s": 421.1,
+        "mean_tokens_in": 95514.5,
+        "mean_tokens_out": 2172.2,
+        "mean_steps": 8.8
+      },
+      "B": {
+        "passes": 4,
+        "tasks": 4,
+        "mean_s": 179.3,
+        "mean_tokens_in": 6316.0,
+        "mean_tokens_out": 1371.2,
+        "mean_steps": 6.8
+      },
+      "C": {
+        "passes": 1,
+        "tasks": 4,
+        "mean_s": 421.5,
+        "mean_tokens_in": 111871.8,
+        "mean_tokens_out": 2406.8,
+        "mean_steps": 9.8
+      },
+      "D": {
+        "passes": 1,
+        "tasks": 4,
+        "mean_s": 429.7,
+        "mean_tokens_in": 215409.5,
+        "mean_tokens_out": 3312.2,
+        "mean_steps": 18.5
+      }
+    },
+    "categories": {
+      "bugfix": {
+        "A": {
+          "passes": 1,
+          "tasks": 1,
+          "mean_s": 194.4,
+          "mean_tokens_in": 74922.0,
+          "mean_tokens_out": 1616.0,
+          "mean_steps": 7.0
+        },
+        "B": {
+          "passes": 1,
+          "tasks": 1,
+          "mean_s": 83.6,
+          "mean_tokens_in": 2329.0,
+          "mean_tokens_out": 946.0,
+          "mean_steps": 4.0
+        },
+        "C": {
+          "passes": 0,
+          "tasks": 1,
+          "mean_s": 194.4,
+          "mean_tokens_in": 72999.0,
+          "mean_tokens_out": 1744.0,
+          "mean_steps": 7.0
+        },
+        "D": {
+          "passes": 0,
+          "tasks": 1,
+          "mean_s": 194.4,
+          "mean_tokens_in": 56040.0,
+          "mean_tokens_out": 1682.0,
+          "mean_steps": 9.0
+        }
+      },
+      "feature": {
+        "A": {
+          "passes": 0,
+          "tasks": 1,
+          "mean_s": 449.1,
+          "mean_tokens_in": 95285.0,
+          "mean_tokens_out": 2950.0,
+          "mean_steps": 8.0
+        },
+        "B": {
+          "passes": 1,
+          "tasks": 1,
+          "mean_s": 148.3,
+          "mean_tokens_in": 2927.0,
+          "mean_tokens_out": 1584.0,
+          "mean_steps": 8.0
+        },
+        "C": {
+          "passes": 0,
+          "tasks": 1,
+          "mean_s": 449.1,
+          "mean_tokens_in": 152973.0,
+          "mean_tokens_out": 3036.0,
+          "mean_steps": 11.0
+        },
+        "D": {
+          "passes": 0,
+          "tasks": 1,
+          "mean_s": 420.1,
+          "mean_tokens_in": 221498.0,
+          "mean_tokens_out": 4079.0,
+          "mean_steps": 23.0
+        }
+      },
+      "refactor": {
+        "A": {
+          "passes": 1,
+          "tasks": 1,
+          "mean_s": 144.4,
+          "mean_tokens_in": 139535.0,
+          "mean_tokens_out": 1986.0,
+          "mean_steps": 14.0
+        },
+        "B": {
+          "passes": 1,
+          "tasks": 1,
+          "mean_s": 104.0,
+          "mean_tokens_in": 2368.0,
+          "mean_tokens_out": 1107.0,
+          "mean_steps": 7.0
+        },
+        "C": {
+          "passes": 1,
+          "tasks": 1,
+          "mean_s": 145.2,
+          "mean_tokens_in": 48067.0,
+          "mean_tokens_out": 689.0,
+          "mean_steps": 8.0
+        },
+        "D": {
+          "passes": 1,
+          "tasks": 1,
+          "mean_s": 190.5,
+          "mean_tokens_in": 61222.0,
+          "mean_tokens_out": 1140.0,
+          "mean_steps": 10.0
+        }
+      },
+      "multi_file": {
+        "A": {
+          "passes": 0,
+          "tasks": 1,
+          "mean_s": 896.3,
+          "mean_tokens_in": 72316.0,
+          "mean_tokens_out": 2137.0,
+          "mean_steps": 6.0
+        },
+        "B": {
+          "passes": 1,
+          "tasks": 1,
+          "mean_s": 381.5,
+          "mean_tokens_in": 17640.0,
+          "mean_tokens_out": 1848.0,
+          "mean_steps": 8.0
+        },
+        "C": {
+          "passes": 0,
+          "tasks": 1,
+          "mean_s": 897.2,
+          "mean_tokens_in": 173448.0,
+          "mean_tokens_out": 4158.0,
+          "mean_steps": 13.0
+        },
+        "D": {
+          "passes": 0,
+          "tasks": 1,
+          "mean_s": 913.8,
+          "mean_tokens_in": 522878.0,
+          "mean_tokens_out": 6348.0,
+          "mean_steps": 32.0
+        }
+      }
+    },
+    "pairs": [
+      {
+        "pair": "C vs A",
+        "tasks": 4,
+        "wins": [],
+        "losses": [
+          "micro/m01_clamp_order"
+        ],
+        "p_two_sided": 1.0
+      },
+      {
+        "pair": "C vs B",
+        "tasks": 4,
+        "wins": [],
+        "losses": [
+          "micro/m01_clamp_order",
+          "micro/m04_order_discount",
+          "own/hab06_multi_currency"
+        ],
+        "p_two_sided": 0.25
+      },
+      {
+        "pair": "D vs A",
+        "tasks": 4,
+        "wins": [],
+        "losses": [
+          "micro/m01_clamp_order"
+        ],
+        "p_two_sided": 1.0
+      },
+      {
+        "pair": "D vs B",
+        "tasks": 4,
+        "wins": [],
+        "losses": [
+          "micro/m01_clamp_order",
+          "micro/m04_order_discount",
+          "own/hab06_multi_currency"
+        ],
+        "p_two_sided": 0.25
+      }
+    ],
+    "verdicts": [
+      {
+        "arm": "C",
+        "on": false,
+        "categories_behind": [
+          "bugfix",
+          "feature",
+          "multi_file"
+        ],
+        "tasks_lost": [
+          "micro/m01_clamp_order",
+          "micro/m04_order_discount",
+          "own/hab06_multi_currency"
+        ],
+        "tolerance": 0
+      },
+      {
+        "arm": "D",
+        "on": false,
+        "categories_behind": [
+          "bugfix",
+          "feature",
+          "multi_file"
+        ],
+        "tasks_lost": [
+          "micro/m01_clamp_order",
+          "micro/m04_order_discount",
+          "own/hab06_multi_currency"
+        ],
+        "tolerance": 0
+      }
+    ],
+    "combined_on": false,
+    "combined_arm": null,
+    "routing": {
+      "bugfix": "B",
+      "feature": "B",
+      "refactor": "B",
+      "multi_file": "B"
+    },
+    "strength": "4 complete task(s). A two-sided sign test needs at least 6 discordant tasks, all in one direction, to reach p < 0.05. C vs A: 0 win(s), 1 loss(es) on 1 discordant task(s), p = 1.0 (not significant). C vs B: 0 win(s), 3 loss(es) on 3 discordant task(s), p = 0.25 (not significant). D vs A: 0 win(s), 1 loss(es) on 1 discordant task(s), p = 1.0 (not significant). D vs B: 0 win(s), 3 loss(es) on 3 discordant task(s), p = 0.25 (not significant). A non-significant result means the run cannot tell the arms apart, not that they are equal; the rule below is a pre-declared decision on what was observed, not a proof."
+  },
+  "scenarios": [
+    {
+      "decode_tps": 3,
+      "prefill_tps": 60,
+      "load_s": 120,
+      "tasks": 15,
+      "arms": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 124
+    },
+    {
+      "decode_tps": 6,
+      "prefill_tps": 120,
+      "load_s": 90,
+      "tasks": 15,
+      "arms": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 123
+    },
+    {
+      "decode_tps": 10,
+      "prefill_tps": 200,
+      "load_s": 60,
+      "tasks": 15,
+      "arms": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 123
+    },
+    {
+      "decode_tps": 3,
+      "prefill_tps": 60,
+      "load_s": 120,
+      "tasks": 18,
+      "arms": [
+        "A",
+        "B",
+        "C"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 117
+    },
+    {
+      "decode_tps": 6,
+      "prefill_tps": 120,
+      "load_s": 90,
+      "tasks": 18,
+      "arms": [
+        "A",
+        "B",
+        "C"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 117
+    },
+    {
+      "decode_tps": 10,
+      "prefill_tps": 200,
+      "load_s": 60,
+      "tasks": 18,
+      "arms": [
+        "A",
+        "B",
+        "C"
+      ],
+      "dropped": {},
+      "block_size": 1,
+      "estimate_min": 116
+    }
+  ]
+}

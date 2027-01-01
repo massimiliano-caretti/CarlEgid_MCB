@@ -1,0 +1,25 @@
+id: order_migration_plan
+title: Migrations run in alphabetical order, before what they depend on
+category: bugfix_single
+language: python
+difficulty: medium
+time_budget_s: 600
+requires: [python]
+prompt: |
+  migrate.plan.plan returns the migrations in alphabetical order, so "add_index_orders" ran before
+  "create_orders", which it depends on, and the deploy failed. Make plan() return an order in which every migration
+  comes after all the migrations it depends on; when several are ready at the same time, take the alphabetically
+  first. When the dependencies form a cycle, raise migrate.plan.CycleError (already defined) with a message that
+  names the migrations of one cycle; a dependency on a migration that does not exist raises KeyError with its name.
+  A project can have 20,000 migrations.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_order.py]
+  regression: [test_hidden_plan_regression.py]
+allowed: ["migrate/**", "tests/**"]
+pilot:
+  family: dependency_ordering
+  contrast: false
+  expected: [gap:topological_order]       # RSN-2 has no topological-order card: a recorded gap of the library
+  pairs_with: order_night_waves           # similar wording, a different constraint (conflicts, no order)

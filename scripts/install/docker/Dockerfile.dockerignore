@@ -1,0 +1,33 @@
+# What the image never gets (BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile)
+**/.git
+**/__pycache__
+**/*.py[cod]
+**/node_modules
+data
+config/settings.local.yaml
+**/*.local.yaml
+!config/settings.local.example.yaml
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/secrets
+dist
+bench
+tests
+# the owner's private notes of this computer (never versioned)
+docs/private
+.pytest_cache
+.ruff_cache
+# Local leftovers that are never part of a release (launch report point 1): copies of the local settings, the agents'
+# worktrees and tool caches, the eval harness state: none of them belongs in the image
+config/*.bak*
+config/*.local.yaml.*
+**/*.bak
+**/*.orig
+.claude
+.githooks
+eval/results/**/harness_state
+unsloth_compiled_cache
+.import_linter_cache
+.mypy_cache

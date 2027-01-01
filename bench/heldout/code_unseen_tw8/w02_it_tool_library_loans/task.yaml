@@ -1,0 +1,26 @@
+id: w02_it_tool_library_loans
+title: Test suite for the tool library lending desk
+category: test_writing
+language: python
+difficulty: hard
+time_budget_s: 300
+requires: [python]
+prompt: |
+  Il banco prestiti della biblioteca degli attrezzi (toolshed/desk.py, che usa il catalogo in
+  toolshed/catalog.py) non ha quasi nessun test. Scrivi una suite pytest in tests/test_desk.py che
+  ne fissi il comportamento attuale: le date di scadenza dei prestiti (anche il valore predefinito
+  e il limite di giorni di ogni attrezzo), il massimo di prestiti per account, il blocco di chi ha
+  un prestito scaduto, la restituzione con la multa per i giorni di ritardo presa dalla cauzione, la
+  proroga, l'elenco dei prestiti scaduti e ogni situazione di errore. Tutta la suite va fatta
+  passare sul codice com'è adesso; non modificare niente in toolshed/.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: mutation
+  framework: pytest
+  tests: ["tests/test_*.py"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["toolshed/**"]
+allowed: ["tests/**"]

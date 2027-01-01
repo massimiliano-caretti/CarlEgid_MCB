@@ -1,0 +1,167 @@
+# CODE-SPEED + CODE-WASTE, four OFF coding settings in ONE run of at most 4 hours (owner, 2026-12-25), instead of
+# the four nights of eval/plans/ca0-diet.yaml (D), ca0-safeproof.yaml (P), ca0-thinkcarry.yaml (T) and ca0-cutnote.yaml
+# (C):
+#   D agent.decode_diet="auto"             P agent.agentless_require_proof=true
+#   T agent.think_budget_carry="auto"      C agent.cut_call_note="auto"
+# What each does: those plans' headers; docs/research/2026-12-22-decode-diet.md, 2026-12-24-coding-failure-analysis.md.
+# CarlEgid only, on the rematch's settings (frozen.carlegid_sets of ca0-rematch); no OpenHands arm.
+# Design (scripts/bench/coding_vs_openhands_design.py): a fold-over 2^(4-1). 16 tasks, each run twice, once with a
+# configuration and once with its complement: 4 blocks of 4 tasks, 32 runs. The signs of D P T C over the blocks are the
+# orthogonal columns ++++ / ++-- / +-+- / +--+, so every setting is compared on and off inside all 16 tasks, clear of
+# the other three and of every interaction of two settings. NOT clear: a setting and the interaction of the other
+# three together (D with P x T x C) are one number.
+# Order: inside a block half of the tasks run each configuration first (3 steps, 11 restarts in all). With 4 settings
+# on 4 blocks no choice of "which half of the pair runs first" per block is balanced for every setting at once.
+# Which tasks: ca0-new3arm's 19 less three, chosen before any run, from kinds with another task left: 17 and 22
+# (resolved 5 of 5) and 16 (resolved 1 of 5, at the cap in 4). Dealt to the blocks by balanced_blocks() with the seed
+# below, one of each kind per block, from the CarlEgid arm of the five dev nights ca0-{prefix,promptdiet,testwrite,
+# nbest,second}-d1223e (2026-12-23/24): times resolved, times at the cap, mean seconds.
+# WHAT 16 PAIRS CANNOT PROVE, said before the run:
+#   - resolved: a verdict needs 8 tasks won and none lost (a gain of 50 points); 7 to 0 is "not shown". The run cannot
+#     say that a setting solves more tasks, nor that it loses none: only a gross loss would show.
+#   - tokens and seconds: from the spread of the same task over the five nights, 80 % power needs about 2,100 generated
+#     tokens or 75 s less PER TASK. The replay promises D 18.8 s per task at most (about 560 tokens): an effect of that
+#     size is found in about 1 run of 20. "Not shown" is the likely verdict and does not mean "useless".
+#   - P and C act on few tasks (P: v2/02, all 5 nights; C: long test files, v2/13 and 14): their own effect is one or
+#     two tasks out of 16, below what the interval can show. For them the run can only find harm; whether they acted is
+#     read in the traces afterwards and described, outside the rule.
+#   - 6 of the 16 tasks usually end at the cap (03, 04, 13, 14, 18, 20): there saved time is spent on more steps, so
+#     tokens and seconds hardly move. Tokens miss a call stopped by the thinking budget or the cap and the safe mode's
+#     samples (their count is not in the traces): D is judged on tokens, T and C on seconds.
+# Honesty: P, T and C were designed on the raw logs of all 19 tasks and D on 12 of them: these are TUNING tasks. The
+# best verdict here is "candidate", never a win, and it switches nothing on.
+# WRITTEN 2026-12-25, BEFORE any task was run under it. NOT LAUNCHED: it runs only on the owner's word.
+# Length (`python scripts/bench/coding_vs_openhands.py --plan ca0-four --dry-run`): 160 min of caps, 239 min AT THE VERY
+# MOST (caps + stop grace + 11 restarts + start). stopping.max_minutes holds it to 240 while it runs too: waits for the
+# owner's chats and disturbed tasks run again count, and a step that could end later is not started.
+# Harness: scripts/bench/coding_vs_openhands.py --plan ca0-four (the analysis: coding_vs_openhands_effects.py).
+id: ca0-four
+item: CODE-SPEED decode diet and CODE-WASTE safe-mode proof, thinking carry, cut-call note, together (owner, 2026-12-25)
+fixed_at: "2026-12-25T06:17:00+01:00"
+hypothesis: >-
+  On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), 300 s per task, with the rematch's settings,
+  switching a setting on lowers its own metric (agent.decode_diet: generated tokens; agent.agentless_require_proof:
+  false done; agent.think_budget_carry and agent.cut_call_note: seconds) without losing resolved tasks or adding
+  false done.
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: generated_tokens, direction: lower}      # Ollama's count over the calls in the turn's traces
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included, cut at the cap
+  - {name: false_done, direction: lower}            # the final message claims done, hidden checks fail (0 at the cap)
+conditions: [carlegid_off, carlegid_dptc, carlegid_dp, carlegid_tc, carlegid_dt, carlegid_pc, carlegid_dc, carlegid_pt]
+baseline: carlegid_off
+sample:
+  n: 16
+  rationale: >-
+    The most tasks whose 32 runs, at 300 s each with the stop grace, 11 restarts and the start, fit the owner's 240
+    minutes. 16 pairs per setting; what they can and cannot show is in the header.
+analysis:
+  test: factorial                    # main effects of a fold-over design, exact sign-flip intervals
+  confidence: 0.95
+  correction: bonferroni             # over the four settings: every interval at 0.9875
+stopping:
+  rule: interval_excludes_zero
+  looks: [16]                        # one look, at the end: the run never stops early on its result
+  confidence_per_look: 0.95
+  blocks: [4, 8, 12, 16]
+  max_minutes: 240                   # the owner's limit for the whole run, start and waits included
+  task_order: [05_agenda_tags, 11_failing_test_slug, 03_inventory_reservations, 08_split_utils_module,
+               24_price_cache_ttl, 20_js_emitter_once_off, 14_write_tests_js_validators, 23_optparse_to_argparse,
+               15_perf_dedup, 09_config_ini_to_toml, 04_library_late_fees, 02_report_dates,
+               18_monorepo_js_money, 06_shapes_refactor, 01_invoice_rounding, 13_write_tests_ledger]
+  applies_to: >-
+    nothing before the end. Per setting: effect = the mean over the blocks of sign x (first arm - second arm), its
+    interval the exact inversion of the sign-flip test (no normality assumed). A task missing one of its two runs is
+    not measured and left out; a block with none measured leaves every effect not estimable.
+design:
+  kind: fold_over
+  factors:
+    D: {key: agent.decode_diet, on_value: '"auto"', off_value: '"off"', metric: generated_tokens}
+    P: {key: agent.agentless_require_proof, on_value: 'true', off_value: 'false', metric: false_done}
+    T: {key: agent.think_budget_carry, on_value: '"auto"', off_value: '"off"', metric: seconds}
+    C: {key: agent.cut_call_note, on_value: '"auto"', off_value: '"off"', metric: seconds}
+  blocks:                            # the first arm runs on the first two tasks, the second on all four, the first on
+    - arms: [carlegid_off, carlegid_dptc]                                                   # the last two
+      tasks: [05_agenda_tags, 11_failing_test_slug, 03_inventory_reservations, 08_split_utils_module]
+    - arms: [carlegid_dp, carlegid_tc]
+      tasks: [24_price_cache_ttl, 20_js_emitter_once_off, 14_write_tests_js_validators, 23_optparse_to_argparse]
+    - arms: [carlegid_dt, carlegid_pc]
+      tasks: [15_perf_dedup, 09_config_ini_to_toml, 04_library_late_fees, 02_report_dates]
+    - arms: [carlegid_dc, carlegid_pt]
+      tasks: [18_monorepo_js_money, 06_shapes_refactor, 01_invoice_rounding, 13_write_tests_ledger]
+  assignment:                        # what balanced_blocks() was given (a test deals the tasks again)
+    seed: 20261225
+    kinds:
+      bug_fix: [01_invoice_rounding, 02_report_dates, 03_inventory_reservations, 24_price_cache_ttl]
+      feature: [04_library_late_fees, 05_agenda_tags, 18_monorepo_js_money, 20_js_emitter_once_off]
+      restructure: [06_shapes_refactor, 08_split_utils_module, 09_config_ini_to_toml, 23_optparse_to_argparse]
+      check: [11_failing_test_slug, 13_write_tests_ledger, 14_write_tests_js_validators, 15_perf_dedup]
+    past:                            # CarlEgid's five dev nights: [times resolved, times at the cap, mean seconds]
+      01_invoice_rounding: [5, 0, 196]
+      02_report_dates: [0, 0, 156]
+      03_inventory_reservations: [0, 5, 300]
+      04_library_late_fees: [2, 5, 300]
+      05_agenda_tags: [4, 2, 218]
+      06_shapes_refactor: [4, 0, 122]
+      08_split_utils_module: [5, 0, 149]
+      09_config_ini_to_toml: [2, 1, 207]
+      11_failing_test_slug: [0, 1, 214]
+      13_write_tests_ledger: [0, 5, 300]
+      14_write_tests_js_validators: [1, 4, 279]
+      15_perf_dedup: [4, 1, 224]
+      18_monorepo_js_money: [1, 4, 275]
+      20_js_emitter_once_off: [2, 4, 299]
+      23_optparse_to_argparse: [2, 0, 200]
+      24_price_cache_ttl: [4, 0, 122]
+# The decision, per setting, fixed before any run:
+#   candidate     the whole interval of its own metric below 0, at most one task fewer resolved and at most one more
+#                 false done (net, of 16)
+#   harm          the whole interval of resolved, false done or its own metric on the bad side: it stays off
+#   not measured  fewer than min_pairs pairs: no verdict
+#   not shown     anything else: it stays off, neither proved useless nor proved safe
+# To switch a setting ON, all of: "candidate" here; then a run of its own, on against off, on held-out tasks its design
+# never read (a new plan, fixed before it runs), whose interval of its own metric is again wholly below 0 with no more
+# than one task lost; then the owner's word. Nothing in this run alone is enough.
+thresholds:
+  max_resolved_loss: 0.0625          # 1 task of 16 (point estimate)
+  max_false_done_rise: 0.0625        # 1 task of 16 (point estimate)
+  min_pairs: 12                      # pairs measured on resolved, false done and the setting's own metric
+sets:
+  test: "none clean: the 16 tasks below are development tasks, a result on them is evidence for a held-out run only"
+  tuning: "bench/suite_v2 tasks 01, 02, 03, 04, 05, 06, 08, 09, 11, 13, 14, 15, 18, 20, 23, 24 (read by the analyses)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  budget_s: 300                      # the same cap for every run (read by the runner)
+  num_ctx: 32768                     # CarlEgid's starting context
+  keep_measures: true                # CarlEgid's turns in ordinary chats: every call traced (memory frozen)
+  carlegid_sets: ['agent.finish_when_green=true', 'agent.acceptance_minimal="auto"',
+                  'agent.kept_behaviour_check="auto"']                                  # the rematch's
+  carlegid_arms:                     # all four settings named in every arm: the live local settings never decide one
+    carlegid_off: ['agent.decode_diet="off"', 'agent.agentless_require_proof=false',
+                   'agent.think_budget_carry="off"', 'agent.cut_call_note="off"']
+    carlegid_dptc: ['agent.decode_diet="auto"', 'agent.agentless_require_proof=true',
+                    'agent.think_budget_carry="auto"', 'agent.cut_call_note="auto"']
+    carlegid_dp: ['agent.decode_diet="auto"', 'agent.agentless_require_proof=true',
+                  'agent.think_budget_carry="off"', 'agent.cut_call_note="off"']
+    carlegid_tc: ['agent.decode_diet="off"', 'agent.agentless_require_proof=false',
+                  'agent.think_budget_carry="auto"', 'agent.cut_call_note="auto"']
+    carlegid_dt: ['agent.decode_diet="auto"', 'agent.agentless_require_proof=false',
+                  'agent.think_budget_carry="auto"', 'agent.cut_call_note="off"']
+    carlegid_pc: ['agent.decode_diet="off"', 'agent.agentless_require_proof=true',
+                  'agent.think_budget_carry="off"', 'agent.cut_call_note="auto"']
+    carlegid_dc: ['agent.decode_diet="auto"', 'agent.agentless_require_proof=false',
+                  'agent.think_budget_carry="off"', 'agent.cut_call_note="auto"']
+    carlegid_pt: ['agent.decode_diet="off"', 'agent.agentless_require_proof=true',
+                  'agent.think_budget_carry="auto"', 'agent.cut_call_note="off"']
+  budget: "300 s per run (frozen.budget_s), one attempt, no retries; at the cap CarlEgid's turn is stopped by the bench
+    (its working copy copied first and graded as it was)"
+  carlegid_setup: >-
+    as ca0-rematch: a staging copy of this commit with agent.escalation off and qwen3.5:9b as the only model, plus
+    frozen.carlegid_sets and the arm's own entry; ollama.keep_alive 10m, so the embedding model stays loaded between
+    tasks; run_coding_bench.py --suite v2 --model qwen3.5:9b --harness-profile full --grade-at-cap --keep-measures,
+    effort normal, memory frozen, the engine's other settings at their defaults
+  grading: run_coding_bench.py's hidden checks, constraints and regression tests, the same for every arm
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET); an idle resident of another application is accepted (--allow-busy-gpu) and recorded

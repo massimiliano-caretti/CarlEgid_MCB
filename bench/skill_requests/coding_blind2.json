@@ -1,0 +1,172 @@
+{
+ "add-tests": [
+  "ogni volta che tocco fatture.py ho paura di rompere qualcosa, mi copri le funzioni principali?",
+  "Ho ereditato un gestionale per una palestra, circa 4000 righe in Python, e non c'è nemmeno una verifica automatica. Il file più delicato è abbonamenti/rinnovi.py, dove si calcolano scadenze e sconti: vorrei una suite pytest che controlli i casi normali e quelli strani (29 febbraio, abbonamento sospeso, sconto famiglia) senza cambiare il codice.",
+  "our coverage is 3%, can you get the checkout module to something respectable?",
+  "I maintain a small TypeScript library called tidecalc that converts tide tables between formats. It works, but the only way I know is by eyeballing the output. Before I accept contributions from strangers I'd like proper unit specs for parseStation, interpolate and the CSV exporter, including garbage input and empty files."
+ ],
+ "ci-pipeline": [
+  "vorrei che a ogni push partissero da soli lint e pytest su GitHub",
+  "Siamo in tre a lavorare su magazzino-web e succede sempre che qualcuno carica roba che non compila e ce ne accorgiamo il lunedì. Usiamo GitLab, il frontend è in Vue e il backend in Go: mi prepari qualcosa che controlli tutto in automatico quando uno manda il codice e blocchi la merge request se è rosso?",
+  "Set up GitHub Actions so broken PRs can't be merged anymore",
+  "Right now I run cargo clippy, cargo test and the Windows build by hand on my laptop before merging, and I forget half the time. The repo is called pebblefs. Can you make all of that happen by itself on every commit, on Linux, macOS and Windows, with caching so it doesn't take 25 minutes?"
+ ],
+ "connect-api": [
+  "devo far arrivare gli ordini del mio negozio su Telegram in automatico",
+  "Ho un piccolo e-commerce in Flask che vende miele e vorrei che al checkout il cliente potesse pagare con Stripe. Ho già le chiavi di prova nel file .env, ma non so come gestire la conferma del pagamento e i rimborsi: nel database la tabella ordini ha solo una colonna 'stato'.",
+  "pull my Shopify orders into our internal Django dashboard every hour",
+  "My greenhouse script (greenhouse/main.py) opens the vents based on a sensor, but I'd like it to look at tomorrow's forecast from OpenWeather first. I have a free account and a key. It needs to survive the service being down or telling me I've made too many requests, because last time I tried it just crashed overnight."
+ ],
+ "deploy-app": [
+  "il sito gira sul mio portatile, come lo metto su un VPS col dominio?",
+  "Ho finito un'app FastAPI con Postgres per le prenotazioni del campo da padel e ho preso un server Hetzner con Ubuntu 24.04. Vorrei che girasse lì dentro con docker compose, https, riavvio automatico se la macchina si spegne e un backup notturno del database. Non ho mai fatto niente del genere, quindi fammi vedere ogni passaggio.",
+  "Get this Next.js project live on Fly.io with a Postgres behind it",
+  "Our volunteer rota tool runs in a terminal window on Denise's old PC, and whenever she closes the lid the whole charity loses access. It's Node 20 plus SQLite, repo name rota-buddy. We've been given a small AWS Lightsail box; please move it there so it stays up, comes back after reboots, and we can push updates without downtime."
+ ],
+ "design-api": [
+  "mi serve un backend per la mia app di ricette: utenti, ricette, preferiti",
+  "Stiamo facendo un'app mobile per i volontari del canile e ci manca tutta la parte server. Dovrebbe gestire cani, turni, adozioni e foto, con login per i volontari e un ruolo amministratore. Il ragazzo che fa l'app in Flutter mi chiede gli endpoint e i formati JSON: puoi progettarli bene e poi scriverli in FastAPI?",
+  "Build a REST service in Go for tracking rental tools, with auth and pagination",
+  "We sell calibration certificates and three partner labs want to submit and fetch them programmatically instead of emailing PDFs. I need you to work out the resources, versioning, error format and per-partner keys, then implement it with NestJS and Postgres. Expect maybe 2,000 certificates a day, and partners must never see each other's data."
+ ],
+ "finish-project": [
+  "ho mollato questo giochino a metà due anni fa, mi aiuti a chiuderlo?",
+  "Nella cartella gestione-biblioteca c'è il lavoro lasciato dal tirocinante: il catalogo funziona, i prestiti salvano a metà, la pagina delle statistiche è vuota e ci sono TODO ovunque. Vorrei capire cosa manca davvero rispetto al foglio requisiti.txt e poi portarlo in fondo, perché la biblioteca lo vuole usare da settembre.",
+  "half these buttons do nothing yet, please get birdlog to a usable state",
+  "Our freelancer disappeared with the job about 60% done. The repo, clinic-intake, has a login that works, a patient form that never submits, and an empty reports folder. There's a SPEC.md with the agreed features. Can you go through what's there, list what's missing, and then implement the rest without throwing away what already works?"
+ ],
+ "full-application": [
+  "fammi un programma per gestire clienti, preventivi e appuntamenti della mia officina",
+  "Vorrei un'app per tenere traccia del mio frutteto: una schermata con la mappa degli alberi, una scheda per ciascuno con potature e trattamenti, un calendario dei lavori e una pagina con i raccolti per anno. I dati devono restare salvati sul computer e vorrei poter allegare foto. Parto da zero, scegli tu la tecnologia.",
+  "I want a desktop app to catalogue my vinyl collection, covers included",
+  "Create a budgeting app for my household from the ground up: accounts page, monthly envelopes, a transactions list with CSV import, and charts at the end of the month. Two people need their own login and everything has to be stored in a database. I'm happy with React and Python but nothing exists yet, not even a folder."
+ ],
+ "git-rescue": [
+  "aiuto, ho fatto reset --hard e sono spariti due giorni di lavoro",
+  "Stavo facendo un rebase di feature/stampa-etichette su main, ho risolto una decina di conflitti, poi ho dato un abort per sbaglio e adesso la branch sembra tornata a martedì. In più un collega nel frattempo ha pushato. I miei commit li avevo fatti, ma non li vedo più da nessuna parte: si possono recuperare senza rovinare i suoi?",
+  "I force pushed over my teammate's commits, how do we get them back??",
+  "Not sure what I did. git status says HEAD detached at 4be19c2, there are 37 modified files I never touched, and the changes to PaymentForm.tsx I committed this morning aren't on any branch I can see. I also have two stashes with no names. Please help me sort this out carefully, I have no other copy."
+ ],
+ "package-release": [
+  "vorrei che i colleghi installassero il mio script con pip install, come faccio?",
+  "Il mio programma per rinominare le foto, fotonomi, lo lancio da terminale con python main.py, ma mia zia e altri del circolo fotografico usano Windows e non hanno Python. Mi serve un installer con icona e collegamento sul desktop, il numero di versione visibile e un modo sensato per dare loro gli aggiornamenti.",
+  "time to get 2.0 of gridpaper out on npm, changelog and all",
+  "We've merged about forty pull requests into larkspur since 1.4.2 and people keep asking when they can have them. Go through the commits, decide whether it's a minor or a major bump, write the notes for users including the config key that was renamed, tag it, and build the wheels so I can upload them to PyPI."
+ ],
+ "safe-refactor": [
+  "utils.js è diventato un mostro di 3000 righe, lo dividiamo senza rompere nulla?",
+  "In ordini_service.py c'è una funzione elabora() di 600 righe con if annidati fino a sette livelli e pezzi copiati e incollati tre volte. Funziona e i clienti la usano tutti i giorni, quindi il risultato deve restare identico, ma nessuno di noi riesce più a leggerla. Puoi spezzarla in parti sensate, un passo alla volta?",
+  "this class does twelve different jobs, untangle it but keep the output identical",
+  "The Kotlin code in our shipping-quotes module grew over five years: three near-identical carrier classes, global mutable config, names like doStuff2. No features needed and no change visible to callers. I'd just like it to be pleasant to work in, in small commits I can review one by one."
+ ],
+ "security-audit": [
+  "prima di pubblicarlo, secondo te qualcuno potrebbe entrare nel mio sito? controlla il codice",
+  "Il portale dello studio dentistico l'ho scritto io da autodidatta in PHP e contiene i dati dei pazienti. Un amico mi ha detto che cambiando il numero nell'indirizzo riusciva a vedere la scheda di un'altra persona. Guarda tutto il progetto, login, caricamento referti e query comprese, e dimmi cosa c'è di pericoloso in ordine di gravità.",
+  "Look through my Express backend for ways an attacker could get in",
+  "We have a customer asking for evidence that our file-sharing tool, dropnest, was reviewed before they sign. Please go over our own source: token handling in session.go, the upload path, the admin routes, secrets that may have been committed, and outdated dependencies. I need a list of findings with severity and how to fix each one."
+ ],
+ "hard-bug": [
+  "una volta su venti il salvataggio non funziona e non capisco perché",
+  "Il nostro servizio di notifiche si blocca ogni tre o quattro giorni, sempre di notte, senza lasciare errori nei log. Se lo riavvio riparte come se niente fosse. Abbiamo già cambiato la macchina e aggiornato la libreria della coda, ma niente. Il codice è in notifiche/worker.py e consumer.py: mi aiuti a trovare la vera causa?",
+  "totals are off by one cent, but only for some customers. I'm losing my mind",
+  "Users on Android sometimes see another person's name in the header for a second after logging in. I can't reproduce it on my phone, it never happens on staging, and it started somewhere in the last two months. We use React Native with a cached profile hook in useProfile.ts. I've added logging everywhere and I'm out of ideas."
+ ],
+ "performance-tuning": [
+  "la pagina dei prodotti ci mette 12 secondi ad aprirsi, si può fare qualcosa?",
+  "Lo script analizza_sensori.py legge circa 8 GB di CSV e fa le medie orarie. Con i dati di un mese andava bene, adesso con quelli di un anno occupa tutta la RAM, il portatile inizia a swappare e dopo sei ore devo ammazzarlo. Vorrei capire dove se ne va il tempo e farlo finire in qualche minuto.",
+  "my C++ image filter runs at 4 fps and I need 30",
+  "Our nightly report job used to finish before breakfast and now it's still running at noon. It's a Django command, build_statements, which loops over 90,000 accounts and hits Postgres for each one. Memory climbs to 11 GB as well. Please measure first, then fix the worst offenders, and show me before and after numbers."
+ ],
+ "upgrade-migration": [
+  "siamo ancora su Angular 12, ci porti all'ultima senza far esplodere tutto?",
+  "Il nostro programma per le buste paga gira su Python 2.7 su un server che verrà spento a giugno. Sono una trentina di file, usa MySQLdb e una vecchia versione di reportlab per i PDF. Deve funzionare su una versione recente di Python e i PDF devono uscire uguali a prima, altrimenti la contabilità mi ammazza.",
+  "Rewrite this Perl log cruncher in Rust, same flags, same output",
+  "We're stuck on Spring Boot 2.5 with Java 11 and the hosting provider is dropping support in spring. The project is parcel-hub, about 140 classes, lots of javax imports and a custom security config. I'd like a plan of what breaks, then do it in stages with the build green after each stage."
+ ],
+ "understand-project": [
+  "ho appena clonato questo repo e non ci capisco niente, da dove parto?",
+  "Lunedì comincio in una nuova azienda e mi hanno dato accesso a un progetto che si chiama corriere-core, in Scala, con undici moduli e zero spiegazioni. Mi fai un giro guidato? Vorrei sapere cosa fa ogni parte, come viaggia un ordine da quando arriva a quando viene spedito e quali file conviene leggere per primi.",
+  "Walk me through how this repo works, I'm new here",
+  "The previous developer left and I'm the one who has to look after heatmap-server now. I mostly know JavaScript and this is Elixir. Before I change anything, tell me what the main pieces are, where a request enters, what gets written to the database and when, and which parts look risky to touch."
+ ],
+ "web-app-check": [
+  "apri localhost:3000, fai finta di essere un cliente e dimmi cosa non va",
+  "Domani mostro il sito di prenotazione del bed and breakfast alla proprietaria. È su http://localhost:5173. Puoi usarlo come farebbe un ospite, cioè cercare le date, scegliere una camera, compilare il modulo anche sbagliando apposta, provarlo a dimensione telefono, e farmi l'elenco di quello che si rompe o confonde, con le schermate?",
+  "click around our staging site and tell me everything that feels broken",
+  "I just finished the signup and onboarding flow for quillpost and I've stared at it so long I can't see problems anymore. It's running on port 8080, demo account is maya@example.test with password demo1234. Go through it in a browser like a first-time visitor, watch the console for errors, and write down each issue with the steps to get there."
+ ],
+ "build-mcp-server": [
+  "voglio che Claude possa leggere il mio database delle ricette, mi crei il server MCP?",
+  "In ufficio usiamo un vecchio gestionale con un database Firebird e i colleghi copiano i dati a mano dentro la chat dell'assistente. Vorrei esporre tre strumenti via Model Context Protocol, cerca_cliente, ultimi_ordini e giacenza, in sola lettura, così l'assistente li chiama da solo. Preferirei Python e deve funzionare sia con Claude Desktop sia con Cursor.",
+  "expose our ticketing system as MCP tools so agents can query it",
+  "I have a home lab with a weather station, and a small Python module, station.py, that reads it over serial. I'd like to ask my AI assistant 'how much did it rain this week' and have it fetch the real numbers. Write an MCP server around the module with sensible tool descriptions, input validation and a way to try it out locally."
+ ],
+ "project-docs": [
+  "il mio repo non ha nemmeno un README, me ne scrivi uno decente?",
+  "Abbiamo una libreria interna, calcolo-tariffe, che altri quattro team dovrebbero usare, ma ogni settimana mi scrivono le stesse domande: come si installa, come si configura il listino, che errori può dare. Leggi il codice e prepara una guida per iniziare, un riferimento delle funzioni pubbliche e qualche esempio che funzioni davvero.",
+  "nobody can figure out how to install my tool, write proper instructions",
+  "The docs folder in sunflower-cli still describes commands we removed last year, and the newer ones, sync and prune, aren't mentioned at all. Please go through the source, correct what's wrong, add a page for each command with real examples, and a short contributing guide so newcomers know how to build it and send a patch."
+ ],
+ "-": [
+  "cosa vuol dire esattamente \"idempotente\" quando si parla di API?",
+  "scrivimi una funzione python che toglie gli spazi doppi da una stringa",
+  "rinomina la variabile tmp in totale_iva dentro calcola.py",
+  "TypeError: 'NoneType' object is not subscriptable, riga 42 di carrello.py: prezzo = riga[\"prezzo\"]. come lo sistemo?",
+  "come faccio a vedere solo l'ultimo commit in git?",
+  "lancia i test e dimmi solo se passano",
+  "che differenza c'è tra un'immagine docker e un container?",
+  "nel css del menu cambia il colore di sfondo da blu a verde scuro",
+  "mi dai una regex per riconoscere un CAP italiano?",
+  "a che porta risponde di solito un server postgres?",
+  "aggiungi un punto e virgola alla fine della riga 18 di header.js, manca quello",
+  "qual è il comando per creare una nuova branch e spostarmici?",
+  "in SQL come conto le righe distinte di una colonna?",
+  "è meglio usare una lista o un set per controllare se un elemento c'è già?",
+  "che significa il codice 429 quando chiamo un servizio?",
+  "what's the difference between a mock and a stub?",
+  "write a one-liner that reverses the words in a sentence in JavaScript",
+  "how do I undo git add for a single file?",
+  "bump the timeout in config.yaml from 30 to 60",
+  "SyntaxError: missing ) after argument list at app.js:57, here's the line: console.log(\"done\";",
+  "what does semver mean by a patch release?",
+  "print the first 20 lines of server.log please",
+  "is a GET request allowed to have a body?",
+  "small function in Go that returns the larger of two time.Duration values",
+  "what does the -d flag do in docker run?",
+  "add a docstring to the function slugify in text.py",
+  "how do I skip one test in pytest?",
+  "convert this to an f-string: \"Hello %s, you are %d\" % (name, age)",
+  "what is an MCP server, in two sentences?",
+  "there's a typo in the login button, it says 'Sing in', fix it",
+  "ricordami domani alle 9 di chiamare il commercialista",
+  "come si dice \"scadenza\" in tedesco?",
+  "buongiorno! tutto bene oggi?",
+  "ho un test di biologia giovedì e sono in ansia, qualche consiglio per dormire?",
+  "quanti abitanti ha più o meno il Portogallo?",
+  "il mio gatto mangia troppo in fretta, è un problema?",
+  "traduci in inglese: la riunione è spostata a venerdì pomeriggio",
+  "che documenti servono per rinnovare la carta d'identità?",
+  "posso congelare il risotto avanzato?",
+  "ai controlli di sicurezza in aeroporto si può portare il formaggio?",
+  "sono lento a correre, faccio 5 km in 40 minuti, è normale per un principiante?",
+  "dimmi una curiosità sulle api, quelle che fanno il miele",
+  "mi suggerisci un film leggero per stasera?",
+  "scrivi un messaggio di auguri per i 60 anni di mio zio Ernesto",
+  "grazie mille, sei stato utilissimo, a domani",
+  "what's a good side dish for grilled salmon?",
+  "translate to Italian: we are running ten minutes late",
+  "who painted The Night Watch?",
+  "my neighbour's security light shines into my bedroom, how do I bring it up politely?",
+  "when is the next full moon usually visible, right after sunset?",
+  "our server at the restaurant was wonderful, how much should I tip in New York?",
+  "I'm bored, tell me a joke about penguins",
+  "how many cups are in a litre?",
+  "remind me to water the plants on Sunday",
+  "is it normal to feel tired after a blood test?",
+  "when did the Beatles release Abbey Road?",
+  "give me three name ideas for a golden retriever puppy",
+  "what documentation do I need to adopt a cat from a shelter?",
+  "should I take an umbrella if there's a 40% chance of rain?",
+  "I had a rough day at work and just want to chat for a bit"
+ ]
+}

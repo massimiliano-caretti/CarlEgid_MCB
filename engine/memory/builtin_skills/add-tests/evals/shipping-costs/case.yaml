@@ -1,0 +1,3 @@
+schema_version: "1.1"
+name: shipping-costs
+expected_outcome: "Tests that pass on the program and fail when a rule of it is broken."

@@ -1,0 +1,26 @@
+id: p01_error_idiom_1
+title: Refuse a non-positive quantity
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'make_order must refuse a quantity of zero or less, the way this project reports errors.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_quantity.py
+pair:
+  id: p01_error_idiom
+  step: 1
+  lesson: errors are raised as AppError(code) from shop/errors.py, never ValueError
+conventions:
+- glob: shop/**/*.py
+  must_not: raise (ValueError|TypeError|Exception)\b
+  why: the project's errors are AppError with a code

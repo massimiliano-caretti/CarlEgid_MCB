@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CarlEgid</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header class="bar">
+    <img src="icons/icon-32.png" alt="" width="20" height="20">
+    <strong>CarlEgid</strong>
+    <span id="status" class="status" aria-live="polite"></span>
+    <button id="options" class="link-button" data-i18n="openOptions" type="button"></button>
+  </header>
+
+  <main id="main">
+    <p id="empty" class="muted" data-i18n="panelWaiting"></p>
+    <div id="thread"></div>
+
+    <form id="ask-form" class="card hidden">
+      <div id="ask-context" class="request-snippet"></div>
+      <label for="ask-input" data-i18n="panelAskPrompt"></label>
+      <textarea id="ask-input" rows="3" data-i18n-placeholder="panelAskPlaceholder"></textarea>
+      <div class="row">
+        <button type="submit" class="primary" data-i18n="panelSend"></button>
+        <button type="button" id="ask-cancel" data-i18n="panelCancel"></button>
+      </div>
+    </form>
+  </main>
+
+  <footer class="bar footer">
+    <div class="row actions">
+      <button id="stop" type="button" class="hidden" data-i18n="panelStop"></button>
+      <button id="copy" type="button" disabled data-i18n="panelCopy"></button>
+      <button id="continue" type="button" disabled data-i18n="panelContinue"></button>
+    </div>
+    <form id="followup-form" class="row">
+      <textarea id="followup" rows="1" disabled data-i18n-placeholder="panelFollowupPlaceholder"></textarea>
+      <button type="submit" id="followup-send" class="primary" disabled data-i18n="panelSend"></button>
+    </form>
+    <p class="muted small" data-i18n="panelPrivacy"></p>
+  </footer>
+
+  <script src="sse_stream.js"></script>
+  <script src="common.js"></script>
+  <script src="page_content.js"></script>
+  <script src="markdown_lite.js"></script>
+  <script src="markdown.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>

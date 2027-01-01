@@ -1,0 +1,96 @@
+{
+ "id": "monte_carlo",
+ "version": 1,
+ "name": "Monte Carlo simulation",
+ "signature": {
+  "objective": [
+   "estimate"
+  ],
+  "any": [
+   "property:uncertain",
+   "property:sampling_ok"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "estimate_ok",
+   "text": "an estimate with its standard error is acceptable",
+   "test": {
+    "property": "sampling_ok"
+   }
+  },
+  {
+   "id": "not_exact",
+   "text": "no exact value is required",
+   "test": {
+    "no_property": "exact_needed"
+   }
+  },
+  {
+   "id": "can_simulate",
+   "text": "the random model can be simulated",
+   "test": {
+    "property": "model_known"
+   }
+  }
+ ],
+ "limitations": [
+  "the error shrinks as 1/sqrt(samples)",
+  "rare events need many samples or importance sampling"
+ ],
+ "principle": "Draw many seeded samples of the random model and average: the estimate comes with its standard error.",
+ "prerequisite": "A model that can be sampled and tolerance for a statistical error.",
+ "counterexample": "An exact answer is required and the cases can be enumerated or integrated exactly.",
+ "solver": {
+  "kind": "math_lab",
+  "operation": "monte_carlo",
+  "call": "math_lab monte_carlo {expression, box | variables, samples}"
+ },
+ "domains": [
+  "physics",
+  "finance",
+  "networking",
+  "games"
+ ],
+ "example": {
+  "problem": "The integral of x * y over x in [0, 1], y in [0, 2], estimated by sampling.",
+  "structure": {
+   "objective": {
+    "sense": "estimate",
+    "of": "the integral"
+   },
+   "properties": [
+    "uncertain",
+    "sampling_ok",
+    "model_known"
+   ]
+  },
+  "solver_args": {
+   "expression": "x*y",
+   "box": {
+    "x": [
+     0,
+     1
+    ],
+    "y": [
+     0,
+     2
+    ]
+   },
+   "samples": 100000
+  },
+  "expected": [
+   [
+    "exact",
+    1.0,
+    1e-09
+   ],
+   [
+    "estimate",
+    1.0,
+    0.02
+   ]
+  ],
+  "answer": "about 1 (exact 1)"
+ }
+}

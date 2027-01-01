@@ -1,0 +1,12 @@
+{"wrong": "She don't like the rain.", "right": "She doesn't like the rain.", "kind": "agreement"}
+{"wrong": "Yesterday we go to the market early.", "right": "Yesterday we went to the market early.", "kind": "verb_tense"}
+{"wrong": "The keys is on the kitchen table.", "right": "The keys are on the kitchen table.", "kind": "agreement"}
+{"wrong": "I have seen him last week.", "right": "I saw him last week.", "kind": "verb_tense"}
+{"wrong": "We arrived to the station at noon.", "right": "We arrived at the station at noon.", "kind": "preposition"}
+{"wrong": "He always is late for the bus.", "right": "He is always late for the bus.", "kind": "word_order"}
+{"wrong": "The garden looks beautifull in spring.", "right": "The garden looks beautiful in spring.", "kind": "spelling"}
+{"wrong": "They was happy with the result.", "right": "They were happy with the result.", "kind": "agreement"}
+{"wrong": "Can you tell me where is the library?", "right": "Can you tell me where the library is?", "kind": "word_order"}
+{"wrong": "I am interested on modern art.", "right": "I am interested in modern art.", "kind": "preposition"}
+{"wrong": "The letter was wrote by hand.", "right": "The letter was written by hand.", "kind": "verb_tense"}
+{"wrong": "Its a long way to the river.", "right": "It's a long way to the river.", "kind": "spelling"}

@@ -1,0 +1,104 @@
+/* =====================================================================
+   The Model Hub page (js/components/model_hub_page.js, UNS-9 / UNS-23): a full view in place of the chat. Loaded by
+   the page when it first opens (never by index.html), on the app's tokens (tokens.css), light and dark.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- the page in place of the chat */
+.model-hub-page { display: none; }
+body.model-hub-page-open .main > :not(.model-hub-page) { display: none !important; }
+body.model-hub-page-open .model-hub-page:not([hidden]) {
+  display: block; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg-app); color: var(--text); font-family: var(--font-sans);
+}
+.model-hub-inner { max-width: 1180px; margin: 0 auto; padding: 28px 40px 72px; }
+.model-hub-header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.model-hub-title { margin: 0; font: 400 26px/1.2 var(--font-serif); }
+.model-hub-sidebar-button { display: none; border: none; background: none; color: var(--text-soft); font-size: 22px; cursor: pointer; }
+.model-hub-panel { padding: 14px 0; }
+.model-hub-panel[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- tabs, forms */
+.model-hub-tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border-soft); padding-bottom: 10px; }
+.model-hub-tab {
+  padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--text-soft);
+  font: 13px var(--font-sans); cursor: pointer;
+}
+.model-hub-tab.selected { background: var(--bg-elevated); color: var(--text); border-color: var(--text-muted); }
+.model-hub-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 14px; }
+.model-hub-input, .model-hub-select {
+  padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input);
+  color: var(--text); font: 13px var(--font-sans); max-width: 100%;
+}
+.model-hub-input { flex: 1 1 260px; min-width: 0; }
+.model-hub-tab:focus-visible, .model-hub-input:focus-visible, .model-hub-select:focus-visible,
+.model-hub-result-open:focus-visible, .model-hub-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.model-hub-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-soft); }
+.model-hub-note { margin: 6px 0; color: var(--text-muted); font-size: 12px; }
+.model-hub-empty { color: var(--text-muted); font-size: 13px; }
+.model-hub-error, .model-hub-job-error { color: var(--danger); font-size: 13px; overflow-wrap: anywhere; }
+.model-hub-warning {
+  display: block; margin: 10px 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--warning, #c90) 45%, transparent);
+  border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning, #c90) 8%, transparent); font-size: 13px;
+}
+.model-hub-warning p, .model-hub-warning ul { margin: 6px 0 0; }
+
+/* ---------------------------------------------------------------- results */
+.model-hub-results, .model-hub-jobs, .model-hub-local-entries, .model-hub-scan-files { list-style: none; margin: 0; padding: 0; }
+.model-hub-result, .model-hub-local-entries li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 4px; border-top: 1px solid var(--border-soft);
+}
+.model-hub-result-open { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: none; background: none;
+  color: var(--text); text-align: left; cursor: pointer; padding: 0; min-width: 0; flex: 1 1 320px; }
+.model-hub-result-id { font: 600 14px var(--font-mono); overflow-wrap: anywhere; }
+.model-hub-result-meta, .model-hub-result-stats { color: var(--text-muted); font-size: 12px; }
+.model-hub-badge, .model-hub-verdict {
+  margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: var(--bg-hover); color: var(--text-soft); font: 11px var(--font-sans);
+}
+.model-hub-badge.warn, .verdict-review { color: var(--warning, #a60); }
+.verdict-dangerous, .verdict-too_big { color: var(--danger); }
+.verdict-safe, .verdict-gpu { color: var(--success); }
+
+/* ---------------------------------------------------------------- a repository */
+.model-hub-repo { margin-top: 12px; }
+.model-hub-repo-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.model-hub-repo-title { margin: 0; font: 600 18px var(--font-mono); overflow-wrap: anywhere; }
+.model-hub-link { border: none; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+.model-hub-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 12px 0; font-size: 13px; }
+.model-hub-facts dt { color: var(--text-muted); }
+.model-hub-facts dd { margin: 0; overflow-wrap: anywhere; }
+.model-hub-block { border-top: 1px solid var(--border-soft); padding: 12px 0; }
+.model-hub-subtitle { margin: 14px 0 8px; font: 600 14px var(--font-sans); }
+.model-hub-estimate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.model-hub-contexts { margin: 0; padding-left: 18px; font-size: 13px; }
+.model-hub-files { margin: 14px 0; }
+.model-hub-files summary { cursor: pointer; font-size: 13px; color: var(--text-soft); }
+.model-hub-readme { white-space: pre-wrap; max-height: 480px; overflow: auto; padding: 12px; border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md); background: var(--bg-elevated); font: 12px/1.5 var(--font-mono); }
+.model-hub-files-inline { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- tables */
+.model-hub-scroll { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius-md); margin: 8px 0; }
+.model-hub-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.model-hub-table th { padding: 8px 10px; background: var(--bg-elevated); color: var(--text-muted); font-weight: 600; font-size: 12px; text-align: left; white-space: nowrap; }
+.model-hub-table td { padding: 7px 10px; border-top: 1px solid var(--border-soft); vertical-align: top; }
+.model-hub-table td.number { font-family: var(--font-mono); white-space: nowrap; text-align: right; }
+.model-hub-table tr.selected td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.model-hub-table .button.small { margin: 0 4px 4px 0; }
+.model-hub-file { font-family: var(--font-mono); overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- downloads, runs, scans */
+.model-hub-job, .model-hub-run { padding: 10px 4px; border-top: 1px solid var(--border-soft); font-size: 13px; }
+.model-hub-job-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.model-hub-job-repo { color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; }
+.model-hub-job-state { margin-left: auto; color: var(--text-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.model-hub-job.state-running .model-hub-job-state { color: var(--success); }
+.model-hub-job.state-failed .model-hub-job-state { color: var(--danger); }
+.model-hub-job-line { color: var(--text-soft); font-size: 12px; overflow-wrap: anywhere; }
+.model-hub-scan { margin: 10px 0; padding: 12px; border: 1px solid var(--border-soft); border-radius: var(--radius-md); }
+.model-hub-scan-files li { padding: 4px 0; font-size: 13px; overflow-wrap: anywhere; }
+
+@media (max-width: 860px) {
+  .model-hub-inner { padding: 16px 16px 56px; }
+  .model-hub-sidebar-button { display: inline-block; }
+  .model-hub-estimate { grid-template-columns: 1fr; }
+}

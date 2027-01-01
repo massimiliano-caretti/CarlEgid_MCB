@@ -1,0 +1,3 @@
+schema_version: "1.1"
+name: class-library
+expected_outcome: "An application that starts with one command, lends and takes back books, and keeps its data."

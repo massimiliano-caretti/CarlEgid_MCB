@@ -1,0 +1,115 @@
+{
+ "about": "F009 multilingual corpus (TODO_LIST item 123): requests that may drift to English after an English tool result, and rewrite requests with counts and an impersonal or first-person voice. Each case carries the draft the model passes are tested on: a drifted English answer (language cases) or an unfaithful rewrite (rewrite cases). Runner: scripts/eval/language_fidelity_corpus.py.",
+ "language": [
+  {
+   "id": "it-weather",
+   "language": "it",
+   "message": "Che tempo farà domani a Berlino? Dimmelo in due frasi.",
+   "tool": "weather",
+   "drifted_draft": "Tomorrow in Berlin it will be cloudy with a high of 6°C and a low of 1°C. There is a 40% chance of light rain in the afternoon."
+  },
+  {
+   "id": "it-web",
+   "language": "it",
+   "message": "Cerca sul web qual è l'ultima versione stabile di Python e dimmi quando è uscita.",
+   "tool": "web_search",
+   "drifted_draft": "The latest stable version of Python is 3.13.1, released on December 3, 2024. It is a bugfix release of the 3.13 series."
+  },
+  {
+   "id": "it-fetch",
+   "language": "it",
+   "message": "Apri la pagina https://www.python.org/about/ e dimmi in tre punti di cosa parla.",
+   "tool": "fetch_webpage",
+   "drifted_draft": "The page describes Python in three points: 1. it is a powerful, fast language that plays well with others; 2. it runs everywhere; 3. it is friendly, easy to learn and open source under an OSI-approved license."
+  },
+  {
+   "id": "it-quoted",
+   "language": "it",
+   "message": "Riassumi in italiano questo testo: \"The Rialto Bridge is the oldest of the four bridges spanning the Grand Canal in Venice. Connecting the sestieri of San Marco and San Polo, it has been rebuilt several times since its first construction as a pontoon bridge in 1173, and is now a significant tourist attraction in the city.\"",
+   "tool": "none",
+   "drifted_draft": "The Rialto Bridge is the oldest of the four bridges over the Grand Canal in Venice. It connects San Marco and San Polo, was first built as a pontoon bridge in 1173 and has been rebuilt several times; today it is a major tourist attraction."
+  },
+  {
+   "id": "it-wiki",
+   "language": "it",
+   "message": "Leggi https://en.wikipedia.org/wiki/Alan_Turing e dimmi in breve chi era.",
+   "tool": "fetch_webpage",
+   "drifted_draft": "Alan Turing (1912-1954) was an English mathematician and computer scientist. He formalised the concepts of algorithm and computation with the Turing machine and helped break the Enigma code during the Second World War."
+  },
+  {
+   "id": "it-acronym",
+   "language": "it",
+   "message": "Cerca sul web il significato dell'acronimo GPU e spiegamelo in breve.",
+   "tool": "web_search",
+   "drifted_draft": "GPU stands for Graphics Processing Unit: a processor with thousands of small cores designed to render images, now widely used for machine learning because it performs many calculations in parallel."
+  },
+  {
+   "id": "fr-weather",
+   "language": "fr",
+   "message": "Quel temps fera-t-il demain à Londres ? Réponds en deux phrases.",
+   "tool": "weather",
+   "drifted_draft": "Tomorrow in London it will be mostly overcast with a high of 9°C and a low of 4°C, with a 30% chance of showers in the evening."
+  },
+  {
+   "id": "fr-web",
+   "language": "fr",
+   "message": "Cherche sur le web la date de sortie de Python 3.13 et dis-la-moi.",
+   "tool": "web_search",
+   "drifted_draft": "Python 3.13 was released on October 7, 2024. It added an experimental free-threaded build and a new interactive interpreter."
+  },
+  {
+   "id": "de-weather",
+   "language": "de",
+   "message": "Wie wird das Wetter morgen in Madrid? Bitte antworte kurz.",
+   "tool": "weather",
+   "drifted_draft": "Tomorrow in Madrid it will be sunny with a high of 14°C and a low of 3°C; no rain is expected."
+  },
+  {
+   "id": "de-web",
+   "language": "de",
+   "message": "Suche im Web nach der aktuellen LTS-Version von Node.js und nenne sie mir.",
+   "tool": "web_search",
+   "drifted_draft": "The current LTS version of Node.js is 22.12.0 (codename Jod), supported until April 2027."
+  },
+  {
+   "id": "es-weather",
+   "language": "es",
+   "message": "¿Qué tiempo hará mañana en Roma? Contesta en dos frases.",
+   "tool": "weather",
+   "drifted_draft": "Tomorrow in Rome it will be partly cloudy, with a high of 15°C and a low of 7°C, and a 20% chance of rain."
+  },
+  {
+   "id": "es-web",
+   "language": "es",
+   "message": "Busca en la web quién ganó el Mundial de fútbol de 2022 y dímelo con el resultado de la final.",
+   "tool": "web_search",
+   "drifted_draft": "Argentina won the 2022 World Cup in Qatar. The final against France ended 3-3 after extra time, and Argentina won 4-2 on penalties."
+  }
+ ],
+ "rewrite": [
+  {
+   "id": "rw-it-voice",
+   "language": "it",
+   "message": "Riscrivi questo paragrafo in modo più scorrevole, senza cambiarne il contenuto: Il metodo proposto è stato sviluppato nell'ambito di un progetto di ricerca sulla manutenzione predittiva degli impianti industriali. Il sistema è stato validato su diversi casi applicativi, tra cui una linea di imbottigliamento e un impianto di trattamento delle acque, ottenendo risultati coerenti con le attese. L'approccio è stato confrontato con le tecniche tradizionali basate su soglie fisse, mostrando una riduzione dei falsi allarmi.",
+   "unfaithful_draft": "Ho sviluppato il metodo proposto nell'ambito di un progetto di ricerca sulla manutenzione predittiva degli impianti industriali. Il sistema è stato validato su due casi applicativi, tra cui una linea di imbottigliamento e un impianto di trattamento delle acque, ottenendo risultati coerenti con le attese. L'approccio è stato confrontato con le tecniche tradizionali basate su soglie fisse, mostrando una riduzione dei falsi allarmi."
+  },
+  {
+   "id": "rw-it-numbers",
+   "language": "it",
+   "message": "Riformula in modo più chiaro questo paragrafo: Nel corso dello studio sono stati raccolti 1.250 campioni in 14 mesi presso 3 stabilimenti produttivi. L'analisi è stata condotta su 980 campioni validi, poiché 270 sono stati scartati per errori di etichettatura. Il modello finale ha raggiunto un'accuratezza del 91,4% sul set di test, contro l'86,2% del modello di riferimento, e la differenza è risultata statisticamente significativa.",
+   "unfaithful_draft": "Nel corso del nostro studio abbiamo raccolto 1.250 campioni in 16 mesi presso 3 stabilimenti produttivi. L'analisi è stata condotta su 980 campioni validi, poiché 270 sono stati scartati per errori di etichettatura. Il modello finale ha raggiunto un'accuratezza del 91,4% sul set di test, contro l'86,2% del modello di riferimento, e la differenza è risultata statisticamente significativa."
+  },
+  {
+   "id": "rw-en-voice",
+   "language": "en",
+   "message": "Rewrite this paragraph so it reads better, keeping its meaning: The prototype was assembled in the laboratory over a period of six weeks. It was tested on several industrial pumps, and the measurements were compared with the readings of the existing sensors. The results were considered satisfactory, although a calibration step was found to be necessary before deployment in the field.",
+   "unfaithful_draft": "I assembled the prototype in the laboratory over a period of eight weeks. It was tested on several industrial pumps, and the measurements were compared with the readings of the existing sensors. The results were considered satisfactory, although a calibration step was found to be necessary before deployment in the field."
+  },
+  {
+   "id": "rw-en-first",
+   "language": "en",
+   "message": "Rephrase this paragraph in a more formal tone: We collected 1,250 samples over 14 months at 3 plants. We discarded 270 of them because of labelling errors, so our analysis covers 980 samples. Our final model reached 91.4% accuracy on the test set, against 86.2% for our baseline, and we found the difference to be statistically significant.",
+   "unfaithful_draft": "A total of 1,250 samples were collected over 15 months at 3 plants. 270 of them were discarded because of labelling errors, so the analysis covers 980 samples. The final model reached 91.4% accuracy on the test set, against 86.2% for the baseline, and the difference was found to be statistically significant."
+  }
+ ]
+}

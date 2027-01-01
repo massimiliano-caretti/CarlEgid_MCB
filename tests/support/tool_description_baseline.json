@@ -1,0 +1,4 @@
+{
+ "note": "Accepted description-lint findings per tool (tests/unit/tools/framework/test_tool_descriptions.py). The list only shrinks: fix a finding, then run `python tests/unit/tools/framework/test_tool_descriptions.py --shrink`.",
+ "tools": {}
+}

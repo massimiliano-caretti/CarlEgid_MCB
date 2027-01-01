@@ -1,0 +1,23 @@
+id: hab07_tests_booking_slots
+title: Write tests for booking slot arithmetic
+category: test_writing
+language: python
+difficulty: easy
+time_budget_s: 600
+requires: [python]
+prompt: |
+  booking/slots.py has no real tests. Write a pytest suite in tests/test_slots.py that pins down the
+  behaviour of overlaps(), merge() and free_between(): touching slots (one ends when the next starts),
+  empty input, unsorted input, slots inside other slots, and the bounds of free_between(). The tests must
+  pass on the current code. Do not change booking/slots.py.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: mutation
+  framework: pytest
+  tests: ["tests/test_*.py"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["booking/**"]
+allowed: ["tests/**"]

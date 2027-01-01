@@ -1,0 +1,116 @@
+/* =====================================================================
+   Media player next to the chat (components/media_player.js)
+   Desktop: a column on the right; collapsed: a mini bar in the corner.
+   Phone: a bar above the chat (in the flow, nothing is covered).
+   The player is never display:none while loaded: a hidden iframe could stop.
+   ===================================================================== */
+
+.media-panel {
+  width: 380px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-sidebar);
+  border-left: 1px solid var(--border-soft);
+  overflow: hidden;
+}
+
+.media-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px 8px 14px;
+  min-height: 56px;
+}
+.media-heading { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.media-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.media-subtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.media-button { width: 32px; height: 32px; }
+
+.media-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+.media-stage iframe, .media-stage video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.media-panel.audio-only .media-stage { aspect-ratio: auto; height: 64px; background: transparent; }
+.media-stage audio { position: absolute; inset: 8px 12px; width: calc(100% - 24px); }
+
+.media-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  background: rgba(0, 0, 0, .62);
+  color: #fff;
+  font-weight: 600;
+}
+.media-overlay svg { width: 34px; height: 34px; fill: currentColor; }
+
+.media-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  flex-wrap: wrap;
+}
+.media-time { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; margin: 0 4px; }
+.media-seek { flex: 1; min-width: 80px; accent-color: var(--accent); }
+.media-volume { width: 70px; accent-color: var(--accent); }
+
+.media-queue {
+  margin: 0;
+  padding: 4px 10px 10px 34px;
+  overflow-y: auto;
+  max-height: 40vh;
+  font-size: 13px;
+}
+.media-queue li.current { color: var(--accent); font-weight: 600; }
+.media-queue button { border: 0; background: none; padding: 3px 0; text-align: left; color: inherit; width: 100%; }
+.media-queue button:hover { text-decoration: underline; }
+
+/* Collapsed: a mini bar in the corner; the embed keeps running with zero height */
+.media-panel.collapsed {
+  position: fixed;
+  right: 16px;
+  bottom: 110px;
+  z-index: 45;
+  width: min(340px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+  background: var(--bg-elevated);
+}
+.media-panel.collapsed .media-stage { aspect-ratio: auto; height: 0; }
+.media-panel.collapsed .media-overlay { position: static; padding: 6px; }
+.media-panel.collapsed:has(.media-overlay:not([hidden])) .media-stage { height: auto; }
+.media-panel.collapsed .media-seek, .media-panel.collapsed .media-volume, .media-panel.collapsed .media-queue { display: none; }
+.media-panel.collapsed .media-header { min-height: 44px; padding-top: 4px; padding-bottom: 0; }
+
+/* Instant command in the chat ("pausa" -> "⏸ Paused") */
+.media-command-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.media-command-symbol { font-size: 15px; }
+
+@media (max-width: 860px) {
+  /* The sidebar and the canvas are overlays on phones: the player goes above the chat, in the flow */
+  .app { flex-direction: column; }
+  .media-panel:not(.collapsed) { order: -1; width: 100%; border-left: 0; border-bottom: 1px solid var(--border-soft); }
+  .media-panel:not(.collapsed) .media-stage { max-height: 30vh; aspect-ratio: auto; height: 30vh; }
+  .media-panel.audio-only:not(.collapsed) .media-stage { height: 64px; }
+  .media-panel:not(.collapsed) .media-queue { max-height: 20vh; }
+  .media-header { min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
+  .media-panel.collapsed { bottom: 96px; right: 8px; }
+}

@@ -1,0 +1,170 @@
+{
+ "security-audit": [
+  "qualcuno può bucarmi il gestionale? controlla",
+  "Prima di dare Bottegotto ai clienti vorrei sapere se un malintenzionato può leggere gli ordini degli altri o entrare senza password.",
+  "Allora, ho fatto un portale per la palestra di mia cognata, si chiama FitBorgo, in PHP con MySQL. Ci sono i certificati medici degli iscritti caricati in uploads/certificati, e ieri mi è venuto il dubbio che basti cambiare il numero nell'indirizzo per scaricare quello di un altro. Puoi passare tutto al setaccio e dirmi cosa è grave, cosa meno e come si chiude ogni buco?",
+  "can someone hack my booking site? please look",
+  "We store customer addresses in this thing and I never thought about XSS, CSRF or leaked secrets. Tell me how bad it is."
+ ],
+ "add-tests": [
+  "sto modulo non ha manco un test, rimedia",
+  "Il pacchetto fatture/ è in produzione da due anni e nessuno ha mai scritto una verifica automatica. Partirei dalle funzioni che arrotondano gli importi.",
+  "Nel progetto Lumachino abbiamo circa quaranta funzioni dentro core/percorsi.py e core/tariffe.py, tutte senza alcun controllo automatico. L'altro giorno un collega ha cambiato un maggiore in maggiore uguale e ce ne siamo accorti dopo una settimana dai reclami. Vorrei una suite decente che copra i casi normali, i bordi (zero chilometri, date invertite, sconti sopra il cento per cento) e che giri con un solo comando, veloce.",
+  "zero coverage on billing/, please fix that",
+  "I want to be able to change the pricing engine without fear, so cover its current behaviour with jest before I touch anything."
+ ],
+ "safe-refactor": [
+  "questo file è un casino, fai ordine",
+  "In ordini_controller.php c'è la stessa logica copiata in sette punti. Riuniscila, ma i risultati devono restare identici al centesimo.",
+  "Ho scritto Zuccherino tre anni fa quando stavo imparando Python, quindi immaginati: variabili globali ovunque, funzioni da 400 righe, nomi tipo pippo2 e tmp_finale_vero. Il programma però va, lo usano ogni giorno in pasticceria per i costi delle ricette e non posso permettermi che cambi un solo numero. Me lo rimetti in ordine a piccoli passi, verificando ogni volta che l'output sia lo stesso di prima?",
+  "untangle this spaghetti but keep it working",
+  "The OrderManager class does everything from email to tax. Split it into sensible pieces; callers shouldn't notice any difference."
+ ],
+ "design-api": [
+  "mi serve un backend per le prenotazioni",
+  "L'app mobile del circolo tennis deve leggere e scrivere campi, soci e prenotazioni da un server. Il server non esiste ancora: pensalo e scrivilo tu.",
+  "Stiamo facendo Pollaio Digitale, un sistema per piccoli allevatori. Il frontend lo cura mia sorella, a me tocca il lato server: allevamenti, galline, uova raccolte per giorno, vendite. Lei ha bisogno di indirizzi chiari da chiamare, con filtri per data e i permessi (un allevatore vede solo i suoi dati). Decidi tu risorse, verbi e schema del database, poi implementalo in Node con postgres e lasciami qualche chiamata di esempio.",
+  "need a small REST backend for recipes",
+  "I want a GraphQL service in front of our plant database, with sensible types, pagination and token auth. Nothing exists yet besides the tables."
+ ],
+ "connect-api": [
+  "collega il gestionale al corriere Spedivolpe",
+  "Il nostro negozio online deve incassare tramite PagaLesto. Ho già le chiavi di prova e la loro documentazione in PDF, ora bisogna farli parlare.",
+  "Uso Fatturella per le fatture elettroniche e adesso copio a mano ogni ordine da Bottega Nuvola, il mio programmino in Python. Loro offrono un accesso via web con OAuth, mi hanno mandato client id e secret. Vorrei che alla conferma dell'ordine la fattura partisse da sola, che i token si rinnovassero senza che io debba fare niente e che, se il loro sito è giù, riprovasse più tardi invece di perdere tutto.",
+  "hook my app up to the Parcelmoth tracking service",
+  "Send an SMS through Textwren whenever an appointment is confirmed. I have an account and a sandbox key but no code for it yet."
+ ],
+ "full-application": [
+  "fammi un'app completa per gestire un condominio",
+  "Mi serve un'applicazione per la biblioteca di quartiere: schermate per i volontari, archivio dei libri, prestiti, solleciti. Non ho ancora nulla.",
+  "Ho in testa Vendemmiapp da anni. Un vignaiolo dovrebbe poter segnare le parcelle, i trattamenti, le ore degli stagionali e a fine stagione vedere quanto gli è costato ogni quintale. Ci vuole l'interfaccia (anche dal telefono, in vigna), il salvataggio dei dati, la parte che fa i conti e la stampa in PDF. Non c'è una riga di codice, né un disegno. Fai tu le scelte tecniche e consegnami qualcosa che si avvia.",
+  "build me a complete expense tracker from scratch",
+  "Create a multiplayer trivia platform: web frontend, server, question storage, accounts and rankings. There is no existing code, so pick the stack."
+ ],
+ "finish-project": [
+  "ho mollato sta app a metà, completala",
+  "Il collega che scriveva il modulo magazzino se n'è andato e ha lasciato TODO ovunque. Bisogna portarlo in fondo e farlo funzionare davvero.",
+  "Due inverni fa ho cominciato Presepiatore, un programma per disegnare i presepi con le luci programmabili. L'editor va, il salvataggio funziona solo a volte, l'esportazione verso la centralina è un file vuoto con scritto 'da fare' e metà dei pulsanti non fa nulla. Vorrei riuscire a usarlo per il prossimo Natale. Guarda a che punto è, dimmi cosa manca e poi vai avanti tu fino a una versione che si può usare.",
+  "half this app is stubs, get it done",
+  "The import screen, settings page and search in Fernwood are all placeholders. Implement the missing parts so that we can finally use it."
+ ],
+ "ci-pipeline": [
+  "a ogni push devono partire i test da soli",
+  "Oggi lanciamo lint e test a mano e regolarmente qualcuno si dimentica. Vorrei che succedesse da solo su ogni pull request, bloccando il merge se fallisce.",
+  "Siamo in quattro a lavorare su Gelsomino, un'app Django, e la settimana scorsa è finito in main del codice che non partiva neanche. Vorrei che, appena uno carica le modifiche, una macchina installasse le dipendenze, avviasse un postgres di prova, facesse girare pytest, il controllo dello stile e quello dei tipi, e poi ci dicesse verde o rosso. Possibilmente sotto i cinque minuti, usando la cache, perché i minuti gratuiti sono pochi.",
+  "run our tests automatically on every push",
+  "Our Rust workspace needs automated builds on three operating systems with caching, because right now a cold build takes twenty-five minutes."
+ ],
+ "package-release": [
+  "come lo faccio installare agli altri con pip?",
+  "Il mio script per rinominare le foto lo vogliono anche i colleghi, che non hanno Python. Trasformalo in un .exe con installatore.",
+  "Ho una libreria, Quadrifoglio, che finora i miei amici copiano a mano nella loro cartella e poi si lamentano che è vecchia. Vorrei fosse installabile con un comando solo, con le dipendenze dichiarate, un comando 'quadri' da terminale e i file di dati (sono in modelli/*.json) inclusi per davvero, perché l'altra volta mancavano. Provala in un ambiente pulito prima di dirmi che va bene, per favore.",
+  "turn this CLI into a brew-installable tool",
+  "We're cutting 3.2.0 this week. Bump everything consistently, write the release notes from the commits since 3.1.4 and produce the archives."
+ ],
+ "deploy-app": [
+  "metti online il mio sito flask",
+  "Ho affittato una VPS con Debian e vorrei che Prenotino ci girasse con dominio, https e riavvio automatico se cade la corrente.",
+  "L'app delle comande del ristorante Da Gigliola adesso vive sul mio portatile, e quando lo chiudo i camerieri restano a piedi. Ho un mini pc con Ubuntu sotto il bancone, raggiungibile in ssh. Vorrei che il servizio partisse da solo all'accensione, che si riavviasse se si blocca, che facesse una copia notturna del database e che i tablet lo raggiungessero con un nome semplice invece dell'indirizzo ip. È Node con sqlite.",
+  "get this running on my VPS, please",
+  "My Go service works locally. I need it reachable at notes.elderpine.example behind a reverse proxy with logs that don't fill the disk."
+ ],
+ "git-rescue": [
+  "ho perso tutti i commit di ieri, aiuto",
+  "Ho fatto reset --hard pensando di essere in un'altra cartella e il lavoro di stamattina è sparito. Si può recuperare?",
+  "Allora, disastro. Stavo facendo un rebase di feature/etichette su main, a metà mi sono spaventato, ho dato abort, poi un pull, poi un altro comando trovato su un forum, e adesso git log mi mostra commit doppi e manca proprio stampa_etichette.py su cui ho lavorato tre giorni. Non ho ancora fatto push, quindi il remoto dovrebbe essere sano. Non toccare niente finché non hai capito dov'è finito quel file, ti prego.",
+  "detached HEAD, my work vanished, what now?",
+  "Deleted a branch that wasn't merged yet. I remember the last message was about 'tide tables'. Can we bring it back?"
+ ],
+ "understand-project": [
+  "spiegami com'è fatto questo repo",
+  "Domani inizio a lavorare su Calabrone e non l'ho mai visto. Mi fai una panoramica di come girano i dati e quali file contano?",
+  "Sono stato assunto da poco in una cooperativa e mi hanno affidato Smistacarte, il programma che divide la posta in arrivo. Chi l'ha scritto è in pensione e risponde al telefono solo se piove. Ci sono un demone in C, degli script Perl in bin/ e una pagina web in PHP che non capisco come si parlino. Vorrei una mappa: chi chiama chi, dove finiscono i dati, cosa parte per primo. Non modificare niente per ora.",
+  "what does this codebase even do?",
+  "Before I decide whether to adopt this library, explain how its internals are organised and which parts look risky to depend on."
+ ],
+ "hard-bug": [
+  "si blocca ogni tanto e non capisco perché",
+  "Circa una volta su cinquanta l'ordine viene salvato doppio. In locale non riesco mai a riprodurlo, in negozio succede tutti i sabati.",
+  "Sono disperato. Radiolina, il mio player in Qt, dopo circa quaranta minuti smette di suonare senza nessun errore nel log. Prima ho pensato al buffer e l'ho raddoppiato, poi alla rete e ho messo la riconnessione, poi ho aggiornato la libreria audio: ogni volta sembrava a posto per un giorno e poi ricominciava. Sul fisso non capita mai, solo sul portatile, e forse più spesso se la batteria è scarica. Serve trovare la causa vera, non un'altra toppa.",
+  "random segfault, two fixes already failed",
+  "Works on my machine, works in staging, corrupts one file a week in production. The logs show nothing useful. Find the root cause."
+ ],
+ "performance-tuning": [
+  "è lentissimo ad aprirsi, sistemalo",
+  "La pagina dell'elenco clienti impiega undici secondi con ottomila righe. Trova dove se ne va il tempo e portala sotto il secondo.",
+  "Ho uno script, confronta_dna.py, che confronta sequenze per un progetto di botanica dell'università. Con cento piante va in due minuti, con tremila ho calcolato che finirebbe a Pasqua. Usa cicli for annidati e un sacco di liste, e scommetto che si può fare molto meglio, magari con numpy o usando tutti i core. Mi interessa che i risultati restino identici e vorrei vedere i tempi misurati prima e dopo, non a sensazione.",
+  "startup takes 40 seconds, make it snappy",
+  "Our bundle is 7 MB and the page feels sluggish on phones. Cut the weight and tell me what you gained."
+ ],
+ "upgrade-migration": [
+  "porta il progetto da python 2 a python 3",
+  "Il gestionale gira ancora su Django 2.2 e l'hosting lo spegne a marzo. Va portato all'ultima versione LTS senza perdere dati.",
+  "Da noi c'è Archivione, un'app Java 8 con una versione preistorica di Spring e una libreria per i PDF che non viene più aggiornata dal 2015. L'informatico nuovo dice che bisogna arrivare almeno a Java 21, io ho provato a cambiare il numero nel pom.xml e sono usciti 340 errori, quindi ho rimesso tutto com'era e sono andato a prendermi un caffè. Si può fare a tappe, con il programma funzionante dopo ogni tappa?",
+  "move this codebase from JavaScript to TypeScript",
+  "Port our Matlab signal toolbox to Python so we can drop the licences; numerical results should match to six decimals."
+ ],
+ "web-app-check": [
+  "prova il mio sito e dimmi cosa non va",
+  "Ho finito il negozio online di candele. Fai finta di essere un cliente: cerca, metti nel carrello, paga in modalità prova, e annota ogni intoppo.",
+  "Lunedì presentiamo Orticello alla circoscrizione e io ormai non vedo più gli errori perché ci sto sopra da mesi. Mi piacerebbe che qualcuno lo usasse come farebbe mia madre: registrarsi, sbagliare la password, prenotare un orto, cambiare idea, annullare, tornare indietro col tasto del browser. Gira su http://localhost:8000, utente di prova gino / prova123. Non correggere niente, voglio solo il rapporto con le schermate e i passaggi per rifare ogni difetto.",
+  "click through my site and report what breaks",
+  "Open the staging build in a real browser and look for dead links, console errors, and buttons that do nothing."
+ ],
+ "build-mcp-server": [
+  "voglio che l'assistente legga il mio magazzino via MCP",
+  "Il mio assistente AI dovrebbe poter interrogare il database delle ricette e aggiungerne di nuove. Costruisci il server MCP che gli dà questi strumenti.",
+  "Nel laboratorio di ceramica ho un forno controllato da un piccolo programma Python, fornace.py, che legge la temperatura e avvia i cicli di cottura. Vorrei poter chiedere in chat 'a quanto sta il forno?' oppure 'prepara un ciclo per lo smalto blu' e che l'assistente usasse degli strumenti veri per farlo. Quindi un server MCP, locale, con funzioni di sola lettura separate da quelle che accendono qualcosa, le quali devono chiedere conferma sempre.",
+  "write an MCP server for my bird sightings",
+  "Wrap our internal search service so that language models can call it: one tool to search, one to fetch a document, via stdio."
+ ],
+ "project-docs": [
+  "scrivi un readme decente per sto progetto",
+  "Le segretarie mi chiamano ogni giorno per chiedermi come si stampa il registro. Prepara una guida passo passo per loro, con parole semplici.",
+  "La libreria Filigrana ha una sessantina di funzioni pubbliche e zero spiegazioni, a parte un commento che dice 'non chiedere'. Vorrei una pagina iniziale che faccia capire in un minuto a cosa serve, un esempio che si può copiare e incollare, poi il riferimento di tutte le funzioni e una sezione sulle domande frequenti. Il tutto dentro docs/, in markdown, in italiano, e senza inventarsi opzioni che nel codice non esistono.",
+  "our README is embarrassing, write a new one",
+  "The configuration file has 45 options and none are described anywhere. Produce a reference page from what the code really does."
+ ],
+ "-": [
+  "Rinomina la variabile tmp in totale_ordini in cassa.py",
+  "Che differenza c'è tra merge e rebase?",
+  "Fai il commit con messaggio 'corretto il calcolo sconti'",
+  "Cambia il colore del pulsante Salva in verde scuro",
+  "Aggiungi un test per la lista vuota in test_media.py",
+  "In negozio/views.py aggiungi un endpoint GET /prodotti/ultimi che restituisce gli ultimi dieci prodotti inseriti, come quello già presente per le offerte.",
+  "A riga 88 di carrello.js c'è un <= che dovrebbe essere <, l'ultimo articolo viene contato due volte. Correggilo.",
+  "Nel README c'è scritto 'instalazione' con una elle sola nel titolo del secondo paragrafo, sistemalo e basta.",
+  "Aggiungi una colonna 'note' alla tabella nella pagina clienti.html, dopo quella dell'indirizzo, prendendola dal campo che esiste già.",
+  "Fammi uno script bash che sposta tutti i .jpg più vecchi di 30 giorni da ~/foto a ~/foto/archivio.",
+  "Ho questo errore quando apro la pagina delle statistiche: Traceback, File 'app/statistiche.py', line 47, in media_mensile, return somma / len(valori), ZeroDivisionError: division by zero. Succede quando il mese scelto non ha ancora nessuna vendita, per esempio il primo giorno del mese. In quel caso vorrei che restituisse zero e che la pagina mostrasse la scritta 'nessun dato', senza toccare le altre funzioni del file.",
+  "Mi serve uno script Python piccolo, un file solo: legge presenze.csv, che ha le colonne nome, data e ore separate da punto e virgola, somma le ore per ogni persona e per ogni mese e scrive il risultato in riepilogo.csv ordinato per nome. Attenzione che i decimali hanno la virgola e ogni tanto c'è una riga vuota in fondo, quella va saltata. Niente pandas, sul pc della palestra non si può installare niente.",
+  "Sto leggendo il codice di un collega e c'è questa funzione con un decoratore @lru_cache(maxsize=None) sopra, che prende un numero e richiama se stessa due volte con n-1 e n-2. Ho capito che calcola Fibonacci, ma non capisco cosa cambia col decoratore, perché senza ci mette un'eternità con 40 e con quello è immediato. Me lo spieghi con un esempio semplice? Non devi cambiare niente, è solo curiosità mia.",
+  "Mi scrivi un solo test per la funzione dividi_conto in conti.py? Il caso che mi interessa è quello con 100 euro diviso tre persone: la somma delle quote deve tornare esattamente 100, quindi una persona paga un centesimo in più. Usa pytest come negli altri file della cartella tests, e mettilo in test_conti.py in fondo. Se fallisce dimmelo, ma non correggere la funzione, che prima ne parlo con Ermanno.",
+  "Quando premo Esc nella finestra di ricerca non succede niente, mentre mi aspetterei che si chiudesse. La finestra è in src/ricerca/Finestra.tsx e ha già una funzione chiudi() collegata alla crocetta in alto a destra. Collega anche il tasto Esc alla stessa funzione, togliendo l'ascoltatore quando il componente sparisce, e lascia il fuoco sul campo di testo della pagina principale dopo la chiusura. Tutto il resto va bene così com'è.",
+  "rename getUsr to getUser in session.ts",
+  "add a --dry-run flag to cleanup.sh",
+  "Make the header font slightly bigger",
+  "Add one test for the empty list",
+  "is 'const' block scoped in JavaScript?",
+  "Make this query return faster results by adding a limit of 100; we only ever show the first page anyway.",
+  "TypeError: cannot read properties of undefined (reading 'name') at Profile.jsx:22. It happens when the user has no company; show a dash instead.",
+  "The tooltip on the export button says 'Improt'. Fix the spelling, and check the same string in the settings menu.",
+  "Bump the default timeout in client/http.go from 5 to 15 seconds and update the comment next to it.",
+  "Add a docstring to parse_header in reader.py that mentions it raises ValueError on an empty first line.",
+  "The sidebar in our admin page remembers whether it's collapsed only until you reload. I'd like it to persist. The state lives in useSidebar in hooks/useSidebar.ts as a plain useState with false as the default. Store it in localStorage under the key 'sidebar-collapsed', read it once on load, and fall back to false if the value is missing or garbage. Don't touch the animation, it took me ages to get that right.",
+  "I need a small shell script for my laptop, nothing fancy. It should take a folder as its only argument, find every .wav file inside including subfolders, convert each one to .flac with ffmpeg next to the original, skip those which already have a .flac, and print a count at the end. It must cope with spaces in the names, since my folders are all called things like 'Choir rehearsal 3'. Don't delete the originals.",
+  "Could you walk me through this bit of Rust? It's a function which takes &mut Vec<String> and calls std::mem::take on it, then iterates over the result and pushes some items back into the original vector. I understand ownership in the simple cases, but I don't get why the author didn't just iterate directly, or whether the original is empty in the meantime. A short explanation with a tiny example would be perfect, no need to modify the file.",
+  "Please add a 'duplicate' button to each card on the recipes page. It goes next to the edit icon in RecipeCard.svelte, uses the copy icon we already have in icons/, and calls the existing createRecipe function with the same fields, with ' (copy)' appended to the title. After it succeeds, refresh the list the way the delete button does. If it fails, show the usual red toast. No confirmation dialog, people can simply delete the copy.",
+  "The function slugify in text/slug.py turns 'Café Noir' into 'caf-noir', and I'd like it to give 'cafe-noir' instead. Use unicodedata from the standard library to strip the accents before the existing regex runs. Also collapse repeated dashes and trim them from both ends, since a title such as '--Hello--' currently keeps its dashes. Existing slugs are stored in the database, so nothing will change for old posts; this only affects new ones.",
+  "cosa cucino stasera con zucchine e uova?",
+  "Scrivi un messaggio di auguri per i 70 anni di mio zio Alfonso, affettuoso ma non sdolcinato.",
+  "traduci in inglese: 'ci vediamo davanti alla stazione alle otto'",
+  "Devo dire al padrone di casa che la caldaia perde da due settimane e che non mi risponde al telefono. Mi aiuti a scrivere una mail ferma ma educata? L'appartamento è al terzo piano, ha già mandato un idraulico a novembre che ha sistemato la cosa per tre giorni, poi ha ricominciato a gocciolare sul parquet.",
+  "Mio figlio di sei anni non vuole andare a dormire: idee per una routine serale tranquilla?",
+  "What's a good substitute for buttermilk?",
+  "how many cups are in a litre?",
+  "I slept badly all week and I've got a big presentation tomorrow. Any simple tips to stay calm tonight?",
+  "Why is the sky red at sunset?",
+  "Suggest five names for a boat owned by a retired baker."
+ ]
+}

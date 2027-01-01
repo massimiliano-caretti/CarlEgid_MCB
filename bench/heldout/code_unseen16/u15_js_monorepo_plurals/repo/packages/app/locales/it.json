@@ -1,0 +1,7 @@
+{
+  "greeting": "Benvenuto, {name}",
+  "cart.items": "{count} articoli",
+  "cart.total": "Totale: {total}",
+  "inbox.unread": "{count} nuovi messaggi",
+  "checkout": "Vai alla cassa"
+}

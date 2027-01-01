@@ -1,0 +1,16 @@
+/* the carousel: embla moves the track inside the viewport; the arrows sit outside, as in shadcn/ui */
+.cui-carousel { position: relative; }
+.cui-carousel-viewport { overflow: hidden; }
+.cui-carousel-track { display: flex; }
+.cui-carousel-horizontal .cui-carousel-track { margin-left: -1rem; }
+.cui-carousel-vertical .cui-carousel-track { margin-top: -1rem; flex-direction: column; }
+.cui-carousel-item { min-width: 0; flex: 0 0 100%; }
+.cui-carousel-horizontal .cui-carousel-item { padding-left: 1rem; }
+.cui-carousel-vertical .cui-carousel-item { padding-top: 1rem; }
+.cui-carousel-arrow { position: absolute; width: 2rem; height: 2rem; border-radius: 999px; }
+.cui-carousel-horizontal .cui-carousel-arrow { top: 50%; transform: translateY(-50%); }
+.cui-carousel-horizontal .cui-carousel-prev { left: -3rem; }
+.cui-carousel-horizontal .cui-carousel-next { right: -3rem; }
+.cui-carousel-vertical .cui-carousel-arrow { left: 50%; transform: translateX(-50%) rotate(90deg); }
+.cui-carousel-vertical .cui-carousel-prev { top: -3rem; }
+.cui-carousel-vertical .cui-carousel-next { bottom: -3rem; }

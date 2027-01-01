@@ -1,0 +1,16 @@
+flowchart TD
+    A([User opens the app]) --> B{Already signed in?}
+    B -- Yes --> H[Show the home page]
+    B -- No --> C[Show the sign-in form]
+    C --> D[/Email and password/]
+    D --> E{Credentials valid?}
+    E -- No --> F[Show an error and count the attempt]
+    F --> G{Five failed attempts?}
+    G -- No --> C
+    G -- Yes --> L[Lock the account for 15 minutes]
+    E -- Yes --> I{Two-step check on?}
+    I -- No --> H
+    I -- Yes --> J[Send a one-time code]
+    J --> K{Code correct?}
+    K -- Yes --> H
+    K -- No --> F

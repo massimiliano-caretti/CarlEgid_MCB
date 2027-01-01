@@ -1,0 +1,56 @@
+[
+  {
+    "id": "sim-depression",
+    "title": "Fictional case A: low mood after a job loss",
+    "fictional": true,
+    "transcript": "Clinician: What brings you here today?\nPatient: For about two months I have felt down almost every day, since I lost my job.\nClinician: Do you still enjoy the things you used to do?\nPatient: Not really, I stopped going to football and I don't enjoy anything anymore.\nClinician: How is your sleep?\nPatient: I wake up at four in the morning and cannot fall asleep again.\nClinician: And your energy during the day?\nPatient: I feel tired all the time, even small tasks take forever.\nClinician: How do you see yourself these days?\nPatient: I feel like a failure, I let my family down.\nClinician: Have you had thoughts of hurting yourself or that you would be better off dead?\nPatient: No, never. I want to get better for my children.\nClinician: How is work or home life going?\nPatient: I stopped looking for a job and my partner does everything at home.",
+    "scales": {"phq9": [2, 3, 2, 3, 1, 2, 2, 1, 0], "gad7": [1, 1, 1, 1, 0, 1, 0]},
+    "expected_scores": {"phq9": 16, "gad7": 5},
+    "answer": {"icd11": "6A70", "title": "Single episode depressive disorder",
+               "differentials": ["6B43 Adjustment disorder", "6A73 Mixed depressive and anxiety disorder"],
+               "teaching_points": ["depressed mood and loss of interest most days for more than two weeks",
+                                   "sleep, energy, self-worth and concentration symptoms",
+                                   "no suicidal ideation reported: still assessed and documented",
+                                   "functional impairment at work and at home"]}
+  },
+  {
+    "id": "sim-anxiety",
+    "title": "Fictional case B: constant worry",
+    "fictional": true,
+    "transcript": "Clinician: Tell me what has been happening.\nPatient: I worry about everything, my health, money, my parents, all day long, for more than a year now.\nClinician: Can you stop the worry when you want to?\nPatient: No, I cannot control it, it just goes on and on.\nClinician: How does your body feel?\nPatient: My muscles are tense, I am restless and I get headaches.\nClinician: And sleep?\nPatient: It takes me hours to fall asleep because my mind keeps going.\nClinician: Any sudden attacks of intense fear?\nPatient: No, it is more a constant feeling of being on edge.\nClinician: How does it affect your work?\nPatient: I make mistakes because I cannot concentrate and I check everything twice.",
+    "scales": {"gad7": [3, 3, 3, 2, 2, 2, 2], "phq9": [1, 1, 1, 1, 0, 1, 1, 0, 0]},
+    "expected_scores": {"gad7": 17, "phq9": 6},
+    "answer": {"icd11": "6B00", "title": "Generalised anxiety disorder",
+               "differentials": ["6B01 Panic disorder", "6A73 Mixed depressive and anxiety disorder"],
+               "teaching_points": ["general apprehension or excessive worry most days for several months",
+                                   "difficulty controlling the worry, muscle tension, restlessness, sleep problems",
+                                   "no discrete panic attacks reported"]}
+  },
+  {
+    "id": "sim-ptsd",
+    "title": "Fictional case C: after a road accident",
+    "fictional": true,
+    "transcript": "Clinician: You mentioned an accident.\nPatient: Eight months ago a truck hit my car. Since then I keep seeing the crash, the memories come back without warning.\nClinician: What happens at night?\nPatient: I have nightmares about the crash almost every night.\nClinician: How do you get around now?\nPatient: I avoid driving and I take a longer route to avoid that road.\nClinician: How do you feel in your body when something reminds you of it?\nPatient: My heart pounds and I start sweating when I hear brakes.\nClinician: How are things with other people?\nPatient: I feel distant from my friends and I am always on guard, I jump at every noise.",
+    "scales": {"pcl5": [3, 3, 2, 3, 3, 3, 3, 1, 3, 2, 3, 2, 3, 2, 2, 0, 3, 3, 2, 3]},
+    "expected_scores": {"pcl5": 49},
+    "answer": {"icd11": "6B40", "title": "Post traumatic stress disorder",
+               "differentials": ["6B41 Complex post traumatic stress disorder", "6B43 Adjustment disorder"],
+               "teaching_points": ["re-experiencing in the present (intrusive memories, nightmares)",
+                                   "deliberate avoidance of reminders",
+                                   "persistent sense of current threat (hypervigilance, startle)",
+                                   "symptoms for several weeks with functional impairment"]}
+  },
+  {
+    "id": "sim-alcohol",
+    "title": "Fictional case D: drinking after work",
+    "fictional": true,
+    "transcript": "Clinician: How much do you drink in a normal week?\nPatient: Every day after work, usually five or six beers, more at the weekend.\nClinician: Have you tried to cut down?\nPatient: Yes, many times, but once I start I cannot stop.\nClinician: Has it caused problems?\nPatient: I missed work twice last month and my wife is very worried about my drinking.\nClinician: Do you ever drink in the morning?\nPatient: Sometimes, to calm my hands.",
+    "scales": {"audit": [4, 2, 3, 2, 2, 1, 2, 1, 0, 2]},
+    "expected_scores": {"audit": 21},
+    "answer": {"icd11": "6C40", "title": "Disorders due to use of alcohol",
+               "differentials": ["6C40.1 Harmful pattern of use of alcohol (to be distinguished from dependence)"],
+               "teaching_points": ["impaired control over drinking", "drinking despite harm",
+                                   "morning drinking as a possible sign of physiological features",
+                                   "AUDIT zone IV: diagnostic evaluation indicated"]}
+  }
+]

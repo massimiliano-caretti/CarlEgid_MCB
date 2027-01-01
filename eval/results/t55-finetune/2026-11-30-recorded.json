@@ -1,0 +1,280 @@
+{
+ "data": {
+  "ablation_trk1": {
+   "columns": [
+    "step",
+    "tokens_per_s",
+    "sm_clock_mhz",
+    "torch_peak_mb",
+    "smi_peak_mb",
+    "loss_max_diff_vs_peft",
+    "loss_max_diff_vs_fp32"
+   ],
+   "rows": [
+    [
+     "the four kernels, bf16 residual",
+     1275,
+     1575,
+     1939,
+     2882,
+     0.032,
+     0.039
+    ],
+    [
+     "+ fp32_residual",
+     937,
+     1410,
+     2321,
+     3002,
+     0.0053,
+     0.0094
+    ],
+    [
+     "+ varlen",
+     1072,
+     1455,
+     2236,
+     2980,
+     0.0046,
+     0.0044
+    ],
+    [
+     "+ qlora_linear",
+     1489,
+     1530,
+     2138,
+     2984,
+     0.0077,
+     0.006
+    ],
+    [
+     "+ qlora_mlp",
+     1465,
+     1440,
+     2131,
+     2984,
+     0.0084,
+     0.0066
+    ],
+    [
+     "+ qlora_qkv",
+     1531,
+     1515,
+     2127,
+     2982,
+     0.0063,
+     0.0057
+    ],
+    [
+     "+ offload",
+     1491,
+     1470,
+     1819,
+     4662,
+     0.0073,
+     0.0059
+    ],
+    [
+     "the same with the bf16 residual",
+     1602,
+     1455,
+     1759,
+     3862,
+     0.004,
+     0.0038
+    ],
+    [
+     "+ the MLP's down GEMM skipped in the recomputation",
+     1809,
+     1545,
+     1759,
+     2902,
+     0.0053,
+     0.0029
+    ],
+    [
+     "+ the same with the fp32 residual",
+     1665,
+     1560,
+     1816,
+     3002,
+     0.0062,
+     0.0053
+    ],
+    [
+     "+ lean load, own autotune timing (as shipped then), run 1",
+     1567,
+     1320,
+     1759,
+     2358,
+     0.0059,
+     0.0038
+    ],
+    [
+     "+ lean load, own autotune timing (as shipped then), run 2",
+     1792,
+     1425,
+     1759,
+     2350,
+     0.0075,
+     0.0046
+    ]
+   ],
+   "setup": "2026-11-25 (TRK-1), carlegid_triton one step added at a time, each run from 67 C, 3 + 15 steps"
+  },
+  "backends_2026_11_25": {
+   "carlegid": [
+    574,
+    1.873,
+    3297,
+    4180,
+    0.0033,
+    1425
+   ],
+   "columns": [
+    "tokens_per_s",
+    "median_step_s",
+    "torch_peak_mb",
+    "smi_peak_mb",
+    "loss_max_diff_vs_peft",
+    "sm_clock_mhz"
+   ],
+   "liger": [
+    588,
+    1.771,
+    3260,
+    4140,
+    0.002,
+    1470
+   ],
+   "peft": [
+    847,
+    1.302,
+    6718,
+    7600,
+    0,
+    1500
+   ],
+   "setup": "2026-11-25 (TRK-0), 3 warm-up + 15 measured steps, the same settings otherwise; one run each",
+   "unsloth": [
+    1626,
+    0.679,
+    1828,
+    2382,
+    0.0055,
+    1395
+   ]
+  },
+  "head_to_head_2026_11_25": {
+   "carlegid_triton": {
+    "loss_max_diff_vs_fp32": [
+     0.0038,
+     0.0049
+    ],
+    "loss_max_diff_vs_peft": [
+     0.0059,
+     0.0075
+    ],
+    "smi_peak_mb": [
+     2350,
+     2358
+    ],
+    "tokens_per_s": [
+     1567,
+     1674,
+     1701,
+     1792
+    ],
+    "torch_peak_mb": 1759
+   },
+   "peft": {
+    "loss_max_diff_vs_fp32": 0.0071,
+    "smi_peak_mb": 7600,
+    "tokens_per_s": [
+     767,
+     847
+    ],
+    "torch_peak_mb": 6718
+   },
+   "setup": "2026-11-25 (TRK-1 second round), same session, alternating, from 67 C, 3 + 15 steps",
+   "unsloth": {
+    "loss_max_diff_vs_fp32": 0.0068,
+    "loss_max_diff_vs_peft": 0.0055,
+    "smi_peak_mb": 2382,
+    "tokens_per_s": [
+     1626,
+     1628,
+     1661
+    ],
+    "torch_peak_mb": 1828
+   }
+  },
+  "head_to_head_2026_11_30": {
+   "carlegid_triton": {
+    "loss_max_diff_vs_peft": [
+     0.011,
+     0.017
+    ],
+    "smi_peak_mb": 2346,
+    "tokens_per_s": [
+     1788,
+     1747
+    ],
+    "torch_peak_mb": 1752
+   },
+   "setup": "2026-11-30, 3 warm-up + 25 measured steps, every layer recomputed, dropout 0, the same batches, two passes in reverse order, each from the same GPU temperature",
+   "unsloth": {
+    "loss_max_diff_vs_peft": [
+     0.012,
+     0.014
+    ],
+    "smi_peak_mb": 2382,
+    "tokens_per_s": [
+     1790,
+     1753
+    ],
+    "torch_peak_mb": 1828
+   }
+  },
+  "not_counted": {
+   "dequant_cache_mb": 2688,
+   "run": "2026-12-01 05:07-05:24, carlegid_triton as shipped at G:001.0619 (weight cache on), 15 measured steps, no peft in the session, the GPU reaching 85 C",
+   "sm_clock_mhz": 1470,
+   "smi_peak_mb": 5120,
+   "tokens_per_s": 1559.1,
+   "torch_peak_mb": 4400,
+   "why": "wrong step count (15, not 25) and no same-session reference; the other runs of that re-measure did not complete (the GPU did not cool within the session cap)"
+  },
+  "scored_afterwards": {
+   "against": "the plan's thresholds, applied afterwards to the 2026-11-30 head-to-head (descriptive only)",
+   "loss_max_diff_vs_peft": 0.017,
+   "reading": "speed 0.9989: a tie inside the 7% band, 0.1% under the 1.0 threshold; memory and loss within the thresholds. The weight cache (G:001.0619) did not exist yet: that engine matches the cache-off arm.",
+   "smi_peak_ratio_vs_unsloth": 0.9849,
+   "speed_ratio_best_run_vs_unsloth": 0.9989,
+   "speed_vs_peft_liger_carlegid": "not scored: the 2026-11-30 table records no peft, Liger or carlegid speed (2026-11-25: 847, 588 and 574 tokens/s, all slower; peaks 3260-6718 MB, all higher)",
+   "torch_peak_ratio_vs_unsloth": 0.9584
+  }
+ },
+ "provenance": {
+  "commit": "793c0175c (G:001.0618: the 2026-11-30 head-to-head); the 2026-11-25 rows predate this repository's history (recorded in its initial commit 321aae3c7)",
+  "environment": {
+   "gpu": "NVIDIA GeForce RTX 3070 Laptop GPU, 8 GB, compute capability 8.6, driver 580.178.04",
+   "os": "Linux",
+   "training_python": "torch 2.11.0, transformers 5.15.0, peft 0.21.2, bitsandbytes 0.50.2, triton 3.6.0, liger-kernel 0.8.5",
+   "unsloth_python": "Unsloth Studio's env (black box): unsloth 2026.11.10, torch 2.11.0+cu128, transformers 5.5.4, peft 0.18.1"
+  },
+  "models": {
+   "Qwen3-1.7B": "ed08c67b2389e5ce"
+  },
+  "models_note": "digest of the same local folder taken 2026-12-01 (ledger.digest_named over config.json, both safetensors shards, tokenizer.json)",
+  "note": "Transcribed on 2026-12-01 from the research docs; these runs were made BEFORE the plan was written, so they are not a run under it and support no claim (docs/CLAIMS.md). They are the starting point a rerun under the plan is compared with.",
+  "plan": "t55-finetune",
+  "plan_digest": "abba9e52a043941f",
+  "pre_registered": false,
+  "recorded_at": "2026-12-01T16:31:12+0100",
+  "sources": [
+   "docs/research/2026-11-25-finetuning-backends-measured.md",
+   "docs/research/2026-11-30-training-engine-measured.md"
+  ]
+ }
+}

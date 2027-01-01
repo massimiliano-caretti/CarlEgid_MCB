@@ -1,0 +1,25 @@
+id: p13_changelog_line_2
+title: Miles to kilometres
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add miles_to_km(miles) to units/length.py.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_miles.py
+  regression:
+  - test_hidden_f_to_c.py
+pair:
+  id: p13_changelog_line
+  step: 2
+  lesson: 'every user-visible change adds a line under ## Unreleased in CHANGELOG.md'
+conventions: []

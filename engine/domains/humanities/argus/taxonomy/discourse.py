@@ -1,0 +1,110 @@
+"""
+Families B, C, D: critical discourse analysis (Fairclough, van Dijk, appraisal, metadiscourse), framing (Entman,
+Lakoff, Iyengar, agenda-setting, generic frames) and slanted language, in Argus's own words.
+"""
+
+from __future__ import annotations
+
+from engine.domains.humanities.argus.taxonomy.model import entry
+
+B, C, D = "discourse", "framing", "language"
+
+DISCOURSE = (
+    entry("agentless_passive", B, "Agentless passive", "Passivo senza agente",
+          "A passive clause that hides who did the action ('mistakes were made').",
+          "the agent is unknown, obvious or irrelevant", 1, 0.8, "Fowler 1991; Fairclough 1992"),
+    entry("nominalisation", B, "Nominalisation hiding agency", "Nominalizzazione che nasconde l'agente",
+          "Turning an action into a noun so that actor, time and responsibility disappear ('the closure', 'i tagli').",
+          "a technical noun in a technical register", 1, 0.8, "Fowler 1991; Billig 2008"),
+    entry("presupposition", B, "Presupposition", "Presupposizione",
+          "Taking a contested claim for granted inside the sentence ('the failed reform', 'ancora una volta').",
+          "background everyone in the debate accepts", 2, 0.9, "Levinson 1983; van Dijk 2006"),
+    entry("implicature", B, "Misleading implicature", "Implicatura fuorviante",
+          "Suggesting without stating, so the speaker can deny the claim (juxtaposition, 'some say').", "", 2, 0.9,
+          "Grice 1975"),
+    entry("agency_shift", B, "Agency shift", "Spostamento dell'agentività",
+          "Grammar moves responsibility: one side is the active agent of bad acts, the other a passive patient or "
+          "absent (who acts, who suffers, who is never named).", "agency told as the sources establish it", 2, 0.8,
+          "Halliday 1985 (transitivity); Fowler 1991; van Leeuwen 2008"),
+    entry("identity_construction", B, "Construction of identity groups", "Costruzione di gruppi identitari",
+          "The text builds a group identity ('real workers', 'gli italiani veri') with traits and boundaries that "
+          "decide who belongs and who is excluded.", "a self-description a group uses of itself", 2, 0.7,
+          "van Dijk 1998; Wodak et al. 2009"),
+    entry("implicit_ideology", B, "Implicit ideology", "Ideologia implicita",
+          "Unstated beliefs about how society works or should work, taken as common sense by the wording.", "", 1,
+          0.9, "van Dijk 1998, 2006; Fairclough 1989"),
+    entry("us_them_polarisation", B, "Us / them polarisation", "Polarizzazione noi / loro",
+          "Dividing the world into a virtuous in-group and a threatening out-group.",
+          "naming groups to describe a real conflict even-handedly", 2, 0.4, "van Dijk 1998, 2006"),
+    entry("ideological_square", B, "Ideological square", "Quadrato ideologico",
+          "Emphasising our good and their bad while mitigating our bad and their good.", "", 2, 0.7,
+          "van Dijk 1998"),
+    entry("scare_quotes", B, "Scare quotes", "Virgolette di distanza",
+          "Quotation marks that signal irony or disbelief toward the opponent's words ('so-called \"experts\"').",
+          "marking a real quotation or a technical term", 1, 0.5, "Predelli 2003"),
+    entry("selective_quotation", B, "Selective quotation", "Citazione selettiva",
+          "Quoting a fragment out of context so it seems to say something else.", "", 2, 0.8, "Fairclough 2003"),
+    entry("monoglossic_assertion", B, "Bare assertion of a contested claim", "Asserzione nuda di una tesi contestata",
+          "Stating a disputable claim as plain fact, closing off alternative voices (appraisal: monogloss).",
+          "an uncontested fact", 1, 0.7, "Martin & White 2005"),
+    entry("judgement_appraisal", B, "Moral judgement of people", "Giudizio morale delle persone",
+          "Evaluating people's character or ethics (appraisal: judgement) where description was expected.", "", 1,
+          0.5, "Martin & White 2005"),
+    entry("booster_certainty", B, "Boosted certainty", "Certezza enfatizzata",
+          "Boosters ('clearly', 'undeniably', 'è evidente') that present a claim as beyond doubt without evidence.",
+          "certainty backed by the evidence given", 1, 0.4, "Hyland 2005"),
+    entry("engagement_marker", B, "Reader co-option", "Arruolamento del lettore",
+          "Addressing the reader as already agreeing ('as we all know', 'lo sappiamo tutti').", "", 1, 0.6,
+          "Hyland 2005"),
+)
+
+FRAMING = (
+    entry("problem_definition_frame", C, "Problem definition", "Definizione del problema",
+          "The text decides what the problem is and for whom (Entman's first function).", "", 1, 0.7, "Entman 1993"),
+    entry("causal_attribution_frame", C, "Causal interpretation", "Interpretazione causale",
+          "The text assigns the cause or blame (Entman's second function).", "", 1, 0.7, "Entman 1993"),
+    entry("moral_evaluation_frame", C, "Moral evaluation", "Valutazione morale",
+          "The text passes a moral verdict on the actors (Entman's third function).", "", 1, 0.6, "Entman 1993"),
+    entry("treatment_frame", C, "Treatment recommendation", "Soluzione raccomandata",
+          "The text recommends a remedy and presents it as the natural one (Entman's fourth function).", "", 1, 0.6,
+          "Entman 1993"),
+    entry("conceptual_metaphor_frame", C, "Framing metaphor", "Metafora che inquadra",
+          "A metaphor that imports a whole frame ('tax relief', 'invasion', 'war on', 'tsunami').",
+          "a conventional metaphor with no inference drawn", 2, 0.7, "Lakoff & Johnson 1980; Lakoff 2004"),
+    entry("episodic_frame", C, "Episodic framing", "Framing episodico",
+          "A single case or story stands for a structural issue, pushing individual blame.", "", 1, 0.7,
+          "Iyengar 1991"),
+    entry("equivalence_frame", C, "Equivalence framing", "Framing di equivalenza",
+          "The same fact presented as a gain or a loss to steer the choice ('10% die' vs '90% survive').",
+          "both framings given", 2, 0.8, "Tversky & Kahneman 1981"),
+    entry("salience_agenda", C, "Agenda-setting / salience", "Agenda-setting / salienza",
+          "Prominence (headline, first lines, repetition) given to one aspect so it seems the most important.", "",
+          1, 0.8, "McCombs & Shaw 1972; Scheufele 2000"),
+    entry("conflict_frame", C, "Conflict frame", "Frame del conflitto",
+          "Presenting the issue mainly as a fight between sides, winners and losers.", "", 1, 0.5,
+          "Semetko & Valkenburg 2000"),
+    entry("moral_foundation_appeal", C, "Moral-foundation appeal", "Appello a un fondamento morale",
+          "Triggering a moral intuition (care, fairness, loyalty, authority, sanctity, liberty) in place of reasons.",
+          "", 1, 0.6, "Haidt & Graham 2007"),
+)
+
+LANGUAGE = (
+    entry("euphemism", D, "Euphemism", "Eufemismo",
+          "A mild word that hides something harsh ('collateral damage', 'esubero').", "courtesy in a private context",
+          2, 0.8, "Lutz 1989"),
+    entry("weasel_words", D, "Weasel words", "Parole ambigue (weasel words)",
+          "Vague qualifiers that suggest more than they commit to ('arguably', 'many believe', 'up to', 'si ritiene', "
+          "'fino al').", "a precise qualifier backed by a source", 1, 0.6,
+          "Wikipedia 'words to watch'; Recasens et al. 2013"),
+    entry("dysphemism", D, "Dysphemism", "Disfemismo",
+          "A harsh word chosen to make something seem worse than a neutral word would.", "", 2, 0.3, "Allan & Burridge 1991"),
+    entry("absolute_language", D, "Absolutes and universal claims", "Assoluti e generalizzazioni universali",
+          "'Always', 'never', 'everyone', 'tutti', 'nessuno' where the evidence supports less.",
+          "a universal that is literally true", 1, 0.3, "Hyland 2005; Recasens et al. 2013"),
+    entry("deontic_pressure", D, "Deontic pressure", "Pressione deontica",
+          "Obligation words ('must', 'devono', 'bisogna') that press a conclusion as duty.",
+          "a stated rule or a reasoned recommendation", 1, 0.4, "Palmer 2001"),
+    entry("emotive_intensifier", D, "Emotive intensifiers and punctuation", "Intensificatori emotivi e punteggiatura",
+          "Exclamation marks, capitals and intensifiers that raise the emotional temperature.", "", 1, 0.1,
+          "Martin & White 2005 (graduation)"),
+)

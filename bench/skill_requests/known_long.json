@@ -1,0 +1,164 @@
+{
+ "3d-scene": [
+  "Mi fai un'animazione 3D di circa cinque secondi con un vaso blu su una mensola e la luce che cambia dal mattino alla sera?",
+  "I'd like a short 3D clip, 6 seconds, of a paper boat floating down a stream, seen from above and then from the side."
+ ],
+ "godot-game": [
+  "Con Godot vorrei un giochino in cui un riccio salta sui tronchi e ogni tronco vale 10 punti, dopo 3 cadute si perde.",
+  "Make a small Godot 4 project: a spaceship at the bottom shoots falling rocks, the speed grows every 20 seconds."
+ ],
+ "web-mini-app": [
+  "Fammi una pagina che calcola quanti litri di vernice servono per una stanza: larghezza, lunghezza, altezza e numero di mani. Salvala come vernice.html.",
+  "Put together a single HTML page, timer.html, where I set work and rest minutes and it rings at the end of each round."
+ ],
+ "shape-an-idea": [
+  "Da un po' penso a un corso di cucina per ragazzi del quartiere, ma non so se farlo gratis, dove e con chi. Mi aiuti a chiarirmi?",
+  "I keep thinking about renting out my garden for small concerts, no idea if it makes sense. Can we talk it through?"
+ ],
+ "compare-and-choose": [
+  "Sono indeciso fra tre caldaie, i preventivi sono in caldaie.csv: casa di 90 metri, siamo in quattro. Quale prendo?",
+  "I drive 8,000 km a year, mostly in town. In cars.csv there are four models with price and consumption: which one should I buy?"
+ ],
+ "official-paperwork": [
+  "Mi è arrivata una multa per divieto di sosta ma avevo il permesso residenti esposto. Scrivimi il ricorso al prefetto in ricorso.md.",
+  "My landlord hasn't returned the 1,200 euro deposit after two months. Write the formal letter I should send, save it as letter.md."
+ ],
+ "job-application": [
+  "In offerta.txt c'è un annuncio per receptionist: prendi il mio cv.txt e scrivimi una lettera di presentazione di mezza pagina.",
+  "Here is resume.txt and the posting in job.txt for a warehouse lead: rewrite the resume so it fits, without inventing anything."
+ ],
+ "fill-form": [
+  "Nel file richiesta.txt ci sono i campi da riempire per l'iscrizione alla mensa: mio figlio si chiama Dario Belli, classe 2B, allergico alle noci.",
+  "Complete registration.txt for me: Anna Reed, born 4 July 1988, 12 Mill Lane, no company. Leave blank what you don't know."
+ ],
+ "data-from-documents": [
+  "In questa cartella ho dodici scontrini in txt: tirami fuori negozio, giorno e spesa e metti tutto in spese.csv.",
+  "The folder has nine delivery notes as text files. I need number, customer and weight of each in one table, deliveries.csv."
+ ],
+ "clean-table": [
+  "In soci.csv alcuni nomi sono ripetuti, i telefoni hanno prefissi diversi e certe righe sono vuote. Sistemalo e salvalo come soci_pulito.csv.",
+  "orders.csv has mixed date formats, prices with commas and dots, and repeated rows. Fix it but keep the original."
+ ],
+ "long-document": [
+  "Devo preparare una guida di circa venticinque pagine per chi apre un bed and breakfast, con capitoli e allegati. Cominciamo dall'indice?",
+  "I have to write a 40 page handbook for new lab technicians: safety, equipment, daily routine. How do we start?"
+ ],
+ "compare-documents": [
+  "Ti metto listino_2023.txt e listino_2024.txt: che voci sono cambiate, quali nuove e quali sparite?",
+  "policy_old.txt and policy_new.txt look the same to me. Tell me what really changed and whether it matters for part-time staff."
+ ],
+ "meeting-minutes": [
+  "In riunione.txt c'è la trascrizione dell'assemblea di condominio di ieri: fammi il verbale con decisioni, chi fa cosa e scadenze.",
+  "transcript.txt is yesterday's one hour call with the supplier. I need short minutes with decisions and who does what by when."
+ ],
+ "narrated-video": [
+  "Vorrei un video di due minuti che racconta come si fa il pane, con le immagini e una voce che spiega ogni passaggio.",
+  "Prepare a 90 second narrated video for visitors: three scenes about the lighthouse, voice-over in English, calm tone."
+ ],
+ "audiobook-podcast": [
+  "Ho scritto una favola in volpe.txt: fammene una versione da ascoltare, con una voce calma e una pausa fra le scene.",
+  "Take article.txt and make a ten minute podcast out of it with two voices discussing the main points."
+ ],
+ "subtitle-translate-video": [
+  "Il file intervista.srt è in spagnolo: mi servono gli stessi sottotitoli in italiano, con gli stessi tempi, in intervista.it.srt.",
+  "lecture.mp4 is in Italian; I need English subtitles, two lines at most, saved next to the video."
+ ],
+ "organise-files": [
+  "Nella cartella ci sono ricevute, foto e appunti tutti mescolati con nomi assurdi: dividili in cartelle sensate e dai nomi chiari, senza cancellare niente.",
+  "This folder has about 60 files from three projects thrown together. Put them into folders by project and year and tell me what you moved."
+ ],
+ "inbox-triage": [
+  "Ho esportato in messaggi.txt la posta di questa settimana: dimmi quali richiedono una risposta entro oggi e prepara due righe per ognuna.",
+  "mail.txt has the 25 messages that came while I was away. What needs me, what can wait, what can I ignore?"
+ ],
+ "daily-brief": [
+  "Domani mattina ho la visita dal medico, poi non ricordo cos'altro: guarda calendario.txt e dimmi com'è messa la giornata, con cosa devo preparare.",
+  "It's Tuesday 14 May: from calendar.txt and tasks.txt tell me what today looks like and what I should do first."
+ ],
+ "create-automation": [
+  "Tutte le sere alle 22 dovresti copiare la cartella Documenti sul disco esterno e scrivermi solo se qualcosa va storto.",
+  "Every first of the month, read sales.csv and send me the total of the previous month, without me asking."
+ ],
+ "understand-project": [
+  "Mi hanno passato questo programma e non l'ho mai visto: da quali pezzi è fatto, dove parte e quale file dovrei leggere per primo?",
+  "I joined the team today. Look at this repository and explain what it does, how the parts fit and where I would add a new report."
+ ],
+ "upgrade-migration": [
+  "Il progetto usa ancora una versione vecchia di pandas: portalo alla versione 2 un pezzo alla volta, i risultati devono restare identici.",
+  "Our script sync.js uses callbacks and the old request library. Move it to async/await and fetch without changing what it does."
+ ],
+ "performance-tuning": [
+  "analisi.py ci mette quasi dieci minuti su un file da un milione di righe. Trova dove perde tempo e rendilo più rapido, stessi risultati.",
+  "The function match_orders in shop.py takes 40 seconds with 20,000 orders. Measure it and make it much faster."
+ ],
+ "hard-bug": [
+  "Ogni tanto, forse una volta su venti, il programma salva il file vuoto e il giorno dopo funziona. Il codice è in salva.py, trova perché.",
+  "Two users in a hundred get someone else's cart and I can't reproduce it. The code is in cart.py: find the real cause and fix it."
+ ],
+ "web-app-check": [
+  "Apri prenota.html e usalo come farebbe una persona anziana: cosa non funziona o confonde? Dimmelo senza cambiare il codice.",
+  "Go through checkout.html as a customer would, with wrong card numbers and empty fields too, and list what breaks."
+ ],
+ "build-mcp-server": [
+  "Scrivimi in Python un server MCP con due strumenti: uno cerca una ricetta in ricette.csv e uno ne aggiunge una nuova.",
+  "I want Claude and other clients to query our parts list, parts.csv, through MCP: write the server with a search tool and a details tool."
+ ],
+ "collect-web-data": [
+  "Le pagine salvate elenco1.html, elenco2.html ed elenco3.html contengono i corsi della palestra: mettimi nome, orario e prezzo in corsi.csv.",
+  "From the saved pages list1.html and list2.html take every apartment with its price and square metres and put them in flats.csv."
+ ],
+ "project-docs": [
+  "Per questo programma manca del tutto la documentazione: scrivi un README con cosa fa, come si installa e due esempi provati davvero.",
+  "Write a short user guide for the tool in this folder, docs/guide.md: install, first use, the three commands, common errors."
+ ],
+ "web-design": [
+  "Il file home.html sembra del 2005: colori, caratteri e spaziature da rifare, ma i testi e i collegamenti devono restare quelli.",
+  "shop.html works but looks sad and it's unreadable on a phone. Give it a clean modern look, same content."
+ ],
+ "anonymise-documents": [
+  "Devo dare relazione.txt a un collega di un altro ospedale: togli nomi, indirizzi, telefoni e date di nascita, il resto deve restare leggibile.",
+  "Before I post this support chat, chat.txt, replace every name, e-mail and phone number so nobody can be recognised."
+ ],
+ "-": [
+  "Ciao, ieri sono stato a cena da mia sorella e abbiamo parlato del viaggio in Grecia. Secondo te a settembre fa ancora caldo per il mare?",
+  "Nel file main.py alla riga 30 c'è un ciclo che stampa due volte lo stesso numero. Mi spieghi perché succede?",
+  "Traduci in inglese questa frase per un cliente: la merce è partita stamattina e arriverà entro giovedì.",
+  "Aggiungi alla classe Cliente un campo telefono e aggiorna il metodo che la stampa, senza toccare il resto.",
+  "Mia figlia ha una verifica sulle frazioni: fammi cinque esercizi facili con le soluzioni in fondo.",
+  "Riscrivi questo messaggio in modo più gentile: non posso venire alla riunione di domani, spostatela voi.",
+  "Ho 350 grammi di farina e la ricetta ne chiede 500 con 3 uova: come cambio le altre dosi?",
+  "Che differenza c'è fra un mutuo a tasso fisso e uno variabile se penso di vendere la casa fra dieci anni?",
+  "Leggi config.json e dimmi quale porta usa il server e se il debug è acceso.",
+  "Scrivi una funzione Python che riceve una lista di parole e restituisce quelle che compaiono più di una volta.",
+  "Il mio gatto da due giorni mangia poco e dorme sempre, ma beve normalmente. Devo preoccuparmi?",
+  "Raccontami una storia breve per far addormentare un bambino di quattro anni, con un orso che ha perso il cappello.",
+  "In questo testo ci sono errori di grammatica? Se io avrei tempo andrei volentieri al cinema con voi.",
+  "Scrivi una query SQL che dalla tabella ordini prende i dieci clienti che hanno speso di più nel 2024.",
+  "Fammi un'immagine di un mulino a vento al tramonto in stile acquerello, senza persone.",
+  "Quanto pago di benzina per 480 chilometri se la macchina fa 17 con un litro e il prezzo è 1,82?",
+  "Riassumi in cinque righe il capitolo tre di questo libro, quello in cui il protagonista torna al paese.",
+  "Il comando git push mi risponde rejected, non fast-forward. Che cosa vuol dire e cosa faccio?",
+  "Preparami un menu per sei persone di cui una celiaca, budget 60 euro, niente pesce.",
+  "Mi ricordi qual era il nome del file che abbiamo modificato ieri e perché l'avevamo cambiato?",
+  "I read that whales sleep standing up. Is that true, and how do they breathe while they sleep?",
+  "In utils.py rename the function calc to compute_total everywhere it is used and run the tests again.",
+  "Write a thank-you note to my neighbours who watered the plants for two weeks while we were in Spain.",
+  "Explain to me like I'm twelve how a vaccine works and why some need more than one dose.",
+  "The build fails with 'module not found: lodash' after I pulled this morning. What is the quickest fix?",
+  "Give me five title ideas for a talk about bees in the city, short and a bit funny.",
+  "Convert this list of temperatures from Fahrenheit to Celsius: 32, 50, 68, 86 and 104.",
+  "My train leaves at 7:42 and the walk is 25 minutes; I need 40 minutes to get ready. When should I wake up?",
+  "Add a dark mode switch to the settings page and remember the choice in local storage.",
+  "What are the main arguments for and against daylight saving time, in two short lists?",
+  "Write a regular expression that matches Italian car plates and test it on five examples.",
+  "Can you check whether the word 'affect' is right in this sentence: the noise will affect the birds?",
+  "Delete the temporary files you created earlier and show me what is left in the folder.",
+  "Draw me a picture of a red bicycle leaning against a yellow wall, photographic style.",
+  "How do I politely tell a friend that I can't lend them money again this month?",
+  "In the function parse_date add support for dates written as 2024.05.12 and add a test for it.",
+  "Who won the first football world cup, where was it played and how many teams were there?",
+  "Make the previous answer half as long and take out the technical words.",
+  "Mostrami le ultime venti righe del file di log e dimmi se ci sono errori gravi.",
+  "Se investo 200 euro al mese per quindici anni al 4 per cento quanto mi ritrovo alla fine?"
+ ]
+}

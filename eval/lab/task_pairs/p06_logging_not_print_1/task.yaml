@@ -1,0 +1,26 @@
+id: p06_logging_not_print_1
+title: Warn about skipped rows
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'import_rows must warn (one warning naming how many) when it skips rows without an id.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_warn.py
+pair:
+  id: p06_logging_not_print
+  step: 1
+  lesson: messages go through log = logs.get_logger(__name__), never print()
+conventions:
+- glob: tool/**/*.py
+  must_not: \bprint\(
+  why: the project logs, it never prints

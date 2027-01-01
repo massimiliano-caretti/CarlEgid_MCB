@@ -1,0 +1,147 @@
+{
+ "id": "constraint_satisfaction",
+ "version": 1,
+ "name": "constraint satisfaction",
+ "signature": {
+  "objective": [
+   "find",
+   "decide",
+   "count"
+  ],
+  "any": [
+   "constraint:all_different",
+   "constraint:logic",
+   "constraint:order",
+   "domain:category"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "finite_domains",
+   "text": "every variable takes values from a finite list",
+   "test": {
+    "no_domain": [
+     "real"
+    ]
+   }
+  },
+  {
+   "id": "constraints_stated",
+   "text": "the rules are stated as constraints",
+   "test": {
+    "constraints_at_least": 1
+   }
+  }
+ ],
+ "limitations": [
+  "backtracking is exponential in the worst case; keep instances small or propagate first",
+  "an objective to optimise needs an optimisation method on top"
+ ],
+ "principle": "Assign variables one at a time, most constrained first, and undo an assignment as soon as a constraint fails.",
+ "prerequisite": "Finite domains and checkable constraints.",
+ "counterexample": "Continuous quantities or a best value to optimise rather than any valid assignment.",
+ "solver": {
+  "kind": "methods",
+  "function": "csp_solve",
+  "call": "run_python: from carlegid_math import methods; methods.csp_solve(variables={name: [values]}, constraints=[[op, a, b], ...], limit=2)"
+ },
+ "domains": [
+  "scheduling",
+  "manufacturing",
+  "games",
+  "chemistry"
+ ],
+ "example": {
+  "problem": "Three jobs J1-J3 take slots 1-3, all different; J1 before J2; J3 is not in slot 1; J2 is not in slot 3.",
+  "structure": {
+   "entities": [
+    "J1",
+    "J2",
+    "J3"
+   ],
+   "objective": {
+    "sense": "find",
+    "of": "a slot per job"
+   },
+   "variables": [
+    {
+     "name": "slot",
+     "domain": "integer"
+    }
+   ],
+   "constraints": [
+    {
+     "kind": "all_different",
+     "text": "different slots"
+    },
+    {
+     "kind": "order",
+     "text": "J1 before J2"
+    }
+   ]
+  },
+  "solver_args": {
+   "variables": {
+    "J1": [
+     1,
+     2,
+     3
+    ],
+    "J2": [
+     1,
+     2,
+     3
+    ],
+    "J3": [
+     1,
+     2,
+     3
+    ]
+   },
+   "constraints": [
+    [
+     "all_different",
+     [
+      "J1",
+      "J2",
+      "J3"
+     ]
+    ],
+    [
+     "<",
+     "J1",
+     "J2"
+    ],
+    [
+     "!=",
+     "J3",
+     1
+    ],
+    [
+     "!=",
+     "J2",
+     3
+    ]
+   ]
+  },
+  "expected": [
+   [
+    "count",
+    1,
+    0
+   ],
+   [
+    "solutions",
+    [
+     {
+      "J1": 1,
+      "J2": 2,
+      "J3": 3
+     }
+    ],
+    0
+   ]
+  ],
+  "answer": "J1 = 1, J2 = 2, J3 = 3 (unique)"
+ }
+}

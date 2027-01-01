@@ -1,0 +1,19 @@
+id: m01_clamp_order
+title: clamp() ignores reversed bounds
+category: bugfix_single
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  clamp(5, 10, 0) returns 10 instead of 5. As its docstring says, the two bounds may be given in either
+  order. Fix rangeutil/clamp.py.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_clamp.py]
+  regression: [test_hidden_clamp_regression.py]
+protected: ["tests/**"]
+allowed: ["rangeutil/**"]

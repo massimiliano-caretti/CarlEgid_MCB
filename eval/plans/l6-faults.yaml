@@ -1,0 +1,19 @@
+# L6.1 of TODO.md's LAUNCH PLAN: faults a person can cause, on the running engine. Written before any run.
+id: l6-faults
+item: L6.1
+fixed_at: "2026-10-26T00:00:00+00:00"
+hypothesis: >-
+  after a dropped stream, a restart mid coding turn, two chats at once and a 30-turn session nothing is left
+  hanging, every chat stays coherent and the next request is answered
+metrics:
+  - {name: passed, direction: higher}
+conditions: [faults]
+baseline: faults
+sample:
+  n: 5
+  rationale: >-
+    5 runs per scenario: a check that fails once is a bug to fix (these are correctness checks, not rates); a
+    scenario skipped (the restart while a person's turn is active) is reported and run again later
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+thresholds: {min_passed_share: 1.0}
+sets: {test: bench/latency/faults.py SCENARIOS v1, tuning: none}

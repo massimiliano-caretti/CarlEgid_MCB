@@ -1,0 +1,86 @@
+# =====================================================================
+#  Tunable harness knobs for scripts/evolve/evolve_harness.py (data, not code).
+#  A variant is a choice of values for some of these knobs, applied as a settings overlay to a STAGING engine
+#  (its own ports and data folder); nothing here rewrites code. Every `setting` must also be in the script's
+#  ALLOWED_SETTINGS whitelist (permissions, sandbox, network and security settings can never be tuned).
+#  values: the alternatives tried; the baseline is always the value of the current configuration.
+#  The coding_prompt_fragment values come from config/coding_prompt_fragments.yaml ("" = no fragment) when
+#  `values: fragments`.
+# =====================================================================
+
+knobs:
+  recitation_every_steps:
+    setting: agent.recitation_every_steps
+    values: [0, 4, 8, 12]
+  edit_format:
+    setting: agent.edit_format
+    values: [auto, block, diff]
+  edit_format_min_samples:
+    setting: agent.edit_format_min_samples
+    values: [4, 8, 16]
+  verification:
+    setting: agent.verification
+    values: [light, standard, thorough]
+  best_of_n:
+    setting: agent.best_of_n
+    values: [auto, "on", "off"]
+  agentless_mode:
+    setting: agent.agentless_mode
+    values: [auto, "on", "off"]
+  spec_inference:
+    setting: agent.spec_inference
+    values: [true, false]
+  coding_temperature:
+    setting: agent.coding_options.temperature
+    values: [0.2, 0.35, 0.5, 0.7]
+  coding_top_p:
+    setting: agent.coding_options.top_p
+    values: [0.7, 0.8, 0.9, 0.95]
+  few_shot:                              # 0 = never; otherwise models up to N billion parameters get the examples
+    setting: agent.few_shot_max_params_b
+    values: [0, 9, 16]
+  model_profiles:
+    setting: agent.model_profiles
+    values: [auto, "off"]
+  coding_prompt_fragment:
+    setting: agent.coding_prompt_fragment
+    values: fragments
+  harness:                               # engine/agents/strategy/harness_profile.py: every layer vs few model calls
+    setting: agent.harness
+    values: [full, lean]
+  failing_test_prefetch:                 # failing tests named in the request run once before the first step
+    setting: agent.failing_test_prefetch
+    values: [auto, "on", "off"]
+  probe_nudge:                           # one note after print-only debug scripts in a row
+    setting: agent.probe_nudge
+    values: [auto, "on", "off"]
+  coding_lean_tools:                     # coding_base.py: lean set + find_tools as the coding base
+    setting: agent.coding_lean_tools
+    values: [true, false]
+  coding_short_method:                   # prompts.LEAN_CODING_MODE in the full profile
+    setting: agent.coding_short_method
+    values: [true, false]
+  pre_step_budget_share:                 # pre_step_budget.py: work before the first step, share of a request's budget
+    setting: agent.pre_step_budget_share
+    values: [0, 0.08]
+  one_plan_per_turn:                     # engine/agents/loop/one_plan.py: analysis + requirements in one call, no step-2 plan
+    setting: agent.one_plan_per_turn
+    values: [true, false]
+  edit_result_context_lines:             # unchanged lines after each changed region in edit_file / multi_edit results
+    setting: agent.edit_result_context_lines
+    values: [2, 4, 8]
+  probe_cap:                             # print-only debug scripts without an edit / run_tests before the next is refused
+    setting: agent.probe_cap
+    values: [0, 3, 5]
+  assist_small_max_b:                    # up to this (dense-equivalent) size a model is "small" (30B MoE ~ 14.4 B)
+    setting: agent.assist_small_max_b
+    values: [14, 16]
+  agentless_measured:                    # agentless auto decides from the measured loop fit of the model
+    setting: agent.agentless_measured
+    values: [true, false]
+  compaction_structured:                 # mid-turn task state: tool-log summary (deterministic) or model summary (true)
+    setting: agent.compaction_structured
+    values: [deterministic, true]
+  coding_to_agent_model:                 # "auto" model: coding turns to the agent model from the first step
+    setting: router.coding_to_agent_model
+    values: [true, false]

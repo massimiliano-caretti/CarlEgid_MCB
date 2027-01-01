@@ -1,0 +1,46 @@
+/* Away mode (SG-9): the banner above the chat and the return card (components/away_banner.js, away_card.js) */
+.away-banner[hidden] { display: none; }
+.away-banner {
+  max-height: 55vh; overflow-y: auto; margin: 6px 16px 0; flex-shrink: 0;
+  animation: away-in .25s ease-out;
+}
+@keyframes away-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .away-banner { animation: none; } }
+
+.away-line {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: var(--radius-md, 10px);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%);
+}
+.away-mark {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 22%, transparent); font-size: 13px;
+}
+.away-text { flex: 1; min-width: 200px; font-size: 13px; }
+.away-count {
+  font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--warning) 25%, transparent);
+}
+
+.away-card {
+  padding: 12px 14px; border-radius: var(--radius-md, 10px);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.away-card-header { font-size: 15px; }
+.away-card-intro { margin: 4px 0 10px; font-size: 13px; color: var(--text-muted, var(--text)); }
+.away-item {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 0;
+  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+.away-item-title { font-weight: 600; }
+.away-note { font-size: 12px; color: var(--text-muted, var(--text)); }
+.away-warning { font-size: 12px; color: var(--warning); }
+.away-item .choice-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.away-item .choice-chip { display: inline-flex; align-items: center; gap: 8px; }
+.away-args summary { cursor: pointer; font-size: 12px; }
+.away-args pre { margin: 4px 0 0; max-height: 160px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+.away-decision { display: flex; gap: 8px; }
+.away-allow.selected { background: color-mix(in srgb, var(--accent) 28%, transparent); border-color: var(--accent); }
+.away-deny.selected { background: color-mix(in srgb, var(--danger) 22%, transparent); border-color: var(--danger); }
+.away-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

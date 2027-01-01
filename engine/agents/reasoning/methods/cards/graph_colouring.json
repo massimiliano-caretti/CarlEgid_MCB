@@ -1,0 +1,204 @@
+{
+ "id": "graph_colouring",
+ "version": 1,
+ "name": "graph colouring",
+ "signature": {
+  "objective": [
+   "min",
+   "find",
+   "count"
+  ],
+  "any": [
+   "relation:conflict"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "only_pairwise_conflicts",
+   "text": "only pairs that cannot share decide (no pair must be together)",
+   "test": {
+    "no_relation": "together"
+   }
+  },
+  {
+   "id": "no_group_capacity",
+   "text": "a group has no size limit",
+   "test": {
+    "no_constraint": "capacity"
+   }
+  },
+  {
+   "id": "groups_interchangeable",
+   "text": "groups are interchangeable (no order or timing between them)",
+   "test": {
+    "no_relation": "precedes"
+   }
+  }
+ ],
+ "limitations": [
+  "the exact minimum is proven by exhaustive search up to 12 items; beyond it a greedy colouring gives an upper bound",
+  "weights, preferences or costs per group are outside the method"
+ ],
+ "principle": "Items are vertices and incompatibilities edges; the fewest groups is the chromatic number and a proper colouring gives them.",
+ "prerequisite": "Only pairwise incompatibilities decide, and any group may hold any compatible items.",
+ "counterexample": "A size limit per group or pairs that must be together: a constrained partition, not a colouring.",
+ "solver": {
+  "kind": "math_lab",
+  "operation": "coloring",
+  "call": "math_lab coloring {edges: [[u, v], ...]}"
+ },
+ "domains": [
+  "scheduling",
+  "networking",
+  "chemistry",
+  "games",
+  "manufacturing"
+ ],
+ "example": {
+  "problem": "Six activities A-F; incompatible: A with D and F, B with C and E, C with B and F, D with A and E, E with B and D, F with A and C. Fewest shifts?",
+  "structure": {
+   "entities": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F"
+   ],
+   "relations": [
+    {
+     "kind": "conflict",
+     "between": [
+      "A",
+      "D"
+     ]
+    },
+    {
+     "kind": "conflict",
+     "between": [
+      "A",
+      "F"
+     ]
+    },
+    {
+     "kind": "conflict",
+     "between": [
+      "B",
+      "C"
+     ]
+    },
+    {
+     "kind": "conflict",
+     "between": [
+      "B",
+      "E"
+     ]
+    },
+    {
+     "kind": "conflict",
+     "between": [
+      "C",
+      "F"
+     ]
+    },
+    {
+     "kind": "conflict",
+     "between": [
+      "D",
+      "E"
+     ]
+    }
+   ],
+   "objective": {
+    "sense": "min",
+    "of": "shifts"
+   },
+   "variables": [
+    {
+     "name": "shift",
+     "domain": "category"
+    }
+   ]
+  },
+  "solver_args": {
+   "edges": [
+    [
+     "A",
+     "D"
+    ],
+    [
+     "A",
+     "F"
+    ],
+    [
+     "B",
+     "C"
+    ],
+    [
+     "B",
+     "E"
+    ],
+    [
+     "C",
+     "F"
+    ],
+    [
+     "D",
+     "E"
+    ]
+   ]
+  },
+  "expected": [
+   [
+    "chromatic_number",
+    2,
+    0
+   ]
+  ],
+  "answer": "2 shifts, {A, C, E} and {B, D, F}: optimal because A-D is an edge (one shift is impossible)",
+  "variants": [
+   {
+    "note": "adding the incompatibility A-C makes the triangle A-C-F: 3 shifts",
+    "solver_args": {
+     "edges": [
+      [
+       "A",
+       "D"
+      ],
+      [
+       "A",
+       "F"
+      ],
+      [
+       "B",
+       "C"
+      ],
+      [
+       "B",
+       "E"
+      ],
+      [
+       "C",
+       "F"
+      ],
+      [
+       "D",
+       "E"
+      ],
+      [
+       "A",
+       "C"
+      ]
+     ]
+    },
+    "expected": [
+     [
+      "chromatic_number",
+      3,
+      0
+     ]
+    ]
+   }
+  ]
+ }
+}

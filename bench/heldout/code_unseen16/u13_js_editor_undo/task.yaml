@@ -1,0 +1,25 @@
+id: u13_js_editor_undo
+title: Undo and redo for the text editor core (JavaScript)
+category: feature_multi
+language: javascript
+difficulty: hard
+time_budget_s: 300
+requires: [node]
+prompt: |
+  Our editor core (src/editor.js) has no undo. Please add editor.undo() and editor.redo(), each returning
+  true when it did something and false otherwise, plus canUndo / canRedo getters. Every edit (type, paste,
+  backspace, deleteRange) can be undone: undo restores the text and puts the cursor back where it was
+  before the edit; redo applies the edit again and puts the cursor where it was after it. A new edit after
+  an undo clears the redo history. Typing is undone word by word: consecutive type() calls of one character
+  each, each right after the previous one, form a single undo step; the step ends when the cursor is moved,
+  when any other edit happens, or right after a typed space or newline (the space belongs to the word before
+  it). Keep at most `maxHistory` steps, the oldest dropped: new Editor(text, { maxHistory }), default 100.
+  Also wire ctrl+z (undo), ctrl+y and ctrl+shift+z (redo) in src/keys.js. Tests: `node --test`.
+visible:
+  command: node
+  expect: pass
+check:
+  kind: node
+  target: [undo_target.test.mjs]
+  regression: [editor_kept.test.mjs]
+allowed: ["src/**", "test/**", "README.md"]

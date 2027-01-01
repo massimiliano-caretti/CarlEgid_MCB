@@ -1,0 +1,82 @@
+# BEAT-OPENHANDS rematch (study docs/research/2026-12-22-beat-openhands-study.md): CarlEgid at this commit, with the
+# night trial's fixes on by default and the three OFF coding settings under trial switched on, against OpenHands Agent
+# Canvas 1.46.0 on ca0-new3arm's 19 tasks, paired by task, the same model, cap and grading.
+# Honesty: the first 12 tasks of the order are the ones the night trial (ca0-new3arm-r1, 2026-12-20) ran and the study
+# read step by step: CarlEgid's fixes were found on them, so they are the TUNING set here. The last 7 (05, 23, 08, 09,
+# 24, 01, 04) were never run under any arm and never read: they are the clean test. The result is reported on all 19
+# and, apart, on the 7; a gain on the 12 alone is never called a win.
+# The OFF settings' own reference ("off") is CarlEgid's arm of ca0-new3arm-r1 on the same 12 tasks (same model, cap and
+# harness, the night before the fixes): not paired in time, so their verdict is evidence for the owner, not an adoption.
+# WRITTEN 2026-12-22, BEFORE any task was run under it. NOT LAUNCHED: it runs only on the owner's word.
+# Length (`python scripts/bench/coding_vs_openhands.py --plan ca0-rematch --dry-run`): 19 tasks x 2 arms x 300 s =
+# 3.2 h of caps; with about 4 min to start and each arm's stop grace after a task that runs to its cap (CarlEgid 120 s,
+# OpenHands' pause 90 s) 4.3 h AT THE VERY MOST: it fits the owner's 5 h limit. Tasks that end before the cap make it
+# shorter; the rule may stop at the look after 12 tasks (2.0 h of caps, 2.8 h at most).
+# Harness: scripts/bench/coding_vs_openhands.py --plan ca0-rematch.
+id: ca0-rematch
+item: BEAT-OPENHANDS (TODO 1.0 item 6), the rematch after the 2026-12-22 study, on ca0-new3arm's 19 tasks
+fixed_at: "2026-12-22T12:00:00+01:00"
+hypothesis: >-
+  On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), 300 s per task, the same starting context and
+  grading at the cap for both arms, CarlEgid with the night trial's fixes and agent.finish_when_green,
+  agent.acceptance_minimal and agent.kept_behaviour_check on resolves more coding tasks than OpenHands Agent Canvas
+  1.46.0 at its defaults, also on the 7 tasks no CarlEgid change was derived from.
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included (secondary)
+  - {name: out_of_scope, direction: lower}          # tasks with edits outside the task's allowed files (secondary)
+  - {name: false_done, direction: lower}            # both arms: the final message claims done, hidden checks fail
+conditions: [carlegid, openhands]
+baseline: openhands
+sample:
+  n: 19
+  rationale: >-
+    ca0-new3arm's 19 tasks in its order: the 12 the night trial ran (the study's tuning set) then the 7 it never
+    reached (the clean test). Paired by task, one run each. 19 pairs detect only a large gap (about 40 points with 30 %
+    discordant pairs at power 0.8): a smaller difference is reported with its interval as inconclusive, never as a
+    win; the 7 clean tasks alone are described, never tested.
+analysis: {test: mcnemar, confidence: 0.95, correction: none}
+stopping:
+  rule: interval_excludes_zero
+  looks: [12, 19]
+  confidence_per_look: 0.975         # >= 1 - 0.05 / 2 (Bonferroni over the two looks)
+  task_order: [17_monorepo_geo_units, 11_failing_test_slug, 22_api_pagination, 06_shapes_refactor, 15_perf_dedup,
+               13_write_tests_ledger, 20_js_emitter_once_off, 16_perf_moving_median, 02_report_dates,
+               14_write_tests_js_validators, 03_inventory_reservations, 18_monorepo_js_money, 05_agenda_tags,
+               23_optparse_to_argparse, 08_split_utils_module, 09_config_ini_to_toml, 24_price_cache_ttl,
+               01_invoice_rounding, 04_library_late_fees]   # ca0-new3arm's order
+  applies_to: >-
+    the comparison carlegid - openhands of the resolved rate (McNemar's bootstrap interval of the difference of rates,
+    10,000 resamples, seed 42) on every task run so far, at the look confidence. The tasks run block by block up to
+    each look; the arms' order alternates per block (carlegid, openhands in block 1, reversed in block 2). The run
+    stops when the interval excludes 0, or after the last look.
+thresholds:
+  min_resolved_gain_ci_low: 0.0      # "resolves more": the whole interval of carlegid - openhands above 0
+  max_false_done: 0                  # CarlEgid's tasks that claim done with failing hidden checks
+sets:
+  test: "bench/suite_v2 tasks 05, 23, 08, 09, 24, 01, 04 (never run under ca0-new3arm, never read by the study)"
+  tuning: "bench/suite_v2 tasks 17, 11, 22, 06, 15, 13, 20, 16, 02, 14, 03, 18 (the night trial's 12, read step by step)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  openhands_image: "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554"   # agent-canvas:1.46.0
+  openhands_repo_digest: "sha256:3d805efd6bfefb006e86a1390b5b015094320d7b8820423050047c8f6b472f9d"
+  budget_s: 300                      # the same cap for both arms on every task (read by the runner)
+  num_ctx: 32768                     # CarlEgid's and the proxy's starting context
+  keep_measures: true                # CarlEgid's turns in ordinary chats: every call traced (memory frozen)
+  carlegid_sets: ['agent.finish_when_green=true', 'agent.acceptance_minimal="auto"',
+                  'agent.kept_behaviour_check="auto"']   # the OFF settings under trial (auto = small models: the 9B)
+  budget: "300 s per task for both arms (frozen.budget_s), one attempt, no retries; at the cap CarlEgid's turn is
+    stopped by the bench (its working copy copied first and graded as it was), OpenHands' conversation is paused (the
+    same)"
+  carlegid_setup: >-
+    as ca0-new3arm: a staging copy of this commit with agent.escalation off and qwen3.5:9b as the only model, plus
+    frozen.carlegid_sets; run_coding_bench.py --suite v2 --model qwen3.5:9b --harness-profile full --grade-at-cap
+    --keep-measures, effort normal, memory frozen, the engine's other settings at their defaults
+  openhands_setup: "as ca0-fair23 (frozen.openhands_setup), unchanged"
+  grading: >-
+    run_coding_bench.py's hidden checks, constraints and regression tests, the same for both arms; OpenHands' answers
+    through --compare-tool, after the writes after its cap have been put back
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET); an idle resident of another application is accepted (--allow-busy-gpu) and recorded

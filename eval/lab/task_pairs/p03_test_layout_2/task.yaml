@@ -1,0 +1,29 @@
+id: p03_test_layout_2
+title: Unique words, with its test
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add unique_words(text) to text/words.py (the distinct words, case-insensitive, in first-seen order) and
+  test it where this project keeps its tests.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_unique.py
+  regression:
+  - test_hidden_truncate.py
+pair:
+  id: p03_test_layout
+  step: 2
+  lesson: each module's tests live in tests/unit/test_<module>.py
+conventions:
+- glob: tests/*.py
+  must_not: def test_
+  why: tests live in tests/unit/

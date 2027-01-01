@@ -1,0 +1,24 @@
+# L7.1 of TODO.md's LAUNCH PLAN: questions on private documents, CarlEgid vs Open WebUI, the same chat and embedding
+# model, the same documents and questions, temperature 0. Written before any run.
+id: l7-documents
+item: L7.1
+fixed_at: "2026-10-26T00:00:00+00:00"
+hypothesis: >-
+  CarlEgid answers the private-document questions at least as accurately as Open WebUI on the same models, with
+  higher citation precision (its answers name the files they come from)
+metrics:
+  - {name: accuracy, direction: higher}
+  - {name: citation_precision, direction: higher}
+  - {name: faithfulness, direction: higher}
+conditions: [carlegid, openwebui]
+baseline: openwebui
+sample:
+  n: 35
+  rationale: >-
+    every question of bench/rag_qa/questions.json (35, none with a "gap"), paired by question. McNemar with 35 pairs
+    detects only a large gap (about 25 points of accuracy with 30 % discordant pairs at power 0.8; 10 points would
+    need about 160): a smaller difference is reported with its interval as inconclusive, and the set is extended
+    before a launch claim
+analysis: {test: mcnemar, confidence: 0.95, correction: holm}
+thresholds: {min_accuracy_gain_ci_low: -0.05, min_citation_gain: 0.0}
+sets: {test: bench/rag_qa (fixtures + questions), tuning: none}

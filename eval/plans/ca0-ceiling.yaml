@@ -1,0 +1,65 @@
+# CODE-CEIL (TODO_LIST; owner 2026-12-22: "possiamo ambire ad avvicinarci a 12 su 12?"): which of the development tasks that
+# no CarlEgid run has solved in 300 s can be solved on this machine AT ALL. A scoreboard whose tasks are out of reach of the
+# cap, not of the agent, hides every improvement of the agent; a task out of reach of both models here is where no more
+# effort of this kind should go.
+# WHICH TASKS: over the recorded nights of 2026-12-23..25 (every ca0-* run of qwen3.5:9b, 300 s per task) six tasks were never
+# resolved: 02 (0 of 16), 03 (0 of 14), 07 (0 of 2), 11 (0 of 11), 13 (0 of 10), 14 (0 of 12). The other 13 tasks were
+# resolved at least once: they are in reach, and running them again here would answer nothing.
+# HOW: scripts/bench/coding_engine_ab.py --plan ca0-ceiling, no stage 1. Two arms, one run each: the 9B on Ollama and the
+# installed 35B mixture of experts on llama-server, 900 s per task (three times the nights' cap; the tasks' own budgets are 900
+# to 1800 s, which would not fit one night). The order of the arms alternates per block of 3 tasks.
+# WORST CASE (--dry-run computes it): 3 starts x 2.75 min + 12 runs x (900 + 120 s) = 212 minutes.
+# THE ANSWER, fixed before any request: the tasks solved by the 9B, by the 35B, by nobody. Each name is a fact ("solved here
+# once"); a task solved by nobody is "not solved in one try of 900 s", not "impossible". No arm wins anything here: one run per
+# task cannot say that, and no interval is claimed.
+# WRITTEN 2026-12-26, BEFORE any request was sent under it. NOT LAUNCHED: it runs only on the owner's word.
+id: ca0-ceiling
+item: CODE-CEIL which development tasks are in reach on this machine with a wide cap (owner, 2026-12-22)
+fixed_at: "2026-12-26T05:00:00+01:00"
+hypothesis: >-
+  On this machine (RTX 3070 Laptop 8 GB), with 900 s instead of 300 s per task, at least one of the six development tasks that
+  CarlEgid never resolved is resolved by qwen3.5:9b or by qwen3.6-35b-a3b.
+metrics:
+  - {name: resolved, direction: higher}      # the hidden checks pass
+  - {name: seconds, direction: lower}        # seconds per task, cut at the cap (what a sufficient cap would be)
+  - {name: false_done, direction: lower}     # the final message claims done, the hidden checks fail
+conditions: [ollama-9b, moe-35b]
+baseline: ollama-9b
+questions:
+  ceiling: {arms: [moe-35b]}
+sample:
+  n: 6
+  rationale: The whole list of development tasks never resolved in the recorded nights; a census, not a sample.
+analysis:
+  test: paired
+  confidence: 0.95
+  correction: none                           # nothing is tested: the tasks are named
+max_minutes: 240
+tasks:
+  order: [02_report_dates, 11_failing_test_slug, 03_inventory_reservations, 13_write_tests_ledger,
+          14_write_tests_js_validators, 07_rename_customer_client]
+  repeats: 1
+  block: 3
+  sure: {2: 6}
+  budget_s: 900
+  load_s: 100
+machine: {max_other_cores: 4, max_other_gpu_mb: 100, wait_s: 900, cool_c: 70, cool_wait_s: 45}
+thresholds: {min_tasks: 1, max_runs_lost: 6, max_false_done_rise: 6, min_seconds_gain: 0.15, min_runs_gained: 3}
+sets:
+  test: "none clean: six development tasks"
+  tuning: "bench/suite_v2 tasks 02, 03, 07, 11, 13, 14 (read by the analyses)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  num_ctx: 32768
+  carlegid_sets: ['agent.finish_when_green=true', 'agent.acceptance_minimal="auto"',
+                  'agent.kept_behaviour_check="auto"']                                  # the rematch's
+  guards: as ca0-mtp35b (frozen.guards), unchanged
+engines:
+  llama_server: ~/.local/opt/llama.cpp-b13043/llama-b13043/llama-server
+  llama_server_id: 0fcdb8a3d39a3e39
+  files:
+    moe35b: {path: ~/00_MODELLI_LLM/Qwen3.6-35B-A3B/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf, id: da44ca1cb6612b3b}
+  arms:
+    ollama-9b: {engine: ollama, model: "qwen3.5:9b"}
+    moe-35b: {engine: llama-server, model: qwen3.6-35b-a3b, file: moe35b, thinking: false}

@@ -1,0 +1,18 @@
+id: m05_rename_dist_km
+title: Rename a function used in three files
+category: rename_move
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  Rename the function `dist_km` to `distance_km` everywhere in the project (definition, imports and
+  calls). No alias for the old name.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_rename.py]
+  regression: [test_hidden_rename_regression.py]
+allowed: ["geo/**", "cli.py", "tests/**"]

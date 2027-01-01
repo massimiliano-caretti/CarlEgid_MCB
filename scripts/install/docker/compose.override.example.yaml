@@ -1,0 +1,17 @@
+# Copy to compose.override.yaml and add it last (-f scripts/install/docker/compose.override.yaml) to mount your folders
+# instead of the empty named volumes. Paths of this computer: never commit the copy.
+services:
+  engine:
+    volumes:
+      - type: bind
+        source: ${CARLEGID_MODELS_DIR:?set CARLEGID_MODELS_DIR to your models folder}
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CARLEGID_LLAMACPP_DIR:?set CARLEGID_LLAMACPP_DIR to the folder of your llama.cpp builds}
+        target: /opt/llama.cpp
+        read_only: true
+        bind:
+          create_host_path: false

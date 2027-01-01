@@ -1,0 +1,21 @@
+- id: '1700000000001'
+  alias: Hallway light at sunset
+  trigger:
+    - platform: sun
+      event: sunset
+  action:
+    - service: light.turn_on
+      target:
+        entity_id: light.hallway
+  mode: single
+- id: '1700000000002'
+  alias: Heating off when the window opens
+  trigger:
+    - platform: state
+      entity_id: binary_sensor.living_window
+      to: 'on'
+  action:
+    - service: climate.turn_off
+      target:
+        entity_id: climate.living_room
+  mode: single

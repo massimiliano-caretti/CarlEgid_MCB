@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sitemap for the CarlEgid landing page (GitHub Pages, source: the docs/ folder).
+  Only the landing page is listed on purpose: the Markdown files beside it are the project's
+  working documents, not pages written for a reader arriving from a search engine.
+  Submit this file in Google Search Console: https://massimiliano-caretti.github.io/CarlEgid_MCB/sitemap.xml
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://massimiliano-caretti.github.io/CarlEgid_MCB/</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>

@@ -1,0 +1,158 @@
+# Which engine and which model for coding, in one run of at most 4 hours. Two questions:
+#   speed  the qwen3.5:9b weights on CarlEgid's own llama-server with their multi-token-prediction (MTP) head, instead of
+#          Ollama. Measured here on 2026-12-09 (temperature 0, short prompts): 113-120 tokens/s on code and edits with
+#          the head, 53-55 without; Ollama gave a median of 32 tokens/s in the coding nights. Does it hold on real steps
+#          (12,000-token prompts, tools, temperature 0.5), and do whole tasks end sooner with nothing lost?
+#   model  the installed 35B mixture of experts (qwen3.6-35b-a3b, llama-server, 22-33 tokens/s here, prompts read at about
+#          240 tokens/s) as the coding model: does it solve more in the same 300 s although it is slower?
+# How: scripts/bench/coding_engine_ab.py. llama-server is always started by CarlEgid's own backend.
+#
+# STAGE 1, the first look: at most 40 minutes (hard; about 36 expected). 6 recorded real steps of 6 tasks (writes and edits
+# with thinking off, prompts of 10,000-14,000 tokens; rebuilt from the traces, proved by their hash), asked to 6 arms, twice:
+# the arms in this file's order, then reversed, so that heat and load cost every arm the same. No tool call is run: an edit
+# is applied to the file in memory. Per arm: tokens/s written, seconds to the first token, cold prompt reading, usable
+# tool calls, drafts kept, VRAM. The order puts the 35B first and last: if the time runs out, only its steps are lost.
+#   THE BAR (thresholds; "step" = the median seconds to the first token plus 460 tokens at the median speed):
+#     speed arms   at least 1.5 times the baseline's tokens/s, a shorter step, at most 2 usable answers of 12 fewer
+#     the 35B      a step of at most 45 s (about 6 steps in a 300 s task), at most 2 usable answers of 12 fewer
+#     every arm    at least 5 of the 6 steps measured in both passes, for it and for the baseline
+#   Of the speed arms that pass, one goes on: the shortest step; within 5 % of it, the first in `questions` (the fewest
+#   moving parts). NO ARM PASSES: THE RUN ENDS THERE.
+# STAGE 2, whole development tasks, each twice per arm, 300 s each, against the baseline, the arms' order alternating per
+# block of 2 tasks and per repeat.
+#   one arm passed    6 tasks x 2 arms x 2 repeats = 24 runs
+#   both passed       4 tasks x 3 arms x 2 repeats = 24 runs; then, only while the limit allows, the other 2 tasks (12 runs)
+# WORST CASE, every run at its cap (300 s) plus the 120 s a stopped answer may take, every start of an arm 60 s + 100 s of
+# loading and cooling + 5 s to look at the machine (--dry-run computes it; a longer plan is refused):
+#   one arm passed    41 + 7 starts x 2.75 + 24 x 7 = 228 minutes
+#   both passed       41 + 10 starts x 2.75 + 24 x 7 = 236 minutes
+# The limit is wall time from the moment both locks are held, waits for the owner's chats and measures taken again
+# included: nothing that could end after 240 minutes is started. A machine that other programs keep busy for 15 minutes stops
+# the run (--resume takes only what is missing).
+#
+# THE DECISION, fixed before any request (against ollama-9b, on the tasks with both repeats measured on both arms):
+#   speed  candidate     the seconds per task fall by 15 % or more (median over the tasks) AND the exact sign-flip interval of
+#                        the mean log ratio is wholly below 0 (it exists from 6 tasks on) AND at most 1 resolved run is
+#                        lost AND at most 1 more false done
+#   model  candidate     at least 3 more resolved runs AND no task that the baseline solved twice is failed twice AND no
+#                        more false done
+#   both   harm          more than 1 resolved run lost, or more than 1 more false done; speed: the interval wholly above 0
+#          not measured  fewer than 4 tasks
+#          not shown     anything else
+# "candidate" switches nothing on. Next: a held-out run of its own, then the owner's word.
+#
+# WHAT THIS CANNOT PROVE, said before the run:
+#   - that a task is solved more often: 12 runs per arm on 6 tasks. A gain of 3 runs can be luck (no interval is claimed);
+#   - with both arms on and only 4 tasks measured, speed cannot be a candidate: no interval exists for 4 tasks. The other
+#     two tasks are there for that and run if the first ones end before their caps, as most did in the nights;
+#   - the engine alone: the two 9B files are the same weights at Q4_K_M, not the same file, and each engine has its own
+#     chat template, prompt cache and sampler. The question is "this arm instead of Ollama", not "why";
+#   - the 35B with thinking: it runs as it is installed (thinking off), the 9B with it on;
+#   - anything on tasks nobody read: all six are TUNING tasks, and so are the recorded steps.
+# WRITTEN 2026-12-25, BEFORE any request was sent under it. NOT LAUNCHED: it runs only on the owner's word.
+id: ca0-mtp35b
+item: CODE-SPEED the 9B with its MTP head on llama-server, and the 35B as the coding model (owner, 2026-12-25)
+fixed_at: "2026-12-25T09:21:16+01:00"
+hypothesis: >-
+  On this machine (RTX 3070 Laptop 8 GB), the qwen3.5:9b weights with their MTP head on llama-server write real coding steps
+  at least 1.5 times as fast as Ollama does and end whole tasks at least 15 % sooner without losing resolved tasks; and
+  qwen3.6-35b-a3b resolves at least 3 more of 12 runs in the same 300 s.
+metrics:
+  - {name: step_s, direction: lower}         # stage 1: seconds of a 460-token step, first token included
+  - {name: usable, direction: higher}        # stage 1: answers with well-formed calls whose writes apply
+  - {name: seconds, direction: lower}        # stage 2: seconds per task, cut at the cap
+  - {name: resolved, direction: higher}      # stage 2: the hidden checks pass
+  - {name: false_done, direction: lower}     # stage 2: the final message claims done, the hidden checks fail
+conditions: [moe-35b, llama-9b-mtp3-ngram, llama-9b-mtp3, ollama-9b, llama-9b-mtp2, llama-9b]
+baseline: ollama-9b
+questions:
+  speed: {arms: [llama-9b, llama-9b-mtp2, llama-9b-mtp3, llama-9b-mtp3-ngram]}      # fewest moving parts first
+  model: {arms: [moe-35b]}
+sample:
+  n: 6
+  rationale: >-
+    The most tasks whose 24 runs, twice per arm at 300 s, fit 4 hours beside the first look; 6 is also the fewest tasks for
+    which an exact 0.95 interval exists.
+analysis:
+  test: paired                               # per task, the mean of its repeats, arm against baseline
+  confidence: 0.95
+  correction: none                           # one interval in the whole run (speed); the 35B is judged by counts
+max_minutes: 240                             # the whole run, from the locks to the end
+steps:
+  sources:
+    - ~/CarlEgid_staging/ca0-nbest-d1223e
+    - ~/CarlEgid_staging/ca0-prefix-d1223e
+    - ~/CarlEgid_staging/ca0-promptdiet-d1223e
+    - ~/CarlEgid_staging/ca0-second-d1223e
+    - ~/CarlEgid_staging/ca0-testwrite-d1223e
+    - ~/CarlEgid_staging/ca0-rematch-d1223b
+    - ~/CarlEgid_staging/ca0-rematch-d1223c
+    - ~/CarlEgid_staging/ca0-rematch-d1224a
+    - ~/CarlEgid_staging/ca0-rematch-d1224b
+    - ~/CarlEgid_staging/ca0-rematch-d1224d1
+  prompt_tokens: [10000, 14000]
+  answer_tokens: [150, 900]
+  count: 6
+  passes: 2
+  seed: 20261225
+  digest: 86f6a766cb14b838
+  num_predict: 1500                          # the same cap for every arm; the recorded ones came from the time left
+  call_s: 150
+  load_s: 300
+  max_minutes: 40
+tasks:
+  order: [05_agenda_tags, 23_optparse_to_argparse, 15_perf_dedup, 20_js_emitter_once_off,
+          09_config_ini_to_toml, 04_library_late_fees]       # resolved 2 to 4 times in the five dev nights: room both ways
+  repeats: 2
+  block: 2
+  sure: {2: 6, 3: 4}                         # arms on whole tasks -> the tasks that fit at the very longest
+  budget_s: 300
+  load_s: 100
+machine:
+  max_other_cores: 4                         # of 20: on 2026-12-25 a load of 40 took the 9B to 1-2 tokens/s
+  max_other_gpu_mb: 100
+  wait_s: 900                                # no calm machine for this long: the run stops (--resume goes on later)
+  cool_c: 70
+  cool_wait_s: 45
+thresholds:
+  min_steps: 5
+  max_usable_loss: 2
+  min_decode_ratio: 1.5
+  max_step_s_model: 45
+  tie: 0.05
+  min_tasks: 4
+  max_runs_lost: 1
+  max_false_done_rise: 1
+  min_seconds_gain: 0.15
+  min_runs_gained: 3
+sets:
+  test: "none clean: recorded steps and six development tasks, evidence for a held-out run only"
+  tuning: "bench/suite_v2 tasks 04, 05, 09, 15, 20, 23 and the other development tasks of the traces (read by the analyses)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  num_ctx: 32768
+  carlegid_sets: ['agent.finish_when_green=true', 'agent.acceptance_minimal="auto"',
+                  'agent.kept_behaviour_check="auto"']                                  # the rematch's
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each measure no chat on the live CarlEgid and
+    nobody else asking Ollama for 60 s, and a calm machine; a measure they overlap is void, taken again once, then not measured
+engines:
+  llama_server: ~/.local/opt/llama.cpp-b13043/llama-b13043/llama-server
+  llama_server_id: 0fcdb8a3d39a3e39          # coding_engine_arms.file_id: size, first and last MiB
+  files:
+    mtp9b: {path: ~/00_MODELLI_LLM/Qwen3.5-9B-MTP/Qwen3.5-9B-Q4_K_M.gguf, id: db5ca40db94846e8}
+    moe35b: {path: ~/00_MODELLI_LLM/Qwen3.6-35B-A3B/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf, id: da44ca1cb6612b3b}
+  arms:                                      # expected: earlier measures here, for the dry run's estimate only
+    moe-35b: {engine: llama-server, model: qwen3.6-35b-a3b, file: moe35b, thinking: false,
+              expected: {load_s: 60, prefill_tps: 240, decode_tps: 24}}
+    llama-9b-mtp3-ngram:                     # both drafters, if this build takes the list; if not: not measured
+      {engine: llama-server, model: qwen3.5-9b-mtp, file: mtp9b, draft: {type: mtp, n_max: 3},
+       extra_args: [--spec-type, "draft-mtp,ngram-simple"], expected: {load_s: 15, prefill_tps: 1800, decode_tps: 100}}
+    llama-9b-mtp3: {engine: llama-server, model: qwen3.5-9b-mtp, file: mtp9b, draft: {type: mtp, n_max: 3},
+                    expected: {load_s: 15, prefill_tps: 1800, decode_tps: 100}}
+    ollama-9b: {engine: ollama, model: "qwen3.5:9b", expected: {load_s: 15, prefill_tps: 1800, decode_tps: 32}}
+    llama-9b-mtp2: {engine: llama-server, model: qwen3.5-9b-mtp, file: mtp9b, draft: {type: mtp, n_max: 2},
+                    expected: {load_s: 15, prefill_tps: 1800, decode_tps: 100}}
+    llama-9b: {engine: llama-server, model: qwen3.5-9b-mtp, file: mtp9b,
+               expected: {load_s: 15, prefill_tps: 1800, decode_tps: 54}}

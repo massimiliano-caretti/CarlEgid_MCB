@@ -1,0 +1,52 @@
+# Each mutant changes behaviour; `find` occurs exactly once in `file`.
+- id: wip_limit_off_by_one
+  file: lib/board.js
+  find: 'this._list(column).length >= limit'
+  replace: 'this._list(column).length > limit'
+- id: doing_limit_4
+  file: lib/board.js
+  find: 'doing: 3'
+  replace: 'doing: 4'
+- id: ids_start_at_0
+  file: lib/board.js
+  find: 'this._nextId = 1;'
+  replace: 'this._nextId = 0;'
+- id: max_points_exclusive
+  file: lib/board.js
+  find: 'points > MAX_POINTS'
+  replace: 'points >= MAX_POINTS'
+- id: negative_points_allowed
+  file: lib/board.js
+  find: 'points < 0 || '
+  replace: ''
+- id: title_not_trimmed
+  file: lib/board.js
+  find: 'this.title = title.trim();'
+  replace: 'this.title = title;'
+- id: done_cards_can_move
+  file: lib/board.js
+  find: 'if (found.column === lastColumn) {'
+  replace: 'if (false) {'
+- id: two_column_jump_allowed
+  file: lib/board.js
+  find: 'Math.abs(toIdx - fromIdx) > 1'
+  replace: 'Math.abs(toIdx - fromIdx) > 2'
+- id: move_keeps_old_copy
+  file: lib/board.js
+  find: |-
+    this._list(found.column).splice(found.index, 1);
+        this._list(to).push(found.card);
+  replace: |-
+    this._list(to).push(found.card);
+- id: points_counts_cards
+  file: lib/board.js
+  find: 'sum + card.points'
+  replace: 'sum + 1'
+- id: same_column_move_not_noop
+  file: lib/board.js
+  find: 'if (found.column === to) return found.card;'
+  replace: '// same column falls through'
+- id: can_add_off_by_one
+  file: lib/board.js
+  find: 'this._list(column).length < limit'
+  replace: 'this._list(column).length <= limit'

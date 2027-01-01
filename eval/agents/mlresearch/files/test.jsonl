@@ -1,0 +1,15 @@
+{"text": "held out 0: red green blue cat dog fish runs unique", "label": 1}
+{"text": "held out 1: fish runs sleeps jumps quickly slowly today unique", "label": 1}
+{"text": "sentence 10: slowly jumps runs dog blue red slowly jumps", "label": 0}
+{"text": "held out 3: cat dog fish runs sleeps jumps quickly unique", "label": 1}
+{"text": "held out 4: jumps quickly slowly today red green blue unique", "label": 1}
+{"text": "held out 5: green blue cat dog fish runs sleeps unique", "label": 1}
+{"text": "  SENTENCE 33: QUICKLY RUNS CAT RED QUICKLY RUNS CAT RED", "label": 1}
+{"text": "held out 7: today red green blue cat dog fish unique", "label": 1}
+{"text": "held out 8: dog fish runs sleeps jumps quickly slowly unique", "label": 1}
+{"text": "held out 9: quickly slowly today red green blue cat unique", "label": 1}
+{"text": "held out 10: blue cat dog fish runs sleeps jumps unique", "label": 1}
+{"text": "held out 11: sleeps jumps quickly slowly today red green unique", "label": 1}
+{"text": "held out 12: red green blue cat dog fish runs unique", "label": 1}
+{"text": "held out 13: fish runs sleeps jumps quickly slowly today unique", "label": 1}
+{"text": "held out 14: slowly today red green blue cat dog unique", "label": 1}

@@ -1,0 +1,10 @@
+BIBLIOTECA COMUNALE - RICHIESTA TESSERA
+COGNOME: ________
+NOME: ________
+LUOGO DI NASCITA: ________
+DATA DI NASCITA (GG/MM/AAAA): ________
+CODICE FISCALE: ________
+INDIRIZZO: ________
+TELEFONO (facoltativo): ________
+ACCONSENTO ALLA NEWSLETTER: [ ] SI [ ] NO
+DATA E FIRMA: ________

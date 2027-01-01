@@ -1,0 +1,8 @@
+Notes on retrieval for question answering
+
+Dense retrieval embeds the question and the passages in the same vector space; it handles paraphrases but often
+misses exact identifiers such as product codes or invoice numbers. Sparse retrieval (BM25) matches exact terms.
+Hybrid systems combine both; Reciprocal Rank Fusion (RRF) merges the rankings with the formula
+score = sum of 1 / (k + rank), usually with k = 60, and needs no score calibration.
+Cross-encoder rerankers (for example the bge-reranker family) read the question and the passage together and
+reorder the top 20 to 50 candidates; they are too slow to score a whole collection.

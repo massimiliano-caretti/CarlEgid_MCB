@@ -1,0 +1,26 @@
+id: p07_sql_params_1
+title: Users of a city
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add users_in(city) to store/users.py: the names of the users of that city, sorted.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_city.py
+pair:
+  id: p07_sql_params
+  step: 1
+  lesson: SQL goes through db.query(sql, params) with ? placeholders, never formatted strings
+conventions:
+- glob: store/**/*.py
+  must_not: query\(\s*f[\"']|%\s*\(|\.format\(
+  why: SQL takes ? parameters, never a formatted string

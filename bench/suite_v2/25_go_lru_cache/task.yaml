@@ -1,0 +1,20 @@
+id: 25_go_lru_cache
+title: LRU cache evicts the wrong entry (Go)
+category: bugfix_single
+language: go
+difficulty: easy
+time_budget_s: 1200
+requires: [go]
+prompt: |
+  Our Go LRU cache (lru.go) is supposed to evict the least recently used entry when it is full, but it
+  throws away the entry we just used: with capacity 2, Put a, Put b, Get a, Put c -> b should be evicted,
+  instead a disappears. Reading a key with Get must also count as a use. Fix it; `go test ./...` must pass.
+visible:
+  command: "go test ./..."
+  expect: pass
+check:
+  kind: command
+  framework: command
+  target_command: ["sh", "-c", "cd '{work}' && cp _hidden/*_test.go . && go test -count=1 -run 'TestHiddenTarget' ."]
+  regression_command: ["sh", "-c", "cd '{work}' && cp _hidden/*_test.go . && go test -count=1 -run 'TestHiddenRegression' ."]
+allowed: ["*.go", "README.md"]

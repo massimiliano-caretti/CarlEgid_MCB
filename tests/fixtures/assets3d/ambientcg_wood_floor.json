@@ -1,0 +1,185 @@
+{
+ "currentPageHttp": "https://ambientcg.com/api/v2/full_json?type=material%2Chdri&q=wood+floor&sort=popular&limit=3&include=statisticsData%2ClabelData%2CpreviewData%2CtechnicalData%2CfileData",
+ "foundAssets": [
+  {
+   "assetId": "WoodFloor051",
+   "dataType": "Material",
+   "displayName": "Wood Floor 051",
+   "downloadCount": 422036,
+   "downloadFolders": {
+    "default": {
+     "downloadFiletypeCategories": {
+      "zip": {
+       "downloads": [
+        {
+         "attribute": "1K-JPG",
+         "downloadLink": "https://ambientcg.com/get?file=WoodFloor051_1K-JPG.zip",
+         "fileName": "WoodFloor051_1K-JPG.zip",
+         "filetype": "zip",
+         "fullDownloadPath": "https://ambientcg.com/get?file=WoodFloor051_1K-JPG.zip",
+         "size": 5104319,
+         "zipContent": []
+        },
+        {
+         "attribute": "2K-JPG",
+         "downloadLink": "https://ambientcg.com/get?file=WoodFloor051_2K-JPG.zip",
+         "fileName": "WoodFloor051_2K-JPG.zip",
+         "filetype": "zip",
+         "fullDownloadPath": "https://ambientcg.com/get?file=WoodFloor051_2K-JPG.zip",
+         "size": 16427258,
+         "zipContent": []
+        }
+       ],
+       "title": "zip"
+      }
+     },
+     "title": "default"
+    }
+   },
+   "previewImage": {
+    "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/WoodFloor051.png"
+   },
+   "shortLink": "https://ambientcg.com/a/WoodFloor051",
+   "tags": [
+    "051",
+    "51",
+    "brown",
+    "clean",
+    "floor",
+    "indoor",
+    "light",
+    "modern",
+    "parquet",
+    "plank",
+    "polished",
+    "smooth",
+    "staggered",
+    "wood",
+    "woodfloor051"
+   ]
+  },
+  {
+   "assetId": "WoodFloor064",
+   "dataType": "Material",
+   "displayName": "Wood Floor 064",
+   "downloadCount": 104175,
+   "downloadFolders": {
+    "default": {
+     "downloadFiletypeCategories": {
+      "zip": {
+       "downloads": [
+        {
+         "attribute": "1K-JPG",
+         "downloadLink": "https://ambientcg.com/get?file=WoodFloor064_1K-JPG.zip",
+         "fileName": "WoodFloor064_1K-JPG.zip",
+         "filetype": "zip",
+         "fullDownloadPath": "https://ambientcg.com/get?file=WoodFloor064_1K-JPG.zip",
+         "size": 4002335,
+         "zipContent": []
+        },
+        {
+         "attribute": "2K-JPG",
+         "downloadLink": "https://ambientcg.com/get?file=WoodFloor064_2K-JPG.zip",
+         "fileName": "WoodFloor064_2K-JPG.zip",
+         "filetype": "zip",
+         "fullDownloadPath": "https://ambientcg.com/get?file=WoodFloor064_2K-JPG.zip",
+         "size": 12442317,
+         "zipContent": []
+        }
+       ],
+       "title": "zip"
+      }
+     },
+     "title": "default"
+    }
+   },
+   "previewImage": {
+    "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/WoodFloor064.png"
+   },
+   "shortLink": "https://ambientcg.com/a/WoodFloor064",
+   "tags": [
+    "64",
+    "dark",
+    "floor",
+    "parquet",
+    "planks",
+    "wood"
+   ]
+  },
+  {
+   "assetId": "WoodFloor070",
+   "dataType": "Material",
+   "displayName": "Wood Floor 070",
+   "downloadCount": 36098,
+   "downloadFolders": {
+    "default": {
+     "downloadFiletypeCategories": {
+      "zip": {
+       "downloads": [
+        {
+         "attribute": "1K-JPG",
+         "downloadLink": "https://ambientcg.com/get?file=WoodFloor070_1K-JPG.zip",
+         "fileName": "WoodFloor070_1K-JPG.zip",
+         "filetype": "zip",
+         "fullDownloadPath": "https://ambientcg.com/get?file=WoodFloor070_1K-JPG.zip",
+         "size": 4349181,
+         "zipContent": []
+        },
+        {
+         "attribute": "2K-JPG",
+         "downloadLink": "https://ambientcg.com/get?file=WoodFloor070_2K-JPG.zip",
+         "fileName": "WoodFloor070_2K-JPG.zip",
+         "filetype": "zip",
+         "fullDownloadPath": "https://ambientcg.com/get?file=WoodFloor070_2K-JPG.zip",
+         "size": 15492224,
+         "zipContent": []
+        }
+       ],
+       "title": "zip"
+      }
+     },
+     "title": "default"
+    }
+   },
+   "previewImage": {
+    "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/WoodFloor070.png"
+   },
+   "shortLink": "https://ambientcg.com/a/WoodFloor070",
+   "tags": [
+    "070",
+    "70",
+    "beige",
+    "brown",
+    "clean",
+    "floor",
+    "hardwood",
+    "modern",
+    "natural",
+    "parquet",
+    "polished",
+    "rustic",
+    "smooth",
+    "wood"
+   ]
+  }
+ ],
+ "nextPageHttp": "https://ambientcg.com/api/v2/full_json?type=material%2Chdri&q=wood+floor&sort=popular&limit=3&offset=3&include=statisticsData%2ClabelData%2CpreviewData%2CtechnicalData%2CfileData",
+ "numberOfResults": 87,
+ "searchQuery": {
+  "assetId": [],
+  "basedOnAssetId": null,
+  "category": [],
+  "createdUsingAssetId": null,
+  "creationMethod": null,
+  "dataType": [
+   "Material",
+   "HDRI"
+  ],
+  "forceSpecificAssetId": false,
+  "limit": 3,
+  "offset": 0,
+  "queryString": "wood floor",
+  "sort": "Popular",
+  "variationsOfAssetId": null
+ }
+}

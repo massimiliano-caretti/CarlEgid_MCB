@@ -1,0 +1,20 @@
+id: m07_two_stock_bugs
+title: Two bugs in the stock class
+category: bugfix_multi
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  Due problemi in warehouse/stock.py: remove() lascia andare la quantità sotto zero (deve sollevare
+  ValueError e lasciare la quantità invariata) e low_stock() non include gli articoli la cui quantità è
+  esattamente uguale alla soglia, come invece dice la sua docstring.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_stock.py]
+  regression: [test_hidden_stock_regression.py]
+protected: ["tests/**"]
+allowed: ["warehouse/**"]

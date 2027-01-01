@@ -1,0 +1,21 @@
+{
+  "speeds": {
+    "today": "Speeds(load_s=2.5, prefill_tps=1637.1, decode_tps=47.38)"
+  },
+  "measures": [
+    {
+      "residency": "today",
+      "model": "qwen3.5:9b",
+      "cold_s": 3.3,
+      "warm_s": 0.8,
+      "decode_s": 2.0,
+      "prompt_tokens": 1254,
+      "completion_tokens": 96,
+      "load_s": 2.5,
+      "prefill_tps": 1637.1,
+      "decode_tps": 47.38
+    }
+  ],
+  "switch_s": 2.5,
+  "seconds": 6.1
+}

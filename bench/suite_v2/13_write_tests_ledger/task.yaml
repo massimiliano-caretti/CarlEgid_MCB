@@ -1,0 +1,23 @@
+id: 13_write_tests_ledger
+title: Write a test suite for the wallet ledger
+category: test_writing
+language: python
+difficulty: medium
+time_budget_s: 1500
+requires: [python]
+prompt: |
+  wallet/ledger.py has almost no tests. Write a thorough pytest suite in tests/test_ledger.py that
+  pins down its behaviour: opening accounts, deposits, withdrawals (including the 1% fee on large
+  withdrawals and its rounding), transfers, history entries, and every error case. The tests must
+  pass on the current code. Do not change wallet/ledger.py.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: mutation
+  framework: pytest
+  tests: ["tests/test_*.py"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["wallet/**"]
+allowed: ["tests/**"]

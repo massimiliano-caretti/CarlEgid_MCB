@@ -1,0 +1,1 @@
+{"$schema":"https://aka.ms/winget-packages.schema.2.0.json","CreationDate":"2026-10-01","Sources":[{"Packages":[{"PackageIdentifier":"Git.Git"},{"PackageIdentifier":"Mozilla.Firefox"}],"SourceDetails":{"Name":"winget"}}]}

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <title>Sunrise over the mountains</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6d5b3"/>
+      <stop offset="0.55" stop-color="#f2b38c"/>
+      <stop offset="1" stop-color="#e48f6e"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7d93a8"/>
+      <stop offset="1" stop-color="#4c6075"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#sky)"/>
+  <circle cx="420" cy="300" r="70" fill="#fff1d6" opacity="0.95"/>
+  <circle cx="420" cy="300" r="100" fill="#fff1d6" opacity="0.25"/>
+  <path d="M0 330 L120 220 L190 280 L300 160 L410 300 L470 250 L560 320 L660 200 L800 310 L800 380 L0 380 Z" fill="#9b6b5d"/>
+  <path d="M300 160 L330 195 L315 192 L300 210 L285 190 L272 197 Z" fill="#f8efe6"/>
+  <path d="M660 200 L690 236 L676 232 L660 248 L646 230 L634 236 Z" fill="#f8efe6"/>
+  <path d="M0 360 L90 300 L170 340 L260 280 L360 350 L460 300 L560 355 L680 290 L800 345 L800 390 L0 390 Z" fill="#6f4c48"/>
+  <rect y="380" width="800" height="120" fill="url(#lake)"/>
+  <g fill="#fff1d6" opacity="0.55">
+    <rect x="370" y="396" width="100" height="4" rx="2"/>
+    <rect x="385" y="412" width="70" height="3" rx="1.5"/>
+    <rect x="398" y="426" width="44" height="3" rx="1.5"/>
+  </g>
+  <g fill="#3b2d2b">
+    <path d="M60 390 L75 340 L90 390 Z"/><path d="M85 392 L102 330 L119 392 Z"/>
+    <path d="M700 392 L716 338 L732 392 Z"/><path d="M728 392 L742 350 L756 392 Z"/>
+  </g>
+  <path d="M230 120 q10 -8 20 0 q10 -8 20 0" fill="none" stroke="#6f4c48" stroke-width="3" stroke-linecap="round"/>
+  <path d="M520 90 q8 -6 16 0 q8 -6 16 0" fill="none" stroke="#6f4c48" stroke-width="3" stroke-linecap="round"/>
+</svg>

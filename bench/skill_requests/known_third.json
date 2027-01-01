@@ -1,0 +1,184 @@
+{
+ "3d-scene": [
+  "mi piacerebbe un breve filmato tridimensionale di una nave nella tempesta",
+  "show me a 3D castle with the camera flying around it"
+ ],
+ "godot-game": [
+  "voglio programmare un gioco di labirinti con Godot",
+  "create a small racing game in the Godot engine"
+ ],
+ "web-mini-app": [
+  "una app semplicissima per segnare quanta acqua bevo",
+  "make me a countdown timer page I can open in the browser"
+ ],
+ "shape-an-idea": [
+  "mi aiuti a ragionare su un'attività che vorrei aprire?",
+  "let's explore some ideas for a school project"
+ ],
+ "compare-and-choose": [
+  "mi serve una bici elettrica, quale prendo?",
+  "is it better to lease or to buy a car?"
+ ],
+ "official-paperwork": [
+  "che documenti chiede il comune per sposarsi?",
+  "I need to appeal a parking ticket"
+ ],
+ "job-application": [
+  "rivedi il mio curriculum per un posto da impiegata",
+  "write a motivation letter for a nursing job"
+ ],
+ "fill-form": [
+  "riempi al posto mio il modulo per l'asilo",
+  "complete the attached PDF with my details"
+ ],
+ "data-from-documents": [
+  "dai PDF degli ordini tirami fuori cliente, data e importo in un foglio",
+  "make a table out of these scanned receipts"
+ ],
+ "clean-table": [
+  "in questo foglio ci sono date in tre formati diversi, uniformale",
+  "dedupe this contact list"
+ ],
+ "long-document": [
+  "aiutami con la tesi: prima la scaletta, poi i capitoli",
+  "we need to draft a complete staff handbook"
+ ],
+ "compare-documents": [
+  "dimmi che clausole hanno cambiato nel contratto nuovo",
+  "spot what was modified between draft one and draft two"
+ ],
+ "meeting-minutes": [
+  "dal file audio della riunione ricava le decisioni",
+  "write up what was agreed in this recorded call"
+ ],
+ "narrated-video": [
+  "un video con voce fuori campo che racconta la storia del nostro paese",
+  "create a one minute explainer with voice and pictures"
+ ],
+ "audiobook-podcast": [
+  "fammi l'audiolibro di questa favola",
+  "read this chapter aloud and give me an mp3"
+ ],
+ "subtitle-translate-video": [
+  "sottotitola questa intervista in inglese",
+  "dub this short film into Spanish"
+ ],
+ "organise-files": [
+  "ho migliaia di foto senza ordine, dividile per anno",
+  "clean up the mess in my documents folder"
+ ],
+ "inbox-triage": [
+  "dai un'occhiata alla posta in arrivo e dimmi cosa è urgente",
+  "draft replies to the emails I got today"
+ ],
+ "daily-brief": [
+  "riepilogo di domani: appuntamenti e cose da fare",
+  "what do I have on this week?"
+ ],
+ "create-automation": [
+  "tutti i venerdì prepara da solo il resoconto delle spese",
+  "run this check automatically each night"
+ ],
+ "understand-project": [
+  "devo mettere le mani su questo codice, fammi una mappa",
+  "give me a tour of this repository"
+ ],
+ "upgrade-migration": [
+  "passa il progetto a Python 3.13",
+  "move our app from Angular to React"
+ ],
+ "performance-tuning": [
+  "questa query impiega venti secondi, rendila più rapida",
+  "reduce the memory usage of this script"
+ ],
+ "hard-bug": [
+  "a volte i dati spariscono e non so come riprodurre il problema",
+  "a random crash we cannot reproduce"
+ ],
+ "web-app-check": [
+  "prova il carrello del mio e-commerce e dimmi se ci sono errori",
+  "click through my web app and find broken things"
+ ],
+ "build-mcp-server": [
+  "sviluppa un connettore MCP per il calendario della ditta",
+  "I want an MCP server for our ticket system"
+ ],
+ "collect-web-data": [
+  "raccogli gli annunci di case da questo portale in un foglio",
+  "pull the list of events from these web pages"
+ ],
+ "project-docs": [
+  "scrivi una guida per installare e usare questa libreria",
+  "improve the README of my repo"
+ ],
+ "web-design": [
+  "la home del mio sito è brutta, rifai la grafica",
+  "give my web app a cleaner, more modern interface"
+ ],
+ "anonymise-documents": [
+  "copri i nomi dei pazienti in questi referti",
+  "black out the personal details in this PDF"
+ ],
+ "-": [
+  "scrivi una lettera d'auguri alla zia",
+  "traduci questo paragrafo in francese",
+  "aggiungi i test per la funzione somma",
+  "correggi l'errore di sintassi alla riga 40",
+  "rinomina la variabile x in totale",
+  "che differenza c'è tra http e https?",
+  "spiegami questo messaggio di errore",
+  "how do I center a div?",
+  "write a regex for email addresses",
+  "crea una classe Python per una pila",
+  "apri il browser",
+  "alza il volume",
+  "che musica è questa?",
+  "mostrami le foto di ieri",
+  "manda un messaggio a Luca",
+  "quanto manca a Natale?",
+  "come si cucina il risotto?",
+  "fammi un disegno di un drago",
+  "genera un'immagine di un tramonto",
+  "parlami di Napoleone",
+  "who wrote Hamlet?",
+  "summarise this paragraph",
+  "make this sentence shorter",
+  "riscrivi in modo più formale",
+  "sì, vai avanti",
+  "no, fermati",
+  "perché non funziona?",
+  "riprova",
+  "ok grazie mille",
+  "cosa sai fare?",
+  "qual è la radice quadrata di 144?",
+  "risolvi questa equazione",
+  "dimmi una curiosità",
+  "che giorno è oggi?",
+  "cerca notizie su Marte",
+  "quanto costa un biglietto per Roma?",
+  "sveglia alle 7 domani",
+  "leggi il file config.yaml",
+  "esegui i test",
+  "fai il commit",
+  "crea un file vuoto chiamato prova.txt",
+  "elenca i file della cartella",
+  "conta le parole di questo testo",
+  "trasforma questo JSON in YAML",
+  "come si dice cane in giapponese?",
+  "suggerisci un nome per il mio gatto",
+  "raccontami una storia",
+  "i miei occhi bruciano, cosa faccio?",
+  "spegni la luce del salotto",
+  "quanti abitanti ha Bari?",
+  "what's 15% of 80?",
+  "aggiungi latte alla lista",
+  "implementa un pulsante di logout",
+  "sposta questa funzione in un altro file",
+  "che ne pensi di questa frase?",
+  "fammi un grafico a torta con questi numeri",
+  "metti in ordine alfabetico questi nomi",
+  "il video non si vede",
+  "la stampante non stampa",
+  "spiega cosa fa questa funzione"
+ ]
+}

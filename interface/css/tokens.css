@@ -1,0 +1,116 @@
+/* =====================================================================
+   Design tokens (colours, spacing, typography): one warm theme for the whole app, dark and light.
+   Ivory / cream surfaces, a slightly darker warm sidebar, warm charcoal in the dark, a terracotta accent, soft warm
+   borders and gentle shadows. The artifacts section (--art-*, artifacts.css) and the message box (--cmp-*,
+   composer_plus.css) derive their own tokens from these. Text colours meet WCAG AA (4.5:1) on the app, sidebar and
+   bubble surfaces of both themes.
+   ===================================================================== */
+
+:root {
+  --carlegid-ring: #10a37f;      /* the composer's green ring when you write (CarlEgid's own colour, kept in the warm theme) */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: ui-serif, Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", Menlo, monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+
+  --sidebar-width: 272px;
+  --sidebar-rail: 56px;
+  --chat-max-width: 768px;
+  --reading-width: 720px;
+  --canvas-width: min(46vw, 760px);
+
+  --danger: #e0705f;
+  --warning: #d9a03f;
+  --success: #6aa86a;
+
+  /* Dark theme (default): warm charcoal */
+  --bg-app: #262624;
+  --bg-sidebar: #1f1e1c;
+  --bg-elevated: #302f2c;
+  --bg-hover: #383632;
+  --bg-input: #302f2c;
+  --bg-user-bubble: #3a3834;
+  --bg-code: #1c1b19;
+  --bg-code-header: #2b2a27;
+  --border: #48453f;
+  --border-soft: #363430;
+  --text: #ece8e0;
+  --text-soft: #c2bcb1;
+  --text-muted: #a8a195;
+  --accent: #d9825b;               /* terracotta */
+  --accent-strong: #e6997a;
+  --accent-soft: rgba(217, 130, 91, .16);
+  --on-accent: #1c1714;
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px rgba(217, 130, 91, .7);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .25);
+  --shadow: 0 2px 6px rgba(0, 0, 0, .25), 0 12px 32px rgba(0, 0, 0, .35);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg-app: #faf9f5;
+    --bg-sidebar: #f4f1ea;
+    --bg-elevated: #fffefb;
+    --bg-hover: #ebe6dc;
+    --bg-input: #fffefb;
+    --bg-user-bubble: #f0ece4;
+    --bg-code: #f6f3ed;
+    --bg-code-header: #ece7de;
+    --border: #e0d9cc;
+    --border-soft: #ebe6dc;
+    --text: #28251f;
+    --text-soft: #5a5348;
+    --text-muted: #6b6357;
+    --accent: #ae5630;
+    --accent-strong: #934526;
+    --accent-soft: rgba(174, 86, 48, .1);
+    --on-accent: #ffffff;
+    --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px rgba(174, 86, 48, .55);
+    --shadow-sm: 0 1px 2px rgba(70, 50, 30, .06);
+    --shadow: 0 2px 6px rgba(70, 50, 30, .06), 0 12px 32px rgba(70, 50, 30, .1);
+    --danger: #b8432f;
+    --warning: #a86c12;
+    --success: #3f7d3f;
+    color-scheme: light;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg-app: #faf9f5;
+  --bg-sidebar: #f4f1ea;
+  --bg-elevated: #fffefb;
+  --bg-hover: #ebe6dc;
+  --bg-input: #fffefb;
+  --bg-user-bubble: #f0ece4;
+  --bg-code: #f6f3ed;
+  --bg-code-header: #ece7de;
+  --border: #e0d9cc;
+  --border-soft: #ebe6dc;
+  --text: #28251f;
+  --text-soft: #5a5348;
+  --text-muted: #6b6357;
+  --accent: #ae5630;
+  --accent-strong: #934526;
+  --accent-soft: rgba(174, 86, 48, .1);
+  --on-accent: #ffffff;
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px rgba(174, 86, 48, .55);
+  --shadow-sm: 0 1px 2px rgba(70, 50, 30, .06);
+  --shadow: 0 2px 6px rgba(70, 50, 30, .06), 0 12px 32px rgba(70, 50, 30, .1);
+  --danger: #b8432f;
+  --warning: #a86c12;
+  --success: #3f7d3f;
+  color-scheme: light;
+}
+
+/* Korean (system fonts only, nothing downloaded): the Hangul faces of macOS, Windows and Linux follow the chosen font,
+   so Latin text keeps it; a line wraps between words, as Korean is spaced, never inside one */
+html:lang(ko), html:lang(ko) body {
+  font-family: var(--font-sans), "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR", "NanumGothic", sans-serif;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}

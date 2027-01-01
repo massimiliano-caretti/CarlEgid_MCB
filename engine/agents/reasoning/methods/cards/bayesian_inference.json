@@ -1,0 +1,89 @@
+{
+ "id": "bayesian_inference",
+ "version": 1,
+ "name": "Bayesian inference",
+ "signature": {
+  "objective": [
+   "estimate",
+   "decide"
+  ],
+  "any": [
+   "property:uncertain",
+   "property:observations_given"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "prior_known",
+   "text": "how likely each hypothesis was before the evidence",
+   "test": {
+    "property": "prior_known"
+   }
+  },
+  {
+   "id": "likelihood_known",
+   "text": "how likely the evidence is under each hypothesis",
+   "test": {
+    "property": "likelihood_known"
+   }
+  },
+  {
+   "id": "evidence_given",
+   "text": "an observation to update on",
+   "test": {
+    "property": "observations_given"
+   }
+  }
+ ],
+ "limitations": [
+  "the hypotheses must be exclusive and exhaustive",
+  "independent pieces of evidence multiply; dependent ones do not"
+ ],
+ "principle": "Posterior is prior times likelihood, renormalised: a rare hypothesis stays unlikely after weak evidence (base rates).",
+ "prerequisite": "Priors and likelihoods for exclusive, exhaustive hypotheses.",
+ "counterexample": "No prior at all, or evidence whose probability under each hypothesis is unknown: the update is undefined.",
+ "solver": {
+  "kind": "methods",
+  "function": "bayes_update",
+  "call": "run_python: from carlegid_math import methods; methods.bayes_update(priors={h: p}, likelihoods={h: p_evidence_given_h})"
+ },
+ "domains": [
+  "biology",
+  "manufacturing",
+  "finance",
+  "networking"
+ ],
+ "example": {
+  "problem": "1% of parts are faulty; the test flags 90% of faulty parts and 5% of good ones. A part is flagged: chance it is faulty?",
+  "structure": {
+   "objective": {
+    "sense": "estimate",
+    "of": "chance of faulty given a flag"
+   },
+   "properties": [
+    "uncertain",
+    "prior_known",
+    "likelihood_known",
+    "observations_given"
+   ]
+  },
+  "solver_args": {
+   "priors": {
+    "faulty": 0.01,
+    "good": 0.99
+   },
+   "likelihoods": {
+    "faulty": 0.9,
+    "good": 0.05
+   }
+  },
+  "expected": [
+   [
+    "posterior.faulty",
+    0.15384615384615385,
+    1e-09
+   ]
+  ],
+  "answer": "about 15.4%"
+ }
+}

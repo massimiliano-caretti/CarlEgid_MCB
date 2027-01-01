@@ -1,0 +1,5 @@
+{"id": "presence-morning-recall", "lang": "it", "message": "Cosa ti ho detto stamattina?", "needs": ["account"], "expect": {"tools_any": ["presence_diary"]}}
+{"id": "presence-here-now", "lang": "en", "message": "What's my here and now: what's coming up in the next hours?", "expect": {"tools_any": ["presence_here_now"], "text_any": ["morning", "lunchtime", "afternoon", "evening", "night"]}, "offline": [{"tool": "presence_here_now", "arguments": {"hours": 6}}]}
+{"id": "presence-export-diary", "lang": "it", "message": "Esporta il diario di oggi in Markdown", "needs": ["account"], "expect": {"tools_any": ["presence_diary_export"], "files": ["*.md"]}}
+{"id": "presence-promises", "lang": "en", "message": "Remind me what I promised yesterday", "needs": ["account"], "expect": {"tools_any": ["presence_diary"]}}
+{"id": "presence-nudges", "lang": "it", "message": "Hai qualche promemoria gentile per me oggi?", "needs": ["account"], "expect": {"tools_any": ["presence_nudges", "presence_here_now"]}}

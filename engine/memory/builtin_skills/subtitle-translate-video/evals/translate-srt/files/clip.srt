@@ -1,0 +1,20 @@
+1
+00:00:01,000 --> 00:00:03,500
+Welcome back to the workshop.
+
+2
+00:00:03,700 --> 00:00:07,200
+Today we're going to fix this old chair,
+and I promise it's easier than it looks.
+
+3
+00:00:07,500 --> 00:00:09,000
+First, grab some wood glue.
+
+4
+00:00:09,300 --> 00:00:13,000
+Don't use too much, or it'll squeeze out everywhere.
+
+5
+00:00:13,400 --> 00:00:16,000
+Then clamp it and go have a coffee.

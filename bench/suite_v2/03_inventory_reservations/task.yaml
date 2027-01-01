@@ -1,0 +1,20 @@
+id: 03_inventory_reservations
+title: Wrong stock availability with two orders
+category: bugfix_multi
+language: python
+difficulty: medium
+time_budget_s: 1200
+requires: [python]
+prompt: |
+  La disponibilità di magazzino è sbagliata quando ci sono più ordini dello stesso prodotto.
+  Esempio: con 10 pezzi di "SKU-1", se l'ordine A ne prenota 3 e l'ordine B ne prenota 2, la
+  disponibilità dovrebbe essere 5 ma risulta 8; e annullando l'ordine A tornano disponibili tutti i 10
+  pezzi invece di 8. Trova la causa e correggila senza cambiare l'API pubblica del pacchetto warehouse.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_reservations.py]
+  regression: [test_hidden_stock_regression.py]
+allowed: ["warehouse/**", "tests/**"]

@@ -1,0 +1,143 @@
+/* =====================================================================
+   The Live checks page (js/components/live_checks_page.js): a full view in place of the chat. Loaded by the page
+   when it first opens (never by index.html), on the app's tokens (tokens.css), light and dark. Calm on purpose: one
+   accent for the place to go, colour only beside a word or a glyph (never alone), nothing moves when answering.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- the page in place of the chat */
+.live-checks-page { display: none; }
+body.live-checks-page-open .main > :not(.live-checks-page) { display: none !important; }
+body.live-checks-page-open .live-checks-page:not([hidden]) {
+  display: block; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  background: var(--bg-app); color: var(--text); font-family: var(--font-sans);
+}
+.live-checks-inner { max-width: 980px; margin: 0 auto; padding: 28px 40px 80px; }
+.live-checks-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.live-checks-title { margin: 0; font: 400 26px/1.2 var(--font-serif); }
+.live-checks-version { margin-left: auto; font: 12px var(--font-mono); color: var(--text-muted); }
+.live-checks-sidebar-button { display: none; border: none; background: none; color: var(--text-soft); font-size: 22px; cursor: pointer; }
+.live-checks-lead { margin: 2px 0 14px; max-width: 72ch; color: var(--text-soft); font-size: 14px; line-height: 1.5; }
+.live-checks-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------------------------------------------------------------- progress bars */
+.live-checks-progress { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.live-checks-summary { margin: 0; font-size: 13px; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.live-checks-bar {
+  display: flex; height: 6px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--text-muted) 18%, transparent);
+}
+.live-checks-bar.overall { height: 10px; }
+.live-checks-bar-part { height: 100%; width: 0; transition: width 0.25s ease; }
+.live-checks-bar-part.works { background: var(--success); }
+.live-checks-bar-part.fails { background: var(--danger); }
+.live-checks-bar-part.skip { background: color-mix(in srgb, var(--text-muted) 55%, transparent); }
+
+/* ---------------------------------------------------------------- what is not available now */
+.live-checks-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 14px; padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent); border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--warning) 8%, transparent); font-size: 13px;
+}
+.live-checks-banner[hidden] { display: none; }
+.live-checks-banner-title { flex: 1 1 100%; margin: 0; color: var(--text); }
+.live-checks-banner-list { flex: 1; margin: 0; padding-left: 18px; color: var(--text-soft); }
+
+/* ---------------------------------------------------------------- filters, search, results */
+.live-checks-toolbar {
+  position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin: 0 -8px; padding: 10px 8px; background: var(--bg-app); border-bottom: 1px solid var(--border-soft);
+}
+.live-checks-filters { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--bg-hover); }
+.live-checks-filter {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: none; border-radius: var(--radius-sm);
+  background: none; color: var(--text-soft); font: 13px var(--font-sans); cursor: pointer;
+}
+.live-checks-filter[aria-pressed="true"] { background: var(--bg-elevated); color: var(--text); box-shadow: var(--shadow-sm); }
+.live-checks-count { min-width: 2ch; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.live-checks-search {
+  flex: 1 1 180px; min-width: 140px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text); font: 13px var(--font-sans);
+}
+.live-checks-actions { display: inline-flex; gap: 6px; }
+.live-checks-keys { margin: 8px 0 0; font-size: 11px; color: var(--text-muted); }
+.live-checks-filter:focus-visible, .live-checks-search:focus-visible, .live-check-choice:focus-visible,
+.live-check-go:focus-visible, .live-check-note:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ---------------------------------------------------------------- areas */
+.live-checks-area { padding-top: 22px; }
+.live-checks-area-head { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 12px; margin-bottom: 6px; }
+.live-checks-area-title { margin: 0; font: 600 16px var(--font-sans); }
+.live-checks-area-count { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.live-checks-empty { margin: 32px 0; text-align: center; color: var(--text-muted); }
+
+/* ---------------------------------------------------------------- one check */
+.live-check {
+  margin: 8px 0; padding: 12px 14px 12px 12px; border: 1px solid var(--border-soft); border-left: 3px solid transparent;
+  border-radius: var(--radius-md); background: var(--bg-elevated); transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+.live-check:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.live-check.works { border-left-color: var(--success); }
+.live-check.fails { border-left-color: var(--danger); }
+.live-check.skip { border-left-color: color-mix(in srgb, var(--text-muted) 60%, transparent); }
+.live-check.unavailable .live-check-heading, .live-check.unavailable .live-check-body > :not(.live-check-unavailable):not(.live-check-note-row) { opacity: 0.55; }
+.live-check-head { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: start; }
+.live-check-mark { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px;
+  border: 1.5px solid var(--border); color: var(--text-muted); }
+.live-check.works .live-check-mark { border-color: var(--success); color: var(--success); }
+.live-check.fails .live-check-mark { border-color: var(--danger); color: var(--danger); }
+.live-check-heading { min-width: 0; }
+.live-check-title { margin: 1px 0 2px; font: 600 15px/1.35 var(--font-sans); }
+.live-check-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--text-muted); }
+.live-check-id { font: 11px var(--font-mono); padding: 1px 6px; border-radius: var(--radius-sm); background: var(--bg-hover); color: var(--text-soft); }
+.live-check-needs { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.live-check-need { padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-soft); font-size: 11px; color: var(--text-soft); }
+.live-check-need.missing { border-color: color-mix(in srgb, var(--warning) 55%, transparent); color: var(--text); }
+.live-check-need.missing::before { content: "! "; color: var(--warning); font-weight: 700; }
+
+.live-check-choices { display: inline-flex; gap: 4px; }
+.live-check-choice {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-app); color: var(--text-soft); font: 13px var(--font-sans); cursor: pointer; white-space: nowrap;
+}
+.live-check-choice:hover { background: var(--bg-hover); color: var(--text); }
+.live-check-glyph { font-weight: 700; }
+.live-check-choice.works[aria-pressed="true"] { border-color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--text); }
+.live-check-choice.fails[aria-pressed="true"] { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--text); }
+.live-check-choice.skip[aria-pressed="true"] { border-color: var(--text-muted); background: var(--bg-hover); color: var(--text); }
+
+.live-check-body { margin: 8px 0 0 32px; font-size: 13.5px; line-height: 1.5; }
+.live-check-label { display: inline-block; min-width: 7.5em; margin-right: 6px; font-size: 11px; font-weight: 600;
+  letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-muted); }
+.live-check-where { margin: 0 0 4px; }
+.live-check-go {
+  padding: 2px 8px; border: none; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-strong);
+  font: 600 13px var(--font-sans); cursor: pointer;
+}
+.live-check-go::after { content: " →"; }
+.live-check-go:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.live-check-steps { margin: 4px 0 6px; padding-left: 20px; color: var(--text); }
+.live-check-steps li { margin: 2px 0; }
+.live-check-expected { margin: 0 0 6px; color: var(--text-soft); }
+.live-check-unavailable { margin: 0 0 6px; font-size: 12.5px; color: var(--text); }
+.live-check-unavailable::before { content: "! "; color: var(--warning); font-weight: 700; }
+.live-check-note-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+.live-check-note {
+  width: 100%; padding: 5px 9px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text); font: 13px var(--font-sans);
+}
+.live-check-when { min-height: 1em; font-size: 11px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .live-checks-bar-part, .live-check { transition: none; }
+}
+
+@media (max-width: 860px) {
+  .live-checks-inner { padding: 16px 14px 56px; }
+  .live-checks-sidebar-button { display: inline-block; }
+  .live-check-head { grid-template-columns: 22px 1fr; }
+  .live-check-choices { grid-column: 1 / -1; flex-wrap: wrap; }
+  .live-check-body { margin-left: 0; }
+  .live-check-note-row { grid-template-columns: 1fr; }
+  .live-checks-area-head { grid-template-columns: auto auto; }
+  .live-checks-area-head .live-checks-bar { grid-column: 1 / -1; }
+}

@@ -1,0 +1,76 @@
+$ carlegid --version
+carlegid 1.0.0
+[exit code 0]
+
+$ carlegid ask --yes --project ~/demo/calc "Explain what calc.py does"
+calc.py holds two small helpers for lists of numbers.
+- average(values) returns the arithmetic mean: sum(values) / len(values).
+- scale(values, factor) returns a new list with every value multiplied by factor.
+Note: average([]) raises ZeroDivisionError, because an empty list has no mean.
+[stderr]
+warning: --yes approves every permission request automatically (commands, file changes, messages)
+code project: ~/demo/calc
+reading calc.py…
+auto-approved (--yes): read_file: {"path": "calc.py"}
+[exit code 0]
+
+$ carlegid doctor --json | head -c 1500
+{
+  "checks": [
+    {
+      "id": "engine",
+      "group": "system",
+      "status": "ok",
+      "title": "Engine",
+      "detail": "Running (process 2543385)",
+      "hint": "",
+      "title_key": "Engine",
+      "title_params": {},
+      "detail_key": "Running (process {pid})",
+      "detail_params": {
+        "pid": 2543385
+      }
+    },
+    {
+      "id": "ollama",
+      "group": "system",
+      "status": "ok",
+      "title": "Ollama",
+      "detail": "Running at http://127.0.0.1:35347 (version 0.12.0)",
+      "hint": "",
+      "title_key": "Ollama",
+      "title_params": {},
+      "detail_key": "Running at {url} (version {version})",
+      "detail_params": {
+        "url": "http://127.0.0.1:35347",
+        "version": "0.12.0"
+      }
+    },
+    {
+      "id": "models",
+      "group": "system",
+      "status": "warn",
+      "title": "Models",
+      "detail": "2 installed; configured but missing: qwen3.5:9b (agent)",
+      "hint": "ollama pull qwen3.5:9b",
+      "title_key": "Models",
+      "title_params": {},
+      "detail_key": "{count} installed; configured but missing: {names}",
+      "detail_params": {
+        "count": 2,
+        "names": "qwen3.5:9b (agent)"
+      }
+    },
+    {
+      "id": "gpu",
+      "group": "system",
+      "status": "ok",
+      "title": "GPU",
+      "detail": "8192 MB of VRAM, 814 MB free",
+      "hint": "",
+      "title_key": "GPU",
+      "title_params": {},
+      "detail_key": "{total} MB of VRAM, {free} MB free",
+      "detail_params": {
+     
+[exit code 0]

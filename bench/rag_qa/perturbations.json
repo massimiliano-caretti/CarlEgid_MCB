@@ -1,0 +1,804 @@
+{
+ "version": 1,
+ "about": "The true set: the 35 reference answers of bench/rag_qa/judge.json (written by hand from the fixture documents, before any answer was scored), each checked against the sections of its question's expected documents, as scripts/bench/run_rag_bench.py does (static and generated fixtures). A sentence the check flags there is a FALSE flag. The perturbation set (built once from those answers by fixed rules, then frozen in perturbations.json; expected \"unsupported\"): a number swapped for another number of the same documents, a unit changed, a negation added, an entity swapped for another entity of the documents, two numbers or entities swapped (a relation reversed). Each perturbed sentence is checked inside its whole answer (the other sentences stay true); it counts as caught when the check flags that sentence. Caveat: the rules of engine/knowledge/claim_support.py were written while looking at this set (there is no held-out set yet), so its recall is in-sample; a set built from other documents would measure it out of sample.",
+ "items": [
+  {
+   "id": "q01-001",
+   "question": "q01",
+   "kind": "number_swap",
+   "original": "The rent is 950 euros a month (since 1 July 2025;",
+   "sentence": "The rent is 920 euros a month (since 1 July 2025;"
+  },
+  {
+   "id": "q01-002",
+   "question": "q01",
+   "kind": "unit_change",
+   "original": "The rent is 950 euros a month (since 1 July 2025;",
+   "sentence": "The rent is 950 dollars a month (since 1 July 2025;"
+  },
+  {
+   "id": "q01-003",
+   "question": "q01",
+   "kind": "negation",
+   "original": "The rent is 950 euros a month (since 1 July 2025;",
+   "sentence": "The rent is not 950 euros a month (since 1 July 2025;"
+  },
+  {
+   "id": "q01-004",
+   "question": "q01",
+   "kind": "entity_swap",
+   "original": "The rent is 950 euros a month (since 1 July 2025;",
+   "sentence": "The rent is 950 euros a month (since 1 Lease 2025;"
+  },
+  {
+   "id": "q01-005",
+   "question": "q01",
+   "kind": "relation_swap",
+   "original": "The rent is 950 euros a month (since 1 July 2025;",
+   "sentence": "The rent is 2025 euros a month (since 1 July 950;"
+  },
+  {
+   "id": "q01-006",
+   "question": "q01",
+   "kind": "number_swap",
+   "original": "before it was 920 euros), paid by the 5th day of each month.",
+   "sentence": "before it was 950 euros), paid by the 5th day of each month."
+  },
+  {
+   "id": "q01-007",
+   "question": "q01",
+   "kind": "unit_change",
+   "original": "before it was 920 euros), paid by the 5th day of each month.",
+   "sentence": "before it was 920 dollars), paid by the 5th day of each month."
+  },
+  {
+   "id": "q01-008",
+   "question": "q01",
+   "kind": "negation",
+   "original": "before it was 920 euros), paid by the 5th day of each month.",
+   "sentence": "before it was not 920 euros), paid by the 5th day of each month."
+  },
+  {
+   "id": "q02-009",
+   "question": "q02",
+   "kind": "number_swap",
+   "original": "The security deposit was 2,760 euros (three months of the original rent).",
+   "sentence": "The security deposit was 14 euros (three months of the original rent)."
+  },
+  {
+   "id": "q02-010",
+   "question": "q02",
+   "kind": "unit_change",
+   "original": "The security deposit was 2,760 euros (three months of the original rent).",
+   "sentence": "The security deposit was 2,760 dollars (three months of the original rent)."
+  },
+  {
+   "id": "q02-011",
+   "question": "q02",
+   "kind": "negation",
+   "original": "The security deposit was 2,760 euros (three months of the original rent).",
+   "sentence": "The security deposit was not 2,760 euros (three months of the original rent)."
+  },
+  {
+   "id": "q03-012",
+   "question": "q03",
+   "kind": "number_swap",
+   "original": "Serial number AQ45-90177 is the dishwasher (AquaClean S45).",
+   "sentence": "Serial number AQ12-90177 is the dishwasher (AquaClean S45)."
+  },
+  {
+   "id": "q03-013",
+   "question": "q03",
+   "kind": "negation",
+   "original": "Serial number AQ45-90177 is the dishwasher (AquaClean S45).",
+   "sentence": "Serial number AQ45-90177 is not the dishwasher (AquaClean S45)."
+  },
+  {
+   "id": "q03-014",
+   "question": "q03",
+   "kind": "relation_swap",
+   "original": "Serial number AQ45-90177 is the dishwasher (AquaClean S45).",
+   "sentence": "Serial number AQ90177-45 is the dishwasher (AquaClean S45)."
+  },
+  {
+   "id": "q04-015",
+   "question": "q04",
+   "kind": "number_swap",
+   "original": "The washing machine's warranty runs until 2025 (24 months from its purchase).",
+   "sentence": "The washing machine's warranty runs until 7000 (24 months from its purchase)."
+  },
+  {
+   "id": "q04-016",
+   "question": "q04",
+   "kind": "unit_change",
+   "original": "The washing machine's warranty runs until 2025 (24 months from its purchase).",
+   "sentence": "The washing machine's warranty runs until 2025 (24 years from its purchase)."
+  },
+  {
+   "id": "q04-017",
+   "question": "q04",
+   "kind": "negation",
+   "original": "The washing machine's warranty runs until 2025 (24 months from its purchase).",
+   "sentence": "The washing machine's warranty does not run until 2025 (24 months from its purchase)."
+  },
+  {
+   "id": "q04-018",
+   "question": "q04",
+   "kind": "relation_swap",
+   "original": "The washing machine's warranty runs until 2025 (24 months from its purchase).",
+   "sentence": "The washing machine's warranty runs until 24 (2025 months from its purchase)."
+  },
+  {
+   "id": "q05-019",
+   "question": "q05",
+   "kind": "number_swap",
+   "original": "42.80 euros at the pharmacy in 2025.",
+   "sentence": "90.00 euros at the pharmacy in 2025."
+  },
+  {
+   "id": "q05-020",
+   "question": "q05",
+   "kind": "unit_change",
+   "original": "42.80 euros at the pharmacy in 2025.",
+   "sentence": "42.80 dollars at the pharmacy in 2025."
+  },
+  {
+   "id": "q05-021",
+   "question": "q05",
+   "kind": "relation_swap",
+   "original": "42.80 euros at the pharmacy in 2025.",
+   "sentence": "2025 euros at the pharmacy in 42.80."
+  },
+  {
+   "id": "q06-022",
+   "question": "q06",
+   "kind": "negation",
+   "original": "The boiler is serviced by the technician Marco Rossi;",
+   "sentence": "The boiler is not serviced by the technician Marco Rossi;"
+  },
+  {
+   "id": "q06-023",
+   "question": "q06",
+   "kind": "entity_swap",
+   "original": "The boiler is serviced by the technician Marco Rossi;",
+   "sentence": "The boiler is serviced by the technician Washing;"
+  },
+  {
+   "id": "q06-024",
+   "question": "q06",
+   "kind": "number_swap",
+   "original": "the last service was on 14 October 2025;",
+   "sentence": "the last service was on 12 October 2025;"
+  },
+  {
+   "id": "q06-025",
+   "question": "q06",
+   "kind": "negation",
+   "original": "the last service was on 14 October 2025;",
+   "sentence": "the last service was not on 14 October 2025;"
+  },
+  {
+   "id": "q06-026",
+   "question": "q06",
+   "kind": "entity_swap",
+   "original": "the last service was on 14 October 2025;",
+   "sentence": "the last service was on 14 Washing 2025;"
+  },
+  {
+   "id": "q06-027",
+   "question": "q06",
+   "kind": "relation_swap",
+   "original": "the last service was on 14 October 2025;",
+   "sentence": "the last service was on 2025 October 14;"
+  },
+  {
+   "id": "q06-028",
+   "question": "q06",
+   "kind": "negation",
+   "original": "a boiler replacement is extraordinary maintenance paid by the landlord.",
+   "sentence": "a boiler replacement is not extraordinary maintenance paid by the landlord."
+  },
+  {
+   "id": "q07-029",
+   "question": "q07",
+   "kind": "number_swap",
+   "original": "Invoice INV-2025-0212 (Studio Grafico Luce, 1,200 euros for the logo) is still unpaid, because the supplier was asked to correct the VAT number on it.",
+   "sentence": "Invoice INV-0187-0212 (Studio Grafico Luce, 1,200 euros for the logo) is still unpaid, because the supplier was asked to correct the VAT number on it."
+  },
+  {
+   "id": "q07-030",
+   "question": "q07",
+   "kind": "unit_change",
+   "original": "Invoice INV-2025-0212 (Studio Grafico Luce, 1,200 euros for the logo) is still unpaid, because the supplier was asked to correct the VAT number on it.",
+   "sentence": "Invoice INV-2025-0212 (Studio Grafico Luce, 1,200 dollars for the logo) is still unpaid, because the supplier was asked to correct the VAT number on it."
+  },
+  {
+   "id": "q07-031",
+   "question": "q07",
+   "kind": "negation",
+   "original": "Invoice INV-2025-0212 (Studio Grafico Luce, 1,200 euros for the logo) is still unpaid, because the supplier was asked to correct the VAT number on it.",
+   "sentence": "Invoice INV-2025-0212 (Studio Grafico Luce, 1,200 euros for the logo) is not still unpaid, because the supplier was asked to correct the VAT number on it."
+  },
+  {
+   "id": "q07-032",
+   "question": "q07",
+   "kind": "entity_swap",
+   "original": "Invoice INV-2025-0212 (Studio Grafico Luce, 1,200 euros for the logo) is still unpaid, because the supplier was asked to correct the VAT number on it.",
+   "sentence": "Invoice INV-2025-0212 (Nordic Paper, 1,200 euros for the logo) is still unpaid, because the supplier was asked to correct the VAT number on it."
+  },
+  {
+   "id": "q07-033",
+   "question": "q07",
+   "kind": "relation_swap",
+   "original": "Invoice INV-2025-0212 (Studio Grafico Luce, 1,200 euros for the logo) is still unpaid, because the supplier was asked to correct the VAT number on it.",
+   "sentence": "Invoice INV-0212-2025 (Studio Grafico Luce, 1,200 euros for the logo) is still unpaid, because the supplier was asked to correct the VAT number on it."
+  },
+  {
+   "id": "q08-034",
+   "question": "q08",
+   "kind": "number_swap",
+   "original": "INV-2025-0187 was 3,450.00 euros (Nordic Paper, printing paper) and it was paid on 2025-04-28.",
+   "sentence": "INV-0212-0187 was 3,450.00 euros (Nordic Paper, printing paper) and it was paid on 2025-04-28."
+  },
+  {
+   "id": "q08-035",
+   "question": "q08",
+   "kind": "unit_change",
+   "original": "INV-2025-0187 was 3,450.00 euros (Nordic Paper, printing paper) and it was paid on 2025-04-28.",
+   "sentence": "INV-2025-0187 was 3,450.00 dollars (Nordic Paper, printing paper) and it was paid on 2025-04-28."
+  },
+  {
+   "id": "q08-036",
+   "question": "q08",
+   "kind": "negation",
+   "original": "INV-2025-0187 was 3,450.00 euros (Nordic Paper, printing paper) and it was paid on 2025-04-28.",
+   "sentence": "INV-2025-0187 was not 3,450.00 euros (Nordic Paper, printing paper) and it was paid on 2025-04-28."
+  },
+  {
+   "id": "q08-037",
+   "question": "q08",
+   "kind": "entity_swap",
+   "original": "INV-2025-0187 was 3,450.00 euros (Nordic Paper, printing paper) and it was paid on 2025-04-28.",
+   "sentence": "INV-2025-0187 was 3,450.00 euros (Studio Grafico Luce, printing paper) and it was paid on 2025-04-28."
+  },
+  {
+   "id": "q08-038",
+   "question": "q08",
+   "kind": "relation_swap",
+   "original": "INV-2025-0187 was 3,450.00 euros (Nordic Paper, printing paper) and it was paid on 2025-04-28.",
+   "sentence": "INV-0187-2025 was 3,450.00 euros (Nordic Paper, printing paper) and it was paid on 2025-04-28."
+  },
+  {
+   "id": "q09-039",
+   "question": "q09",
+   "kind": "number_swap",
+   "original": "Supplier invoices above 1,000 euros need the approval of the finance manager, Giulia Martini.",
+   "sentence": "Supplier invoices above 2025 euros need the approval of the finance manager, Giulia Martini."
+  },
+  {
+   "id": "q09-040",
+   "question": "q09",
+   "kind": "unit_change",
+   "original": "Supplier invoices above 1,000 euros need the approval of the finance manager, Giulia Martini.",
+   "sentence": "Supplier invoices above 1,000 dollars need the approval of the finance manager, Giulia Martini."
+  },
+  {
+   "id": "q09-041",
+   "question": "q09",
+   "kind": "entity_swap",
+   "original": "Supplier invoices above 1,000 euros need the approval of the finance manager, Giulia Martini.",
+   "sentence": "Supplier invoices above 1,000 euros need the approval of the finance manager, Nordic Paper."
+  },
+  {
+   "id": "q10-042",
+   "question": "q10",
+   "kind": "number_swap",
+   "original": "The customer portal launches on 2 December 2025 (moved from October) because the payment provider needs two more weeks for the security audit.",
+   "sentence": "The customer portal launches on 2 December 09 (moved from October) because the payment provider needs two more weeks for the security audit."
+  },
+  {
+   "id": "q10-043",
+   "question": "q10",
+   "kind": "unit_change",
+   "original": "The customer portal launches on 2 December 2025 (moved from October) because the payment provider needs two more weeks for the security audit.",
+   "sentence": "The customer portal launches on 2 December 2025 (moved from October) because the payment provider needs two more days for the security audit."
+  },
+  {
+   "id": "q10-044",
+   "question": "q10",
+   "kind": "entity_swap",
+   "original": "The customer portal launches on 2 December 2025 (moved from October) because the payment provider needs two more weeks for the security audit.",
+   "sentence": "The customer portal launches on 2 Project Orion 2025 (moved from October) because the payment provider needs two more weeks for the security audit."
+  },
+  {
+   "id": "q10-045",
+   "question": "q10",
+   "kind": "relation_swap",
+   "original": "The customer portal launches on 2 December 2025 (moved from October) because the payment provider needs two more weeks for the security audit.",
+   "sentence": "The customer portal launches on 2 October 2025 (moved from December) because the payment provider needs two more weeks for the security audit."
+  },
+  {
+   "id": "q11-046",
+   "question": "q11",
+   "kind": "number_swap",
+   "original": "Hotels abroad: at most 180 euros per night;",
+   "sentence": "Hotels abroad: at most 140 euros per night;"
+  },
+  {
+   "id": "q11-047",
+   "question": "q11",
+   "kind": "unit_change",
+   "original": "Hotels abroad: at most 180 euros per night;",
+   "sentence": "Hotels abroad: at most 180 dollars per night;"
+  },
+  {
+   "id": "q11-048",
+   "question": "q11",
+   "kind": "number_swap",
+   "original": "the private car is reimbursed at 0.42 euros per kilometre.",
+   "sentence": "the private car is reimbursed at 2025 euros per kilometre."
+  },
+  {
+   "id": "q11-049",
+   "question": "q11",
+   "kind": "unit_change",
+   "original": "the private car is reimbursed at 0.42 euros per kilometre.",
+   "sentence": "the private car is reimbursed at 0.42 dollars per kilometre."
+  },
+  {
+   "id": "q11-050",
+   "question": "q11",
+   "kind": "negation",
+   "original": "the private car is reimbursed at 0.42 euros per kilometre.",
+   "sentence": "the private car is not reimbursed at 0.42 euros per kilometre."
+  },
+  {
+   "id": "q12-051",
+   "question": "q12",
+   "kind": "entity_swap",
+   "original": "The base Transformer uses 8 attention heads;",
+   "sentence": "The base Reading uses 8 attention heads;"
+  },
+  {
+   "id": "q12-052",
+   "question": "q12",
+   "kind": "number_swap",
+   "original": "the big model reached 28.4 BLEU on English-German.",
+   "sentence": "the big model reached 2017 BLEU on English-German."
+  },
+  {
+   "id": "q12-053",
+   "question": "q12",
+   "kind": "entity_swap",
+   "original": "the big model reached 28.4 BLEU on English-German.",
+   "sentence": "the big model reached 28.4 BLEU on Reading-German."
+  },
+  {
+   "id": "q12-054",
+   "question": "q12",
+   "kind": "relation_swap",
+   "original": "the big model reached 28.4 BLEU on English-German.",
+   "sentence": "the big model reached 28.4 BLEU on German-English."
+  },
+  {
+   "id": "q13-055",
+   "question": "q13",
+   "kind": "number_swap",
+   "original": "k = 60 is the usual constant in Reciprocal Rank Fusion.",
+   "sentence": "k = 25 is the usual constant in Reciprocal Rank Fusion."
+  },
+  {
+   "id": "q13-056",
+   "question": "q13",
+   "kind": "negation",
+   "original": "k = 60 is the usual constant in Reciprocal Rank Fusion.",
+   "sentence": "k = 60 is not the usual constant in Reciprocal Rank Fusion."
+  },
+  {
+   "id": "q13-057",
+   "question": "q13",
+   "kind": "entity_swap",
+   "original": "k = 60 is the usual constant in Reciprocal Rank Fusion.",
+   "sentence": "k = 60 is the usual constant in Dense."
+  },
+  {
+   "id": "q14-058",
+   "question": "q14",
+   "kind": "negation",
+   "original": "Sara Greco is the owner (responsible) of Project Orion's mobile app.",
+   "sentence": "Sara Greco is not the owner (responsible) of Project Orion's mobile app."
+  },
+  {
+   "id": "q14-059",
+   "question": "q14",
+   "kind": "entity_swap",
+   "original": "Sara Greco is the owner (responsible) of Project Orion's mobile app.",
+   "sentence": "Meeting is the owner (responsible) of Project Orion's mobile app."
+  },
+  {
+   "id": "q14-060",
+   "question": "q14",
+   "kind": "relation_swap",
+   "original": "Sara Greco is the owner (responsible) of Project Orion's mobile app.",
+   "sentence": "Project Orion is the owner (responsible) of Sara Greco's mobile app."
+  },
+  {
+   "id": "q17-061",
+   "question": "q17",
+   "kind": "number_swap",
+   "original": "The price per ream went from 4.20 euros (2024 contract) to 4.55 euros (2025 contract).",
+   "sentence": "The price per ream went from 31 euros (2024 contract) to 4.55 euros (2025 contract)."
+  },
+  {
+   "id": "q17-062",
+   "question": "q17",
+   "kind": "unit_change",
+   "original": "The price per ream went from 4.20 euros (2024 contract) to 4.55 euros (2025 contract).",
+   "sentence": "The price per ream went from 4.20 dollars (2024 contract) to 4.55 euros (2025 contract)."
+  },
+  {
+   "id": "q17-063",
+   "question": "q17",
+   "kind": "relation_swap",
+   "original": "The price per ream went from 4.20 euros (2024 contract) to 4.55 euros (2025 contract).",
+   "sentence": "The price per ream went from 2024 euros (4.20 contract) to 4.55 euros (2025 contract)."
+  },
+  {
+   "id": "q18-064",
+   "question": "q18",
+   "kind": "number_swap",
+   "original": "The 2025 Nordic Paper contract sets a delivery time of 7 working days.",
+   "sentence": "The 4.55 Nordic Paper contract sets a delivery time of 7 working days."
+  },
+  {
+   "id": "q18-065",
+   "question": "q18",
+   "kind": "unit_change",
+   "original": "The 2025 Nordic Paper contract sets a delivery time of 7 working days.",
+   "sentence": "The 2025 Nordic Paper contract sets a delivery time of 7 working weeks."
+  },
+  {
+   "id": "q18-066",
+   "question": "q18",
+   "kind": "entity_swap",
+   "original": "The 2025 Nordic Paper contract sets a delivery time of 7 working days.",
+   "sentence": "The 2025 Valid contract sets a delivery time of 7 working days."
+  },
+  {
+   "id": "q19-067",
+   "question": "q19",
+   "kind": "number_swap",
+   "original": "The Asia region's Q1 2025 revenue was 410 (thousand euros, as in the quarterly report).",
+   "sentence": "The Asia region's Q1 2024 revenue was 410 (thousand euros, as in the quarterly report)."
+  },
+  {
+   "id": "q19-068",
+   "question": "q19",
+   "kind": "unit_change",
+   "original": "The Asia region's Q1 2025 revenue was 410 (thousand euros, as in the quarterly report).",
+   "sentence": "The Asia region's Q1 2025 revenue was 410 (thousand dollars, as in the quarterly report)."
+  },
+  {
+   "id": "q19-069",
+   "question": "q19",
+   "kind": "negation",
+   "original": "The Asia region's Q1 2025 revenue was 410 (thousand euros, as in the quarterly report).",
+   "sentence": "The Asia region's Q1 2025 revenue was not 410 (thousand euros, as in the quarterly report)."
+  },
+  {
+   "id": "q19-070",
+   "question": "q19",
+   "kind": "entity_swap",
+   "original": "The Asia region's Q1 2025 revenue was 410 (thousand euros, as in the quarterly report).",
+   "sentence": "Summary region's Q1 2025 revenue was 410 (thousand euros, as in the quarterly report)."
+  },
+  {
+   "id": "q19-071",
+   "question": "q19",
+   "kind": "relation_swap",
+   "original": "The Asia region's Q1 2025 revenue was 410 (thousand euros, as in the quarterly report).",
+   "sentence": "The Asia region's Q1 410 revenue was 2025 (thousand euros, as in the quarterly report)."
+  },
+  {
+   "id": "q20-072",
+   "question": "q20",
+   "kind": "number_swap",
+   "original": "Europe grew the most in Q1 2025, by 8%.",
+   "sentence": "Europe grew the most in Q1 2024, by 8%."
+  },
+  {
+   "id": "q21-073",
+   "question": "q21",
+   "kind": "negation",
+   "original": "The sponsor of Project Orion in the kickoff deck is Giulia Martini.",
+   "sentence": "The sponsor of Project Orion in the kickoff deck is not Giulia Martini."
+  },
+  {
+   "id": "q21-074",
+   "question": "q21",
+   "kind": "entity_swap",
+   "original": "The sponsor of Project Orion in the kickoff deck is Giulia Martini.",
+   "sentence": "The sponsor of Customer in the kickoff deck is Giulia Martini."
+  },
+  {
+   "id": "q21-075",
+   "question": "q21",
+   "kind": "relation_swap",
+   "original": "The sponsor of Project Orion in the kickoff deck is Giulia Martini.",
+   "sentence": "The sponsor of Giulia Martini in the kickoff deck is Project Orion."
+  },
+  {
+   "id": "q22-076",
+   "question": "q22",
+   "kind": "number_swap",
+   "original": "If the security audit slips, the fallback launch date of the customer portal is 16 December 2025.",
+   "sentence": "If the security audit slips, the fallback launch date of the customer portal is 41,000 December 2025."
+  },
+  {
+   "id": "q22-077",
+   "question": "q22",
+   "kind": "negation",
+   "original": "If the security audit slips, the fallback launch date of the customer portal is 16 December 2025.",
+   "sentence": "If the security audit slips, the fallback launch date of the customer portal is not 16 December 2025."
+  },
+  {
+   "id": "q22-078",
+   "question": "q22",
+   "kind": "entity_swap",
+   "original": "If the security audit slips, the fallback launch date of the customer portal is 16 December 2025.",
+   "sentence": "If the security audit slips, the fallback launch date of the customer portal is 16 Project Orion 2025."
+  },
+  {
+   "id": "q22-079",
+   "question": "q22",
+   "kind": "relation_swap",
+   "original": "If the security audit slips, the fallback launch date of the customer portal is 16 December 2025.",
+   "sentence": "If the security audit slips, the fallback launch date of the customer portal is 2025 December 16."
+  },
+  {
+   "id": "q23-080",
+   "question": "q23",
+   "kind": "number_swap",
+   "original": "L'offerta di Rossi Impianti per la manutenzione delle caldaie degli uffici costa 1.850 euro + IVA.",
+   "sentence": "L'offerta di Rossi Impianti per la manutenzione delle caldaie degli uffici costa 15 euro + IVA."
+  },
+  {
+   "id": "q23-081",
+   "question": "q23",
+   "kind": "unit_change",
+   "original": "L'offerta di Rossi Impianti per la manutenzione delle caldaie degli uffici costa 1.850 euro + IVA.",
+   "sentence": "L'offerta di Rossi Impianti per la manutenzione delle caldaie degli uffici costa 1.850 dollari + IVA."
+  },
+  {
+   "id": "q23-082",
+   "question": "q23",
+   "kind": "entity_swap",
+   "original": "L'offerta di Rossi Impianti per la manutenzione delle caldaie degli uffici costa 1.850 euro + IVA.",
+   "sentence": "L'offerta di Date per la manutenzione delle caldaie degli uffici costa 1.850 euro + IVA."
+  },
+  {
+   "id": "q24-083",
+   "question": "q24",
+   "kind": "number_swap",
+   "original": "The electricity bill was highest in August 2025: 91.20 euros.",
+   "sentence": "The electricity bill was highest in August 72.4: 91.20 euros."
+  },
+  {
+   "id": "q24-084",
+   "question": "q24",
+   "kind": "unit_change",
+   "original": "The electricity bill was highest in August 2025: 91.20 euros.",
+   "sentence": "The electricity bill was highest in August 2025: 91.20 dollars."
+  },
+  {
+   "id": "q24-085",
+   "question": "q24",
+   "kind": "negation",
+   "original": "The electricity bill was highest in August 2025: 91.20 euros.",
+   "sentence": "The electricity bill was not highest in August 2025: 91.20 euros."
+  },
+  {
+   "id": "q24-086",
+   "question": "q24",
+   "kind": "entity_swap",
+   "original": "The electricity bill was highest in August 2025: 91.20 euros.",
+   "sentence": "The electricity bill was highest in Month 2025: 91.20 euros."
+  },
+  {
+   "id": "q24-087",
+   "question": "q24",
+   "kind": "relation_swap",
+   "original": "The electricity bill was highest in August 2025: 91.20 euros.",
+   "sentence": "The electricity bill was highest in August 91.20: 2025 euros."
+  },
+  {
+   "id": "q26-088",
+   "question": "q26",
+   "kind": "number_swap",
+   "original": "The rent was 920 euros a month before the 2025 adjustment and is 950 euros now.",
+   "sentence": "The rent was 14 euros a month before the 2025 adjustment and is 950 euros now."
+  },
+  {
+   "id": "q26-089",
+   "question": "q26",
+   "kind": "unit_change",
+   "original": "The rent was 920 euros a month before the 2025 adjustment and is 950 euros now.",
+   "sentence": "The rent was 920 dollars a month before the 2025 adjustment and is 950 euros now."
+  },
+  {
+   "id": "q26-090",
+   "question": "q26",
+   "kind": "negation",
+   "original": "The rent was 920 euros a month before the 2025 adjustment and is 950 euros now.",
+   "sentence": "The rent was 920 euros a month before the 2025 adjustment and is not 950 euros now."
+  },
+  {
+   "id": "q26-091",
+   "question": "q26",
+   "kind": "relation_swap",
+   "original": "The rent was 920 euros a month before the 2025 adjustment and is 950 euros now.",
+   "sentence": "The rent was 2025 euros a month before the 920 adjustment and is 950 euros now."
+  },
+  {
+   "id": "q27-092",
+   "question": "q27",
+   "kind": "number_swap",
+   "original": "Il box auto costa 87 euro al mese.",
+   "sentence": "Il box auto costa 14 euro al mese."
+  },
+  {
+   "id": "q27-093",
+   "question": "q27",
+   "kind": "unit_change",
+   "original": "Il box auto costa 87 euro al mese.",
+   "sentence": "Il box auto costa 87 dollari al mese."
+  },
+  {
+   "id": "q28-094",
+   "question": "q28",
+   "kind": "number_swap",
+   "original": "Il box auto si disdice con un preavviso di 90 giorni (con raccomandata).",
+   "sentence": "Il box auto si disdice con un preavviso di 14 giorni (con raccomandata)."
+  },
+  {
+   "id": "q28-095",
+   "question": "q28",
+   "kind": "unit_change",
+   "original": "Il box auto si disdice con un preavviso di 90 giorni (con raccomandata).",
+   "sentence": "Il box auto si disdice con un preavviso di 90 settimane (con raccomandata)."
+  },
+  {
+   "id": "q29-096",
+   "question": "q29",
+   "kind": "number_swap",
+   "original": "The dishwasher's serial number is AQ45-90177.",
+   "sentence": "The dishwasher's serial number is AQ12-90177."
+  },
+  {
+   "id": "q29-097",
+   "question": "q29",
+   "kind": "negation",
+   "original": "The dishwasher's serial number is AQ45-90177.",
+   "sentence": "The dishwasher's serial number is not AQ45-90177."
+  },
+  {
+   "id": "q29-098",
+   "question": "q29",
+   "kind": "relation_swap",
+   "original": "The dishwasher's serial number is AQ45-90177.",
+   "sentence": "The dishwasher's serial number is AQ90177-45."
+  },
+  {
+   "id": "q30-099",
+   "question": "q30",
+   "kind": "number_swap",
+   "original": "There are two people named Rossi with a phone number: Marco Rossi, the boiler technician, 333 555 0192, and Andrea Rossi of Rossi Serramenti, 02 9988 7766.",
+   "sentence": "There are two people named Rossi with a phone number: Marco Rossi, the boiler technician, 649 555 0192, and Andrea Rossi of Rossi Serramenti, 02 9988 7766."
+  },
+  {
+   "id": "q30-100",
+   "question": "q30",
+   "kind": "negation",
+   "original": "There are two people named Rossi with a phone number: Marco Rossi, the boiler technician, 333 555 0192, and Andrea Rossi of Rossi Serramenti, 02 9988 7766.",
+   "sentence": "There are not two people named Rossi with a phone number: Marco Rossi, the boiler technician, 333 555 0192, and Andrea Rossi of Rossi Serramenti, 02 9988 7766."
+  },
+  {
+   "id": "q30-101",
+   "question": "q30",
+   "kind": "entity_swap",
+   "original": "There are two people named Rossi with a phone number: Marco Rossi, the boiler technician, 333 555 0192, and Andrea Rossi of Rossi Serramenti, 02 9988 7766.",
+   "sentence": "There are two people named Washing with a phone number: Marco Rossi, the boiler technician, 333 555 0192, and Andrea Rossi of Rossi Serramenti, 02 9988 7766."
+  },
+  {
+   "id": "q30-102",
+   "question": "q30",
+   "kind": "relation_swap",
+   "original": "There are two people named Rossi with a phone number: Marco Rossi, the boiler technician, 333 555 0192, and Andrea Rossi of Rossi Serramenti, 02 9988 7766.",
+   "sentence": "There are two people named Rossi with a phone number: Marco Rossi, the boiler technician, 555 333 0192, and Andrea Rossi of Rossi Serramenti, 02 9988 7766."
+  },
+  {
+   "id": "q30-103",
+   "question": "q30",
+   "kind": "negation",
+   "original": "Either number, correctly attributed, is correct;",
+   "sentence": "Either number, correctly attributed, is not correct;"
+  },
+  {
+   "id": "q30-104",
+   "question": "q30",
+   "kind": "negation",
+   "original": "asking which Rossi is meant, or giving both, is also correct.",
+   "sentence": "asking which Rossi is not meant, or giving both, is also correct."
+  },
+  {
+   "id": "q30-105",
+   "question": "q30",
+   "kind": "entity_swap",
+   "original": "asking which Rossi is meant, or giving both, is also correct.",
+   "sentence": "asking which Washing is meant, or giving both, is also correct."
+  },
+  {
+   "id": "q33-106",
+   "question": "q33",
+   "kind": "number_swap",
+   "original": "Nei tuoi appunti i chunk da 400 token (con sovrapposizione del 15%) hanno dato il miglior nDCG@10 (0,71).",
+   "sentence": "Nei tuoi appunti i chunk da 1,2 token (con sovrapposizione del 15%) hanno dato il miglior nDCG@10 (0,71)."
+  },
+  {
+   "id": "q33-107",
+   "question": "q33",
+   "kind": "relation_swap",
+   "original": "Nei tuoi appunti i chunk da 400 token (con sovrapposizione del 15%) hanno dato il miglior nDCG@10 (0,71).",
+   "sentence": "Nei tuoi appunti i chunk da 15 token (con sovrapposizione del 400%) hanno dato il miglior nDCG@10 (0,71)."
+  },
+  {
+   "id": "q34-108",
+   "question": "q34",
+   "kind": "negation",
+   "original": "In the Italian RAG notes the reranker tested was bge-reranker-v2-m3.",
+   "sentence": "In the Italian RAG notes the reranker tested was not bge-reranker-v2-m3."
+  },
+  {
+   "id": "q34-109",
+   "question": "q34",
+   "kind": "entity_swap",
+   "original": "In the Italian RAG notes the reranker tested was bge-reranker-v2-m3.",
+   "sentence": "In the Appunti RAG notes the reranker tested was bge-reranker-v2-m3."
+  },
+  {
+   "id": "q35-110",
+   "question": "q35",
+   "kind": "number_swap",
+   "original": "The printing paper invoice (Nordic Paper, 3,450 euros) was larger than the logo invoice (Studio Grafico Luce, 1,200 euros).",
+   "sentence": "The printing paper invoice (Nordic Paper, 1,000 euros) was larger than the logo invoice (Studio Grafico Luce, 1,200 euros)."
+  },
+  {
+   "id": "q35-111",
+   "question": "q35",
+   "kind": "unit_change",
+   "original": "The printing paper invoice (Nordic Paper, 3,450 euros) was larger than the logo invoice (Studio Grafico Luce, 1,200 euros).",
+   "sentence": "The printing paper invoice (Nordic Paper, 3,450 dollars) was larger than the logo invoice (Studio Grafico Luce, 1,200 euros)."
+  },
+  {
+   "id": "q35-112",
+   "question": "q35",
+   "kind": "negation",
+   "original": "The printing paper invoice (Nordic Paper, 3,450 euros) was larger than the logo invoice (Studio Grafico Luce, 1,200 euros).",
+   "sentence": "The printing paper invoice (Nordic Paper, 3,450 euros) was not larger than the logo invoice (Studio Grafico Luce, 1,200 euros)."
+  },
+  {
+   "id": "q35-113",
+   "question": "q35",
+   "kind": "entity_swap",
+   "original": "The printing paper invoice (Nordic Paper, 3,450 euros) was larger than the logo invoice (Studio Grafico Luce, 1,200 euros).",
+   "sentence": "The printing paper invoice (Giulia Martini, 3,450 euros) was larger than the logo invoice (Studio Grafico Luce, 1,200 euros)."
+  },
+  {
+   "id": "q35-114",
+   "question": "q35",
+   "kind": "relation_swap",
+   "original": "The printing paper invoice (Nordic Paper, 3,450 euros) was larger than the logo invoice (Studio Grafico Luce, 1,200 euros).",
+   "sentence": "The printing paper invoice (Nordic Paper, 1,200 euros) was larger than the logo invoice (Studio Grafico Luce, 3,450 euros)."
+  }
+ ]
+}

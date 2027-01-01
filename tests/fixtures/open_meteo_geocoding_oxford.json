@@ -1,0 +1,49 @@
+{
+ "results": [
+  {
+   "id": 2640729,
+   "name": "Oxford",
+   "latitude": 51.75222,
+   "longitude": -1.25596,
+   "elevation": 72.0,
+   "feature_code": "PPLA2",
+   "country_code": "GB",
+   "admin1": "England",
+   "admin2": "Oxfordshire",
+   "timezone": "Europe/London",
+   "population": 171380,
+   "country_id": 2635167,
+   "country": "United Kingdom"
+  },
+  {
+   "id": 4440076,
+   "name": "Oxford",
+   "latitude": 34.36650,
+   "longitude": -89.51925,
+   "elevation": 154.0,
+   "feature_code": "PPLA2",
+   "country_code": "US",
+   "admin1": "Mississippi",
+   "admin2": "Lafayette",
+   "timezone": "America/Chicago",
+   "population": 25416,
+   "country_id": 6252001,
+   "country": "United States"
+  },
+  {
+   "id": 6094817,
+   "name": "Oxford",
+   "latitude": 45.73345,
+   "longitude": -63.86542,
+   "elevation": 17.0,
+   "feature_code": "PPL",
+   "country_code": "CA",
+   "admin1": "Nova Scotia",
+   "timezone": "America/Halifax",
+   "population": 1190,
+   "country_id": 6251999,
+   "country": "Canada"
+  }
+ ],
+ "generationtime_ms": 0.6
+}

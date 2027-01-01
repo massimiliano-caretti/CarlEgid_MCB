@@ -1,0 +1,3 @@
+schema_version: "1.1"
+name: price-watch
+expected_outcome: "A schedule that keeps silent when nothing changed, tried once."

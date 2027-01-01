@@ -1,0 +1,20 @@
+id: 01_invoice_rounding
+title: VAT rounding off by one cent
+category: bugfix_single
+language: python
+difficulty: easy
+time_budget_s: 900
+requires: [python]
+prompt: |
+  Le fatture a volte hanno un centesimo in meno. Esempio: imponibile 10,25 € con IVA al 22% deve dare
+  IVA 2,26 € (arrotondamento commerciale al centesimo, mezzo centesimo per eccesso) ma il programma
+  calcola 2,25 €. Correggi il calcolo in invoicing/totals.py: gli importi devono restare Decimal e il
+  totale fattura è la somma delle righe già arrotondate.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_rounding.py]
+  regression: [test_hidden_render_regression.py]
+allowed: ["invoicing/**", "tests/**"]

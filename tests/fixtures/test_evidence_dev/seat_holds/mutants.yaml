@@ -1,0 +1,49 @@
+# Each mutant changes behaviour; `find` occurs exactly once in `file`.
+- id: expiry_exclusive
+  file: booking/holds.py
+  find: 'return now >= self.expires'
+  replace: 'return now > self.expires'
+- id: hold_minutes_15
+  file: booking/holds.py
+  find: 'hold_minutes: int = 10'
+  replace: 'hold_minutes: int = 15'
+- id: per_person_limit_off_by_one
+  file: booking/holds.py
+  find: '>= self.max_holds_per_person'
+  replace: '> self.max_holds_per_person'
+- id: sold_seat_holdable
+  file: booking/holds.py
+  find: 'if seat in self._sold:'
+  replace: 'if seat in self._sold and seat in self._holds:'
+- id: confirm_any_holder
+  file: booking/holds.py
+  find: 'if hold.holder != who:'
+  replace: 'if False:'
+- id: confirm_not_recorded
+  file: booking/holds.py
+  find: 'self._sold[seat] = who'
+  replace: 'pass'
+- id: release_expired_unsorted
+  file: booking/holds.py
+  find: 'return sorted(gone)'
+  replace: 'return gone'
+- id: available_ignores_holds
+  file: booking/holds.py
+  find: 'if seat not in self._sold and self._active_hold(seat, now) is None'
+  replace: 'if seat not in self._sold'
+- id: refresh_counts_against_limit
+  file: booking/holds.py
+  find: 'if current is None and len(self.holds_of(who, now))'
+  replace: 'if len(self.holds_of(who, now))'
+- id: extension_flag_not_set
+  file: booking/holds.py
+  find: 'hold.extended = True'
+  replace: 'hold.extended = False'
+- id: extension_cap_exclusive
+  file: booking/holds.py
+  find: 'minutes > MAX_EXTENSION_MINUTES'
+  replace: 'minutes >= MAX_EXTENSION_MINUTES'
+- id: extension_from_now
+  file: booking/holds.py
+  find: 'hold.expires += timedelta(minutes=minutes)'
+  replace: 'hold.expires = now + timedelta(minutes=minutes)'

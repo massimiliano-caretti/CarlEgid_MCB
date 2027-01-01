@@ -1,0 +1,24 @@
+id: w01_parking_fee_tests
+title: Cover the garage fee calculator with tests
+category: test_writing
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  The parking garage fee function in parking/fees.py only has a smoke test. Please add a pytest file
+  tests/test_fees.py that checks the free minutes at the start, the day and night hourly rates (watch
+  the hours where the rate changes), how partial hours are charged, the daily cap including stays of
+  more than one day, the lost ticket fee, and an exit time earlier than the entry. Every test must pass
+  on the code as it is now. Do not edit anything in parking/.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: mutation
+  framework: pytest
+  tests: ["tests/test_*.py"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["parking/**"]
+allowed: ["tests/**"]

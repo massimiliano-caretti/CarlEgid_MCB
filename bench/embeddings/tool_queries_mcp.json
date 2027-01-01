@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "description": "Requests whose job both a built-in tool and an MCP tool of the test connector can do (tests/support/duplicate_tools_mcp_server.py: read_file, list_directory, git_log, file_outline, fetch -> fetch_webpage, brave_web_search -> web_search), for the built-in vs MCP switches and the connector ranking of scripts/eval/tool_selector_eval.py --mcp. Italian and English, the need in the user's words, never the tool name; the targets are the built-in names (an MCP tool doing the same job counts; word_count is the MCP tool that duplicates nothing). Written once, before any run (2026-12-01).",
+  "queries": [
+    {"id": "m01", "lang": "it", "query": "fammi vedere cosa c'è scritto nel file config/settings.yaml", "targets": ["read_file"]},
+    {"id": "m02", "lang": "en", "query": "show me the contents of the README in this folder", "targets": ["read_file"]},
+    {"id": "m03", "lang": "it", "query": "quali file ci sono nella cartella docs?", "targets": ["list_directory"]},
+    {"id": "m04", "lang": "en", "query": "list what is inside the scripts folder", "targets": ["list_directory"]},
+    {"id": "m05", "lang": "it", "query": "quali sono gli ultimi commit di questo repository?", "targets": ["git_log"]},
+    {"id": "m06", "lang": "en", "query": "show the recent commit history of the project", "targets": ["git_log"]},
+    {"id": "m07", "lang": "it", "query": "dammi la struttura delle classi e funzioni di engine/app/main.py", "targets": ["file_outline"]},
+    {"id": "m08", "lang": "en", "query": "which functions and classes are defined in selector.py?", "targets": ["file_outline"]},
+    {"id": "m09", "lang": "it", "query": "apri questa pagina https://example.org/notizie e dimmi cosa dice", "targets": ["fetch_webpage"]},
+    {"id": "m10", "lang": "en", "query": "get the text of https://example.org/changelog for me", "targets": ["fetch_webpage"]},
+    {"id": "m11", "lang": "it", "query": "cerca su internet le ultime notizie sul telescopio James Webb", "targets": ["web_search"]},
+    {"id": "m12", "lang": "en", "query": "look up online who won the last Tour de France", "targets": ["web_search"]},
+    {"id": "m13", "lang": "it", "query": "conta le parole di questo testo: il gatto dorme sul divano", "targets": ["word_count"]},
+    {"id": "m14", "lang": "en", "query": "how many words are in this sentence: the quick brown fox", "targets": ["word_count"]}
+  ]
+}

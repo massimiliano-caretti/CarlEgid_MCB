@@ -1,0 +1,24 @@
+id: state_order_workflow
+title: Cancelled orders get shipped
+category: bugfix_multi
+language: python
+difficulty: medium
+time_budget_s: 600
+requires: [python]
+prompt: |
+  Support found orders that were shipped after being cancelled: orders.status.advance accepts any event in any
+  status. Enforce the workflow written in docs/workflow.md: an event that is not allowed in the current status
+  raises orders.status.InvalidTransition (already defined). Also add allowed_events(status), the events allowed in
+  that status sorted by name, and can_reach(status, target), whether some sequence of events leads from status to
+  target (a status reaches itself).
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_workflow.py]
+  regression: [test_hidden_status_regression.py]
+allowed: ["orders/**", "tests/**", "docs/**"]
+pilot:
+  family: state_transitions
+  contrast: false
+  expected: [state_machine]               # finite statuses, labelled transitions, reachability
+  pairs_with: state_ticket_events         # the same structure, another question (shortest event list)

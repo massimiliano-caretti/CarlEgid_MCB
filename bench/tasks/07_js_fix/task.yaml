@@ -1,0 +1,5 @@
+title: Bug in JavaScript
+prompt: 'La funzione capitalizeWords in textutils.js non funziona con spazi multipli
+  e lettere accentate minuscole: deve rendere maiuscola la prima lettera di ogni parola
+  lasciando invariati gli spazi. Correggila.'
+check: node

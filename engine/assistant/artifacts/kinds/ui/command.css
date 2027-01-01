@@ -1,0 +1,21 @@
+/* the command menu: cmdk's parts (its own attributes mark the group headings and the active item) */
+.cui-command { display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden;
+  border-radius: var(--cui-radius); background: var(--surface); color: var(--ink); }
+.cui-command-search { display: flex; align-items: center; gap: .5rem; height: 2.75rem; padding: 0 .75rem;
+  border-bottom: 1px solid var(--border); color: var(--ink-2); }
+.cui-command-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent;
+  color: var(--ink); font: inherit; font-size: .875rem; }
+.cui-command-input::placeholder { color: var(--ink-2); }
+.cui-command-list { max-height: 300px; overflow-x: hidden; overflow-y: auto; scroll-padding-block: .25rem; }
+.cui-command-empty { padding: 1.5rem 0; text-align: center; font-size: .875rem; color: var(--ink-2); }
+.cui-command-group { padding: .25rem; overflow: hidden; }
+.cui-command-group [cmdk-group-heading] { padding: .375rem .5rem; font-size: .75rem; font-weight: 500; color: var(--ink-2); }
+.cui-command-item { position: relative; display: flex; align-items: center; gap: .5rem; padding: .375rem .5rem;
+  border-radius: calc(var(--cui-radius) - 2px); font-size: .875rem; cursor: default; user-select: none; outline: none; }
+.cui-command-item[data-selected="true"] { background: var(--code-bg); color: var(--ink); }
+.cui-command-item[data-disabled="true"] { opacity: .5; pointer-events: none; }
+.cui-command-item svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+.cui-command-separator { height: 1px; margin: 0 -.25rem; background: var(--border); }
+.cui-command-shortcut { margin-left: auto; font-size: .75rem; letter-spacing: .1em; color: var(--ink-2); }
+.cui-command-dialog { padding: 0; overflow: hidden; }
+.cui-command-dialog .cui-command-search { height: 3rem; }

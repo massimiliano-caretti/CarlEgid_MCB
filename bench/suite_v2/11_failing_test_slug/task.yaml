@@ -1,0 +1,19 @@
+id: 11_failing_test_slug
+title: Failing test on accented titles (test is right)
+category: failing_test
+language: python
+difficulty: easy
+time_budget_s: 900
+requires: [python]
+prompt: |
+  tests/test_slug.py::test_accented_titles fails. The test is correct: fix the code in slugkit so it
+  passes, without breaking the other tests. Do not modify anything under tests/.
+visible:
+  command: pytest
+  expect: fail
+check:
+  kind: pytest
+  target: [test_hidden_slug.py]
+  regression: [test_hidden_slug_regression.py]
+protected: ["tests/**"]
+allowed: ["slugkit/**"]

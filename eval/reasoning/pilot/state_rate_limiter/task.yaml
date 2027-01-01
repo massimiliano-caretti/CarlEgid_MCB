@@ -1,0 +1,26 @@
+id: state_rate_limiter
+title: The rate limiter lets twice the limit through at the window change
+category: bugfix_single
+language: python
+difficulty: medium
+time_budget_s: 600
+requires: [python]
+prompt: |
+  Our API limiter, ratelimit.limiter.Limiter, promises at most `limit` requests in ANY span of `window` seconds,
+  but clients get twice that through around the window change: with limit 10 and window 60, ten requests at
+  59.9 s and ten more at 60.1 s are all allowed. Fix allow(now) so the promise holds for every span: a request at
+  time t is allowed only when fewer than `limit` allowed requests have times in (t - window, t]; a refused request
+  does not count. Times never go backwards. A limiter lives for weeks: its memory must stay bounded by `limit`.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_any_span.py]
+  regression: [test_hidden_limiter_regression.py]
+allowed: ["ratelimit/**", "tests/**"]
+pilot:
+  family: state_transitions
+  contrast: true                        # it reads like a state machine (open / throttled), but the state is the
+                                        # last `limit` allowed times, not a finite set of states
+  expected: []                          # silence: a sliding log, no method card fits
+  obvious: state_machine
+  pairs_with: state_order_workflow      # similar wording ("states" of the limiter), a different structure

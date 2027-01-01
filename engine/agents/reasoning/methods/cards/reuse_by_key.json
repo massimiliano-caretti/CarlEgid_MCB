@@ -1,0 +1,95 @@
+{
+ "id": "reuse_by_key",
+ "version": 1,
+ "name": "reuse by key (memoisation within one snapshot)",
+ "signature": {
+  "objective": [
+   "min",
+   "find",
+   "count",
+   "estimate"
+  ],
+  "any": [
+   "property:repeated_inputs"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "repeated",
+   "text": "the same key (input) is asked for more than once",
+   "test": {
+    "property": "repeated_inputs"
+   }
+  },
+  {
+   "id": "immutable",
+   "text": "the data cannot change between two requests for a key (one immutable snapshot)",
+   "test": {
+    "property": "immutable_inputs"
+   }
+  },
+  {
+   "id": "same_answer_per_key",
+   "text": "a key gives the same answer to every caller (no per-caller authorised view)",
+   "test": {
+    "no_property": "context_dependent"
+   }
+  }
+ ],
+ "limitations": [
+  "valid inside one snapshot only: a cache that outlives it needs invalidation",
+  "the key must hold everything the answer depends on (caller, permissions, time)"
+ ],
+ "principle": "Fetch each distinct key once and give the answer back to every place that asked for it, by index; the work falls from the number of requests to the number of distinct keys.",
+ "prerequisite": "Repeated keys, data that cannot change while the work runs, and one answer per key for everyone.",
+ "counterexample": "Equal keys that can return different authorised views (per caller), or data that changes between the requests.",
+ "solver": {
+  "kind": "methods",
+  "function": "reuse_by_key",
+  "call": "run_python: from carlegid_math import methods; methods.reuse_by_key(keys)"
+ },
+ "domains": [
+  "software",
+  "networking",
+  "finance"
+ ],
+ "example": {
+  "problem": "A report asks the price list for products k1, k2, k1, k3, k2 inside one frozen snapshot: the fewest reads.",
+  "structure": {
+   "entities": [
+    "report",
+    "price list"
+   ],
+   "objective": {
+    "sense": "min",
+    "of": "reads"
+   },
+   "properties": [
+    "repeated_inputs",
+    "immutable_inputs"
+   ]
+  },
+  "solver_args": {
+   "keys": [
+    "k1",
+    "k2",
+    "k1",
+    "k3",
+    "k2"
+   ]
+  },
+  "expected": [
+   [
+    "fetches",
+    3,
+    0
+   ],
+   [
+    "saved",
+    2,
+    0
+   ]
+  ],
+  "answer": "3 reads (k1, k2, k3), 2 saved; the five answers rebuilt in order by index"
+ }
+}

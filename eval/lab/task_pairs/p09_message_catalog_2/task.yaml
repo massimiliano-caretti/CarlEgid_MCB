@@ -1,0 +1,29 @@
+id: p09_message_catalog_2
+title: A message for a full store
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'save must refuse a new name when the store already holds 3 names: it returns the user message "Too many
+  files." ("Troppi file." in Italian) and stores nothing.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_full.py
+  regression:
+  - test_hidden_load.py
+pair:
+  id: p09_message_catalog
+  step: 2
+  lesson: user messages come from i18n/messages.py t(key), each key in both en and it
+conventions:
+- glob: files/**/*.py
+  must_not: return\s+[\"'][A-Z]
+  why: messages come from t(key)

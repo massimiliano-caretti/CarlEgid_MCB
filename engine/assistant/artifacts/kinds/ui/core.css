@@ -1,0 +1,17 @@
+/* CarlEgid's UI components (kinds/react_ui.py): the shared tokens. Every rule is one class (a Tailwind-style class
+   the component adds comes later in the page and wins); colours from the page's theme (theme.py), light and dark. */
+:root { --cui-danger: #c62828; --cui-danger-fill: #c62828; --cui-field: #86857f; --cui-radius: 8px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --cui-danger: #f07070; --cui-field: #76756e; } }
+:root[data-theme="dark"] { --cui-danger: #f07070; --cui-field: #76756e; }
+.cui-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0; }
+.cui-icon { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+.cui-ring:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cui-float { position: fixed; top: 0; left: 0; z-index: 60; }
+.cui-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .5); }
+@media (prefers-reduced-motion: no-preference) {
+  .cui-float, .cui-dialog, .cui-sheet { animation: cui-in .14s ease-out; }
+  .cui-overlay { animation: cui-fade .14s ease-out; }
+}
+@keyframes cui-in { from { opacity: 0; transform: translateY(2px) scale(.98); } }
+@keyframes cui-fade { from { opacity: 0; } }

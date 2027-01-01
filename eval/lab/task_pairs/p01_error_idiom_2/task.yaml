@@ -1,0 +1,28 @@
+id: p01_error_idiom_2
+title: Refuse an e-mail without @
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'make_user must refuse an e-mail address without an @ (code bad_email).
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_email.py
+  regression:
+  - test_hidden_quantity.py
+pair:
+  id: p01_error_idiom
+  step: 2
+  lesson: errors are raised as AppError(code) from shop/errors.py, never ValueError
+conventions:
+- glob: shop/**/*.py
+  must_not: raise (ValueError|TypeError|Exception)\b
+  why: the project's errors are AppError with a code

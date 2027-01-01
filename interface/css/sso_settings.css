@@ -1,0 +1,127 @@
+/* Company sign-in (PC-4.2, js/components/sso_settings_section.js): loaded with the section on its first opening.
+   Two cards on top (OpenID Connect, LDAP), each with its state at a glance: grey off, amber on but not complete,
+   green ready; the chosen card is lifted and outlined. Below: a setup path whose steps tick while you type, a preview
+   of what people will see, the fields in short groups, the group map with a badge per row, and the "Test connection"
+   checklist whose steps appear one after the other. Nothing moves under prefers-reduced-motion. */
+
+.sso-settings { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+
+/* --- the two cards ------------------------------------------------------------------------------------------- */
+.sso-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.sso-card {
+  position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px;
+  padding: 12px 14px; text-align: left; cursor: pointer; color: var(--text); background: var(--bg-input);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.sso-card::before {                               /* the state stripe on the left edge */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--text-muted);
+}
+.sso-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.sso-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.sso-card.chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-sm);
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--bg-input)); }
+.sso-card strong { font-size: 14px; }
+.sso-card small { grid-column: 1 / -1; color: var(--text-muted); font-size: 12px; }
+.sso-card-state { grid-column: 2; color: var(--text-soft); font-size: 12px; font-weight: 600; }
+.sso-card-dot { grid-row: span 2; width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); }
+.sso-card.ready::before, .sso-card.ready .sso-card-dot { background: var(--success); }
+.sso-card.ready .sso-card-dot { box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 22%, transparent);
+  animation: sso-glow 2.4s ease-in-out infinite; }
+.sso-card.partial::before, .sso-card.partial .sso-card-dot { background: var(--warning); }
+
+/* --- the chosen section's form ------------------------------------------------------------------------------- */
+.sso-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg); background: var(--bg-elevated); animation: sso-arrive .22s ease-out; }
+.sso-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+
+.sso-path { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sso-path li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--text-muted); font-size: 12px; transition: all .2s ease; }
+.sso-path-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--bg-hover); font-size: 11px; font-weight: 700; }
+.sso-path li.done { color: var(--text); border-color: color-mix(in srgb, var(--success) 55%, var(--border)); }
+.sso-path li.done .sso-path-mark { background: var(--success); color: var(--bg-app); animation: sso-pop .25s ease-out; }
+
+.sso-preview { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-md);
+  border: 1px dashed var(--border); }
+.sso-preview-oidc { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 8px 12px; }
+.sso-fake-button { justify-self: start; padding: 7px 16px; border-radius: var(--radius-md); font-weight: 600;
+  color: var(--on-accent); background: var(--accent); box-shadow: var(--shadow-sm); }
+.sso-copy { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sso-copy code { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+
+/* --- fields -------------------------------------------------------------------------------------------------- */
+.sso-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; margin: 0;
+  padding: 10px 12px 12px; border: 1px solid var(--border-soft); border-radius: var(--radius-md); }
+.sso-group legend { padding: 0 6px; font-weight: 600; color: var(--text-soft); }
+.sso-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sso-field.wide, .sso-group > .sso-map, .sso-group > .sso-label, .sso-secret { grid-column: 1 / -1; }
+.sso-label { font-size: 12px; font-weight: 600; color: var(--text-soft); }
+.sso-hint { color: var(--text-muted); font-size: 11.5px; line-height: 1.35; }
+.sso-secret { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 14px;
+  align-items: end; }
+.sso-secret > .sso-label { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+
+/* the switch: a real checkbox, drawn as a track */
+.sso-switch { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.sso-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sso-switch-track { flex: none; position: relative; width: 34px; height: 20px; margin-top: 1px; border-radius: 999px;
+  background: var(--bg-hover); border: 1px solid var(--border); transition: background .18s ease; }
+.sso-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--text-muted); transition: transform .18s ease, background .18s ease; }
+.sso-switch input:checked + .sso-switch-track { background: var(--accent); border-color: var(--accent); }
+.sso-switch input:checked + .sso-switch-track::after { transform: translateX(14px); background: var(--on-accent); }
+.sso-switch input:focus-visible + .sso-switch-track { box-shadow: var(--focus-ring); }
+.sso-switch-text { display: flex; flex-direction: column; gap: 2px; }
+
+/* --- the group map ------------------------------------------------------------------------------------------- */
+.sso-map { display: flex; flex-direction: column; gap: 6px; }
+.sso-map-rows { display: flex; flex-direction: column; gap: 6px; }
+.sso-map-row { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr) auto auto;
+  align-items: center; gap: 8px; animation: sso-arrive .18s ease-out; }
+.sso-map-arrow { color: var(--accent); font-weight: 700; }
+.sso-map-empty { margin: 0; color: var(--text-muted); font-size: 12px; }
+.sso-badge { justify-self: start; padding: 2px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap;
+  border: 1px solid var(--border); color: var(--text-soft); }
+.sso-badge.exists, .sso-badge.ok { border-color: color-mix(in srgb, var(--success) 55%, var(--border)); }
+.sso-badge.new { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); color: var(--accent-strong); }
+.sso-badge.scim { border-color: color-mix(in srgb, var(--warning) 60%, var(--border)); color: var(--warning); }
+.sso-badge.empty, .sso-badge.none { color: var(--text-muted); }
+
+/* --- actions and the test's checklist ------------------------------------------------------------------------ */
+.sso-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sso-dirty { color: var(--warning); font-size: 12px; font-weight: 600; }
+.sso-check { padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border); }
+.sso-check.ok { border-color: color-mix(in srgb, var(--success) 55%, var(--border)); }
+.sso-check.fail { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
+.sso-steps { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.sso-step { display: grid; grid-template-columns: 18px max-content 1fr; gap: 8px; align-items: baseline;
+  animation: sso-arrive .25s ease-out both; }
+.sso-step-mark { font-weight: 700; }
+.sso-step.ok .sso-step-mark { color: var(--success); }
+.sso-step.fail .sso-step-mark { color: var(--danger); }
+.sso-step-name { font-weight: 600; }
+.sso-step-detail { color: var(--text-muted); overflow-wrap: anywhere; }
+.sso-note { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); color: var(--text-soft);
+  background: var(--accent-soft); border-radius: 0 var(--radius-md) var(--radius-md) 0; font-size: 12.5px; }
+
+@keyframes sso-arrive { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes sso-pop { 0% { transform: scale(.6); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes sso-glow { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--success) 8%, transparent); } }
+
+@media (max-width: 640px) {
+  .sso-preview-oidc { grid-template-columns: 1fr; }
+  .sso-map-row { grid-template-columns: 1fr auto; }
+  .sso-map-arrow { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sso-card, .sso-form, .sso-path li, .sso-map-row, .sso-step, .sso-switch-track, .sso-switch-track::after,
+  .sso-card.ready .sso-card-dot, .sso-path li.done .sso-path-mark { animation: none; transition: none; }
+  .sso-card:hover { transform: none; }
+}
+:root[data-motion="reduce"] :is(.sso-card, .sso-form, .sso-path li, .sso-map-row, .sso-step, .sso-switch-track,
+  .sso-card-dot, .sso-path-mark) { animation: none; transition: none; }
+:root[data-motion="reduce"] .sso-switch-track::after { transition: none; }
+:root[data-motion="reduce"] .sso-card:hover { transform: none; }

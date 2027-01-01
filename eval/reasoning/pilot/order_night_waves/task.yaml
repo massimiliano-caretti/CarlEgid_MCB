@@ -1,0 +1,25 @@
+id: order_night_waves
+title: The nightly jobs run one at a time and no longer fit in the night
+category: feature_multi
+language: python
+difficulty: hard
+time_budget_s: 600
+requires: [python]
+prompt: |
+  The nightly jobs run one at a time and no longer fit in the night. nightly.waves.waves must group them into as
+  few waves as possible: the jobs of a wave run together, and the waves run one after another. Two jobs that
+  conflict (they lock the same database) must never be in the same wave; there is no other rule and no required
+  order between jobs. Return the waves with each wave's jobs sorted by name and the waves sorted by their first
+  job. We never have more than 12 jobs in a night, so the number of waves must be the true minimum.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_fewest_waves.py]
+  regression: [test_hidden_waves_regression.py]
+allowed: ["nightly/**", "tests/**"]
+pilot:
+  family: dependency_ordering
+  contrast: true                         # it reads like ordering in waves (layers), but it is a colouring
+  expected: [graph_colouring]            # conflicts as edges, the fewest groups = the chromatic number
+  obvious: gap:topological_order
+  pairs_with: order_migration_plan       # similar wording, a different constraint

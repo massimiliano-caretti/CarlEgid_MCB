@@ -1,0 +1,134 @@
+{
+ "id": "widest_path",
+ "version": 1,
+ "name": "widest (bottleneck) path",
+ "signature": {
+  "objective": [
+   "max",
+   "min"
+  ],
+  "any": [
+   "property:bottleneck",
+   "relation:connects"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "weakest_link",
+   "text": "a route is worth its weakest step (capacity, bandwidth, clearance), not the sum of its steps",
+   "test": {
+    "property": "bottleneck"
+   }
+  },
+  {
+   "id": "links_known",
+   "text": "the links between the places are known",
+   "test": {
+    "relation": "connects"
+   }
+  },
+  {
+   "id": "one_route",
+   "text": "one route between two points, not a tour of every stop",
+   "test": {
+    "no_property": "visit_all"
+   }
+  }
+ ],
+ "limitations": [
+  "one route carries everything: a load split over several routes is maximum flow",
+  "sense min gives the min-max route (the lowest highest step)"
+ ],
+ "principle": "Dijkstra with min in place of +: settle the place whose best weakest link is largest; the same value is the weakest link on the maximum spanning tree's path.",
+ "prerequisite": "The value of a route is its weakest (or strongest) link and every link is known.",
+ "counterexample": "Costs that add along the route (shortest path) or a load split over several routes (maximum flow).",
+ "solver": {
+  "kind": "methods",
+  "function": "widest_path",
+  "call": "run_python: from carlegid_math import methods; methods.widest_path(edges, source, target, sense)"
+ },
+ "domains": [
+  "logistics",
+  "networking",
+  "games"
+ ],
+ "example": {
+  "problem": "Bridges between towns A-E with load limits A-B 30, A-C 20, B-D 10, C-D 25, B-C 15, D-E 40 t: the heaviest truck from A to E.",
+  "structure": {
+   "entities": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "relations": [
+    {
+     "kind": "connects",
+     "between": [
+      "A",
+      "B"
+     ]
+    },
+    {
+     "kind": "connects",
+     "between": [
+      "D",
+      "E"
+     ]
+    }
+   ],
+   "objective": {
+    "sense": "max",
+    "of": "truck load from A to E"
+   },
+   "properties": [
+    "bottleneck"
+   ]
+  },
+  "solver_args": {
+   "edges": [
+    [
+     "A",
+     "B",
+     30
+    ],
+    [
+     "A",
+     "C",
+     20
+    ],
+    [
+     "B",
+     "D",
+     10
+    ],
+    [
+     "C",
+     "D",
+     25
+    ],
+    [
+     "B",
+     "C",
+     15
+    ],
+    [
+     "D",
+     "E",
+     40
+    ]
+   ],
+   "source": "A",
+   "target": "E"
+  },
+  "expected": [
+   [
+    "value",
+    20,
+    1e-09
+   ]
+  ],
+  "answer": "20 t along A-C-D-E (its weakest bridge A-C); the shorter A-B-D-E carries only 10 t"
+ }
+}

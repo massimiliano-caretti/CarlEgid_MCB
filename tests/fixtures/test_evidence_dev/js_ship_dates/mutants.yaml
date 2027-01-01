@@ -1,0 +1,49 @@
+# Each mutant changes behaviour; `find` occurs exactly once in `file`.
+- id: cutoff_exclusive
+  file: src/shipping-dates.js
+  find: 'orderTime.getUTCHours() >= cutoffHour'
+  replace: 'orderTime.getUTCHours() > cutoffHour'
+- id: cutoff_hour_15
+  file: src/shipping-dates.js
+  find: 'export const CUTOFF_HOUR = 14;'
+  replace: 'export const CUTOFF_HOUR = 15;'
+- id: sunday_is_workday
+  file: src/shipping-dates.js
+  find: 'return day === 0 || day === 6;'
+  replace: 'return day === 6;'
+- id: holidays_ignored
+  file: src/shipping-dates.js
+  find: 'return !holidays.includes(isoDay(date));'
+  replace: 'return true;'
+- id: negative_count_accepted
+  file: src/shipping-dates.js
+  find: 'if (!Number.isInteger(count) || count < 0) {'
+  replace: 'if (!Number.isInteger(count)) {'
+- id: add_business_days_one_extra
+  file: src/shipping-dates.js
+  find: 'while (added < count) {'
+  replace: 'while (added <= count) {'
+- id: between_counts_start_day
+  file: src/shipping-dates.js
+  find: 'for (let day = addDays(from, 1); day <= to;'
+  replace: 'for (let day = from; day <= to;'
+- id: between_end_exclusive
+  file: src/shipping-dates.js
+  find: 'day <= to; day = addDays(day, 1)'
+  replace: 'day < to; day = addDays(day, 1)'
+- id: between_sign_dropped
+  file: src/shipping-dates.js
+  find: 'return -businessDaysBetween(end, start, holidays);'
+  replace: 'return businessDaysBetween(end, start, holidays);'
+- id: min_days_default_1
+  file: src/shipping-dates.js
+  find: 'minDays = 2'
+  replace: 'minDays = 1'
+- id: ship_date_holiday_ignored
+  file: src/shipping-dates.js
+  find: 'if (!isBusinessDay(day, holidays) || orderTime'
+  replace: 'if (!isBusinessDay(day) || orderTime'
+- id: next_business_day_skips_weekends_only
+  file: src/shipping-dates.js
+  find: 'while (!isBusinessDay(day, holidays)) {'
+  replace: 'while (isWeekend(day)) {'

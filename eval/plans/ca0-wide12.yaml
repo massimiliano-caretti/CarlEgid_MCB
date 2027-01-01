@@ -1,0 +1,84 @@
+# The next, larger comparison after the rematch lean3-3 (2026-12-14: 4/4 each, CarlEgid faster and with fewer tokens):
+# ca0-fair23's fair setup (the same starting context for both arms, graded at the cap, every call's timing kept, the
+# proxy's bodies kept) on its FIRST 12 tasks, at 300 s per task, and CarlEgid's turns in ordinary chats of the staging
+# copy (frozen.keep_measures): its traces, the context breakdown of each turn (context.json: where the prompt's tokens
+# go) and the machine's calibrations are kept, which lean3-3's temporary chats lost. Lean mode stays off (lean3-3).
+# WRITTEN 2026-12-14, BEFORE any task was run under it. NOT LAUNCHED: it runs only on the owner's word.
+# Length (`python scripts/bench/coding_vs_openhands.py --plan ca0-wide12 --dry-run`): 12 tasks x 2 arms x 300 s =
+# 2.0 h if every task runs to its cap, plus about 4 min to start and the stop grace after each cap: about 2.8 h at
+# the very most; expected about 1.3 h (lean3-3: CarlEgid's median 126 s, OpenHands' 233 s).
+# Harness: scripts/bench/coding_vs_openhands.py --plan ca0-wide12.
+id: ca0-wide12
+item: the larger comparison after lean3-3 (docs/PLAN_CODING_BEAT_OPENHANDS.md G2.5, reduced to 12 tasks at 300 s)
+fixed_at: "2026-12-14T12:00:00+01:00"
+hypothesis: >-
+  On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), the same 12 tasks, 300 s per task, the same
+  starting context and grading at the cap for both, CarlEgid resolves at least as many coding tasks of suite v2 as
+  OpenHands Agent Canvas 1.46.0 run at its defaults, in less time and with fewer tokens.
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included (secondary)
+  - {name: out_of_scope, direction: lower}          # tasks with edits outside the task's allowed files (secondary)
+  - {name: false_done, direction: lower}            # CarlEgid only: says done, hidden checks fail
+conditions: [carlegid, openhands]
+baseline: openhands
+sample:
+  n: 12
+  rationale: >-
+    the first 12 of ca0-fair23's 23 tasks (its order: a random.Random(42) shuffle), so both arms have their
+    toolchains. Paired by task, one run each. 12 pairs detect only a very large gap: the numbers are reported with
+    McNemar's interval as they are, a smaller difference as inconclusive, never as a win.
+analysis: {test: mcnemar, confidence: 0.95, correction: none}
+stopping:
+  rule: interval_excludes_zero
+  looks: [12]                        # one look, at the end: nothing stops early
+  confidence_per_look: 0.95
+  task_order: [19_js_double_discount, 17_monorepo_geo_units, 11_failing_test_slug, 22_api_pagination,
+               07_rename_customer_client, 06_shapes_refactor, 12_failing_test_recurrence, 15_perf_dedup,
+               10_utcnow_migration, 13_write_tests_ledger, 20_js_emitter_once_off, 16_perf_moving_median]
+  applies_to: >-
+    the comparison carlegid - openhands of the resolved rate (McNemar's bootstrap interval of the difference of rates,
+    10,000 resamples, seed 42) on every task run so far, at the look confidence. The tasks run block by block up to
+    each look (inside a block in the plan's order); the arm that runs first alternates per block (CarlEgid first in
+    blocks 1 and 3). The run stops when the interval excludes 0, or after the last look.
+thresholds:
+  min_resolved_gain_ci_low: 0.0      # "resolves more": the whole interval of carlegid - openhands above 0
+  max_false_done: 0                  # CarlEgid's tasks that claim done with failing hidden checks
+sets:
+  test: "bench/suite_v2 (12 tasks both arms can build and test; prompts in English and Italian; hidden tests outside the working copy)"
+  tuning: "bench/suite_v2 (the whole set: CarlEgid's development set, see ca0-reduced's caveat)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  openhands_image: "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554"   # agent-canvas:1.46.0
+  openhands_repo_digest: "sha256:3d805efd6bfefb006e86a1390b5b015094320d7b8820423050047c8f6b472f9d"
+  budget_s: 300                      # the same cap for both arms on every task (read by the runner)
+  keep_measures: true                # CarlEgid's turns in ordinary chats: traces, context breakdown, calibrations kept
+  num_ctx: 32768                     # the context both arms start from (read by the runner; recorded per call)
+  budget: "300 s per task for both (frozen.budget_s), one attempt, no retries; at the cap the working copy is copied,
+    then CarlEgid's turn is stopped by the bench and OpenHands' conversation is paused; whatever either writes after
+    the cap is put back before grading and listed in the row (writes_after_cap): the copy at the cap is graded"
+  context: >-
+    both start from num_ctx 32,768: CarlEgid's staging engine gets it as its context choice for the model
+    (POST /api/models/context), the proxy as --num-ctx; each grows it only when a prompt does not fit (CarlEgid's
+    memory planner, the proxy doubling up to 131,072, never shrinking inside a task). Every call's num_ctx is
+    recorded for both (CarlEgid: its turn traces; OpenHands: the proxy's log), so a difference is visible
+  carlegid_setup: >-
+    as ca0-reduced: a staging copy of this commit with agent.escalation off and qwen3.5:9b as the only model;
+    run_coding_bench.py --suite v2 --model qwen3.5:9b --harness-profile full --grade-at-cap, effort normal, memory
+    frozen, the engine's other settings at their defaults
+  openhands_setup: >-
+    as ca0-reduced (agent-canvas 1.46.0 at its defaults through scripts/bench/ollama_openai_proxy.py), the proxy
+    also keeping the request / answer bodies (per call the messages new since the task's previous call, the tools
+    once per task, the answer; long texts cut, 256 KB a record, 512 MB in all) in DIR/proxy_bodies.jsonl
+  timing: >-
+    per model call, Ollama's own prompt_eval / eval counts and durations, load and total seconds, for both arms
+    (CarlEgid: row timing.per_call from its traces; OpenHands: the proxy's log), summed per task (call_times) and per
+    arm (descriptive model_calls)
+  grading: >-
+    as ca0-reduced: run_coding_bench.py's hidden checks, constraints and regression tests, the same for both;
+    OpenHands' answers through --compare-tool, after the writes after its cap have been put back
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET; the bench pauses between tasks while one is); an idle resident of another application (about
+    0.6 GB) is accepted (--allow-busy-gpu) and recorded

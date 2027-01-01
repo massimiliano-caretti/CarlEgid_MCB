@@ -1,0 +1,10 @@
+{
+  "title": "Household budget",
+  "description": "Monthly income and spending of a family of three, January to June.",
+  "charts": [
+    {"type": "line", "title": "Income and spending", "data": "months.csv", "x": "month", "y": ["income", "spending"], "wide": true},
+    {"type": "pie", "title": "Where the money went in June", "data": "june.csv", "x": "category", "y": "amount"},
+    {"type": "bar", "title": "Saved each month", "data": "months.csv", "x": "month", "y": "saved"},
+    {"type": "table", "title": "June in detail", "data": "june.csv", "columns": ["category", "amount"]}
+  ]
+}

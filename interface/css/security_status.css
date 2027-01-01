@@ -1,0 +1,55 @@
+/* =====================================================================
+   Settings > Security (js/components/security_status.js, SR26-38). Loaded by the component when Settings opens
+   (never by index.html), on the app's tokens, light and dark. Every state has an icon AND a word, never a colour
+   alone: ok = --success, failed = --danger, unknown = --warning, off / not available = --text-muted.
+   The problems come first; the lines fade in, nothing moves under reduced motion.
+   ===================================================================== */
+
+.security-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
+.security-count, .security-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px; border-radius: 999px; font-weight: 600;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent); white-space: nowrap; line-height: 1.7;
+  font-size: .85em;
+}
+.security-count { font-size: .95em; padding: 3px 12px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.security-pill[data-state="ok"], .security-count[data-state="ok"] { color: var(--success); }
+.security-pill[data-state="failed"], .security-count[data-state="failed"] { color: var(--danger); }
+.security-pill[data-state="unknown"], .security-count[data-state="unknown"] { color: var(--warning); }
+.security-pill[data-state="off"], .security-count[data-state="off"],
+.security-pill[data-state="unavailable"], .security-count[data-state="unavailable"] { color: var(--text-muted); }
+
+.security-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.security-line {
+  padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-soft);
+  background: var(--bg-elevated); border-left-width: 4px; animation: security-in .3s ease-out;
+}
+.security-line[data-state="ok"] { border-left-color: var(--success); }
+.security-line[data-state="failed"] { border-left-color: var(--danger); }
+.security-line[data-state="unknown"] { border-left-color: var(--warning); }
+.security-line[data-state="off"], .security-line[data-state="unavailable"] { border-left-color: var(--text-muted); }
+.security-line-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.security-text { margin: 6px 0 0; }
+.security-fix { margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius-sm); color: var(--text-soft);
+  background: color-mix(in srgb, var(--accent, var(--success)) 7%, transparent); }
+.security-fix::before { content: "→ "; font-weight: 700; }
+.security-facts { margin: 6px 0 0; font-size: .88em; }
+
+.security-checks { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; }
+.security-check { display: inline-flex; gap: 5px; padding: 2px 9px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-soft); font-size: .88em; }
+.security-check[data-state="pass"] { color: var(--success); }
+.security-check[data-state="fail"] { color: var(--danger); }
+.security-check[data-state="unknown"] { color: var(--warning); }
+.security-check[data-state="off"] { color: var(--text-muted); }
+
+.security-open, .security-preview { margin: 6px 0 0; padding-left: 18px; }
+.security-open code, .security-preview code { overflow-wrap: anywhere; }
+.security-modes { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.security-rollback { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85em; }
+.security-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.security-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px;
+  flex-wrap: wrap; }
+
+@keyframes security-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .security-line { animation: none; } }
+:root[data-motion="reduce"] .security-line { animation: none; }

@@ -1,0 +1,7 @@
+{
+  "greeting": "Benvenuto, {name}",
+  "cart.items": { "=0": "Il carrello è vuoto", "one": "{count} articolo", "other": "{count} articoli" },
+  "cart.total": "Totale: {total}",
+  "inbox.unread": { "=0": "Nessun nuovo messaggio", "one": "{count} nuovo messaggio", "other": "{count} nuovi messaggi" },
+  "checkout": "Vai alla cassa"
+}

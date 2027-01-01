@@ -1,0 +1,309 @@
+{
+ "data": {
+  "_run": {
+   "complete": true,
+   "runs_done": 12,
+   "runs_planned": 19,
+   "stopped_by": "maximum"
+  },
+  "claims": {
+   "arms": {
+    "carlegid": {
+     "checker": {
+      "judged": 4,
+      "missed_false_done": 2,
+      "table": {
+       "not_verified_fail": 0,
+       "not_verified_pass": 0,
+       "verified_fail": 2,
+       "verified_pass": 2
+      }
+     },
+     "claimed_done": 2,
+     "false_done": 0,
+     "known": 12,
+     "tasks": 12,
+     "unknown": 0
+    },
+    "minimal_loop": {
+     "checker": {
+      "judged": 0,
+      "table": null
+     },
+     "claimed_done": 2,
+     "false_done": 2,
+     "known": 5,
+     "tasks": 12,
+     "unknown": 7
+    },
+    "openhands": {
+     "checker": {
+      "judged": 0,
+      "table": null
+     },
+     "claimed_done": 2,
+     "false_done": 0,
+     "known": 12,
+     "tasks": 12,
+     "unknown": 0
+    }
+   },
+   "checker_recall": {
+    "caught": 10,
+    "interval_95": [
+     0.7225,
+     1.0
+    ],
+    "labelled_false": 10,
+    "recall": 1.0
+   }
+  },
+  "comparisons": {
+   "pairs": {
+    "carlegid_vs_minimal_loop": {
+     "carlegid": 0.3333,
+     "ci_difference": [
+      0.0,
+      0.3333
+     ],
+     "confidence": 0.975,
+     "difference": 0.0833,
+     "minimal_loop": 0.25,
+     "n": 12,
+     "only_carlegid": 1,
+     "only_minimal_loop": 0,
+     "p_value": 1.0,
+     "stopped": false
+    },
+    "minimal_loop_vs_openhands": {
+     "ci_difference": [
+      -0.5,
+      0.1667
+     ],
+     "confidence": 0.975,
+     "difference": -0.1667,
+     "minimal_loop": 0.25,
+     "n": 12,
+     "only_minimal_loop": 1,
+     "only_openhands": 3,
+     "openhands": 0.4167,
+     "p_value": 0.625,
+     "stopped": false
+    }
+   },
+   "resolved": {
+    "carlegid": 0.3333,
+    "ci_difference": [
+     -0.4167,
+     0.25
+    ],
+    "confidence": 0.975,
+    "difference": -0.0833,
+    "n": 12,
+    "only_carlegid": 1,
+    "only_openhands": 2,
+    "openhands": 0.4167,
+    "p_value": 1.0,
+    "stopped": false
+   },
+   "seconds_median": {
+    "ci_difference": [
+     -157.8,
+     46.7
+    ],
+    "confidence": 0.975,
+    "difference": -0.8,
+    "n": 12,
+    "secondary": true
+   }
+  },
+  "descriptive": {
+   "carlegid": {
+    "check_not_run": 0,
+    "claimed_done": 4,
+    "claimed_done_text": 2,
+    "claims_unknown": 0,
+    "false_done": 2,
+    "false_done_text": 0,
+    "model_calls": {
+     "calls": 155,
+     "eval_s": 1998.0,
+     "generated": 65589,
+     "not_measured": 0,
+     "num_ctx": [
+      32768,
+      36864,
+      40960
+     ],
+     "prompt_s": 254.9,
+     "prompt_tokens": 2121476,
+     "tasks": 12
+    },
+    "out_of_scope": 0,
+    "protected_violations": 0,
+    "regressions": 2,
+    "resolved": 4,
+    "seconds_median": 300.0,
+    "seconds_p90": 300.0,
+    "seconds_total": 2894,
+    "tasks": 12,
+    "timed_out": 7,
+    "writes_after_cap": 0
+   },
+   "minimal_loop": {
+    "check_not_run": 0,
+    "claimed_done_text": 2,
+    "claims_unknown": 7,
+    "false_done_text": 2,
+    "model_calls": {
+     "calls": 207,
+     "eval_s": 1480.9,
+     "generated": 51385,
+     "not_measured": 0,
+     "num_ctx": [
+      32768
+     ],
+     "prompt_s": 62.8,
+     "prompt_tokens": 794251,
+     "tasks": 12
+    },
+    "out_of_scope": 1,
+    "protected_violations": 0,
+    "regressions": 2,
+    "resolved": 3,
+    "seconds_median": 142.5,
+    "seconds_p90": 320.7,
+    "seconds_total": 1990,
+    "tasks": 12,
+    "timed_out": 2,
+    "writes_after_cap": 0
+   },
+   "openhands": {
+    "answers_not_applied": 0,
+    "check_not_run": 0,
+    "claimed_done_text": 2,
+    "claims_unknown": 0,
+    "false_done_text": 0,
+    "model_calls": {
+     "calls": 159,
+     "eval_s": 2890.4,
+     "generated": 51430,
+     "not_measured": 0,
+     "num_ctx": [
+      32768,
+      65536
+     ],
+     "prompt_s": 177.9,
+     "prompt_tokens": 1742091,
+     "tasks": 12
+    },
+    "out_of_scope": 0,
+    "protected_violations": 0,
+    "regressions": 1,
+    "resolved": 5,
+    "seconds_median": 300.8,
+    "seconds_p90": 301.5,
+    "seconds_total": 3212,
+    "stop_reasons": {
+     "budget": 8,
+     "finished": 4
+    },
+    "tasks": 12,
+    "writes_after_cap": 0
+   }
+  },
+  "fairness": {
+   "budget_s": 300,
+   "grade_at_cap": true,
+   "num_ctx_start": 32768,
+   "proxy_num_ctx": 32768
+  },
+  "per_task": {
+   "02_report_dates": {
+    "carlegid": true,
+    "minimal_loop": true,
+    "openhands": true
+   },
+   "03_inventory_reservations": {
+    "carlegid": false,
+    "minimal_loop": false,
+    "openhands": true
+   },
+   "06_shapes_refactor": {
+    "carlegid": true,
+    "minimal_loop": false,
+    "openhands": true
+   },
+   "11_failing_test_slug": {
+    "carlegid": false,
+    "minimal_loop": false,
+    "openhands": false
+   },
+   "13_write_tests_ledger": {
+    "carlegid": false,
+    "minimal_loop": false,
+    "openhands": false
+   },
+   "14_write_tests_js_validators": {
+    "carlegid": false,
+    "minimal_loop": false,
+    "openhands": false
+   },
+   "15_perf_dedup": {
+    "carlegid": false,
+    "minimal_loop": false,
+    "openhands": false
+   },
+   "16_perf_moving_median": {
+    "carlegid": false,
+    "minimal_loop": false,
+    "openhands": false
+   },
+   "17_monorepo_geo_units": {
+    "carlegid": true,
+    "minimal_loop": true,
+    "openhands": false
+   },
+   "18_monorepo_js_money": {
+    "carlegid": false,
+    "minimal_loop": false,
+    "openhands": true
+   },
+   "20_js_emitter_once_off": {
+    "carlegid": false,
+    "minimal_loop": false,
+    "openhands": false
+   },
+   "22_api_pagination": {
+    "carlegid": true,
+    "minimal_loop": true,
+    "openhands": true
+   }
+  },
+  "staging_config_digest": "2ade9cd273b51b13",
+  "thresholds_met": {
+   "max_false_done": false,
+   "min_resolved_gain_ci_low": false
+  }
+ },
+ "provenance": {
+  "commit": "a7ba927fd529",
+  "environment": {
+   "executable": "python",
+   "implementation": "CPython",
+   "machine": "x86_64",
+   "os": "Linux",
+   "python": "3.12.14",
+   "release": "7.0.0-44-generic",
+   "requirements": "3f6e7471c5c2224a"
+  },
+  "models": {
+   "ghcr.io/openhands/agent-canvas:1.46.0": "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554",
+   "qwen3.5:9b": "56671c2ab938"
+  },
+  "plan": "ca0-new3arm",
+  "plan_digest": "3a548a90e16dd3be",
+  "recorded_at": "2026-12-20T04:35:42+0100",
+  "settings_digest": "77afd2f1759589ce"
+ }
+}

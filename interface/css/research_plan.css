@@ -1,0 +1,38 @@
+/* --- The research plan card (components/research_plan_card.js, loaded with it) --- */
+.research-plan-card {
+  margin: 8px 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  display: grid;
+  gap: 8px;
+}
+.research-plan-card p { margin: 0; }
+.research-plan-header { display: flex; align-items: center; gap: 8px; }
+.research-plan-status { margin-left: auto; font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-soft); }
+.research-plan-status.ran { color: var(--accent); border-color: var(--accent); }
+.research-field { display: grid; gap: 4px; }
+.research-field > span, .research-sites-field > span { font-size: 13px; color: var(--text-soft); }
+.research-question, .research-query-input, .research-sites-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.research-sites-input { font-family: var(--font-mono); font-size: 13px; resize: vertical; }
+.research-queries { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.research-query { display: flex; align-items: center; gap: 4px; }
+.research-query-button { min-width: 28px; min-height: 28px; padding: 0 6px; }
+.research-add { justify-self: start; }
+.research-depth { justify-self: start; }
+.research-sites { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.research-sites-field { display: grid; gap: 4px; }
+.research-sites-hint { font-size: 12px; }
+.research-plan-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }

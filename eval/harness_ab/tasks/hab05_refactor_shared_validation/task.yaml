@@ -1,0 +1,21 @@
+id: hab05_refactor_shared_validation
+title: Extract a duplicated e-mail check into one module
+category: refactor_api
+language: python
+difficulty: easy
+time_budget_s: 600
+requires: [python]
+prompt: |
+  accounts/signup.py and accounts/profile.py each carry their own copy of the e-mail address check. Move
+  it into a new module accounts/validation.py as a public function `is_valid_email(address: str) -> bool`
+  and make both modules use it, so the regular expression exists in one place only. Behaviour must not
+  change (the existing tests must keep passing and must not be edited).
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_structure.py]
+  regression: [test_hidden_behaviour.py]
+protected: ["tests/**"]
+allowed: ["accounts/**"]

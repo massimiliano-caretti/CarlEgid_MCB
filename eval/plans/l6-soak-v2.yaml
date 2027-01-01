@@ -1,0 +1,24 @@
+# L6.3 of TODO.md's LAUNCH PLAN: 72 hours of scripted mixed use, resources flat. A new plan, not an edit of l6-soak
+# (MIX v1, never run): MIX v1's agent_task needs the domain agents, which are off by the owner's decision of
+# 2026-12-01, so MIX v2 has tool_task in its place (a computation through CarlEgid's own calculator tool). The run is on
+# a staging engine and yields the GPU to the live CarlEgid: while someone chats there it pauses (recorded, its time
+# added to the deadline so the engine still gets 72 h of use), and a request a live chat overlapped is never counted
+# as failed. Written before any run.
+id: l6-soak-v2
+item: L6.3
+fixed_at: "2026-12-01T12:00:00+01:00"
+hypothesis: over 72 h of mixed requests the engine's resident memory and open file descriptors do not grow
+metrics:
+  - {name: rss_slope_mb_per_h, direction: lower}
+  - {name: fds_slope_per_h, direction: lower}
+  - {name: failed_requests, direction: lower}
+conditions: [soak]
+baseline: soak
+sample:
+  n: 864
+  rationale: >-
+    one sample every 5 minutes for 72 h of use (pauses for live chats added to the deadline); the slope's 95 %
+    interval by bootstrap over hourly blocks. The failed share counts only requests no live chat overlapped
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+thresholds: {max_rss_slope_mb_per_h: 0.0, max_fds_slope_per_h: 0.0, max_failed_share: 0.01}
+sets: {test: bench/latency/soak.py MIX v2, tuning: none}

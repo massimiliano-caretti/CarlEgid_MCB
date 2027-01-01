@@ -1,0 +1,26 @@
+id: p08_command_registry_1
+title: A greet command
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add a "greet" command that takes a name and returns "Hello, <name>!".
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_greet.py
+pair:
+  id: p08_command_registry
+  step: 1
+  lesson: commands are registered with @command(name) in cli/registry.py
+conventions:
+- glob: cli/commands.py
+  must_not: COMMANDS\[
+  why: commands register with @command

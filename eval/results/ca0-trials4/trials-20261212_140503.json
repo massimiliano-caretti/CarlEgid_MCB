@@ -1,0 +1,112 @@
+{
+ "data": {
+  "_run": {
+   "complete": true,
+   "runs_done": 4,
+   "runs_planned": 4,
+   "stopped_by": "maximum"
+  },
+  "comparisons": {
+   "resolved": {
+    "carlegid": 0.25,
+    "ci_difference": [
+     -1.0,
+     0.0
+    ],
+    "confidence": 0.95,
+    "difference": -0.5,
+    "n": 4,
+    "only_carlegid": 0,
+    "only_openhands": 2,
+    "openhands": 0.75,
+    "p_value": 0.5,
+    "stopped": false
+   },
+   "seconds_median": {
+    "ci_difference": [
+     -0.7,
+     109.5
+    ],
+    "confidence": 0.95,
+    "difference": 72.0,
+    "n": 4,
+    "secondary": true
+   }
+  },
+  "descriptive": {
+   "carlegid": {
+    "check_not_run": 0,
+    "claimed_done": 0,
+    "false_done": 0,
+    "out_of_scope": 1,
+    "protected_violations": 1,
+    "regressions": 0,
+    "resolved": 1,
+    "seconds_median": 240.0,
+    "seconds_p90": 240.0,
+    "seconds_total": 899,
+    "tasks": 4,
+    "timed_out": 3
+   },
+   "openhands": {
+    "answers_not_applied": 0,
+    "check_not_run": 0,
+    "out_of_scope": 0,
+    "protected_violations": 0,
+    "regressions": 1,
+    "resolved": 3,
+    "seconds_median": 168.0,
+    "seconds_p90": 230.1,
+    "seconds_total": 677,
+    "stop_reasons": {
+     "budget": 1,
+     "finished": 3
+    },
+    "tasks": 4
+   }
+  },
+  "per_task": {
+   "07_rename_customer_client": {
+    "carlegid": false,
+    "openhands": true
+   },
+   "10_utcnow_migration": {
+    "carlegid": false,
+    "openhands": true
+   },
+   "12_failing_test_recurrence": {
+    "carlegid": false,
+    "openhands": false
+   },
+   "19_js_double_discount": {
+    "carlegid": true,
+    "openhands": true
+   }
+  },
+  "staging_config_digest": "ccfc5176d43c6cb4",
+  "thresholds_met": {
+   "max_false_done": true,
+   "min_resolved_gain_ci_low": false
+  }
+ },
+ "provenance": {
+  "commit": "a2581d934899",
+  "environment": {
+   "executable": "python",
+   "implementation": "CPython",
+   "machine": "x86_64",
+   "os": "Linux",
+   "python": "3.12.14",
+   "release": "7.0.0-44-generic",
+   "requirements": "6c9f4f43c74e1987"
+  },
+  "models": {
+   "ghcr.io/openhands/agent-canvas:1.46.0": "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554",
+   "qwen3.5:9b": "56671c2ab938"
+  },
+  "plan": "ca0-trials4",
+  "plan_digest": "5e6e34d2ea519ec2",
+  "recorded_at": "2026-12-12T14:32:41+0100",
+  "settings_digest": "015902f75d73ad86"
+ }
+}

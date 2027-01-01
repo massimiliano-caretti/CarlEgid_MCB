@@ -1,0 +1,120 @@
+{
+ "id": "shortest_path",
+ "version": 1,
+ "name": "shortest path",
+ "signature": {
+  "objective": [
+   "min"
+  ],
+  "any": [
+   "relation:connects"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "costs_add",
+   "text": "the cost of a route is the sum of its steps (not its weakest step)",
+   "test": {
+    "no_property": "bottleneck"
+   }
+  },
+  {
+   "id": "one_route",
+   "text": "one route between two points, not a tour of every stop",
+   "test": {
+    "no_property": "visit_all"
+   }
+  },
+  {
+   "id": "no_negative_cycle",
+   "text": "no cycle with a negative total cost",
+   "test": {
+    "no_property": "negative_cycle"
+   }
+  }
+ ],
+ "limitations": [
+  "negative steps need Bellman-Ford (the solver switches to it); a negative cycle has no shortest path",
+  "several criteria at once need a multi-objective method"
+ ],
+ "principle": "Places are nodes and links weighted edges; Dijkstra settles nodes in order of distance, so the first time the target is settled its distance is minimal.",
+ "prerequisite": "Costs add along the route and every edge is known.",
+ "counterexample": "The heaviest load limited by the weakest bridge (a bottleneck path) or a tour of all stops (travelling salesman).",
+ "solver": {
+  "kind": "math_lab",
+  "operation": "shortest_path",
+  "call": "math_lab shortest_path {edges: [[u, v, w], ...], source, target}"
+ },
+ "domains": [
+  "logistics",
+  "networking",
+  "games",
+  "scheduling"
+ ],
+ "example": {
+  "problem": "Depots D1-D4, roads D1-D2 4, D1-D3 1, D3-D2 2, D2-D4 5, D3-D4 8 km: the shortest way from D1 to D4.",
+  "structure": {
+   "entities": [
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "relations": [
+    {
+     "kind": "connects",
+     "between": [
+      "D1",
+      "D2"
+     ]
+    }
+   ],
+   "objective": {
+    "sense": "min",
+    "of": "km from D1 to D4"
+   },
+   "properties": [
+    "nonnegative_costs"
+   ]
+  },
+  "solver_args": {
+   "edges": [
+    [
+     "D1",
+     "D2",
+     4
+    ],
+    [
+     "D1",
+     "D3",
+     1
+    ],
+    [
+     "D3",
+     "D2",
+     2
+    ],
+    [
+     "D2",
+     "D4",
+     5
+    ],
+    [
+     "D3",
+     "D4",
+     8
+    ]
+   ],
+   "source": "D1",
+   "target": "D4"
+  },
+  "expected": [
+   [
+    "length",
+    8,
+    1e-09
+   ]
+  ],
+  "answer": "D1-D3-D2-D4, 8 km"
+ }
+}

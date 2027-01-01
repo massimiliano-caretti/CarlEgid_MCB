@@ -1,0 +1,117 @@
+# CODE-SPEED + CODE-WASTE: the four OFF coding settings measured on the recorded STEPS where they act, because 16 whole
+# task pairs (eval/plans/ca0-four.yaml) cannot see effects of this size. Owner's limit, 2026-12-25: all four within 4
+# hours of GPU IN TOTAL. The split: 144 min here (hard), 90 min at the very most for the end-to-end check of the
+# settings that proved themselves (scripts/bench/coding_step_safety.py writes its plan from this run's verdicts):
+# 234 min. The suggested 2 h + 2 h was changed: the second half can only show gross harm with 6 pairs as with 8, and
+# 26 more minutes here are what gives T a fair chance.
+#   D agent.decode_diet="auto"        RUN      T agent.think_budget_carry="auto"   RUN
+#   C agent.cut_call_note="auto"      NOT RUN  P agent.agentless_require_proof     NOT RUN (replay.not_run says why)
+# How: scripts/bench/coding_step_replay.py. The request of a recorded step is rebuilt from the traces (its hash proves
+# it), asked as it was (off) and as the engine would send it with the setting on (the engine's own functions), several
+# draws each, in balanced order. No tool call is ever run; an edit is applied to the rebuilt file in memory.
+#   D  57 steps, 3 of each of the 19 tasks: edits written with thinking off whose old_text / new_text re-sent at least
+#      30 unchanged tokens. 2 draws per arm. Main number: log(on / off) of the tokens per write, a write that does not
+#      apply (old_text not found exactly once, or a syntax error) costing 420 tokens more: the median write, again.
+#   T  16 steps of 9 tasks: calls stopped by the thinking budget. The reasoning is not in the traces, so it is asked
+#      again (up to 4 times, until it passes 800 tokens again), once for both arms; then 5 retries per arm. Main
+#      number: the share of retries whose first call does not act (reads again, calls nothing). In the nights 12 of 25
+#      retries began with a read, always of a file the turn had already read or written. The first retry of each
+#      arm is followed, reads answered from memory, until a call acts: seconds, a guard.
+# Steps of one task are not independent: one number per task, exact sign-flip interval over the tasks, at 0.99 for D
+# and 0.96 for T (Bonferroni, the 5 % split 1 : 4, because D has 19 tasks and T only 9). With 9 tasks T can prove
+# itself only if hardly any task goes the other way.
+# POWER, simulated on the recorded steps before this plan was fixed (--power; ASSUMED, not in the traces: how far two
+# answers to one request differ, and how often thinking asked again passes its budget again): see replay.power.found.
+# WHAT THIS CANNOT PROVE, said before the run:
+#   - that a task is solved more often, or as often: only the step is measured. A call that acts may be a wrong one,
+#     an edit that applies may be a wrong edit;
+#   - D on steps that think, or whose edit was already lean (79 of the 254 usable edit steps are left out for that):
+#     the saving per edit of a whole turn is smaller than the number here;
+#   - D's own habit: the earlier messages of both arms are the recorded ones, written with the setting off. The model
+#     sees its own long edits, which can only make the effect look smaller;
+#   - T's second half (no more thinking after two stops in a turn): 7 of its stops are in one task, v2/03;
+#   - anything on tasks nobody read: all 19 are TUNING tasks. "proved" here opens the end-to-end check, then a
+#     held-out run and the owner's word; alone it switches nothing on.
+# WRITTEN 2026-12-25, BEFORE any request was sent under it. NOT LAUNCHED: it runs only on the owner's word.
+id: ca0-step-replay
+item: CODE-SPEED decode diet and CODE-WASTE thinking carry, by step replay (owner, 2026-12-25)
+fixed_at: "2026-12-25T07:04:43+01:00"
+hypothesis: >-
+  On the recorded steps where it acts, with the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB),
+  agent.decode_diet lowers the tokens a write costs without losing writes that apply, and agent.think_budget_carry
+  lowers the share of retries whose first call does not act without adding seconds.
+metrics:
+  - {name: cost, direction: lower}          # D: log(on / off) tokens per write, a failed one costing its rewrite too
+  - {name: write_share, direction: higher}  # D: answers with a write that applies (guard)
+  - {name: change, direction: higher}       # D: log(on / off) changed lines per write that applies (guard, one-sided)
+  - {name: waste, direction: lower}         # T: retries whose first call does not act
+  - {name: seconds, direction: lower}       # T: seconds from the stop to a call that acts (guard)
+conditions: ["off", "on"]
+baseline: "off"
+sample:
+  n: 73
+  rationale: >-
+    57 edit steps (3 per task, every task has 3) and all 16 thinking stops that remain at 3 per task: what fits 144
+    minutes. The power that gives, by the size of the effect, is in replay.power.found.
+analysis:
+  test: paired                              # per task, on against off; exact sign-flip interval over the tasks
+  confidence: 0.95
+  correction: bonferroni                    # over the settings run: D at 0.99, T at 0.96
+# The decision, per setting, fixed before any request:
+#   proved        the whole interval of its main number on the good side, and: D write_share at most 0.05 lower and
+#                 change at least 0.75 of the off arm's (point estimates); T seconds not higher (point estimate)
+#   harm          the whole interval of the main number, of write_share or of seconds on the bad side: it stays off
+#   not measured  fewer than min_tasks tasks with both arms measured
+#   not shown     anything else: it stays off, neither proved useless nor proved safe
+thresholds:
+  failed_edit_tokens: 420                   # the median tokens of the usable edit steps
+  max_write_loss: 0.05
+  min_change_ratio: 0.75
+  min_tasks_D: 15
+  min_tasks_T: 7
+sets:
+  test: "none clean: recorded steps of the 19 development tasks, evidence for a held-out run only"
+  tuning: "bench/suite_v2, the 19 tasks of ca0-rematch (their logs shaped all four settings)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  guards: >-
+    the shared GPU lock for the whole run; before each step no chat on the live CarlEgid, nobody else asking Ollama,
+    for 60 s; a step they overlap is stopped, asked again once, then not measured
+replay:
+  sources:
+    - ~/CarlEgid_staging/ca0-nbest-d1223e
+    - ~/CarlEgid_staging/ca0-prefix-d1223e
+    - ~/CarlEgid_staging/ca0-promptdiet-d1223e
+    - ~/CarlEgid_staging/ca0-second-d1223e
+    - ~/CarlEgid_staging/ca0-testwrite-d1223e
+    - ~/CarlEgid_staging/ca0-rematch-d1223b
+    - ~/CarlEgid_staging/ca0-rematch-d1223c
+    - ~/CarlEgid_staging/ca0-rematch-d1224a
+    - ~/CarlEgid_staging/ca0-rematch-d1224b
+    - ~/CarlEgid_staging/ca0-rematch-d1224d1
+  num_ctx: 32768                            # the steps recorded at 40,960 are left out: a reload for each
+  thinking_budget_tokens: 800               # agent.coding_thinking_budget_tokens
+  seed: 20261225
+  max_minutes: 144
+  load_minutes: 4
+  settings:                                 # in this order; what D leaves goes to T
+    D: {min_resent: 30, per_task: 3, draws: 2, minutes: 82, call_s: 150, confidence: 0.99, digest: b1949032c094ad4f}
+    T: {per_task: 3, draws: 5, followed: 1, tries: 4, minutes: 58, call_s: 90, confidence: 0.96, digest: 4b8c421904c1bae2}
+  not_run:
+    P: >-
+      decided from the records, no request needed: the safe mode sampled patches in 11 turns of 3 tasks. On v2/02
+      it applied one in all 7 (0 of 7 resolved, 6 false done), each with no test failing before it: with the setting
+      on none is applied. ONE task, so no interval is possible: the end-to-end check runs v2/02 with it on
+    C: >-
+      too few steps: 16 usable cuts of 6 tasks, and an interval at 0.95 needs 6 tasks that all agree, at Bonferroni's
+      confidence for three settings 7. Most came with under 40 s left in the turn, where no note can help
+  power:
+    D: {noise: [0.35, 0.5, 0.65], failed: 0.06, followed: [0.0, 0.3, 0.5, 0.8, 1.0]}
+    T: {stops_again: [0.4, 0.7], avoided: [0.0, 0.5, 0.8, 1.0]}
+    found:                                  # the chance of "good side" by the size of the effect, 2026-12-25
+      D_noise_0.35: {0%: 0.00, 30%: 0.19, 50%: 0.59, 80%: 0.97, 100%: 1.00}    # part of the re-sent tokens saved
+      D_noise_0.5: {0%: 0.00, 30%: 0.08, 50%: 0.34, 80%: 0.85, 100%: 0.96}
+      D_noise_0.65: {0%: 0.00, 30%: 0.04, 50%: 0.17, 80%: 0.61, 100%: 0.86}    # the spread inside a task: an upper bound
+      T_stops_again_0.4: {0%: 0.01, 50%: 0.41, 80%: 0.70, 100%: 0.82}          # part of the wasted retries avoided
+      T_stops_again_0.7: {0%: 0.01, 50%: 0.51, 80%: 0.85, 100%: 0.93}

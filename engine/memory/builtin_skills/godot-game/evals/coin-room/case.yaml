@@ -1,0 +1,3 @@
+schema_version: "1.1"
+name: coin-room
+expected_outcome: "A Godot 4 project that opens, with a moving player, coins and a score."

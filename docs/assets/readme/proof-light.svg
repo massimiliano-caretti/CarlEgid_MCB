@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="How CarlEgid judges a coding delivery: reproduce, change and check, deliver; then an outcome from reproduced and fixed down to failed, computed from what was measured, shown the same in the browser, VS Code and the terminal">
+<title>How CarlEgid judges a coding delivery</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f8fa"/><stop offset="1" stop-color="#ffffff"/></linearGradient><linearGradient id="ge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#38bdf8"/></linearGradient><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/></marker></defs>
+<rect width="1280" height="640" rx="18" fill="url(#bg)" stroke="#d0d7de"/>
+<text x="40" y="56" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#1f2328" text-anchor="start">How a coding delivery is judged</text>
+<text x="40" y="84" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="400" fill="#57606a" text-anchor="start">The outcome is computed from what was measured, never from what a model or a role claimed.</text>
+<rect x="42" y="115" width="236" height="178" rx="14" fill="#1f232814"/>
+<rect x="40" y="112" width="236" height="178" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<circle cx="70" cy="144" r="15" fill="url(#ge)"/>
+<text x="70" y="150" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="94" y="150" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="700" fill="#1f2328" text-anchor="start">Reproduce</text>
+<text x="60" y="186" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">the bug as a failing test,</text>
+<text x="60" y="208" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">run by CarlEgid itself,</text>
+<text x="60" y="230" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">kept only if it fails</text>
+<text x="60" y="252" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">for the reported reason</text>
+<line x1="280" y1="201.0" x2="298" y2="201.0" stroke="#57606a" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="304" y="115" width="236" height="178" rx="14" fill="#1f232814"/>
+<rect x="302" y="112" width="236" height="178" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<circle cx="332" cy="144" r="15" fill="url(#ge)"/>
+<text x="332" y="150" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="356" y="150" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="700" fill="#1f2328" text-anchor="start">Change and check</text>
+<text x="322" y="186" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">tests on exactly the combined</text>
+<text x="322" y="208" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">patch; callers, permissions,</text>
+<text x="322" y="230" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">migrations a change can break;</text>
+<text x="322" y="252" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">edited tests named, with why</text>
+<line x1="542" y1="201.0" x2="560" y2="201.0" stroke="#57606a" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="566" y="115" width="236" height="178" rx="14" fill="#1f232814"/>
+<rect x="564" y="112" width="236" height="178" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<circle cx="594" cy="144" r="15" fill="url(#ge)"/>
+<text x="594" y="150" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="618" y="150" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="700" fill="#1f2328" text-anchor="start">Deliver</text>
+<text x="584" y="186" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">the outcome below, the</text>
+<text x="584" y="208" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">environment of the green run,</text>
+<text x="584" y="230" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">hunk-by-hunk apply, and one</text>
+<text x="584" y="252" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#57606a" text-anchor="start">undo for the whole change</text>
+<text x="40" y="318" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">Steps 1 and 2&#x27;s extra checks are switches, off until tried (agent.bug_reproducer_first, agent.targeted_checks).</text>
+<text x="838" y="104" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="start">The outcome, strongest first</text>
+<rect x="838" y="112" width="402" height="52" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="838" y="112" width="8" height="52" rx="4" fill="#1a7f37"/>
+<text x="860" y="134" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#1a7f37" text-anchor="start">reproduced and fixed</text>
+<text x="860" y="153" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#57606a" text-anchor="start">a test red on the old code, green on the change</text>
+<rect x="838" y="170" width="402" height="52" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="838" y="170" width="8" height="52" rx="4" fill="#4d8f2a"/>
+<text x="860" y="192" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#4d8f2a" text-anchor="start">plausible fix</text>
+<text x="860" y="211" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#57606a" text-anchor="start">checks green on exactly this change; nothing reproduced first</text>
+<rect x="838" y="228" width="402" height="52" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="838" y="228" width="8" height="52" rx="4" fill="#9a6700"/>
+<text x="860" y="250" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#9a6700" text-anchor="start">pre-existing test failures</text>
+<text x="860" y="269" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#57606a" text-anchor="start">only failures the old code has too</text>
+<rect x="838" y="286" width="402" height="52" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="838" y="286" width="8" height="52" rx="4" fill="#bc4c00"/>
+<text x="860" y="308" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#bc4c00" text-anchor="start">checks missing</text>
+<text x="860" y="327" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#57606a" text-anchor="start">no tests, zero run, a timeout, stale, or only a reviewer&#x27;s OK</text>
+<rect x="838" y="344" width="402" height="52" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="838" y="344" width="8" height="52" rx="4" fill="#cf222e"/>
+<text x="860" y="366" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#cf222e" text-anchor="start">partial</text>
+<text x="860" y="385" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#57606a" text-anchor="start">some tasks did not finish: only theirs is in the patch</text>
+<rect x="838" y="402" width="402" height="52" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<rect x="838" y="402" width="8" height="52" rx="4" fill="#a40e26"/>
+<text x="860" y="424" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#a40e26" text-anchor="start">failed</text>
+<text x="860" y="443" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#57606a" text-anchor="start">a test the old code passes now fails, or the changes conflict</text>
+<path d="M 804 201.0 C 830 201.0, 804 138, 832 138" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="40" y="466" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="start">The same delivery, read the same way in every client</text>
+<rect x="40" y="480" width="248" height="62" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<text x="58" y="506" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="start">Browser</text>
+<text x="58" y="527" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#57606a" text-anchor="start">Run page, agents board</text>
+<rect x="302" y="480" width="248" height="62" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<text x="320" y="506" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="start">VS Code</text>
+<text x="320" y="527" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#57606a" text-anchor="start">the extension&#x27;s Run view</text>
+<rect x="564" y="480" width="380" height="62" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<text x="582" y="506" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="start">Terminal</text>
+<text x="582" y="527" font-family="JetBrains Mono,SFMono-Regular,Menlo,monospace" font-size="12.5" font-weight="400" fill="#57606a" text-anchor="start">carlegid delivery show | recheck | undo</text>
+<text x="40" y="578" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#57606a" text-anchor="start">When your files change after the checks, every client says which checks to run again: a green result never outlives the code it covered.</text>
+<text x="40" y="602" font-family="JetBrains Mono,SFMono-Regular,Menlo,monospace" font-size="12" font-weight="400" fill="#57606a" text-anchor="start">Source: engine/agents/projects/outcome.py, engine/coding/verification/delivery_state.py</text>
+</svg>

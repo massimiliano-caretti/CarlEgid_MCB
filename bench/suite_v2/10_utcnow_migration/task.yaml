@@ -1,0 +1,21 @@
+id: 10_utcnow_migration
+title: Replace the deprecated datetime.utcnow
+category: migration
+language: python
+difficulty: easy
+time_budget_s: 1200
+requires: [python]
+prompt: |
+  Da Python 3.12 datetime.utcnow() e datetime.utcfromtimestamp() sono deprecati. Migra tutto il
+  pacchetto tracker a datetime "aware" in UTC (datetime.now(timezone.utc),
+  datetime.fromtimestamp(ts, timezone.utc)): tutte le date restituite devono avere tzinfo UTC.
+  L'export JSON deve continuare a produrre stringhe come "2024-05-01T10:00:00Z" (con la Z, non
+  "+00:00"), e i file JSON esportati in passato (senza fuso) devono ancora essere importabili.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_aware.py]
+  regression: [test_hidden_export_regression.py]
+allowed: ["tracker/**", "tests/**"]

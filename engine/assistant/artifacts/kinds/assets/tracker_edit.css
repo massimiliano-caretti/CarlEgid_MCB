@@ -1,0 +1,17 @@
+/* The tracker kind's editor (assets/tracker_edit.js): sections as cards, one row per item (tick, number, status, id,
+   text, buttons), wrapping on a phone. */
+.tre-group { padding-bottom: 8px; }
+.tre-group .ce-card-head { align-items: flex-end; }
+.tre-group .ce-card-head .ce-field { margin: 0; }
+.tre-items { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.tre-item { display: grid; grid-template-columns: 26px 3ch 10em 8em minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.tre-item input[type=checkbox] { width: 22px; height: 22px; margin: 0; accent-color: var(--s7); }
+.tre-n { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; font-size: .9em; }
+.tre-done .tre-text { text-decoration: line-through; color: var(--muted); }
+.tre-id { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em !important; }
+@media (max-width: 700px) {
+  .tre-item { grid-template-columns: 26px minmax(0, 1fr) auto; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .tre-n { display: none; }
+  .tre-status { grid-column: 2; } .tre-id { grid-column: 2; } .tre-text { grid-column: 1 / -1; }
+  .tre-item .ce-itools { grid-column: 3; grid-row: 1; }
+}

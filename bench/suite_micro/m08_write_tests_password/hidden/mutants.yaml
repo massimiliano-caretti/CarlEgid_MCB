@@ -1,0 +1,32 @@
+- id: min_length_boundary
+  file: rules/password.py
+  find: "if len(password) < MIN_LENGTH:"
+  replace: "if len(password) <= MIN_LENGTH:"
+- id: max_length_boundary
+  file: rules/password.py
+  find: "if len(password) > MAX_LENGTH:"
+  replace: "if len(password) >= MAX_LENGTH:"
+- id: digit_rule_dropped
+  file: rules/password.py
+  find: "found.append(\"no digit\")"
+  replace: "pass"
+- id: upper_rule_dropped
+  file: rules/password.py
+  find: "found.append(\"no upper case\")"
+  replace: "pass"
+- id: space_rule_dropped
+  file: rules/password.py
+  find: "if \" \" in password:"
+  replace: "if \"\\t\" in password:"
+- id: user_case_sensitive
+  file: rules/password.py
+  find: "user.lower() in password.lower()"
+  replace: "user in password"
+- id: strong_length
+  file: rules/password.py
+  find: "if len(password) >= 12 and kinds == 4:"
+  replace: "if len(password) >= 10 and kinds == 4:"
+- id: medium_kinds
+  file: rules/password.py
+  find: "kinds >= 3:"
+  replace: "kinds >= 2:"

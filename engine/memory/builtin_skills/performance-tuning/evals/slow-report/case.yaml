@@ -1,0 +1,3 @@
+schema_version: "1.1"
+name: slow-report
+expected_outcome: "The quadratic search removed, the same output, a measured gain."

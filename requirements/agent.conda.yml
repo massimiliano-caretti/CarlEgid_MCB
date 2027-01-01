@@ -1,0 +1,6 @@
+name: chatbot_agent
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pandoc

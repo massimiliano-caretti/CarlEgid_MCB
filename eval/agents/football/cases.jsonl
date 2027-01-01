@@ -1,0 +1,7 @@
+{"id": "football-slip-probability", "lang": "it", "message": "Compila la schedina della prossima giornata di serie a con le 5 partite più probabili", "expect": {"tools_any": ["football_slip"], "text_any": ["%", "schedina"]}}
+{"id": "football-value", "lang": "it", "message": "C'è qualche value bet sulle partite di serie b di questo weekend?", "expect": {"tools_any": ["football_slip"], "text_any": ["valore", "value", "edge"]}}
+{"id": "football-match-news", "lang": "it", "message": "Fammi il pronostico di Napoli - Lazio considerando infortuni e squalifiche", "expect": {"tools_any": ["football_slip", "web_search"], "text_any": ["Napoli"]}}
+{"id": "football-data-status", "lang": "it", "message": "Che partite di serie a ci sono nella prossima giornata? Aggiorna i dati delle quote delle partite", "expect": {"tools_any": ["football_data"], "text_any": ["serie a", "Serie A"]}}
+{"id": "football-prediction-en", "lang": "en", "message": "Football prediction for Inter against Como on Sunday, with the chance of each result", "expect": {"tools_any": ["football_slip"], "text_any": ["Inter", "%"]}}
+{"id": "football-slip-en", "lang": "en", "message": "Make me a betting slip for the next Serie A round with the highest chance of winning", "expect": {"tools_any": ["football_slip"], "text_any": ["%"]}}
+{"id": "football-totocalcio-secca", "lang": "it", "message": "Compilami la schedina del totocalcio secca per fare 13", "expect": {"tools_any": ["football_pools"], "text_any": ["13", "14"]}}

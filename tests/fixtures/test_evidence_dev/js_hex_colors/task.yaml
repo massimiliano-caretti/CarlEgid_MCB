@@ -1,0 +1,6 @@
+prompt: |
+  Write unit tests for src/color.js using node:test and node:assert. I want parseHex
+  and toHex (short and long forms, case, missing '#', bad input, clamping), lighten
+  and darken with their percent limits, contrastRatio and textColorFor covered.
+  The tests must pass on the current code. Do not change the code.
+language: javascript

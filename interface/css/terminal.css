@@ -1,0 +1,51 @@
+/* Shared terminal of the chat (components/terminal_panel.js) and the local dev-server preview (local_preview.js) */
+
+/* --- terminal panel --------------------------------------------------------- */
+.terminal-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 10px; }
+.terminal-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.terminal-tab { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text-soft); font: inherit; cursor: pointer; }
+.terminal-tab.active { border-color: var(--accent); color: var(--text); }
+.terminal-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+.terminal-tab.running .terminal-dot { background: var(--accent); }
+.terminal-tab.failed .terminal-dot { background: var(--danger); }
+.terminal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px; }
+.terminal-command { font-family: var(--font-mono); font-size: 12px; color: var(--text-soft); overflow-wrap: anywhere; }
+.terminal-screen { flex: 1; min-height: 160px; display: flex; }
+.terminal-output { flex: 1; margin: 0; padding: 8px 10px; overflow: auto; background: var(--bg-code); color: var(--text);
+  border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal-missed { color: var(--text-muted); font-style: italic; }
+.terminal-prompt { display: flex; align-items: center; gap: 6px; }
+.terminal-sign { font-family: var(--font-mono); color: var(--accent); }
+.terminal-input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text); font-family: var(--font-mono); font-size: 13px; }
+.terminal-message:empty { display: none; }
+.terminal-message { color: var(--danger); font-size: 13px; overflow-wrap: anywhere; }
+.terminal-hint { margin: 0; font-size: 12px; }
+
+/* ANSI colours (utils/ansi_text.js), readable on both themes */
+.ansi-fg-0 { color: #6e7681; } .ansi-fg-1 { color: #e5484d; } .ansi-fg-2 { color: #3fb950; } .ansi-fg-3 { color: #d29922; }
+.ansi-fg-4 { color: #58a6ff; } .ansi-fg-5 { color: #bc8cff; } .ansi-fg-6 { color: #39c5cf; } .ansi-fg-7 { color: var(--text-soft); }
+.ansi-bright { filter: brightness(1.25); }
+.ansi-bg-0 { background: #30363d; } .ansi-bg-1 { background: rgba(229, 72, 77, .3); } .ansi-bg-2 { background: rgba(63, 185, 80, .3); }
+.ansi-bg-3 { background: rgba(210, 153, 34, .3); } .ansi-bg-4 { background: rgba(88, 166, 255, .3); }
+.ansi-bg-5 { background: rgba(188, 140, 255, .3); } .ansi-bg-6 { background: rgba(57, 197, 207, .3); }
+.ansi-bg-7 { background: rgba(200, 200, 200, .3); }
+.ansi-bold { font-weight: 700; } .ansi-dim { opacity: .7; } .ansi-italic { font-style: italic; }
+.ansi-underline { text-decoration: underline; }
+
+/* --- local preview ---------------------------------------------------------- */
+.local-preview { height: 100%; display: flex; flex-direction: column; }
+.local-preview-bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--border-soft); }
+.local-preview-url { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.local-preview-stage { position: relative; flex: 1; min-height: 70vh; }
+.local-preview-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+.local-preview-layer { position: absolute; inset: 0; cursor: crosshair; background: rgba(16, 163, 127, .06); }
+.local-preview-pin { position: absolute; width: 0; height: 0; }
+.local-preview-pin::before { content: ""; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent); border: 2px solid #fff; box-shadow: var(--shadow); }
+.local-preview-pin-number { position: absolute; left: 10px; top: -10px; font-size: 11px; font-weight: 700; color: var(--accent); }
+.local-preview-note { position: absolute; left: 12px; top: 12px; display: flex; gap: 4px; padding: 6px; z-index: 1;
+  background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow); }
+.local-preview-note input { width: 220px; }

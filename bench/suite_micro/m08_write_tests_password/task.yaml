@@ -1,0 +1,22 @@
+id: m08_write_tests_password
+title: Write tests for a password rule checker
+category: test_writing
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  rules/password.py has no tests. Write a pytest suite in tests/test_password.py that pins down every
+  rule of problems() (length bounds, digit, upper case, spaces, the user name) and strength(). The tests
+  must pass on the current code. Do not change rules/password.py.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: mutation
+  framework: pytest
+  tests: ["tests/test_*.py"]
+  mutants: mutants.yaml
+  min_kill_ratio: 0.8
+protected: ["rules/**"]
+allowed: ["tests/**"]

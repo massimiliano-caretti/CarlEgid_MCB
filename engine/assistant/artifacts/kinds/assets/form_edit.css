@@ -1,0 +1,10 @@
+/* The form kind's editor (assets/form_edit.js): field and result cards in the panel beside the live form. */
+.fe-head { font-size: 1em; margin: 18px 0 8px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; }
+.fe-list { list-style: none; margin: 0; padding: 0; }
+.fe-card .ce-card-head { align-items: flex-end; }
+.fe-card .ce-card-head .ce-field { margin: 0; }
+.fe-name input { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.fe-formula input { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.fe-check input { width: 22px; height: 22px; margin: 8px 0; accent-color: var(--accent); }
+.fe-names { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: -4px 0 10px; }
+.fe-chip { min-height: 28px !important; padding: .1em .5em; font: .85em ui-monospace, Menlo, Consolas, monospace; }

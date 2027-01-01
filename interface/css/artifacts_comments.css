@@ -1,0 +1,39 @@
+/* =====================================================================
+   The comments panel of an artifact (js/components/artifact_comments_panel.js): threads, CarlEgid's answers with the
+   version they made, the new comment box. Tokens: artifacts.css (--art-*), so light and dark follow the app.
+   ===================================================================== */
+
+.artifact-comments { display: flex; flex-direction: column; gap: 10px; }
+.artifact-comments h3 { margin: 4px 0 0; font-size: 14px; }
+.artifact-comments-status { margin: 0; min-height: 1.2em; font-size: 12.5px; color: var(--art-text-soft); }
+.artifact-comments-status:empty { min-height: 0; }
+.artifact-comments-list { display: flex; flex-direction: column; gap: 10px; }
+.artifact-comments-thread { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--art-border-soft);
+  border-radius: var(--art-radius); background: var(--art-bg); }
+.artifact-comments-thread.resolved { opacity: .72; }
+.artifact-comments-anchor { align-self: flex-start; max-width: 100%; padding: 2px 8px; border-radius: 999px; font-size: 12px;
+  background: var(--art-accent-soft); color: var(--art-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artifact-comment { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; line-height: 1.45; }
+.artifact-comment > strong { font-weight: 600; }
+.artifact-comment > p { flex-basis: 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--art-text); }
+.artifact-comment.assistant { padding: 8px 10px; border-left: 3px solid var(--art-accent); border-radius: 0 8px 8px 0;
+  background: var(--art-accent-soft); }
+.artifact-comment-badge { padding: 0 7px; border-radius: 999px; font-size: 11px; border: 1px solid var(--art-border);
+  color: var(--art-text-soft); }
+.artifact-comment-change { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px;
+  color: var(--art-text-soft); }
+.artifact-comment-problem { flex-basis: 100%; margin: 0; padding: 6px 8px; border-radius: 8px; font-size: 12.5px;
+  background: var(--art-warning-bg); color: var(--art-text); }
+.artifact-comments-answering { margin: 0; font-size: 12.5px; color: var(--art-text-soft); }
+.artifact-comments-answering::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
+  border-radius: 50%; background: var(--art-accent); animation: artifact-comment-pulse 1.2s ease-in-out infinite; }
+@keyframes artifact-comment-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .artifact-comments-answering::before { animation: none; } }
+.artifact-comments-input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--art-border);
+  border-radius: 8px; background: var(--art-surface); color: var(--art-text); font: inherit; font-size: 13px; resize: vertical; }
+.artifact-comments-input:focus-visible { outline: 2px solid var(--art-accent); outline-offset: 1px; }
+.artifact-comments-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.artifact-comments-new { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--art-border-soft); }
+.artifact-comments-assistant { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; cursor: pointer; }
+.artifact-comments-hint { margin: 0; font-size: 12px; line-height: 1.4; color: var(--art-text-soft); }
+.artifact-comments-new > .button.primary { align-self: flex-end; }

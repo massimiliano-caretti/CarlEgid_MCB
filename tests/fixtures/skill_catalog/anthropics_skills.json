@@ -1,0 +1,160 @@
+{
+ "note": "Shaped like GitHub's answers for anthropics/skills (a subset; contents shortened, licence files are placeholders); blob shas are the git hashes of the contents below.",
+ "repo": {
+  "id": 1,
+  "name": "skills",
+  "full_name": "anthropics/skills",
+  "default_branch": "main",
+  "private": false
+ },
+ "tree": {
+  "sha": "0000000000000000000000000000000000000000",
+  "url": "https://api.github.com/repos/anthropics/skills/git/trees/main",
+  "tree": [
+   {
+    "path": "README.md",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "f026f07ecb41091fea7a84a2be79b8407e77fd9b",
+    "size": 9,
+    "url": "https://api.github.com/repos/anthropics/skills/git/blobs/f026f07ecb41091fea7a84a2be79b8407e77fd9b"
+   },
+   {
+    "path": "skills",
+    "mode": "040000",
+    "type": "tree",
+    "sha": "816f2b87d3d3be351dee9d599849e5804aacc967",
+    "url": "https://api.github.com/repos/anthropics/skills/git/trees/x"
+   },
+   {
+    "path": "skills/linked/SKILL.md",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "c1b0730e0133447badcfd47fd144e254807b06e1",
+    "size": 1,
+    "url": ""
+   },
+   {
+    "path": "skills/linked/data",
+    "mode": "120000",
+    "type": "blob",
+    "sha": "34ed534fa65f0c6634f8606abb21db4120a3016c",
+    "size": 4,
+    "url": ""
+   },
+   {
+    "path": "skills/pdf",
+    "mode": "040000",
+    "type": "tree",
+    "sha": "cceddf66895cb99119ceff792f967a8bf5957be8",
+    "url": "https://api.github.com/repos/anthropics/skills/git/trees/x"
+   },
+   {
+    "path": "skills/pdf/LICENSE.txt",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "a4f3500405fe9abe83c7c8216c2052e04a6d9eae",
+    "size": 66,
+    "url": "https://api.github.com/repos/anthropics/skills/git/blobs/a4f3500405fe9abe83c7c8216c2052e04a6d9eae"
+   },
+   {
+    "path": "skills/pdf/SKILL.md",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "dcf5fd7a9d97d23f039d9b717c1abf548c239967",
+    "size": 453,
+    "url": "https://api.github.com/repos/anthropics/skills/git/blobs/dcf5fd7a9d97d23f039d9b717c1abf548c239967"
+   },
+   {
+    "path": "skills/pdf/reference.md",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "9b4d4015a8a1bab265ef9557b88ba197437948ab",
+    "size": 32,
+    "url": "https://api.github.com/repos/anthropics/skills/git/blobs/9b4d4015a8a1bab265ef9557b88ba197437948ab"
+   },
+   {
+    "path": "skills/pdf/scripts",
+    "mode": "040000",
+    "type": "tree",
+    "sha": "fdaf91af74c604bd49f23818d056d3de62ee1191",
+    "url": "https://api.github.com/repos/anthropics/skills/git/trees/x"
+   },
+   {
+    "path": "skills/pdf/scripts/check_fillable_fields.py",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "c53f7b2caece9f24a0a2c9e63a9fd003792aec16",
+    "size": 43,
+    "url": "https://api.github.com/repos/anthropics/skills/git/blobs/c53f7b2caece9f24a0a2c9e63a9fd003792aec16"
+   },
+   {
+    "path": "skills/skill-creator",
+    "mode": "040000",
+    "type": "tree",
+    "sha": "ca96d272ca2ec84a199a0804a0df5ce460a79d58",
+    "url": "https://api.github.com/repos/anthropics/skills/git/trees/x"
+   },
+   {
+    "path": "skills/skill-creator/LICENSE.txt",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "57687b193ce5f91d42194b049a0f76b552beb1b9",
+    "size": 67,
+    "url": "https://api.github.com/repos/anthropics/skills/git/blobs/57687b193ce5f91d42194b049a0f76b552beb1b9"
+   },
+   {
+    "path": "skills/skill-creator/SKILL.md",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "0ea3bb32c0ae7a9c8904056ff0a60736d687be68",
+    "size": 307,
+    "url": "https://api.github.com/repos/anthropics/skills/git/blobs/0ea3bb32c0ae7a9c8904056ff0a60736d687be68"
+   },
+   {
+    "path": "skills/skill-creator/references",
+    "mode": "040000",
+    "type": "tree",
+    "sha": "1f64fba4d382b71cbcde1436d9f4a3b66957cd79",
+    "url": "https://api.github.com/repos/anthropics/skills/git/trees/x"
+   },
+   {
+    "path": "skills/skill-creator/references/schemas.md",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "ec57ea8e5558e696275410aa555daa1c7ac77191",
+    "size": 10,
+    "url": "https://api.github.com/repos/anthropics/skills/git/blobs/ec57ea8e5558e696275410aa555daa1c7ac77191"
+   },
+   {
+    "path": "template",
+    "mode": "040000",
+    "type": "tree",
+    "sha": "3226ecbe650213a49cd03ae67140750e4f340083",
+    "url": "https://api.github.com/repos/anthropics/skills/git/trees/x"
+   },
+   {
+    "path": "template/SKILL.md",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "50a4f9b104357d96361e257adb70454604cd15c0",
+    "size": 140,
+    "url": "https://api.github.com/repos/anthropics/skills/git/blobs/50a4f9b104357d96361e257adb70454604cd15c0"
+   }
+  ],
+  "truncated": false
+ },
+ "files": {
+  "README.md": "# Skills\n",
+  "skills/pdf/SKILL.md": "---\nname: pdf\ndescription: Comprehensive PDF manipulation toolkit for extracting text and tables, creating new PDFs, merging/splitting documents, and handling forms. Use when Claude needs to fill in a PDF form or programmatically process, generate, or analyze PDF documents at scale.\nlicense: Proprietary. LICENSE.txt has complete terms\n---\n\n# PDF Processing Guide\n\nRun `scripts/check_fillable_fields.py` first; details in [reference.md](reference.md).\n",
+  "skills/pdf/LICENSE.txt": "Placeholder licence text of the test fixture (proprietary terms).\n",
+  "skills/pdf/reference.md": "# Reference\n\npypdf, pdfplumber.\n",
+  "skills/pdf/scripts/check_fillable_fields.py": "import sys\nprint('fields of', sys.argv[1])\n",
+  "skills/skill-creator/SKILL.md": "---\nname: skill-creator\ndescription: Guide for creating effective skills. This skill should be used when users want to create a new skill (or update an existing skill) that extends Claude's capabilities.\nlicense: Complete terms in LICENSE.txt\n---\n\n# Skill Creator\n\nSee [the schemas](references/schemas.md).\n",
+  "skills/skill-creator/LICENSE.txt": "Placeholder licence text of the test fixture (Apache License 2.0).\n",
+  "skills/skill-creator/references/schemas.md": "# Schemas\n",
+  "template/SKILL.md": "---\nname: template-skill\ndescription: Replace with description of the skill and when Claude should use it.\n---\n\n# Insert instructions below\n",
+  "skills/linked/SKILL.md": "x",
+  "skills/linked/data": "/etc"
+ }
+}

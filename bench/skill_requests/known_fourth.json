@@ -1,0 +1,184 @@
+{
+ "3d-scene": [
+  "crea un'animazione 3D di un faro sotto la pioggia",
+  "render a 3D snail crossing a garden path"
+ ],
+ "godot-game": [
+  "fammi un gioco di piattaforme in Godot con tre livelli",
+  "build a tower defense in Godot 4"
+ ],
+ "web-mini-app": [
+  "mi serve una piccola pagina web per calcolare la quota di ciascuno a cena",
+  "a little web tool to convert recipes from cups to grams"
+ ],
+ "shape-an-idea": [
+  "ho un'idea confusa per un podcast, aiutami a metterla a fuoco",
+  "I have a rough idea for a charity event, help me think it through"
+ ],
+ "compare-and-choose": [
+  "quale lavatrice mi conviene comprare tra queste tre?",
+  "help me decide between two phone plans"
+ ],
+ "official-paperwork": [
+  "come faccio la richiesta per il passaporto di mio figlio?",
+  "write a formal complaint to my electricity company"
+ ],
+ "job-application": [
+  "prepara il curriculum per una candidatura da magazziniere",
+  "tailor my resume to this job ad"
+ ],
+ "fill-form": [
+  "compila questo modulo PDF con i dati di mia madre",
+  "fill out this application form for me"
+ ],
+ "data-from-documents": [
+  "estrai importi e scadenze da tutte queste bollette in una tabella",
+  "get the totals out of these invoices into a spreadsheet"
+ ],
+ "clean-table": [
+  "il file excel dei clienti è pieno di righe doppie, sistemalo",
+  "tidy up this messy CSV"
+ ],
+ "long-document": [
+  "scriviamo insieme un manuale di quaranta pagine per i volontari",
+  "write a long report with chapters on our water project"
+ ],
+ "compare-documents": [
+  "confronta le due versioni del regolamento e dimmi cosa cambia",
+  "what are the differences between these two contracts?"
+ ],
+ "meeting-minutes": [
+  "fai il verbale di questa riunione registrata",
+  "turn this meeting recording into minutes with action items"
+ ],
+ "narrated-video": [
+  "prepara un video narrato sulla vita delle api",
+  "make a short video with narration about our museum"
+ ],
+ "audiobook-podcast": [
+  "trasforma questo racconto in un audiolibro",
+  "turn this article into a podcast episode"
+ ],
+ "subtitle-translate-video": [
+  "metti i sottotitoli in italiano a questo video",
+  "add English subtitles to my clip"
+ ],
+ "organise-files": [
+  "metti ordine nella cartella dei download",
+  "sort all these files into sensible folders"
+ ],
+ "inbox-triage": [
+  "riordina la mia casella di posta e prepara le risposte",
+  "go through my unread mail and tell me what matters"
+ ],
+ "daily-brief": [
+  "dammi il punto della giornata con impegni e posta",
+  "give me my morning briefing"
+ ],
+ "create-automation": [
+  "ogni lunedì mattina mandami un riassunto delle vendite",
+  "back up this folder every evening without asking me"
+ ],
+ "understand-project": [
+  "spiegami com'è fatto questo progetto e da dove comincio",
+  "help me find my way around this codebase"
+ ],
+ "upgrade-migration": [
+  "aggiorna le librerie del progetto senza rompere niente",
+  "migrate this project from Python 2 to Python 3"
+ ],
+ "performance-tuning": [
+  "il programma è lentissimo, trova dove perde tempo",
+  "profile this function and make it faster"
+ ],
+ "hard-bug": [
+  "il test fallisce una volta su dieci e non capisco perché",
+  "it crashes only sometimes and I can't find out why"
+ ],
+ "web-app-check": [
+  "prova il mio sito come farebbe un cliente",
+  "test my website's sign-up flow in a real browser"
+ ],
+ "build-mcp-server": [
+  "crea un server MCP che legga il mio magazzino",
+  "write an MCP server exposing our weather station"
+ ],
+ "collect-web-data": [
+  "scarica i prezzi di questi prodotti dal sito e mettili in tabella",
+  "scrape the opening hours of all the shops on this page"
+ ],
+ "project-docs": [
+  "scrivi il README del progetto con esempi che funzionano",
+  "document how to install and run this tool"
+ ],
+ "web-design": [
+  "rendi più bella la pagina iniziale del mio negozio online",
+  "redesign this landing page"
+ ],
+ "anonymise-documents": [
+  "togli nomi e codici fiscali da questa lettera",
+  "remove all personal data from these files before I share them"
+ ],
+ "-": [
+  "quanti giorni mancano a natale?",
+  "scrivi una poesia sulla nebbia",
+  "converti 5 miglia in chilometri",
+  "che tempo farà sabato?",
+  "come si cuoce il riso basmati?",
+  "traduci 'buon viaggio' in portoghese",
+  "fammi una domanda di storia",
+  "qual è la capitale del Perù?",
+  "aggiungi un commento a questa funzione",
+  "perché il cielo è blu?",
+  "dammi un sinonimo di veloce",
+  "riassumi questo articolo in tre righe",
+  "correggi la punteggiatura di questa frase",
+  "come si scrive una lista in python?",
+  "ordina questi numeri dal più piccolo",
+  "che film mi consigli stasera?",
+  "scrivi un messaggio di compleanno per Luca",
+  "spiegami la fotosintesi",
+  "quanto fa il 15% di 240?",
+  "apri il file main.py",
+  "cosa vuol dire refactoring?",
+  "fammi un'immagine di un gatto col cappello",
+  "che giorno era il 3 marzo 2010?",
+  "ripeti l'ultima risposta più breve",
+  "grazie, perfetto",
+  "cos'è un server MCP?",
+  "che cos'è un curriculum europeo?",
+  "quanto dura in media un audiolibro?",
+  "chi ha inventato il podcast?",
+  "cosa significa anonimizzare?",
+  "what's the boiling point of ethanol?",
+  "write a haiku about trains",
+  "how do I undo a git commit?",
+  "fix the typo in this sentence",
+  "what does this regex do?",
+  "translate 'see you soon' into German",
+  "give me three names for a cat",
+  "add type hints to this function",
+  "how tall is Mont Blanc?",
+  "explain recursion to a child",
+  "what is a landing page?",
+  "is Godot free?",
+  "what is the difference between a CSV and an Excel file?",
+  "who wrote Dracula?",
+  "turn this list into bullet points",
+  "write a unit test for this function",
+  "how long should a cover letter be?",
+  "what does 3D mean?",
+  "delete the last line of the file",
+  "make this email more polite",
+  "what time is it in Tokyo?",
+  "play some relaxing music",
+  "how do I rename a folder in Linux?",
+  "why is my code printing None?",
+  "suggest a dinner with chickpeas",
+  "add a button to this form",
+  "what is a memory leak?",
+  "ricordami di chiamare il dentista alle tre",
+  "leggi il README e dimmi la licenza",
+  "quanto pesa la cartella dei download?"
+ ]
+}

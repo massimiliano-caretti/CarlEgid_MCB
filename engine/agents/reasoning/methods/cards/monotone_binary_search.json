@@ -1,0 +1,96 @@
+{
+ "id": "monotone_binary_search",
+ "version": 1,
+ "name": "binary search on a monotone predicate",
+ "signature": {
+  "objective": [
+   "min",
+   "max",
+   "find"
+  ],
+  "any": [
+   "property:threshold",
+   "property:monotone"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "monotone",
+   "text": "once the test passes it passes for every larger value",
+   "test": {
+    "property": "monotone"
+   }
+  },
+  {
+   "id": "bounded",
+   "text": "the value lies in a known interval",
+   "test": {
+    "any_of": [
+     {
+      "property": "bounded"
+     },
+     {
+      "quantities": [
+       "low",
+       "high"
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "limitations": [
+  "integers here; for reals, bisect to a tolerance",
+  "each test call is assumed to give the same answer every time"
+ ],
+ "principle": "Halve the interval at each test: a monotone yes/no test finds its threshold in about log2(range) calls.",
+ "prerequisite": "A predicate false below the threshold and true from it on, within known bounds.",
+ "counterexample": "A test that passes, fails, then passes again: halving skips the first passing value; scan instead.",
+ "solver": {
+  "kind": "methods",
+  "function": "monotone_search",
+  "call": "run_python: from carlegid_math import methods; methods.monotone_search(predicate, low, high)"
+ },
+ "domains": [
+  "networking",
+  "manufacturing",
+  "physics",
+  "finance"
+ ],
+ "example": {
+  "problem": "The smallest integer x in 0..100 with x * x >= 2000.",
+  "structure": {
+   "objective": {
+    "sense": "min",
+    "of": "x with x*x >= 2000"
+   },
+   "variables": [
+    {
+     "name": "x",
+     "domain": "integer"
+    }
+   ],
+   "properties": [
+    "monotone",
+    "threshold"
+   ],
+   "quantities": {
+    "low": 0,
+    "high": 100
+   }
+  },
+  "predicate": "x * x >= 2000",
+  "solver_args": {
+   "low": 0,
+   "high": 100
+  },
+  "expected": [
+   [
+    "smallest",
+    45,
+    0
+   ]
+  ],
+  "answer": "45 (44^2 = 1936, 45^2 = 2025)"
+ }
+}

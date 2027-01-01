@@ -1,0 +1,345 @@
+{
+ "ArmChair_01": {
+  "attributes": {
+   "condition": [
+    "worn"
+   ],
+   "material": [
+    "wood",
+    "fabric"
+   ]
+  },
+  "authors": {
+   "Author P0": "All"
+  },
+  "categories": [
+   "furniture",
+   "seating"
+  ],
+  "category": "Furniture/Seating/Chairs",
+  "dimensions": [
+   848.4309017658234,
+   765.7602727413177,
+   1065.087635157397
+  ],
+  "download_count": 33944,
+  "max_resolution": [
+   4096,
+   4096
+  ],
+  "name": "Arm Chair 01",
+  "polycount": 5626,
+  "tags": [
+   "gothic",
+   "vintage",
+   "chair",
+   "furniture",
+   "victorian",
+   "couch",
+   "wood",
+   "varnished",
+   "classic"
+  ],
+  "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/ArmChair_01.png?width=256&height=256&format=webp&v=abbc4732",
+  "type": 2
+ },
+ "BarberShopChair_01": {
+  "attributes": {
+   "condition": [
+    "worn"
+   ],
+   "material": [
+    "leather",
+    "wood",
+    "brass"
+   ]
+  },
+  "authors": {
+   "Author P1": "All"
+  },
+  "categories": [
+   "furniture",
+   "seating"
+  ],
+  "category": "Furniture/Seating/Chairs",
+  "dimensions": [
+   756.5155327320099,
+   1327.9063999652863,
+   1489.0052630568675
+  ],
+  "download_count": 20822,
+  "max_resolution": [
+   8192,
+   8192
+  ],
+  "name": "Barber Shop Chair 01",
+  "polycount": 4280,
+  "tags": [
+   "chair",
+   "vintage",
+   "wood",
+   "leather",
+   "fancy",
+   "upholstery",
+   "barber",
+   "salon"
+  ],
+  "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/BarberShopChair_01.png?width=256&height=256&format=webp&v=5ed6c0ec",
+  "type": 2
+ },
+ "CoffeeTable_01": {
+  "attributes": {
+   "condition": [
+    "worn"
+   ],
+   "material": [
+    "wood"
+   ]
+  },
+  "authors": {
+   "Author P2": "All"
+  },
+  "categories": [
+   "furniture",
+   "table"
+  ],
+  "category": "Furniture/Tables/Coffee Tables",
+  "dimensions": [
+   1540.0111079216003,
+   972.847044467926,
+   523.237330140546
+  ],
+  "download_count": 22726,
+  "max_resolution": [
+   4096,
+   4096
+  ],
+  "name": "Coffee Table 01",
+  "polycount": 10404,
+  "tags": [
+   "wood",
+   "vintage",
+   "table",
+   "painted",
+   "old",
+   "worn",
+   "decorative"
+  ],
+  "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/CoffeeTable_01.png?width=256&height=256&format=webp&v=efa15725",
+  "type": 2
+ },
+ "GreenChair_01": {
+  "attributes": {
+   "condition": [
+    "worn"
+   ],
+   "material": [
+    "wood",
+    "fabric"
+   ]
+  },
+  "authors": {
+   "Author P3": "All"
+  },
+  "categories": [
+   "furniture",
+   "seating"
+  ],
+  "category": "Furniture/Seating/Chairs",
+  "dimensions": [
+   673.0944514274597,
+   664.3875539302826,
+   1058.5118799936026
+  ],
+  "download_count": 42935,
+  "max_resolution": [
+   4096,
+   4096
+  ],
+  "name": "Green Chair 01",
+  "polycount": 4213,
+  "tags": [
+   "vintage",
+   "wood",
+   "gothic",
+   "furniture",
+   "chair",
+   "fabric",
+   "decorative"
+  ],
+  "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/GreenChair_01.png?width=256&height=256&format=webp&v=1946911e",
+  "type": 2
+ },
+ "Rockingchair_01": {
+  "attributes": {
+   "condition": [
+    "worn"
+   ],
+   "material": [
+    "wood"
+   ]
+  },
+  "authors": {
+   "Author P4": "All"
+  },
+  "categories": [
+   "furniture",
+   "seating"
+  ],
+  "category": "Furniture/Seating/Chairs",
+  "dimensions": [
+   708.1280946731567,
+   833.482027053833,
+   994.9284568428993
+  ],
+  "download_count": 32312,
+  "max_resolution": [
+   4096,
+   4096
+  ],
+  "name": "Rockingchair 01",
+  "polycount": 11866,
+  "tags": [
+   "chair",
+   "vintage",
+   "prop",
+   "wood",
+   "furniture",
+   "rocking chair",
+   "rocking",
+   "decorative",
+   "curved legs",
+   "traditional",
+   "solid wood",
+   "armrest",
+   "slatted backrest",
+   "antique style"
+  ],
+  "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/Rockingchair_01.png?width=256&height=256&format=webp&v=738ac8ea",
+  "type": 2
+ },
+ "SchoolChair_01": {
+  "attributes": {
+   "condition": [
+    "worn"
+   ],
+   "material": [
+    "plastic",
+    "metal"
+   ]
+  },
+  "authors": {
+   "Author P5": "All"
+  },
+  "categories": [
+   "furniture",
+   "seating"
+  ],
+  "category": "Furniture/Seating/Chairs",
+  "dimensions": [
+   565.8532977104187,
+   675.2548813819885,
+   1006.035539903678
+  ],
+  "download_count": 29603,
+  "max_resolution": [
+   4096,
+   4096
+  ],
+  "name": "School Chair 01",
+  "polycount": 5072,
+  "tags": [
+   "prop",
+   "furniture",
+   "metal",
+   "plastic",
+   "chair",
+   "school"
+  ],
+  "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/SchoolChair_01.png?width=256&height=256&format=webp&v=d3979386",
+  "type": 2
+ },
+ "WoodenChair_01": {
+  "attributes": {
+   "condition": [
+    "worn"
+   ],
+   "material": [
+    "wood"
+   ]
+  },
+  "authors": {
+   "Author P6": "All"
+  },
+  "categories": [
+   "furniture",
+   "seating"
+  ],
+  "category": "Furniture/Seating/Chairs",
+  "dimensions": [
+   688.1728172302246,
+   658.4618389606476,
+   2273.514856118709
+  ],
+  "download_count": 19950,
+  "max_resolution": [
+   4096,
+   4096
+  ],
+  "name": "Wooden Chair 01",
+  "polycount": 19992,
+  "tags": [
+   "wood",
+   "prop",
+   "vintage",
+   "furniture",
+   "chair",
+   "gothic",
+   "victorian",
+   "decorative"
+  ],
+  "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/WoodenChair_01.png?width=256&height=256&format=webp&v=d6d73c04",
+  "type": 2
+ },
+ "WoodenTable_01": {
+  "attributes": {
+   "condition": [
+    "worn"
+   ],
+   "material": [
+    "wood"
+   ]
+  },
+  "authors": {
+   "Author P7": "All"
+  },
+  "categories": [
+   "furniture"
+  ],
+  "category": "Furniture/Tables/Coffee Tables",
+  "dimensions": [
+   1799.6479272842407,
+   657.1746468544006,
+   548.8492709302584
+  ],
+  "download_count": 35435,
+  "max_resolution": [
+   4096,
+   4096
+  ],
+  "name": "Wooden Table 01",
+  "polycount": 952,
+  "tags": [
+   "vintage",
+   "wood",
+   "prop",
+   "table",
+   "school",
+   "desk",
+   "old",
+   "worn"
+  ],
+  "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/WoodenTable_01.png?width=256&height=256&format=webp&v=b5952517",
+  "type": 2
+ }
+}

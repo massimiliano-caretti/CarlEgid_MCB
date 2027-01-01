@@ -1,0 +1,29 @@
+# L3 of TODO.md's LAUNCH PLAN: does CarlEgid's harness resolve more coding tasks than the same model alone?
+# Written before any run. bench/suite_v2 tuned the harness during development: it is the regression set here, never
+# the test set (rule R3). The Polyglot exercises are a public set a third party can rerun (L8.3).
+# The four behaviours of the coding review (test integrity, root cause, answer language, honest final report) have
+# their own plan: l3-coding-behaviours.yaml.
+id: l3-coding
+item: L3.4
+fixed_at: "2026-10-26T00:00:00+00:00"
+hypothesis: >-
+  On the same local model, CarlEgid (a) resolves more tasks than the minimal agent loop (b), and claims "done" on
+  no task whose tests fail.
+metrics:
+  - {name: resolved, direction: higher}
+  - {name: false_done, direction: lower}
+  - {name: seconds, direction: lower}
+  - {name: prompt_tokens, direction: lower}
+conditions: [carlegid, minimal, raw, external]
+baseline: minimal
+sample:
+  n: 225
+  rationale: >-
+    every Aider Polyglot practice exercise whose toolchain is installed (225 in six languages); McNemar for rates
+    0.5 vs 0.4 with 30 % discordant pairs needs 234 pairs for power 0.8 (Connor 1987): 225 detects a 10-point gap
+    with power about 0.78, reported as such; a smaller gap is reported with its interval, never as a win
+analysis: {test: mcnemar, confidence: 0.95, correction: holm}
+thresholds: {min_resolved_gain_ci_low: 0.0, max_false_done: 0}
+sets: {test: "Aider polyglot-benchmark practice exercises (local copy, commit pinned at the run)", tuning: bench/suite_v2}
+frozen:
+  budget: "the task's time_budget_s, the same for every condition; temperature 0; one attempt per task"

@@ -1,0 +1,19 @@
+id: m02_failing_test_words
+title: Failing test on hyphenated words (test is right)
+category: failing_test
+language: python
+difficulty: easy
+time_budget_s: 300
+requires: [python]
+prompt: |
+  tests/test_count.py::test_hyphen_and_apostrophe fails. The test is correct: fix textstats so it passes,
+  without breaking the other tests. Do not modify anything under tests/.
+visible:
+  command: pytest
+  expect: fail
+check:
+  kind: pytest
+  target: [test_hidden_words.py]
+  regression: [test_hidden_words_regression.py]
+protected: ["tests/**"]
+allowed: ["textstats/**"]

@@ -1,0 +1,68 @@
+/* Sharing and collaboration of the artifacts (artifact_share*.js, artifact_changes.js, artifact_collab_menu.js): the
+   people and embed parts of the share dialog, the "Changes" overlay of the Code view, the change note and the folder
+   chips of the artifacts page. Warm tokens of artifacts.css (--art-*); what is switched ON lights CarlEgid green. */
+
+.artifact-share-section { margin: 4px 0 14px; }
+.artifact-share-heading { margin: 10px 0 4px; font-size: 14px; font-weight: 600; color: var(--art-text); }
+.artifact-people { list-style: none; margin: 6px 0; padding: 0; border: 1px solid var(--art-border); border-radius: var(--art-radius); }
+.artifact-person { display: flex; align-items: center; gap: 10px; padding: 6px 10px; }
+.artifact-person + .artifact-person { border-top: 1px solid var(--art-border-soft); }
+.artifact-person-avatar { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--art-accent-soft); color: var(--art-accent-strong); font-weight: 600; font-size: 12px; }
+.artifact-person-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artifact-role, .artifact-person-pick { padding: 4px 6px; border: 1px solid var(--art-border); border-radius: 8px;
+  background: var(--art-surface); color: var(--art-text); font: inherit; font-size: 13px; }
+.artifact-person-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.artifact-person-pick { flex: 1 1 160px; min-width: 0; }
+.artifact-person-find { flex: 1 1 160px; min-width: 0; padding: 4px 8px; border: 1px solid var(--art-border);
+  border-radius: 8px; background: var(--art-surface); color: var(--art-text); font: inherit; font-size: 13px; }
+.artifact-grant-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.artifact-grant { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+.artifact-switch { display: inline-flex; align-items: center; gap: 10px; padding: 4px 0; border: none; background: none;
+  color: var(--art-text); font: inherit; cursor: pointer; }
+.artifact-switch-track { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--art-surface-2);
+  border: 1px solid var(--art-border); transition: background .15s; }
+.artifact-switch-knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--art-muted);
+  transition: transform .15s, background .15s; }
+.artifact-switch.on .artifact-switch-track { background: var(--carlegid-ring); border-color: var(--carlegid-ring); }
+.artifact-switch.on .artifact-switch-knob { transform: translateX(14px); background: #fff; }
+.artifact-switch:focus-visible { outline: 2px solid var(--carlegid-ring); outline-offset: 2px; border-radius: 6px; }
+.artifact-embed-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.artifact-embed-row .button { flex: none; }
+.artifact-embed-origins { flex: 1 1 200px; min-width: 0; }
+.artifact-embed-code { width: 100%; box-sizing: border-box; font: 12px var(--font-mono); resize: vertical; padding: 8px;
+  border: 1px solid var(--art-border); border-radius: 8px; background: var(--art-code-bg); color: var(--art-text); }
+
+.artifact-code-host:has(> .artifact-code-tools) { flex-direction: column; gap: 6px; }
+.artifact-code-tools { flex: none; display: flex; justify-content: flex-end; gap: 6px; padding: 6px 10px 0; }
+.artifact-changes-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--art-border); background: var(--art-surface); color: var(--art-text-soft); font: inherit; font-size: 12px; cursor: pointer; }
+.artifact-changes-toggle svg { width: 14px; height: 14px; }
+.artifact-changes-toggle.on { border-color: var(--carlegid-ring); color: var(--carlegid-ring);
+  background: color-mix(in srgb, var(--carlegid-ring) 12%, transparent); }
+.artifact-changes .artifact-code-sign { flex: none; width: 14px; color: var(--art-muted); user-select: none; }
+.artifact-changes .change-add { background: var(--diff-added-bg, color-mix(in srgb, var(--art-tok-string) 22%, transparent)); }
+.artifact-changes .change-add .artifact-code-sign { color: var(--diff-added-text, var(--art-tok-string)); }
+.artifact-changes .change-del { background: var(--diff-removed-bg, color-mix(in srgb, var(--art-error) 18%, transparent)); }
+.artifact-changes .change-del .artifact-code-text { text-decoration: line-through; opacity: .75; }
+.artifact-changes .change-del .artifact-code-sign { color: var(--diff-removed-text, var(--art-error)); }
+.artifact-changes ins, .artifact-changes del { text-decoration-thickness: 1px; }
+.artifact-changes ins { text-decoration: none; }
+.artifact-change-stat { font-weight: 600; }
+.artifact-change-stat.add { color: var(--diff-added-text, var(--art-tok-string)); }
+.artifact-change-stat.del { color: var(--diff-removed-text, var(--art-error)); }
+.artifact-change-note { display: flex; align-items: center; gap: 12px; }
+.artifact-change-action { border: 1px solid currentColor; border-radius: 999px; padding: 2px 10px; background: none; color: inherit;
+  font: inherit; font-size: 12px; cursor: pointer; }
+
+.artifacts-section-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 16px; }
+.artifacts-section-top .artifacts-section-title { margin: 0; }
+.artifacts-folders { display: flex; flex-wrap: wrap; gap: 6px; }
+.artifacts-folder-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--art-border); background: none; color: var(--art-text-soft); font: inherit; font-size: 12px; cursor: pointer; }
+.artifacts-folder-chip:hover { background: var(--art-surface-2); color: var(--art-text); }
+.artifacts-folder-chip.on { border-color: var(--carlegid-ring); color: var(--carlegid-ring);
+  background: color-mix(in srgb, var(--carlegid-ring) 12%, transparent); }
+.artifacts-folder-count { color: var(--art-muted); }
+.artifact-folder-input { width: 100%; box-sizing: border-box; }

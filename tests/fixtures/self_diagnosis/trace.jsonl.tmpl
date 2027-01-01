@@ -1,0 +1,5 @@
+{"type": "sample", "time": {t0}, "reason": "problem", "every": 0}
+{"type": "call", "kind": "step", "call": 1, "time": {t1}, "model": "qwen3.5:9b", "options": {"num_ctx": 8192}, "messages_hash": "x", "message_count": 3, "shared_prefix": 0, "messages": [], "tools_hash": "y", "prompt_eval_count": 8000, "eval_count": 512, "done_reason": "length", "durations_ns": {}, "first_token_s": 0.8, "wall_s": 12.5, "content_chars": 0, "thinking_chars": 0, "tool_calls": [{"name": "generate_image"}]}
+{"type": "event", "kind": "argument_refused", "time": {t1}, "text": "generate_image: `width` must be integer"}
+{"type": "tool", "time": {t2}, "name": "generate_image", "arguments": "{}", "ok": false, "denied": false, "duration_s": 0.01, "output_chars": 60}
+{"type": "phases", "time": {t2}}

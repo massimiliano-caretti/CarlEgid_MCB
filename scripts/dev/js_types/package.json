@@ -1,0 +1,8 @@
+{
+  "name": "carlegid-js-types",
+  "private": true,
+  "description": "Development-only type check of interface/js (scripts/dev/check_js_types.mjs). Never shipped; npm install here needs the owner's OK.",
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

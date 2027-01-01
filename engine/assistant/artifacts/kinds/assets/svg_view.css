@@ -1,0 +1,35 @@
+/* The svg kind's viewer (kinds/svg.py, assets/svg_view.js): a toolbar, then the stage the drawing is moved on. */
+body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.svg-tools { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  padding: 6px 10px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.svg-tools button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.2rem;
+  min-height: 2.2rem; padding: .25rem .5rem; }
+.svg-tools .zoom-level { min-width: 3.6em; font-size: 12px; font-variant-numeric: tabular-nums; }
+.svg-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--border); }
+.svg-bgs { display: inline-flex; gap: 4px; }
+.svg-tools .bg-swatch { min-width: 2.2rem; padding: 0; border-radius: 6px; }
+.svg-tools .bg-swatch[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bg-swatch.bg-check, .svg-viewer.bg-check .svg-frame { background-color: var(--surface);
+  background-image: conic-gradient(var(--border) 25%, transparent 0 50%, var(--border) 0 75%, transparent 0);
+  background-size: 16px 16px; }
+.bg-swatch.bg-white, .svg-viewer.bg-white .svg-frame { background: #ffffff; }
+.bg-swatch.bg-dark, .svg-viewer.bg-dark .svg-frame { background: #1b1b1d; }
+.svg-size { margin-left: auto; padding: 0 .3rem; font-size: 12px; color: var(--ink-2);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+main.svg-viewer { position: relative; display: block; flex: 1 1 auto; min-height: 0; padding: 0;
+  overflow: hidden; touch-action: none; cursor: grab; outline: none; user-select: none; -webkit-user-select: none; }
+main.svg-viewer:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+main.svg-viewer.dragging { cursor: grabbing; }
+.svg-view { width: 100%; height: 100%; }
+.svg-view > svg { display: block; width: 100%; height: 100%; max-width: none; max-height: none; }
+.svg-frame.measuring, .svg-frame.measuring > .svg-view, .svg-frame.measuring svg { width: auto; height: auto; }
+.svg-frame { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-shadow: 0 0 0 1px var(--border); }
+@media (max-width: 600px) { .svg-size { margin-left: 0; } }
+@media print {
+  body { height: auto; display: block; overflow: visible; }
+  .svg-tools { display: none; }
+  main.svg-viewer { height: auto; overflow: visible; display: flex; justify-content: center; }
+  .svg-frame { position: static; transform: none !important; box-shadow: none; background: none !important; }
+  .svg-frame { width: auto !important; height: auto !important; }
+  .svg-view > svg { width: auto; height: auto; max-width: 100%; max-height: 100vh; }
+}

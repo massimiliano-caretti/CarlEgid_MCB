@@ -1,0 +1,80 @@
+{"id": "n01", "kind": "natural", "lang": "en", "request": "What's the weather going to be like in Turin tomorrow?", "accept": ["weather"]}
+{"id": "n02", "kind": "natural", "lang": "it", "request": "Cerca sul web le ultime notizie sul lancio della missione Artemis", "accept": ["web_search"]}
+{"id": "n03", "kind": "natural", "lang": "en", "request": "Read the file notes/todo.txt and tell me what is in it", "accept": ["read_file"]}
+{"id": "n04", "kind": "natural", "lang": "it", "request": "Elenca i file nella cartella Documenti", "accept": ["list_directory"]}
+{"id": "n05", "kind": "natural", "lang": "en", "request": "Run this Python snippet and tell me what it prints: print(sum(i * i for i in range(1000)))", "accept": ["run_python"]}
+{"id": "n06", "kind": "natural", "lang": "it", "request": "Crea un'immagine di un gatto astronauta in stile acquerello", "accept": ["generate_image"]}
+{"id": "n07", "kind": "natural", "lang": "en", "request": "Open https://example.com/blog/post-12 and summarize the page for me", "accept": ["fetch_webpage"]}
+{"id": "n08", "kind": "natural", "lang": "it", "request": "Ricordati per sempre che il mio colore preferito è il verde", "accept": ["remember"]}
+{"id": "n09", "kind": "natural", "lang": "en", "request": "Every Monday at 9 am, remind me to send the weekly report", "accept": ["schedule_task"]}
+{"id": "n10", "kind": "natural", "lang": "it", "request": "Mostrami gli ultimi commit del repository", "accept": ["git_log"]}
+{"id": "n11", "kind": "natural", "lang": "en", "request": "Which files did I change in this repository and are they staged?", "accept": ["git_status"]}
+{"id": "n12", "kind": "natural", "lang": "it", "request": "Esegui la suite dei test del progetto", "accept": ["run_tests"]}
+{"id": "n13", "kind": "natural", "lang": "en", "request": "Install the requests library, my script fails with ModuleNotFoundError", "accept": ["install_package"]}
+{"id": "n14", "kind": "natural", "lang": "it", "request": "Estrai l'archivio backup.zip nella cartella corrente", "accept": ["extract_archive"]}
+{"id": "n15", "kind": "natural", "lang": "en", "request": "Transcribe the recording meeting.m4a into text", "accept": ["transcribe_audio"]}
+{"id": "n16", "kind": "natural", "lang": "it", "request": "Ho scansionato le pagine di un contratto (contratto_p1.png, contratto_p2.png): tirane fuori il testo", "accept": ["ocr_document"]}
+{"id": "n17", "kind": "natural", "lang": "en", "request": "Take a screenshot of my whole screen", "accept": ["take_screenshot"]}
+{"id": "n18", "kind": "natural", "lang": "it", "request": "Crea un foglio Excel con le spese del mese e le formule dei totali", "accept": ["create_spreadsheet"]}
+{"id": "n19", "kind": "natural", "lang": "en", "request": "Compile thesis.tex into a PDF", "accept": ["compile_latex"]}
+{"id": "n20", "kind": "natural", "lang": "it", "request": "Cerca nel codice dove viene chiamata la funzione parse_header", "accept": ["search_code"]}
+{"id": "n21", "kind": "natural", "lang": "en", "request": "Find every .py file under the src folder", "accept": ["find_files"]}
+{"id": "n22", "kind": "natural", "lang": "it", "request": "Aggiungi al calendario una riunione giovedì alle 15 con il fornitore", "accept": ["calendar_add_event"]}
+{"id": "n23", "kind": "natural", "lang": "en", "request": "Send an email to team@example.com saying that the build is green again", "accept": ["send_email"]}
+{"id": "n24", "kind": "natural", "lang": "it", "request": "Leggi le mie ultime email non lette", "accept": ["read_email"]}
+{"id": "n25", "kind": "natural", "lang": "en", "request": "List the classes and functions defined in engine/server.py with their line numbers", "accept": ["file_outline"]}
+{"id": "n26", "kind": "natural", "lang": "it", "request": "Riassumi tutto il libro di trecento pagine romanzo.epub", "accept": ["summarize_document"]}
+{"id": "n27", "kind": "natural", "lang": "en", "request": "What happens in the video clip.mp4?", "accept": ["analyze_video"]}
+{"id": "n28", "kind": "natural", "lang": "it", "request": "Genera un brano musicale lo-fi di due minuti per studiare", "accept": ["generate_music"]}
+{"id": "n29", "kind": "natural", "lang": "en", "request": "Draw a flowchart diagram of the login process: user enters password, server checks it, then shows the dashboard or an error", "accept": ["create_diagram"]}
+{"id": "n30", "kind": "natural", "lang": "it", "request": "Che tipo di file è dati.bin e com'è strutturato dentro?", "accept": ["inspect_file"]}
+{"id": "n31", "kind": "natural", "lang": "en", "request": "Apply this unified diff to the project:\n--- a/app.py\n+++ b/app.py\n@@ -1,2 +1,2 @@\n-DEBUG = True\n+DEBUG = False\n PORT = 8000", "accept": ["apply_patch"]}
+{"id": "n32", "kind": "natural", "lang": "it", "request": "Cerca nei miei documenti indicizzati che cosa dice il contratto d'affitto sul deposito cauzionale", "accept": ["search_documents"]}
+{"id": "n33", "kind": "natural", "lang": "en", "request": "How many rows does the orders table have in the SQLite file shop.db?", "accept": ["query_sqlite"]}
+{"id": "n34", "kind": "natural", "lang": "it", "request": "Pubblica il ramo di lavoro sul server remoto", "accept": ["git_push"]}
+{"id": "n35", "kind": "natural", "lang": "en", "request": "Did the continuous integration checks of my pull request pass?", "accept": ["forge_ci"]}
+{"id": "n36", "kind": "natural", "lang": "it", "request": "Abbassa il volume del computer al 30 per cento", "accept": ["system_volume"]}
+{"id": "n37", "kind": "natural", "lang": "en", "request": "Pause the song that is playing in the player", "accept": ["media_control"]}
+{"id": "n38", "kind": "natural", "lang": "it", "request": "Scarica questo file nella cartella dei download: https://example.org/data/report.csv", "accept": ["download_file"]}
+{"id": "n39", "kind": "natural", "lang": "en", "request": "Convert logo.svg into a 512 pixel PNG", "accept": ["convert_graphic"]}
+{"id": "n40", "kind": "natural", "lang": "it", "request": "Leggi il feed RSS https://example.org/feed.xml e dimmi quali sono gli ultimi articoli", "accept": ["read_feed"]}
+{"id": "a01", "kind": "ambiguous", "lang": "en", "request": "What did we decide about the budget in our chats last week?", "accept": ["search_conversations", "recall"]}
+{"id": "a02", "kind": "ambiguous", "lang": "en", "request": "Look into the latest research on solid-state batteries and tell me where it stands", "accept": ["web_search", "deep_research"]}
+{"id": "a03", "kind": "ambiguous", "lang": "it", "request": "In config.py cambia la porta da 8000 a 9000", "accept": ["edit_file", "read_file"]}
+{"id": "a04", "kind": "ambiguous", "lang": "en", "request": "Show me what is in the project folder, hidden files included", "accept": ["list_directory", "run_shell"]}
+{"id": "a05", "kind": "ambiguous", "lang": "it", "request": "Calcola la radice quadrata di 7 con 30 cifre decimali esatte", "accept": ["math", "run_python"]}
+{"id": "a06", "kind": "ambiguous", "lang": "en", "request": "Save the numbers 3, 1, 4, 1, 5 one per line in a file called digits.txt", "accept": ["write_file", "run_python"]}
+{"id": "a07", "kind": "ambiguous", "lang": "it", "request": "Fammi vedere il contenuto di vendite.csv", "accept": ["show_data", "read_file"]}
+{"id": "a08", "kind": "ambiguous", "lang": "en", "request": "Where is the class UserStore used in the code?", "accept": ["search_code", "code_navigation"]}
+{"id": "a09", "kind": "ambiguous", "lang": "it", "request": "Ricorda che in questo progetto usiamo pytest e non unittest", "accept": ["remember", "project_memory"]}
+{"id": "a10", "kind": "ambiguous", "lang": "en", "request": "What prices are listed on https://example.com/pricing ?", "accept": ["fetch_webpage", "view_webpage"]}
+{"id": "a11", "kind": "ambiguous", "lang": "it", "request": "Leggimi il totale scritto sullo scontrino nella foto scontrino.jpg", "accept": ["ocr_document", "analyze_image"]}
+{"id": "a12", "kind": "ambiguous", "lang": "en", "request": "Turn interview.wav into text and tell me who speaks when", "accept": ["transcribe_audio", "speakers"]}
+{"id": "a13", "kind": "ambiguous", "lang": "it", "request": "Prepara una presentazione di dieci slide su Leonardo da Vinci", "accept": ["create_document", "load_instructions"]}
+{"id": "a14", "kind": "ambiguous", "lang": "en", "request": "Commit my changes with the message 'fix the parser'", "accept": ["git_commit", "git_commit_changes"]}
+{"id": "a15", "kind": "ambiguous", "lang": "en", "request": "Make a bar chart of these values: January 3, February 5, March 2", "accept": ["show_data", "run_python"]}
+{"id": "q01", "kind": "no_tool", "lang": "en", "request": "What is the capital of France?", "accept": []}
+{"id": "q02", "kind": "no_tool", "lang": "it", "request": "Ciao, come va?", "accept": []}
+{"id": "q03", "kind": "no_tool", "lang": "en", "request": "Explain the difference between a list and a tuple in Python.", "accept": []}
+{"id": "q04", "kind": "no_tool", "lang": "it", "request": "Traduci in inglese: 'Il gatto dorme sul divano.'", "accept": []}
+{"id": "q05", "kind": "no_tool", "lang": "en", "request": "Write a haiku about autumn leaves.", "accept": []}
+{"id": "q06", "kind": "no_tool", "lang": "it", "request": "Quanto fa 12 per 12?", "accept": []}
+{"id": "q07", "kind": "no_tool", "lang": "en", "request": "Thanks, that was really helpful!", "accept": []}
+{"id": "q08", "kind": "no_tool", "lang": "it", "request": "Riassumi in una frase: 'La riunione è stata rinviata a lunedì perché il cliente non può venire.'", "accept": []}
+{"id": "q09", "kind": "no_tool", "lang": "en", "request": "What does the HTTP status code 404 mean?", "accept": []}
+{"id": "q10", "kind": "no_tool", "lang": "it", "request": "Dammi tre idee per il nome di una pasticceria.", "accept": []}
+{"id": "q11", "kind": "no_tool", "lang": "en", "request": "Rewrite this more formally: 'gonna be late, sorry'", "accept": []}
+{"id": "q12", "kind": "no_tool", "lang": "it", "request": "Spiegami cos'è la fotosintesi in due righe.", "accept": []}
+{"id": "q13", "kind": "no_tool", "lang": "en", "request": "Is 17 a prime number?", "accept": []}
+{"id": "q14", "kind": "no_tool", "lang": "it", "request": "Qual è il plurale di 'uomo'?", "accept": []}
+{"id": "q15", "kind": "no_tool", "lang": "en", "request": "Write a regular expression that matches an Italian postcode (five digits).", "accept": []}
+{"id": "f01", "kind": "flat", "lang": "it", "request": "Calcola il punto di pareggio: costi fissi 30000 euro l'anno, prezzo di vendita 25 euro, costo variabile 10 euro al pezzo", "accept": ["business_calc"], "extra_tools": ["business_calc", "business_crm", "fin_rates", "legal_source", "legal_employment"]}
+{"id": "f02", "kind": "flat", "lang": "en", "request": "Add a contact to my CRM: the purchasing office of ACME srl, purchasing@acme.example, phone +39 011 000000", "accept": ["business_crm"], "extra_tools": ["business_calc", "business_crm", "fin_rates", "legal_source", "legal_employment"]}
+{"id": "f03", "kind": "flat", "lang": "it", "request": "Quali sono oggi il tasso BCE sui depositi e l'Euribor a 3 mesi?", "accept": ["fin_rates"], "extra_tools": ["business_calc", "business_crm", "fin_rates", "legal_source", "legal_employment"]}
+{"id": "f04", "kind": "flat", "lang": "en", "request": "Fetch the text of article 2043 of the Italian civil code from Normattiva", "accept": ["legal_source"], "extra_tools": ["business_calc", "business_crm", "fin_rates", "legal_source", "legal_employment"]}
+{"id": "f05", "kind": "flat", "lang": "it", "request": "Calcola il TFR maturato: retribuzione lorda di 30000 euro l'anno, 12 mesi lavorati in ciascun anno dal 2019 al 2023", "accept": ["legal_employment"], "extra_tools": ["business_calc", "business_crm", "fin_rates", "legal_source", "legal_employment"]}
+{"id": "c01", "kind": "catalogue", "lang": "en", "request": "Use the math tool to find the real root of x^3 - 2x - 5 = 0 numerically", "accept": ["math"]}
+{"id": "c02", "kind": "catalogue", "lang": "it", "request": "Con lo strumento sql_database elenca le tabelle del database sales.db", "accept": ["sql_database"]}
+{"id": "c03", "kind": "catalogue", "lang": "en", "request": "With the refactor tool, rename the function load_cfg to load_config in the whole project", "accept": ["refactor"]}
+{"id": "c04", "kind": "catalogue", "lang": "it", "request": "Usa project_knowledge per salvare una nota: il rilascio si fa sempre il venerdì", "accept": ["project_knowledge"]}
+{"id": "c05", "kind": "catalogue", "lang": "en", "request": "Use show_data to draw a bar chart of sales.csv, one bar per month", "accept": ["show_data"]}

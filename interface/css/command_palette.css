@@ -1,0 +1,42 @@
+/* =====================================================================
+   The command palette (js/components/command_palette.js, UNS-19). Loaded by it at its first use (never by
+   index.html), on the app's tokens (tokens.css), light and dark.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- the palette */
+.dialog-backdrop:has(> .palette-dialog) { align-items: flex-start; padding-top: min(14vh, 120px); }
+.dialog.palette-dialog { width: min(680px, 100%); max-height: min(72vh, 640px); }
+.palette-dialog .dialog-header { padding-bottom: 4px; }
+.palette-dialog .dialog-header h2 { font-size: 15px; color: var(--text-soft); }
+.palette-dialog .dialog-body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding-bottom: 10px; }
+.palette-input {
+  width: 100%; padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--bg-input); color: var(--text); font: 16px var(--font-sans);
+}
+.palette-input:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+.palette-list { flex: 1; min-height: 0; margin: 8px 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.palette-option {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 10px;
+  padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; color: var(--text);
+}
+.palette-option:hover { background: var(--bg-hover); }
+.palette-option.active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.palette-kind {
+  min-width: 64px; padding: 1px 7px; border-radius: 999px; background: var(--bg-hover); color: var(--text-muted);
+  font-size: 11px; text-align: center; text-transform: uppercase; letter-spacing: .04em;
+}
+.palette-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.palette-label mark { background: none; color: var(--accent-strong); font-weight: 600; }
+.palette-detail { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: 12px; }
+.palette-status { margin: 6px 2px 0; color: var(--text-muted); font-size: 12px; }
+.palette-hint { margin: 2px 2px 0; color: var(--text-muted); font-size: 12px; }
+.palette-found { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); transition: outline-color 1.5s; }
+
+@media (max-width: 860px) {
+  .dialog-backdrop:has(> .palette-dialog) { padding-top: 8px; }
+  .dialog.palette-dialog { max-height: calc(100dvh - 16px); }
+  .palette-option { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px; }
+  .palette-kind { justify-self: start; }
+  .palette-detail { max-width: none; }
+  .palette-hint { display: none; }
+}

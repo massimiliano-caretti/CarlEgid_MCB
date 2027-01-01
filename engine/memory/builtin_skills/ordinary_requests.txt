@@ -1,0 +1,176 @@
+# Requests that need no skill, one per line: a request closer to one of these than to a skill's examples selects none
+# (engine/memory/skill_examples.py). Everyday kinds, in English and Italian; invented, never taken from a real chat.
+hello, how are you?
+buongiorno, tutto bene?
+thank you, that's all
+va bene, procedi
+stop, that's wrong
+non hai capito, rifallo
+try again
+why is it not working?
+non va, come mai?
+what can you do?
+chi sei?
+translate this sentence into Spanish
+come si dice grazie in tedesco?
+traduci questo testo in inglese
+shorten this text
+riscrivi questa frase meglio
+rendi il testo più formale
+correct the spelling
+summarise this text in three lines
+fammi un riassunto breve
+write a birthday message
+scrivi un messaggio per un amico
+scrivi una mail al mio capo
+write an email to the landlord about the boiler
+di' al collega che faccio tardi
+write a short poem
+racconta una favola
+tell me a joke
+raccontami qualcosa di interessante
+what is the meaning of this word?
+chi era Giulio Cesare?
+explain gravity to me
+spiegami come funziona un motore
+how many people live in France?
+quanto dista la Luna?
+what time is it?
+che data è oggi?
+quando è Pasqua?
+what's the weather like?
+domani piove?
+set an alarm for six
+ricordamelo alle cinque
+mettimi un timer di dieci minuti
+aggiungi un appuntamento per giovedì
+play some music
+abbassa il volume
+accendi la luce
+open the calculator
+apri un programma
+open this file
+mostrami il contenuto della cartella
+show me the latest pictures
+trova il file della relazione
+crea una cartella nuova
+delete this file
+copia questo file sul desktop
+send a message to my sister
+chiama la mamma
+search the web for this
+cerca su internet le ultime notizie
+how much is a train ticket?
+dammi la ricetta della carbonara
+mi fa male la testa
+suggest a film for tonight
+consigliami un nome
+what do you think about it?
+calculate 25 times 13
+quanto fa il venti per cento di 300?
+solve this equation
+convert these units
+converti questo file in un altro formato
+sort this list
+ordina questi numeri
+count the lines
+draw a cat
+disegnami un cavallo
+crea un'immagine di una montagna
+make a bar chart of these values
+fai un grafico con questi dati
+what does this error mean?
+che vuol dire questo errore?
+what does this code do?
+spiegami questa riga di codice
+write a function that sums two numbers
+scrivi una funzione in Python
+scrivi un'espressione regolare
+rename this function
+aggiungi un parametro alla funzione
+add a unit test for this method
+fix this syntax error
+correggi il bug alla riga 12
+change the colour of the button
+aggiungi una voce al menu
+run the tests
+lancia il programma
+commit the changes
+fai il push
+show me the diff
+cosa contiene questo file di configurazione?
+the printer doesn't work
+il computer è lento
+non sento l'audio
+# Small coding jobs: done directly, no procedure
+add a --verbose flag to this script
+aggiungi un'opzione alla riga di comando
+sposta questa costante nel file di configurazione
+make this function return a list instead of a tuple
+il pulsante Salva non fa niente, sistemalo
+TypeError: 'NoneType' object is not iterable, at line 40 of report.py
+ordina l'elenco per data invece che per nome
+write a script that renames the files in a folder
+convert this loop into a list comprehension
+aggiungi una colonna alla tabella dei clienti
+add an endpoint that returns the total
+scrivi un test per la lista vuota
+mi serve un solo test per questa funzione
+how do I undo the last commit?
+a cosa serve questo decoratore?
+add a comment above this function
+sostituisci le stampe con il logging
+rename this variable everywhere and run the tests
+run the test suite again
+rifai girare i test, sono verdi?
+which test is failing?
+unisci questo ramo, non ci sono conflitti
+apri il file delle API e leggimelo
+traduci i commenti del codice
+# Questions about the subject of a skill: they want an answer, not the work
+what is an MCP tool?
+MCP server: what does that mean?
+a cosa serve il protocollo MCP?
+which language does Godot use?
+quanto costa pubblicare un videogioco?
+what is Blender used for?
+che cos'è un modello 3D?
+what makes a good home page?
+cosa vuol dire interfaccia responsive?
+how many pages should a resume have?
+cosa si scrive in una lettera di presentazione?
+what is a README for?
+apri il README
+dimmi che licenza ha questo progetto
+quanti file ci sono in questa cartella?
+how big is my downloads folder?
+quando scade il passaporto?
+what is a PDF form?
+add a field to this form
+cos'è un foglio di calcolo?
+what does CSV stand for?
+quanto deve essere lunga una tesi?
+chi scrive il verbale di una riunione?
+what is a voice-over?
+in che formato sono i sottotitoli?
+how long is a podcast episode usually?
+quante email non lette ho?
+what is a cron job?
+che significa refactoring?
+what does deploying an app mean?
+che cos'è l'integrazione continua?
+a cosa serve Docker?
+what is a REST API?
+che differenza c'è tra merge e rebase?
+che cos'è una riunione agile?
+quali sono i dati personali secondo la legge?
+what is web scraping?
+is it legal to copy data from a website?
+che cos'è un profiler?
+what is a race condition?
+che versione di Python è installata?
+what is new in Python 3.12?
+che cos'è un test end to end?
+which files are in this repository?
+cosa vuol dire brainstorming?
+what is the difference between leasing and renting?

@@ -1,0 +1,21 @@
+id: hab06_multi_currency
+title: A currency on items, through model, invoice and storage
+category: feature_multi
+language: python
+difficulty: easy
+time_budget_s: 900
+requires: [python]
+prompt: |
+  Items need a currency. Add `currency: str = "EUR"` to shop.models.Item. shop/invoice.py must print each
+  amount followed by the item's currency code (for example `12.50 EUR`), and an invoice whose items use
+  more than one currency must raise ValueError. shop/storage.py must save the currency and load it back;
+  JSON files written before this change (no currency key) must still load, as EUR.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_currency.py]
+  regression: [test_hidden_currency_regression.py]
+protected: ["tests/**"]
+allowed: ["shop/**"]

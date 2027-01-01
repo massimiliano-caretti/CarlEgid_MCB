@@ -1,0 +1,32 @@
+- id: overlap_touching
+  file: booking/slots.py
+  find: "return a[0] < b[1] and b[0] < a[1]"
+  replace: "return a[0] <= b[1] and b[0] <= a[1]"
+- id: overlap_one_side
+  file: booking/slots.py
+  find: "return a[0] < b[1] and b[0] < a[1]"
+  replace: "return a[0] < b[1]"
+- id: merge_unsorted
+  file: booking/slots.py
+  find: "for start, end in sorted(slots):"
+  replace: "for start, end in slots:"
+- id: merge_touching_kept_apart
+  file: booking/slots.py
+  find: "if merged and start <= merged[-1][1]:"
+  replace: "if merged and start < merged[-1][1]:"
+- id: merge_inner_slot_shrinks
+  file: booking/slots.py
+  find: "max(merged[-1][1], end)"
+  replace: "end"
+- id: free_ignores_day_start
+  file: booking/slots.py
+  find: "cursor = day_start"
+  replace: "cursor = 0"
+- id: free_drops_tail
+  file: booking/slots.py
+  find: "if cursor < day_end:"
+  replace: "if False:"
+- id: free_outside_kept
+  file: booking/slots.py
+  find: "if end <= day_start or start >= day_end:"
+  replace: "if end < day_start:"

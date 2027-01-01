@@ -1,0 +1,22 @@
+/* The animated explanation's narration panel (assets/explainer_narrate.js, the owner or an editor only). */
+.exn { margin: 18px 0 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.exn-head h2 { margin: 0 0 4px; font-size: .8em; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.exn-state { margin: 0 0 10px; color: var(--ink-2); }
+.exn-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; }
+.exn-voice { display: grid; gap: 4px; min-width: 0; flex: 1 1 14em; }
+.exn-voice span { font-size: .8em; font-weight: 600; color: var(--ink-2); }
+.exn select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: .4em .5em; min-height: 38px; width: 100%; }
+.exn button { min-height: 38px; border-radius: 8px; }
+.exn .ce-primary { background: var(--accent-fill, var(--accent)); border-color: var(--accent-fill, var(--accent)); color: #fff; font-weight: 600; }
+.exn button:disabled { opacity: .45; cursor: default; }
+.exn-drop { border-style: dashed; }
+.exn button:focus-visible, .exn select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.exn-progress { height: 6px; margin: 12px 0 0; border-radius: 99px; background: var(--grid, var(--border)); overflow: hidden; }
+.exn-progress span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .3s ease; }
+.exn-progress.waiting span { width: 30%; animation: exn-slide 1.2s ease-in-out infinite; }
+@keyframes exn-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.exn-status { margin: 8px 0 0; min-height: 1.2em; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .exn-progress span { transition: none; animation: none !important; } }
+@media print { .exn { display: none !important; } }

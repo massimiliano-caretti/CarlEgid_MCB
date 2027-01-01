@@ -1,0 +1,7 @@
+{
+  "uuid": "carlegid-overlay@carlegid",
+  "name": "CarlEgid overlay",
+  "description": "Draws CarlEgid's desktop-agent ink (pointer, target marks) and its status bar above every window, click-through. It draws only what the local CarlEgid engine of this user sends on a private socket; it never reads the screen, never sends input, never uses the network.",
+  "shell-version": ["50"],
+  "version": 1
+}

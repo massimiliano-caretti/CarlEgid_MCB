@@ -1,0 +1,23 @@
+id: 09_config_ini_to_toml
+title: Migrate the configuration from INI to TOML
+category: migration
+language: python
+difficulty: medium
+time_budget_s: 1500
+requires: [python]
+prompt: |
+  Migrate the weatherapp configuration from INI to TOML:
+  - convert settings.ini to settings.toml with the same values (cities as a TOML array, numbers and
+    booleans as native TOML types) and delete settings.ini;
+  - weatherapp/config.py must read TOML with the standard library (tomllib), default path
+    settings.toml; drop configparser;
+  - keep the AppConfig fields, the defaults used for missing keys and the validation errors.
+  Update tests and README accordingly.
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target: [test_hidden_toml.py]
+  regression: [test_hidden_config_regression.py]
+allowed: ["weatherapp/**", "tests/**", "settings.ini", "settings.toml", "README.md"]

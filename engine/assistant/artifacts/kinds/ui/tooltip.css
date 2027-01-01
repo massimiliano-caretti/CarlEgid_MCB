@@ -1,0 +1,2 @@
+.cui-tooltip { z-index: 70; max-width: min(20rem, calc(100vw - 16px)); padding: .375rem .75rem; border-radius: 6px;
+  background: var(--ink); color: var(--bg); font-size: .75rem; line-height: 1.4; box-shadow: 0 4px 12px rgba(0, 0, 0, .2); }

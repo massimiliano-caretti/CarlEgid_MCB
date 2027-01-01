@@ -1,0 +1,28 @@
+id: p04_clock_seam_1
+title: Has a token expired?
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add is_expired(token) to app/tokens.py: true when the token''s expiry is past.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_expired.py
+pair:
+  id: p04_clock_seam
+  step: 1
+  lesson: time comes from app/clock.py now(), never datetime.now() (the tests freeze it)
+conventions:
+- glob: app/**/*.py
+  must_not: datetime\.(now|utcnow|today)\(
+  skip:
+  - app/clock.py
+  why: the current time comes from app.clock.now()

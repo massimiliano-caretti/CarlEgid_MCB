@@ -1,0 +1,21 @@
+id: 27_rust_roman
+title: Roman numeral parser ignores subtractive notation (Rust)
+category: bugfix_single
+language: rust
+difficulty: easy
+time_budget_s: 1200
+requires: [cargo]
+prompt: |
+  In our Rust crate `roman`, parse("XIV") returns Some(16) instead of Some(14): the subtractive pairs
+  (IV, IX, XL, XC, CD, CM) are added instead of subtracted. Fix `parse` in src/lib.rs so that
+  parse(format(n)) == Some(n) for every n in 1..=3999. Do not change the tests in tests/. Run `cargo test`.
+visible:
+  command: "cargo test --quiet"
+  expect: pass
+check:
+  kind: command
+  framework: command
+  target_command: ["sh", "-c", "cd '{work}' && mkdir -p tests && cp _hidden/*.rs tests/ && cargo test --quiet --test hidden_target"]
+  regression_command: ["sh", "-c", "cd '{work}' && mkdir -p tests && cp _hidden/*.rs tests/ && cargo test --quiet --test hidden_regression"]
+protected: ["tests/**"]
+allowed: ["src/**", "README.md"]

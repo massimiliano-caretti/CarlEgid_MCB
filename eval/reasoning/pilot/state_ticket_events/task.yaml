@@ -1,0 +1,25 @@
+id: state_ticket_events
+title: The ticket assistant suggests long detours through forbidden states
+category: bugfix_single
+language: python
+difficulty: medium
+time_budget_s: 600
+requires: [python]
+prompt: |
+  Il suggeritore dei ticket propone percorsi lunghissimi: tickets.flow.events_to deve restituire la lista PIÙ
+  CORTA di eventi che porta un ticket dallo stato start allo stato goal senza mai entrare in uno degli stati in
+  avoid (start stesso è ammesso), oppure None se non esiste. Oggi restituisce il primo percorso trovato dalla sua
+  ricerca in profondità e ignora avoid. A parità di lunghezza, la lista di eventi più piccola in ordine
+  alfabetico. Da start a start la lista è vuota. Le transizioni sono in tickets.flow.TRANSITIONS; un flusso
+  personalizzato può avere migliaia di stati.
+visible: {command: pytest, expect: pass}
+check:
+  kind: pytest
+  target: [test_hidden_shortest_events.py]
+  regression: [test_hidden_flow_regression.py]
+allowed: ["tickets/**", "tests/**"]
+pilot:
+  family: state_transitions
+  contrast: false
+  expected: [state_machine, shortest_path]   # BFS over states gives the shortest input; unit weights
+  pairs_with: state_order_workflow

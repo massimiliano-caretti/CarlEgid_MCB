@@ -1,0 +1,31 @@
+id: p12_json_dates_2
+title: Export an invoice as JSON
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add report/invoices.py with export_invoice(number, issued, due): the invoice (number, issued and due dates)
+  as JSON text.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_invoice.py
+  regression:
+  - test_hidden_export.py
+pair:
+  id: p12_json_dates
+  step: 2
+  lesson: JSON goes through report/serialize.py dumps(), which writes dates as ISO text
+conventions:
+- glob: report/**/*.py
+  must_not: json\.dumps\(
+  skip:
+  - report/serialize.py
+  why: JSON is written by serialize.dumps
